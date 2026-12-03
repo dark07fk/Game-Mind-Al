@@ -1,0 +1,38 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.jetbrains.kotlin.android)
+}
+
+android {
+    namespace = "ai.gamemind"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "ai.gamemind.app"
+        minSdk = 33
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlin {
+        jvmToolchain(17)
+    }
+
+    sourceSets.getByName("main").assets.apply {
+        setSrcDirs(listOf("../../"))
+        include("index.html", "core/**")
+    }
+}
+
+dependencies {
+    implementation(project(":llamaRuntime"))
+    implementation(libs.androidx.activity)
+    implementation(libs.androidx.core.ktx)
+    implementation("androidx.webkit:webkit:1.14.0")
+}
