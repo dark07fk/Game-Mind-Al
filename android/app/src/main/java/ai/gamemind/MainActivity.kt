@@ -164,11 +164,17 @@ class MainActivity : ComponentActivity() {
                 } else if (!GameMindInputAccessibilityService.armForPackage(selectedGamePackage!!)) {
                     gameStatusView.text = "فعّل خدمة التحكم من إعدادات إمكانية الوصول"
                 } else {
-                    webView.evaluateJavascript(
-                        "window.startGameMindAgent && window.startGameMindAgent().then(function(r){console.log(r)}).catch(function(e){console.error(e)})",
-                        null
-                    )
-                    gameStatusView.text = "وكيل اللعب يعمل؛ أوقفه عند الحاجة"
+                    gameStatusView.text = "جارٍ فتح اللعبة؛ سيبدأ الوكيل بعد تحميلها"
+                    launchSelectedGame()
+                    android.os.Handler(mainLooper).postDelayed({
+                        if (!isFinishing && selectedGamePackage != null) {
+                            webView.evaluateJavascript(
+                                "window.startGameMindAgent && window.startGameMindAgent().then(function(r){console.log(r)}).catch(function(e){console.error(e)})",
+                                null
+                            )
+                            gameStatusView.text = "تم إرسال طلب تشغيل الوكيل"
+                        }
+                    }, 3000L)
                 }
             }
         }
