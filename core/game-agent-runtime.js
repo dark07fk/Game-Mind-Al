@@ -1,0 +1,100 @@
+'use strict';
+
+(function (root, factory) {
+  const api = factory(
+    typeof module === 'object' && module.exports ? require('./game-agent-core') : root.GameMindAgent
+  );
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.GameMindAgentRuntime = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (agentCore) {
+  function parsePlan(raw) {
+    if (typeof raw !== 'string') throw new Error('استجابة التخطيط فارغة');
+    let text = raw.trim().replace(/^\u0060{3}(?:json)?\s*/i, '').replace(/\s*\u0060{3}$/i, '');
+    const first = text.indexOf('{');
+    const last = text.lastIndexOf('}');
+    if (first < 0 || last <= first) throw new Error('لم يُرجع النموذج خطة JSON صالحة');
+    return JSON.parse(text.slice(first, last + 1));
+  }
+
+  function createGameMindAgentRuntime({
+    provider,
+    gameName = 'اللعبة المحددة',
+    goal = 'افهم واجهة اللعبة وتقدم بحذر نحو الهدف الظاهر',
+    onStateChange = () => {},
+    maxActionsPerSession = 25
+  } = {}) {
+    if (!provider || typeof provider.generateText !== 'function' ||
+        typeof provider.recognizeLatestFrame !== 'function' ||
+        typeof provider.getLatestFrameDataUrl !== 'function' ||
+        typeof provider.executeGameAction !== 'function') {
+      throw new TypeError('موفر Android لا يدعم متطلبات وكيل اللعب');
+    }
+
+    const agent = agentCore.createGameAgent({
+      observe: async () => {
+        const frame = provider.getLatestFrameDataUrl();
+        if (!frame) throw new Error('لا توجد صورة شاشة؛ ابدأ مراقبة الشاشة أولاً');
+        const ocr = await provider.recognizeLatestFrame();
+        return { frame, ocr };
+      },
+      perceive: async observation => {
+        const lines = observation.ocr.lines
+          .filter(line => line && typeof line.text === 'string' && line.normalizedBox)
+          .map(line => ({
+            text: line.text,
+            box: {
+              left: line.normalizedBox.left,
+              top: line.normalizedBox.top,
+              right: line.normalizedBox.right,
+              bottom: line.normalizedBox.bottom
+            }
+          }));
+        return { text: observation.ocr.text || '', lines, script: observation.ocr.script || 'unknown' };
+      },
+      plan: async perception => {
+        const prompt = [
+          'أنت وكيل يتحكم في لعبة على شاشة Android.',
+          'حلل النصوص ومربعاتها المكتشفة بواسطة OCR فقط؛ لا تفترض عناصر غير ظاهرة.',
+          'أعد كائن JSON واحداً فقط دون Markdown.',
+          'مسموح: {"type":"tap","x":0.5,"y":0.5} أو {"type":"wait","durationMs":500} أو {"done":true}.',
+          'الإحداثيات نسبية من 0 إلى 1. انقر فقط داخل مربع نص ظاهر يبدو زرّاً أو خياراً واضحاً.',
+          'لا تستخدم swipe في هذه النسخة لأن فهم المشهد البصري الكامل لم يكتمل.',
+          'إذا لم يكن هناك خيار واضح، أعد wait لمدة 500ms. لا تخمّن.',
+          'اللعبة: ' + gameName,
+          'الهدف: ' + goal,
+          'حالة OCR: ' + JSON.stringify(perception)
+        ].join('\n');
+        return parsePlan(await provider.generateText(prompt));
+      },
+      execute: async action => {
+        if (action.type === 'wait') return;
+        if (!provider.executeGameAction(action)) {
+          throw new Error('رفض Android تنفيذ الحركة؛ تحقق من اختيار اللعبة وتفعيل التحكم');
+        }
+      },
+      validateAction: async (action, context) => {
+        if (action.type === 'wait') return true;
+        if (action.type !== 'tap') return false;
+        const x = action.x;
+        const y = action.y;
+        return context.perception.lines.some(line =>
+          x >= line.box.left && x <= line.box.right &&
+          y >= line.box.top && y <= line.box.bottom
+        );
+      },
+      onStateChange,
+      maxActionsPerSession,
+      maxActionDurationMs: 1000
+    });
+
+    return {
+      start: () => agent.start(),
+      pause: () => agent.pause(),
+      resume: () => agent.resume(),
+      stop: () => agent.stop(),
+      getStatus: () => agent.getStatus()
+    };
+  }
+
+  return { createGameMindAgentRuntime, parsePlan };
+});
