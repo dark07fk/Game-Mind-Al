@@ -67,9 +67,13 @@
       }];
     });
     const script = SUPPORTED_SCRIPTS.has(result.script) ? result.script : 'unknown';
+    const orderedLines = script === 'arabic' ? sortArabicLinesRightToLeft(lines) : lines;
+    const text = script === 'arabic' && orderedLines.length
+      ? orderedLines.map(line => line.text).join('\n')
+      : (typeof result.text === 'string' ? result.text : orderedLines.map(line => line.text).join('\n'));
     return {
-      text: typeof result.text === 'string' ? result.text : lines.map(line => line.text).join('\n'),
-      lines,
+      text,
+      lines: orderedLines,
       script,
       provider: providerName
     };
