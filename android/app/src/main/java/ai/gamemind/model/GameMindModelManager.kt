@@ -23,7 +23,7 @@ import java.util.UUID
  * The source URI is read once into a temporary file, validated there, and only
  * retained as the active model after the inference engine accepts it.
  */
-class GameMindModelManager(context: Context) {
+class GameMindModelManager private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val loadMutex = Mutex()
 
@@ -111,8 +111,21 @@ class GameMindModelManager(context: Context) {
         activeModelFile = null
     }
 
-    private companion object {
-        const val COPY_BUFFER_BYTES = 1024 * 1024
-        const val MIN_FREE_BYTES = 256L * 1024L * 1024L
+    companion object {
+        private const val COPY_BUFFER_BYTES = 1024 * 1024
+        private const val MIN_FREE_BYTES = 256L * 1024L * 1024L
+
+        @Volatile
+        private var processInstance: GameMindModelManager? = null
+
+        /**
+         * The native llama.cpp engine is process-wide. Keep its manager process-wide too,
+         * so Activity recreation cannot destroy the singleton while a new Activity reuses it.
+         */
+        fun getInstance(context: Context): GameMindModelManager =
+            processInstance ?: synchronized(this) {
+                processInstance ?: GameMindModelManager(context.applicationContext)
+                    .also { processInstance = it }
+            }
     }
 }
