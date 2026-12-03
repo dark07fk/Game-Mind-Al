@@ -9,7 +9,7 @@
 - محول نموذج مستقل في `core/ai-adapter.js` يحول استجابة النموذج إلى اقتراح معلّق بعد التحقق من بنيتها.
 - اختبارات Node.js للنواة والمحول، مع تشغيل تلقائي عبر GitHub Actions.
 - بحث خيارات النماذج المحلية ومحركات Android في [`docs/model-research.md`](docs/model-research.md).
-- خطة دمج محرك Android الأصلي في [`docs/android-runtime-plan.md`](docs/android-runtime-plan.md).
+- خطة دمج محرك Android الأصلي في [`docs/android-runtime-plan.md`](docs/android-runtime-plan.md).\n- قرار دمج Android ومتطلبات المثال الرسمي في [docs/android-integration-decision.md](docs/android-integration-decision.md).
 - لا يوجد APK في هذه المرحلة، ولم يتم ربط نموذج فعلي بعد.
 
 ## مبدأ التطور
