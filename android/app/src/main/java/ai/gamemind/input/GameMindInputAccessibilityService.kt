@@ -101,6 +101,9 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             return true
         }
 
+        /** Reports service availability without arming input. */
+        fun isServiceConnected(): Boolean = activeService != null
+
         fun disarmActiveService() {
             activeService?.disarm()
         }
