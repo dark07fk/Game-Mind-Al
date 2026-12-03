@@ -293,7 +293,7 @@ class MainActivity : ComponentActivity() {
         val engine = modelEngine ?: return
         jsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
-        jsBridge = GameMindJsBridge(webView, engine)
+        jsBridge = GameMindJsBridge(webView, engine) { captureService?.latestFrameBase64() }
         webView.addJavascriptInterface(jsBridge!!, "GameMindAndroid")
         webView.evaluateJavascript(
             "window.connectGameMindModel && window.connectGameMindModel();",
