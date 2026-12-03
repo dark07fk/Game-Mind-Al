@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
                         if (!agentStartPending || isFinishing || selectedGamePackage == null) return@postDelayed
                         agentStartPending = false
                         webView.evaluateJavascript(
-                            "window.startGameMindAgent && window.startGameMindAgent().then(function(r){console.log(r)}).catch(function(e){console.error(e)})",
+                            "window.armGameMindInput && window.armGameMindInput(); window.startGameMindAgent && window.startGameMindAgent().then(function(r){console.log(r)}).catch(function(e){console.error(e); window.disarmGameMindInput && window.disarmGameMindInput()})",
                             null
                         )
                         gameStatusView.text = "تم إرسال طلب تشغيل الوكيل"
