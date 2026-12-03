@@ -6,7 +6,7 @@ const { createGameMindAgentRuntime, parsePlan } = require('../core/game-agent-ru
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
-function makeProvider({ plan = '{"type":"tap_button","button":"attack"}', accepted = true } = {}) {
+function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', accepted = true } = {}) {
   const actions = [];
   return {
     actions,
@@ -34,13 +34,13 @@ test('parses JSON plans including fenced model output', () => {
   });
 });
 
-test('connects OCR, model planning and a validated tap', async () => {
+test('allows a calibrated interact tap only when OCR finds a visible choice', async () => {
   const provider = makeProvider();
   const runtime = createGameMindAgentRuntime({ provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true, maxActionsPerSession: 1 });
   const result = await runtime.start();
   assert.equal(result.state, 'stopped');
   assert.equal(result.reason, 'action_limit');
-  assert.deepEqual(provider.actions, [{ type: 'tap', x: 0.9, y: 0.7 }]);
+  assert.deepEqual(provider.actions, [{ type: 'tap', x: 0.5, y: 0.5 }]);
 });
 
 test('rejects a tap outside every recognized OCR box', async () => {
@@ -90,16 +90,23 @@ test('refuses to dispatch when calibration is missing', async () => {
   assert.equal(provider.actions.length, 0);
 });
 
-test('routes movement vectors through the calibrated joystick zone', async () => {
+test('blocks movement vectors until multimodal visual perception is connected', async () => {
   const provider = makeProvider({ plan: '{"type":"move_vector","x":1,"y":0}' });
   const runtime = createGameMindAgentRuntime({
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true,
     maxActionsPerSession:1
   });
   const result = await runtime.start();
-  assert.equal(result.reason, 'action_limit');
-  assert.equal(provider.actions.length, 1);
-  assert.equal(provider.actions[0].type, 'swipe');
-  assert.ok(provider.actions[0].startX >= calibration.zones.movement.left);
-  assert.ok(provider.actions[0].endX <= calibration.zones.movement.right);
+  assert.equal(result.state, 'error');
+  assert.equal(provider.actions.length, 0);
+});
+
+test('blocks combat buttons when OCR-only perception cannot verify the scene', async () => {
+  const provider = makeProvider({ plan: '{"type":"tap_button","button":"attack"}' });
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
+  });
+  const result = await runtime.start();
+  assert.equal(result.state, 'error');
+  assert.equal(provider.actions.length, 0);
 });
