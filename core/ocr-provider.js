@@ -57,7 +57,7 @@
     // from the letter it belongs to and can change the displayed reading.
     const clusters = [];
     for (const character of prediction) {
-      if (/\\p{M}/u.test(character) && clusters.length) {
+      if (/\p{M}/u.test(character) && clusters.length) {
         clusters[clusters.length - 1] += character;
       } else {
         clusters.push(character);
