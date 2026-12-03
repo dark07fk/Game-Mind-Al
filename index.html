@@ -207,10 +207,21 @@
         const raw=await lumineClient.analyzeFrame({imageDataUrl:frame,instruction});
         lumineLastParsed=GameMindLumine2Protocol.parseOutput(raw);
         const mapping=GameMindLumine2Protocol.toAndroidActions(lumineLastParsed);
-        lumineStatus('نجح تحليل الإطار واستلام بروتوكول الأفعال. الشرائح: '+lumineLastParsed.slices.length+
+        const calibration=window.getGenshinCalibration?window.getGenshinCalibration():null;
+        const touchPreview=mapping.supported&&calibration
+          ?mapping.actions.map(action=>GameMindGenshinTouch.compile(action,calibration))
+          :[];
+        const calibrated=touchPreview.length===mapping.actions.length&&touchPreview.every(item=>item.accepted);
+        const actionNames={move_vector:'حركة',camera_drag:'تحريك الكاميرا',tap_button:'ضغط زر'};
+        const preview=mapping.actions.map(action=>action.type==='tap_button'
+          ?actionNames[action.type]+': '+action.button
+          :actionNames[action.type]).join('، ');
+        lumineStatus('نجح تحليل الإطار. الشرائح: '+lumineLastParsed.slices.length+
           '؛ حركة المؤشر: '+lumineLastParsed.total.dx+','+lumineLastParsed.total.dy+
-          '؛ تنفيذ Android: '+(mapping.supported?'مدعوم':'متوقف بأمان — يلزم محول تحكم لمس مخصص')+
-          '. لم تُنفذ أي أفعال.');
+          '؛ تحويل الأفعال: '+(mapping.supported?'نجح':'مرفوض: '+mapping.reason)+
+          (mapping.supported?'؛ المعايرة: '+(calibrated?'صالحة لجميع الأفعال':'غير متوفرة أو لا تسمح ببعض الأفعال')+
+          '؛ المعاينة: '+(preview||'لا توجد أفعال'):'')+
+          '. لا تُنفذ هذه المعاينة أي فعل.');
         return true;
       }catch(error){lumineStatus('فشل تحليل Lumine 2: '+error.message);return false}
       finally{if(button)button.disabled=false}
