@@ -80,6 +80,7 @@ class GameMindModelManager(context: Context) {
     fun destroy() {
         engine?.destroy()
         engine = null
+        activeModelFile?.delete()
         activeModelFile = null
     }
 }
