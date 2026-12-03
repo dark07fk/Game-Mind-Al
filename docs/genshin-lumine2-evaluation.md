@@ -154,3 +154,17 @@
 - https://huggingface.co/LumineResearch/Lumine2
 - https://huggingface.co/LumineResearch/Lumine2-EN
 - https://github.com/LumineResearch/Lumine2/blob/main/server/docs/INSTALL.md
+
+## إضافة موصل HTTPS فعلي
+
+أضيفت طبقة نقل مستقلة في `core/lumine2-http-transport.js`:
+- ترسل طلبات OpenAI Chat Completions إلى `/v1/chat/completions`.
+- تعيد ضبط جلسة الخادم عبر `/reset`.
+- تشترط HTTPS، وترفض بيانات الاعتماد المضمنة في الرابط ومسارات API الإضافية.
+- لا ترسل cookies، وتمنع التحويلات التلقائية، وتدعم رمز Bearer اختياريًا يُمرر وقت التشغيل.
+- تضع مهلة للطلبات وتتعامل مع HTTP 409 بوصفه انشغالاً للخادم.
+- تتحقق من بنية استجابة Chat Completions قبل إرجاعها.
+
+أضيفت اختبارات في `tests/lumine2-http-transport.test.js` للتحقق من HTTPS، وبنية الطلب، ورفض الاستجابة غير الصحيحة، وحالة 409، وإعادة ضبط الجلسة والإيقاف.
+
+**حدود الإنجاز:** تمت إضافة الوحدة والاختبارات وربط تحميل الوحدة بصفحة WebView، لكن لم يتم بعد توصيل إعدادات الخادم من واجهة التطبيق إلى هذا الموصل، ولم يُختبر الاتصال بخادم Lumine حقيقي. لا تضع رمز وصول داخل المستودع أو داخل ملف ثابت. لا يوجد خادم جاهز متصل حالياً.
