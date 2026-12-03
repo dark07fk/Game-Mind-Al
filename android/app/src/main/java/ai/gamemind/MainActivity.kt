@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         modelManager = GameMindModelManager.getInstance(applicationContext)
+        modelEngine = modelManager.currentEngine()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(25, 35, 29))
         }
         statusView = TextView(this).apply {
-            text = "النموذج المحلي غير محمّل"
+            text = if (modelEngine != null) "النموذج المحلي جاهز" else "النموذج المحلي غير محمّل"
             setTextColor(Color.WHITE)
             textSize = 13f
             gravity = android.view.Gravity.CENTER_VERTICAL
