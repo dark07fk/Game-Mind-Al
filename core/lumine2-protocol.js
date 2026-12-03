@@ -119,10 +119,9 @@
     const movementKeys = new Set(['w','a','s','d']);
     const directionalSlices = parsed.slices.map(slice => {
       const keys = new Set(slice.keys.map(key => key.toLowerCase()));
+      if ((keys.has('a') && keys.has('d')) || (keys.has('w') && keys.has('s'))) return null;
       const x = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
       const y = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0);
-      if (x && keys.has(x > 0 ? 'a' : 'd')) return null;
-      if (y && keys.has(y > 0 ? 'w' : 's')) return null;
       return { x, y };
     });
     if (directionalSlices.some(value => value === null)) {
