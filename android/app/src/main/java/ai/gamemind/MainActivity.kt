@@ -181,8 +181,11 @@ class MainActivity : ComponentActivity() {
         val stopAgentButton = Button(this).apply {
             text = "إيقاف الوكيل"
             setOnClickListener {
+                // Stop planning and immediately disarm all game input.
                 webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
-                gameStatusView.text = "تم طلب إيقاف وكيل اللعب"
+                pendingGameLaunch = false
+                GameMindInputAccessibilityService.disarmActiveService()
+                gameStatusView.text = "تم إيقاف الوكيل وتعطيل التحكم"
             }
         }
         val stopInputButton = Button(this).apply {
