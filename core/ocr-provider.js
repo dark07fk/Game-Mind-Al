@@ -47,6 +47,25 @@
     }));
   }
 
+  // Matches PaddleOCR CTCLabelDecode.pred_reverse for Arabic models:
+  // reverse Arabic/symbol runs while keeping Latin and numeric runs intact.
+  function reverseArabicPrediction(prediction) {
+    if (typeof prediction !== 'string' || !prediction) return prediction;
+    const parts = [];
+    let latinRun = '';
+    for (const character of prediction) {
+      if (!/[A-Za-z0-9 :*./%+-]/.test(character)) {
+        if (latinRun) parts.push(latinRun);
+        parts.push(character);
+        latinRun = '';
+      } else {
+        latinRun += character;
+      }
+    }
+    if (latinRun) parts.push(latinRun);
+    return parts.reverse().join('');
+  }
+
   function normalizeResult(result, providerName) {
     if (!result || typeof result !== 'object' || !Array.isArray(result.lines)) {
       throw new TypeError('نتيجة OCR لا تطابق التنسيق الموحد');
@@ -67,6 +86,9 @@
       }];
     });
     const script = SUPPORTED_SCRIPTS.has(result.script) ? result.script : 'unknown';
+    if (script === 'arabic') {
+      for (const line of lines) line.text = reverseArabicPrediction(line.text);
+    }
     const orderedLines = script === 'arabic' ? sortArabicLinesRightToLeft(lines) : lines;
     const text = script === 'arabic' && orderedLines.length
       ? orderedLines.map(line => line.text).join('\n')
@@ -121,5 +143,5 @@
     };
   }
 
-  return { createOcrProvider, normalizeResult };
+  return { createOcrProvider, normalizeResult, reverseArabicPrediction };
 });
