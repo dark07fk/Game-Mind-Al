@@ -67,15 +67,15 @@
     <section id="gamesPage" class="page active">
       <p class="eyebrow">مساحتك للألعاب</p>
       <h1>مرحباً بك</h1>
-      <p class="sub">اختر لعبة وابدأ ببناء مساعد يعرف أسلوب لعبك ويتحسن تدريجياً.</p>
+      <p class="sub">اختر لعبة، وسيعمل الوكيل على رؤية الشاشة وفهم ما يحدث وتنفيذ الحركات نيابةً عنك.</p>
       <div class="section-head"><h2>مكتبة الألعاب</h2><span class="count" id="gameCount">0 ألعاب</span></div>
       <div id="gameList" class="game-list">
         <button class="add-card" onclick="openModal()"><span class="plus">＋</span><strong>أضف لعبتك الأولى</strong><span>ابدأ بإنشاء مساحة مستقلة للعبة</span></button>
       </div>
       <div id="gameDetails" class="detail-card"></div>
       <div class="info-card">
-        <div class="info-top"><span class="game-mark">✦</span><b>التطور التدريجي</b></div>
-        <p>يسجل المساعد النتائج، يقيس جودة اقتراحاته، ثم يعرض تحسينات للمراجعة. لا يغيّر إعداداتك أو يعتمد تحديثاً دون موافقتك.</p>
+        <div class="info-top"><span class="game-mark">✦</span><b>اللعب المستقل</b></div>
+        <p>يراقب الوكيل شاشة اللعبة، ويفهم الحالة، ويخطط لحركة قصيرة، ثم ينفذها ويعيد الملاحظة. يمكنك إيقافه واستعادة التحكم في أي وقت.</p>
         <div class="steps"><span class="step"></span><span class="step"></span><span class="step"></span></div>
       </div>
     </section>
@@ -83,7 +83,7 @@
     <section id="progressPage" class="page">
       <p class="eyebrow">متابعة الأداء</p><h1>التطور</h1>
       <p class="sub">ستظهر هنا مؤشرات كل لعبة بعد إضافتها وتسجيل نتائجها.</p>
-      <div id="progressList" class="game-list" style="margin-top:22px"><div class="empty">لا توجد بيانات بعد.<br>أضف لعبة وسجل جلساتك.</div></div>
+      <div id="progressList" class="game-list" style="margin-top:22px"><div class="empty">لم تبدأ جلسة لعب مستقلة بعد.<br>اختر لعبة لإعداد وكيل اللعب.</div></div>
     </section>
 
     <section id="settingsPage" class="page">
@@ -119,6 +119,7 @@
     </div>
   </div>
   <script src="core/game-mind-core.js"></script>
+  <script src="core/game-agent-core.js"></script>
   <script src="core/native-model-provider.js"></script>
   <script src="core/ai-adapter.js"></script>
   <script>
