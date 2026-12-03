@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createOcrProvider, normalizeResult } = require('../core/ocr-provider');
+const { createOcrProvider, normalizeResult, reverseArabicPrediction } = require('../core/ocr-provider');
 
 test('normalizes OCR output and keeps only safe normalized boxes', () => {
   const result = normalizeResult({
@@ -70,9 +70,9 @@ test('orders Arabic OCR lines top-to-bottom and right-to-left without reversing 
   const result = normalizeResult({
     script: 'arabic',
     lines: [
-      { text: 'السطر الثاني', normalizedBox: { left: 0.55, top: 0.55, right: 0.9, bottom: 0.65 } },
-      { text: 'يسار السطر الأول', normalizedBox: { left: 0.1, top: 0.1, right: 0.45, bottom: 0.2 } },
-      { text: 'يمين السطر الأول', normalizedBox: { left: 0.6, top: 0.11, right: 0.95, bottom: 0.21 } }
+      { text: 'يناثلا رطسلا', normalizedBox: { left: 0.55, top: 0.55, right: 0.9, bottom: 0.65 } },
+      { text: 'لوألا رطسلا راسي', normalizedBox: { left: 0.1, top: 0.1, right: 0.45, bottom: 0.2 } },
+      { text: 'لوألا رطسلا نيمي', normalizedBox: { left: 0.6, top: 0.11, right: 0.95, bottom: 0.21 } }
     ]
   }, 'arabic');
   assert.deepEqual(result.lines.map(line => line.text), [
@@ -81,4 +81,11 @@ test('orders Arabic OCR lines top-to-bottom and right-to-left without reversing 
     'السطر الثاني'
   ]);
   assert.equal(result.text, 'يمين السطر الأول\nيسار السطر الأول\nالسطر الثاني');
+});
+
+
+test('reverses PaddleOCR Arabic CTC visual order into logical reading order', () => {
+  assert.equal(reverseArabicPrediction('ابحرم'), 'مرحبا');
+  assert.equal(reverseArabicPrediction('لوألا رطسلا نيمي'), 'يمين السطر الأول');
+  assert.equal(reverseArabicPrediction(''), '');
 });
