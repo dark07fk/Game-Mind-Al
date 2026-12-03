@@ -258,6 +258,8 @@
       window.recognizeGameMindScreen=()=>ocrProvider?ocrProvider.recognizeLatestFrame():Promise.reject(new Error('موفر OCR غير متصل'));
       window.setGameMindOcrProvider=name=>ocrProvider?ocrProvider.setPreferred(name):false;
       window.getGameMindOcrProviders=()=>ocrProvider?ocrProvider.listProviders():[];
+      window.getGameMindNativeOcrBackends=()=>nativeProvider?nativeProvider.listOcrBackends():[];
+      window.selectGameMindNativeOcrBackend=name=>nativeProvider?nativeProvider.selectOcrBackend(name):false;
       window.armGameMindInput=()=>{
         if(!genshinCalibrationUi.load())throw new Error('أكمل معايرة Genshin أولاً');
         gameMindInputArmed=true;
