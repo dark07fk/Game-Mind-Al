@@ -31,6 +31,10 @@
     .metric-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
     .small-btn{margin-top:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--text);padding:10px 12px;font:inherit;font-size:13px;cursor:pointer}
     .notice{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.7}
+    .proposal{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
+    .proposal b{font-size:13px}.proposal p{font-size:12px;color:var(--muted);line-height:1.7;margin:7px 0}
+    .proposal-actions{display:flex;gap:8px}.proposal-actions button{flex:1;padding:9px;border-radius:10px;font:inherit;font-size:12px;cursor:pointer}
+    .approve{background:var(--accent);color:var(--accentText);border:0}.reject{background:transparent;color:var(--text);border:1px solid var(--line)}
     .game-mark{width:42px;height:42px;border-radius:13px;background:var(--panel2);display:grid;place-items:center;color:var(--accent);font-size:18px}
     .game-info{flex:1;min-width:0}.game-info strong{display:block;font-size:14px}.game-info small{color:var(--muted);font-size:12px}
     .arrow{color:var(--muted);font-size:20px}
@@ -174,7 +178,11 @@
         row.append(left,right);box.append(row);
       });
       const add=document.createElement('button');add.className='small-btn';add.textContent='＋ تسجيل جلسة';add.onclick=openSessionModal;box.append(add);
-      const remove=document.createElement('p');remove.className='notice';remove.textContent='البيانات محفوظة محلياً في متصفح هذا الجهاز فقط.';box.append(remove);
+      const suggest=document.createElement('button');suggest.className='small-btn';suggest.textContent='✦ إنشاء اقتراح تحسين';suggest.onclick=()=>createSuggestion(id);box.append(suggest);
+      const proposalsTitle=document.createElement('h3');proposalsTitle.style.marginTop='22px';proposalsTitle.textContent='اقتراحات التحسين';box.append(proposalsTitle);
+      if(!game.proposals.length){const noProposal=document.createElement('p');noProposal.className='notice';noProposal.textContent='لا توجد اقتراحات بعد. يمكنك إنشاء اقتراح يدوي للمراجعة.';box.append(noProposal)}
+      game.proposals.slice().reverse().forEach(proposal=>renderProposal(box,id,proposal));
+      const remove=document.createElement('p');remove.className='notice';remove.textContent='الاقتراحات لا تغير إعدادات اللعبة تلقائياً. الموافقة تسجل قرارك فقط؛ تنفيذ التغيير يحتاج خطوة منفصلة.';box.append(remove);
     }
     function openSessionModal(){document.getElementById('sessionModal').classList.add('open');document.getElementById('metricName').focus()}
     function closeSessionModal(){document.getElementById('sessionModal').classList.remove('open')}
@@ -184,6 +192,41 @@
       try{engine.recordSession(selectedGameId,{date:new Date().toISOString(),metrics:{[key]:value},note});if(!persist())return;closeSessionModal();document.getElementById('metricName').value='';document.getElementById('metricValue').value='';document.getElementById('sessionNote').value='';renderGames();selectGame(selectedGameId);renderProgress()}
       catch(error){alert(error.message)}
     }
+
+    function createSuggestion(gameId){
+      const game=engine.getGame(gameId);if(!game)return;
+      const metricNames=[...new Set(game.sessions.flatMap(s=>Object.keys(s.metrics)))];
+      if(!metricNames.length){alert('سجل جلسة واحدة على الأقل قبل إنشاء اقتراح مبني على النتائج.');return}
+      const metric=metricNames[0],result=engine.evaluate(gameId,metric);
+      const isDown=result.trend==='decreasing';
+      const title=isDown?'مراجعة طريقة اللعب':'تجربة هدف أداء جديد';
+      const reason=isDown
+        ? 'المقياس «'+metric+'» انخفض في آخر جلسة مقارنة بالجلسة السابقة. راجع ما تغير قبل اعتماد أي تعديل.'
+        : 'تم تسجيل '+result.sampleCount+' نتائج للمقياس «'+metric+'». يمكن تجربة هدف صغير ومقارنة نتيجته لاحقاً.';
+      const change={type:'review-only',metric,trend:result.trend,suggestedAction:isDown?'راجع ظروف الجلسة والاستراتيجية المستخدمة':'حدد هدفاً قابلاً للقياس للجلسة القادمة'};
+      try{engine.proposeImprovement(gameId,{title,reason,change});if(!persist())return;selectGame(gameId);renderProgress()}
+      catch(error){alert(error.message)}
+    }
+    function renderProposal(container,gameId,proposal){
+      const card=document.createElement('div');card.className='proposal';
+      const title=document.createElement('b');title.textContent=proposal.title+' · '+proposal.status;
+      const reason=document.createElement('p');reason.textContent=proposal.reason;
+      card.append(title,reason);
+      if(proposal.status==='pending'){
+        const actions=document.createElement('div');actions.className='proposal-actions';
+        const approve=document.createElement('button');approve.className='approve';approve.textContent='موافقة';
+        approve.onclick=()=>decideProposal(gameId,proposal.id,'approve');
+        const reject=document.createElement('button');reject.className='reject';reject.textContent='رفض';
+        reject.onclick=()=>decideProposal(gameId,proposal.id,'reject');
+        actions.append(approve,reject);card.append(actions);
+      }
+      container.append(card);
+    }
+    function decideProposal(gameId,proposalId,decision){
+      try{engine.decideProposal(gameId,proposalId,decision);if(!persist())return;selectGame(gameId);renderGames();renderProgress()}
+      catch(error){alert(error.message)}
+    }
+
     function renderProgress(){
       const box=document.getElementById('progressList'),games=engine.listGames();box.innerHTML='';
       if(!games.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد بيانات بعد. أضف لعبة وسجل جلساتك.';box.append(empty);return}
