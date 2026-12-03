@@ -1,5 +1,10 @@
 'use strict';
 
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.GameMindNativeProvider = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
 function createNativeModelProvider({
   nativeApi,
   callbackTarget = {},
@@ -77,6 +82,5 @@ function createNativeModelProvider({
   return { generateText, dispose };
 }
 
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { createNativeModelProvider };
-}
+return { createNativeModelProvider };
+});
