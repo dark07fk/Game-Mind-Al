@@ -129,7 +129,8 @@ function createNativeModelProvider({
 
   function selectOcrBackend(name) {
     if (typeof name !== 'string' || !name || name.length > 80 ||
-        typeof nativeApi.selectOcrBackend !== 'function') return false;
+        typeof nativeApi.selectOcrBackend !== 'function' ||
+        !listOcrBackends().includes(name)) return false;
     return nativeApi.selectOcrBackend(name) === true;
   }
 
