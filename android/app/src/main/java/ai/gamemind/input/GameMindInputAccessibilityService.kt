@@ -99,7 +99,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             if (!PACKAGE_NAME.matches(packageName)) return false
             val service = activeService ?: return false
             targetGamePackage = packageName
-            return service.isTargetGameActive()
+            return true
         }
 
         fun disarmActiveService() {
