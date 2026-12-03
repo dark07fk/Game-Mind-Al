@@ -62,7 +62,7 @@ object ArabicOcrModelInstaller {
 
     private suspend fun installArtifact(directory: File, artifact: Artifact): File {
         val destination = File(directory, artifact.fileName)
-        if (destination.isFile && destination.length() in 1..artifact.maxBytes &&
+        if (destination.isFile && destination.length() in 1L..artifact.maxBytes &&
             sha256(destination) == artifact.sha256
         ) {
             return destination
