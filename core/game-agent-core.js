@@ -25,6 +25,19 @@ function validateActionShape(action, maxActionDurationMs) {
       Number.isInteger(action.durationMs) &&
       action.durationMs >= 100 && action.durationMs <= maxActionDurationMs;
   }
+  if (action.type === 'tap_button') {
+    return ['attack', 'skill', 'burst', 'jump', 'interact', 'dash'].includes(action.button);
+  }
+  if (action.type === 'move_vector') {
+    return Number.isFinite(action.x) && Number.isFinite(action.y) &&
+      Math.hypot(action.x, action.y) <= 1.001;
+  }
+  if (action.type === 'camera_drag') {
+    return Number.isFinite(action.dx) && Number.isFinite(action.dy) &&
+      Math.hypot(action.dx, action.dy) <= 1.001 &&
+      Number.isInteger(action.durationMs) && action.durationMs >= 100 &&
+      action.durationMs <= Math.min(800, maxActionDurationMs);
+  }
   if (action.type === 'wait') {
     return Number.isInteger(action.durationMs) &&
       action.durationMs >= 0 && action.durationMs <= maxActionDurationMs;
