@@ -15,7 +15,7 @@ Official references:
 
 - Text detector: PP-OCRv5 mobile detection model. The published catalogue lists it at approximately 4.7 MB.
 - Text recognizer: `arabic_PP-OCRv5_mobile_rec`. The multilingual model list explicitly includes Arabic, Persian, Uyghur, Urdu, Pashto, Kurdish, Sindhi, and Balochi; the catalogue lists the Arabic recognizer at approximately 7.6 MB.
-- The detector and recognizer are separate assets. A recognizer alone cannot locate text in a screenshot.
+- The detector and recognizer are separate assets. A recognizer alone cannot locate text in a screenshot. The exported Arabic recognizer `inference.yml` is also required because it contains the character dictionary and preprocessing/postprocessing configuration.
 - Use the Android SDK's configurable detector and recognizer asset paths; do not assume the demo's default model is Arabic.
 
 ## Android integration facts
@@ -28,6 +28,16 @@ The official Android deployment sample documents:
 - A standalone `ppocr-sdk` module, with either source-module or AAR integration
 
 This app currently uses minSdk 33 and JDK 17, so the documented minimum SDK/JDK requirements do not block integration. They do not prove ABI compatibility or acceptable performance on the target phone.
+
+## Pinned downloadable assets
+
+The installer pins the official Hugging Face revisions rather than following `main`:
+
+- Detector revision: `df0bd9dee2bc627e80a2a1798ccab35a332e22d6`; SHA-256 `a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d`.
+- Arabic recognizer revision: `14aaedcd75825982689ecf5cd64ab33ee083215a`; SHA-256 `799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110`.
+- Arabic recognizer `inference.yml` at the same revision; SHA-256 `21368419e6c016c31db55d316d59e11c128e1913e6e6fe10287084710043d3a6`.
+
+The installer accepts each file only after its size bound and SHA-256 check pass. The third asset is the recognizer configuration, not a separate raw dictionary file.
 
 ## Integration contract for Game Mind
 
