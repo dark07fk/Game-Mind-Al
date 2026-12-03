@@ -44,20 +44,25 @@ object ArabicOcrModelCompatibility {
                 ?: error("نموذج التعرّف لا يحتوي على مخرج")
             val recOutput = tensorShape(recOutputEntry.value.info, "مخرج التعرّف")
 
-            require(detInput.size == 4) {
-                "مدخل كاشف النص لا يطابق شكل NCHW رباعي الأبعاد"
+            require(detInput.size == 4 && detInput[0].isBatchDim() &&
+                detInput[1] == 3L && detInput[2].isSpatialDim() && detInput[3].isSpatialDim()
+            ) {
+                "مدخل كاشف النص لا يطابق NCHW مع ثلاث قنوات"
             }
-            require(detOutput.size == 4) {
-                "مخرج كاشف النص لا يطابق خريطة DB رباعية الأبعاد"
+            require(detOutput.size == 4 && detOutput[0].isBatchDim() &&
+                detOutput[1] == 1L && detOutput[2].isSpatialDim() && detOutput[3].isSpatialDim()
+            ) {
+                "مخرج كاشف النص لا يطابق خريطة DB بالشكل [N,1,H,W]"
             }
-            require(recInput.size == 4) {
-                "مدخل التعرّف لا يطابق شكل NCHW رباعي الأبعاد"
+            require(recInput.size == 4 && recInput[0].isBatchDim() &&
+                recInput[1] == 3L && recInput[2] == 48L && recInput[3].isSpatialDim()
+            ) {
+                "مدخل التعرّف لا يطابق [N,3,48,W] الخاص بنموذج PP-OCRv5"
             }
-            require(recOutput.size == 3) {
-                "أول مخرج للتعرّف ليس CTC ثلاثي الأبعاد؛ لا يمكن استخدام محلّل SDK الحالي بأمان"
-            }
-            require(recOutput[2] == -1L || recOutput[2] > 1L) {
-                "عدد فئات مخرج CTC غير صالح"
+            require(recOutput.size == 3 && recOutput[0].isBatchDim() &&
+                recOutput[1].isSpatialDim() && recOutput[2].isSpatialDim()
+            ) {
+                "أول مخرج للتعرّف ليس CTC بالشكل [N,T,C]؛ لا يمكن استخدام محلّل SDK الحالي بأمان"
             }
             val characters = parseCharacterDictionary(models.configuration)
             val expectedClasses = characters.size + 1 // CTC blank class at index zero.
@@ -85,6 +90,10 @@ object ArabicOcrModelCompatibility {
             }
         }
     }
+
+    private fun Long.isBatchDim(): Boolean = this == -1L || this == 1L
+
+    private fun Long.isSpatialDim(): Boolean = this == -1L || this > 1L
 
     private fun parseCharacterDictionary(file: java.io.File): List<String> {
         val lines = file.readText(Charsets.UTF_8)
