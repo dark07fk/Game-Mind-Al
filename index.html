@@ -62,6 +62,12 @@
     .gm-calibration-image-wrap img{display:block;max-width:100%;max-height:52vh;width:auto;height:auto;object-fit:contain;touch-action:manipulation;cursor:crosshair}
     .gm-calibration-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
     .gm-calibration-actions button{flex:1;min-width:78px;padding:10px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit}
+
+    .lumine-field{display:block;margin:12px 0 6px;color:var(--muted);font-size:12px}
+    .lumine-input{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;margin:5px 0 10px;direction:ltr;text-align:left}
+    .lumine-textarea{min-height:120px;resize:vertical;direction:ltr;text-align:left}
+    .lumine-status{padding:10px;border-radius:10px;background:var(--panel2);font-size:12px;line-height:1.7;overflow-wrap:anywhere;margin-top:10px}
+
     @media(min-width:600px){.wrap{padding-top:34px}.add-card{padding:28px}}
   </style>
 </head>
@@ -99,6 +105,24 @@
       <div class="info-card"><b>الموافقة قبل التغيير</b><p style="margin-top:7px">سيطلب المساعد موافقتك قبل اعتماد أي تحديث أو تعديل مؤثر.</p></div>
       <div class="info-card"><b>خصوصية بيانات اللعب</b><p style="margin-top:7px">هذا النموذج الأولي لا يرسل بيانات اللعب إلى أي خادم.</p></div>
       <div class="info-card"><b>معايرة أزرار Genshin Impact</b><p style="margin-top:7px">حدد مراكز الأزرار ومناطق الحركة والكاميرا من صورة لعبتك الفعلية. لا تُنفذ أي حركة أثناء المعايرة.</p><button class="small-btn" type="button" onclick="openGenshinCalibration()">بدء معايرة الشاشة</button><button class="small-btn" type="button" onclick="clearGenshinCalibration()">مسح المعايرة</button><p class="notice" id="genshinCalibrationStatus">لم تُسجل معايرة بعد.</p></div>
+      <div class="info-card" id="lumineSettings">
+        <b>اتصال نموذج Lumine 2 للرؤية</b>
+        <p style="margin-top:7px">أدخل بيانات خادمك الآمن. لا تُحفظ هذه البيانات في التخزين المحلي، ورمز الوصول يبقى في ذاكرة الجلسة فقط. لا تستخدم عنواناً إلا إذا كان خادمك موثوقاً ويدعم HTTPS.</p>
+        <label class="lumine-field" for="lumineBaseUrl">عنوان الخادم الأساسي (HTTPS)</label>
+        <input class="lumine-input" id="lumineBaseUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://your-private-server.example">
+        <label class="lumine-field" for="lumineToken">رمز الوصول (اختياري إذا كان الخادم لا يتطلبه)</label>
+        <input class="lumine-input" id="lumineToken" type="password" autocomplete="off" placeholder="Bearer token">
+        <label class="lumine-field" for="lumineModel">اسم النموذج كما يتوقعه الخادم</label>
+        <input class="lumine-input" id="lumineModel" type="text" autocomplete="off" placeholder="model-name">
+        <label class="lumine-field" for="luminePrompt">System prompt الخاص بتثبيت Lumine 2</label>
+        <textarea class="lumine-input lumine-textarea" id="luminePrompt" autocomplete="off" placeholder="ألصق default_prompt.txt من تثبيت Lumine 2، مع placeholders كما هي"></textarea>
+        <label class="lumine-field" for="lumineInstruction">تعليمات جلسة اللعبة</label>
+        <input class="lumine-input" id="lumineInstruction" type="text" value="Analyze the current Genshin Impact mobile screen. Do not invent controls." autocomplete="off">
+        <div class="actions"><button class="primary" type="button" onclick="connectLumine2()">حفظ الاتصال في الذاكرة</button><button class="secondary" type="button" onclick="disconnectLumine2()">قطع الاتصال</button></div>
+        <button class="small-btn" type="button" onclick="analyzeLumine2Frame()">تحليل صورة الشاشة الآن</button>
+        <div class="lumine-status" id="lumineStatus" role="status">غير متصل. لا يوجد خادم Lumine 2 مضبوط.</div>
+        <p class="notice">هذه الخطوة ترسل لقطة الشاشة إلى خادمك عند الضغط على التحليل. لا تنفذ مخرجات النموذج؛ تحويل أفعال Lumine الخاصة بالكمبيوتر إلى تحكم لمس Android ما زال معطلاً حتى يكتمل محول مخصص ومختبر.</p>
+      </div>
       <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة أولية مبسطة لمشروع Game Mind AI.</p></div>
     </section>
   </main>
@@ -134,10 +158,63 @@
   <script src="core/game-agent-runtime.js"></script>
   <script src="core/lumine2-protocol.js"></script>
   <script src="core/lumine2-http-transport.js"></script>
+  <script src="core/lumine2-client.js"></script>
   <script src="core/native-model-provider.js"></script>
   <script src="core/ocr-provider.js"></script>
   <script src="core/ai-adapter.js"></script>
   <script>
+    let lumineTransport=null;
+    let lumineClient=null;
+    let lumineLastParsed=null;
+    function lumineStatus(message){const el=document.getElementById('lumineStatus');if(el)el.textContent=message}
+    window.connectLumine2=function(){
+      try{
+        if(!window.GameMindLumine2Transport||!window.GameMindLumine2Client)throw new Error('ملفات موصل Lumine 2 غير محملة');
+        const baseUrl=document.getElementById('lumineBaseUrl').value.trim();
+        const token=document.getElementById('lumineToken').value;
+        const model=document.getElementById('lumineModel').value.trim();
+        const systemPrompt=document.getElementById('luminePrompt').value;
+        if(!model||!systemPrompt.trim())throw new Error('أدخل اسم النموذج وSystem prompt الرسمي أولاً');
+        if(lumineClient)lumineClient.stop();
+        if(lumineTransport)lumineTransport.stop();
+        lumineTransport=GameMindLumine2Transport.createHttpTransport({baseUrl,token:token||undefined});
+        lumineClient=GameMindLumine2Client.createLumine2Client({
+          transport:lumineTransport,model,systemPrompt,
+          onStateChange:state=>lumineStatus('حالة Lumine 2: '+state.state+(state.message?' · '+state.message:''))
+        });
+        document.getElementById('lumineToken').value='';
+        lumineStatus('تم إعداد الموصل في الذاكرة فقط. لم يُختبر الاتصال بعد؛ اضغط تحليل صورة الشاشة للتحقق.');
+        return true;
+      }catch(error){lumineStatus('تعذر إعداد الاتصال: '+error.message);return false}
+    };
+    window.disconnectLumine2=function(){
+      if(lumineClient)lumineClient.stop();
+      if(lumineTransport)lumineTransport.stop();
+      lumineClient=null;lumineTransport=null;lumineLastParsed=null;
+      document.getElementById('lumineToken').value='';
+      lumineStatus('تم قطع الاتصال ومسح رمز الوصول من ذاكرة الواجهة.');
+    };
+    window.analyzeLumine2Frame=async function(){
+      if(!lumineClient){lumineStatus('اضبط اتصال Lumine 2 أولاً.');return false}
+      if(!nativeProvider){lumineStatus('اتصل بخدمات Android وابدأ التقاط الشاشة أولاً.');return false}
+      const frame=nativeProvider.getLatestFrameDataUrl();
+      if(!frame){lumineStatus('لا توجد لقطة شاشة حديثة. ابدأ مشاركة الشاشة من التطبيق.');return false}
+      const instruction=document.getElementById('lumineInstruction').value.trim();
+      const button=document.querySelector('#lumineSettings button[onclick="analyzeLumine2Frame()"]');
+      if(button)button.disabled=true;
+      lumineStatus('جارٍ إرسال لقطة الشاشة إلى خادم Lumine 2 عبر HTTPS…');
+      try{
+        const raw=await lumineClient.analyzeFrame({imageDataUrl:frame,instruction});
+        lumineLastParsed=GameMindLumine2Protocol.parseOutput(raw);
+        const mapping=GameMindLumine2Protocol.toAndroidActions(lumineLastParsed);
+        lumineStatus('نجح تحليل الإطار واستلام بروتوكول الأفعال. الشرائح: '+lumineLastParsed.slices.length+
+          '؛ حركة المؤشر: '+lumineLastParsed.total.dx+','+lumineLastParsed.total.dy+
+          '؛ تنفيذ Android: '+(mapping.supported?'مدعوم':'متوقف بأمان — يلزم محول تحكم لمس مخصص')+
+          '. لم تُنفذ أي أفعال.');
+        return true;
+      }catch(error){lumineStatus('فشل تحليل Lumine 2: '+error.message);return false}
+      finally{if(button)button.disabled=false}
+    };
     const STORAGE_KEY='game-mind-ai-v1';
     const engine=new GameMindCore.GameMindEngine();
     let selectedGameId=null;
