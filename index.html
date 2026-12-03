@@ -123,6 +123,12 @@
         <div class="lumine-status" id="lumineStatus" role="status">غير متصل. لا يوجد خادم Lumine 2 مضبوط.</div>
         <p class="notice">هذه الخطوة ترسل لقطة الشاشة إلى خادمك عند الضغط على التحليل. يحوّل التطبيق الأفعال المعروفة إلى معاينة تحكم لمس وفق معايرة هاتفك، لكنه لا ينفذها تلقائياً. لا تشغّل التحكم الآلي قبل اختبار الخادم والمعايرة على جهازك.</p>
       </div>
+      <div class="info-card" id="arabicOcrSettings">
+        <b>ملفات OCR العربي (تجريبي)</b>
+        <p style="margin-top:7px">ينزّل هذا الزر نموذجي الكشف والتعرّف العربيين الرسميين إلى مساحة التطبيق الخاصة ويتحقق من سلامتهما. لا يبدأ التنزيل إلا بعد ضغطك، ولا يفعّل المحرك العربي بعد؛ ما زال ربط محرك ONNX Runtime قيد العمل.</p>
+        <button class="small-btn" id="arabicOcrInstallButton" type="button" onclick="installGameMindArabicOcrModels()">تنزيل ملفات OCR العربي والتحقق منها</button>
+        <p class="notice" id="arabicOcrInstallStatus" role="status">لم يتم تنزيل ملفات OCR العربي بعد.</p>
+      </div>
       <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة أولية مبسطة لمشروع Game Mind AI.</p></div>
     </section>
   </main>
@@ -279,6 +285,27 @@
       window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
       window.stopGameMindAgent=()=>{gameMindInputArmed=false;return gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});};
       return true;
+    };
+    window.installGameMindArabicOcrModels=async function(){
+      const status=document.getElementById('arabicOcrInstallStatus');
+      const button=document.getElementById('arabicOcrInstallButton');
+      if(!nativeProvider){
+        status.textContent='اتصل بجسر Android أولاً قبل تنزيل ملفات النموذج.';
+        return false;
+      }
+      if(button)button.disabled=true;
+      status.textContent='جارٍ تنزيل ملفات OCR العربي والتحقق من بصماتها. قد يستغرق ذلك بعض الوقت…';
+      try{
+        const result=await nativeProvider.installArabicOcrModels();
+        const totalMb=((result.detectorBytes+result.recognizerBytes)/(1024*1024)).toFixed(1);
+        status.textContent='اكتمل التنزيل والتحقق من سلامة الملفين ('+totalMb+' MB). لم يتم تشغيل محرك OCR العربي بعد.';
+        return true;
+      }catch(error){
+        status.textContent='تعذر تنزيل ملفات OCR العربي: '+error.message;
+        return false;
+      }finally{
+        if(button)button.disabled=false;
+      }
     };
     const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
