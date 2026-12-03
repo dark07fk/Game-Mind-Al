@@ -36,4 +36,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
+    // Bundled Latin-script OCR; Arabic-script OCR is not supported by this ML Kit recognizer.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }
