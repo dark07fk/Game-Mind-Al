@@ -36,7 +36,7 @@ class GameMindModelManager(context: Context) {
             val modelsDirectory = File(appContext.filesDir, "models").apply {
                 if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد النماذج")
             }
-            val modelFile = File(modelsDirectory, "model-\${UUID.randomUUID()}.gguf")
+            val modelFile = File(modelsDirectory, "model-" + UUID.randomUUID() + ".gguf")
 
             try {
                 // Copy once first: document providers are not guaranteed to offer
