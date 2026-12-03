@@ -115,6 +115,24 @@ function createNativeModelProvider({
   }
 
 
+  function listOcrBackends() {
+    if (typeof nativeApi.listOcrBackends !== 'function') return [];
+    try {
+      const names = JSON.parse(nativeApi.listOcrBackends());
+      return Array.isArray(names) && names.every(name =>
+        typeof name === 'string' && name.length > 0 && name.length <= 80
+      ) ? names : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function selectOcrBackend(name) {
+    if (typeof name !== 'string' || !name || name.length > 80 ||
+        typeof nativeApi.selectOcrBackend !== 'function') return false;
+    return nativeApi.selectOcrBackend(name) === true;
+  }
+
   function executeGameAction(action) {
     if (!action || typeof action !== 'object') return false;
     if (action.type === 'wait') {
@@ -158,7 +176,7 @@ function createNativeModelProvider({
     delete callbackTarget._rejectOCR;
   }
 
-  return { generateText, recognizeLatestFrame, executeGameAction, getLatestFrameDataUrl, dispose };
+  return { generateText, recognizeLatestFrame, listOcrBackends, selectOcrBackend, executeGameAction, getLatestFrameDataUrl, dispose };
 }
 
 return { createNativeModelProvider };
