@@ -121,7 +121,7 @@
         <div class="actions"><button class="primary" type="button" onclick="connectLumine2()">حفظ الاتصال في الذاكرة</button><button class="secondary" type="button" onclick="disconnectLumine2()">قطع الاتصال</button></div>
         <button class="small-btn" type="button" onclick="analyzeLumine2Frame()">تحليل صورة الشاشة الآن</button>
         <div class="lumine-status" id="lumineStatus" role="status">غير متصل. لا يوجد خادم Lumine 2 مضبوط.</div>
-        <p class="notice">هذه الخطوة ترسل لقطة الشاشة إلى خادمك عند الضغط على التحليل. لا تنفذ مخرجات النموذج؛ تحويل أفعال Lumine الخاصة بالكمبيوتر إلى تحكم لمس Android ما زال معطلاً حتى يكتمل محول مخصص ومختبر.</p>
+        <p class="notice">هذه الخطوة ترسل لقطة الشاشة إلى خادمك عند الضغط على التحليل. يحوّل التطبيق الأفعال المعروفة إلى معاينة تحكم لمس وفق معايرة هاتفك، لكنه لا ينفذها تلقائياً. لا تشغّل التحكم الآلي قبل اختبار الخادم والمعايرة على جهازك.</p>
       </div>
       <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة أولية مبسطة لمشروع Game Mind AI.</p></div>
     </section>
@@ -211,7 +211,7 @@
         const touchPreview=mapping.supported&&calibration
           ?mapping.actions.map(action=>GameMindGenshinTouch.compile(action,calibration))
           :[];
-        const calibrated=touchPreview.length===mapping.actions.length&&touchPreview.every(item=>item.accepted);
+        const calibrated=!!calibration&&mapping.supported&&touchPreview.length===mapping.actions.length&&touchPreview.every(item=>item.accepted);
         const actionNames={move_vector:'حركة',camera_drag:'تحريك الكاميرا',tap_button:'ضغط زر'};
         const preview=mapping.actions.map(action=>action.type==='tap_button'
           ?actionNames[action.type]+': '+action.button
