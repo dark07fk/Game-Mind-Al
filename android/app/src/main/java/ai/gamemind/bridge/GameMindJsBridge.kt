@@ -36,6 +36,8 @@ class GameMindJsBridge(
     private val inferenceMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
     private val closed = AtomicBoolean(false)
+    private val ocrBackends = linkedMapOf(ocrBackend.name to ocrBackend)
+    @Volatile private var activeOcrBackend: GameMindOcrBackend = ocrBackend
 
     /** Dispatches a normalized tap only when the selected game is the active window. */
     @JavascriptInterface
@@ -89,8 +91,9 @@ class GameMindJsBridge(
             return
         }
 
+        val selectedBackend = activeOcrBackend
         try {
-            ocrBackend.recognize(
+            selectedBackend.recognize(
                 bitmap,
                 onSuccess = { result ->
                     val lines = org.json.JSONArray()
@@ -114,7 +117,7 @@ class GameMindJsBridge(
                         .put("text", result.text)
                         .put("lines", lines)
                         .put("script", result.script)
-                        .put("provider", ocrBackend.name)
+                        .put("provider", selectedBackend.name)
                         .toString()
                     dispatch("_resolveOCR", payload)
                 },
@@ -126,8 +129,39 @@ class GameMindJsBridge(
             rejectOcr(requestId, "تعذر بدء تحليل الشاشة")
             bitmap.recycle()
         }
-        // The bitmap is recycled by ML Kit's completion callback below.
-        // Other backends must follow the same ownership contract.
+        // OCR backends own the supplied bitmap and must recycle it on completion.
+    }
+
+    /** Registers an additional native OCR backend before exposing it to the WebView. */
+    fun registerOcrBackend(backend: GameMindOcrBackend): Boolean {
+        if (closed.get() || backend.name.isBlank() || backend.name.length > 80) return false
+        synchronized(ocrBackends) {
+            if (closed.get()) return false
+            val previous = ocrBackends[backend.name]
+            if (previous === backend) return true
+            ocrBackends[backend.name] = backend
+            if (activeOcrBackend === previous) activeOcrBackend = backend
+            previous?.close()
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun listOcrBackends(): String {
+        if (closed.get()) return "[]"
+        val names = synchronized(ocrBackends) { ocrBackends.keys.toList() }
+        return org.json.JSONArray(names).toString()
+    }
+
+    @JavascriptInterface
+    fun selectOcrBackend(name: String): Boolean {
+        if (closed.get() || name.isBlank() || name.length > 80) return false
+        synchronized(ocrBackends) {
+            if (closed.get()) return false
+            val backend = ocrBackends[name] ?: return false
+            activeOcrBackend = backend
+            return true
+        }
     }
 
     @JavascriptInterface
@@ -198,7 +232,8 @@ class GameMindJsBridge(
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
-        ocrBackend.close()
+        val backends = synchronized(ocrBackends) { ocrBackends.values.toSet() }
+        backends.forEach { it.close() }
         synchronized(activeJobs) { activeJobs.toList().forEach { it.cancel() } }
         scope.cancel()
     }
