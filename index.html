@@ -135,6 +135,7 @@
       nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
       aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
+      window.recognizeGameMindScreen=()=>nativeProvider?nativeProvider.recognizeLatestFrame():Promise.reject(new Error('موفر OCR غير متصل'));
       return true;
     };
     function persist(){
