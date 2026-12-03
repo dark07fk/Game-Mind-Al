@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private var selectedGamePackage: String? = null
     private var selectedGameLabel: String? = null
     private var pendingGameLaunch = false
+    private var agentStartPending = false
 
     private val selectModel = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -165,15 +166,16 @@ class MainActivity : ComponentActivity() {
                     gameStatusView.text = "فعّل خدمة التحكم من إعدادات إمكانية الوصول"
                 } else {
                     gameStatusView.text = "جارٍ فتح اللعبة؛ سيبدأ الوكيل بعد تحميلها"
+                    agentStartPending = true
                     launchSelectedGame()
                     android.os.Handler(mainLooper).postDelayed({
-                        if (!isFinishing && selectedGamePackage != null) {
-                            webView.evaluateJavascript(
-                                "window.startGameMindAgent && window.startGameMindAgent().then(function(r){console.log(r)}).catch(function(e){console.error(e)})",
-                                null
-                            )
-                            gameStatusView.text = "تم إرسال طلب تشغيل الوكيل"
-                        }
+                        if (!agentStartPending || isFinishing || selectedGamePackage == null) return@postDelayed
+                        agentStartPending = false
+                        webView.evaluateJavascript(
+                            "window.startGameMindAgent && window.startGameMindAgent().then(function(r){console.log(r)}).catch(function(e){console.error(e)})",
+                            null
+                        )
+                        gameStatusView.text = "تم إرسال طلب تشغيل الوكيل"
                     }, 3000L)
                 }
             }
@@ -184,6 +186,7 @@ class MainActivity : ComponentActivity() {
                 // Stop planning and immediately disarm all game input.
                 webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 pendingGameLaunch = false
+                agentStartPending = false
                 GameMindInputAccessibilityService.disarmActiveService()
                 gameStatusView.text = "تم إيقاف الوكيل وتعطيل التحكم"
             }
@@ -193,6 +196,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener {
                 webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 pendingGameLaunch = false
+                agentStartPending = false
                 GameMindInputAccessibilityService.disarmActiveService()
                 gameStatusView.text = "التحكم متوقف"
             }
