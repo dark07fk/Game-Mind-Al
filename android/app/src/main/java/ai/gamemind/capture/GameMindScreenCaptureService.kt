@@ -1,0 +1,198 @@
+package ai.gamemind.capture
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Binder
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.util.Base64
+import androidx.core.app.NotificationCompat
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+
+/**
+ * User-consented, foreground screen capture.
+ *
+ * Frames are held only as the latest in-memory JPEG. This service does not save
+ * screenshots to disk or upload them. The user must explicitly start projection
+ * through Android's system consent dialog.
+ */
+class GameMindScreenCaptureService : Service() {
+    inner class LocalBinder : Binder() {
+        fun service(): GameMindScreenCaptureService = this@GameMindScreenCaptureService
+    }
+
+    private val binder = LocalBinder()
+    private var projection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
+    private var imageReader: ImageReader? = null
+    private var workerThread: HandlerThread? = null
+    private var workerHandler: Handler? = null
+
+    @Volatile
+    private var latestFrame: ByteArray? = null
+
+    override fun onBind(intent: Intent?): IBinder = binder
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
+        val resultData = intent?.getParcelableExtraCompat<Intent>(EXTRA_RESULT_DATA)
+        if (resultData == null || resultCode != RESULT_OK) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        createNotificationChannel()
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setContentTitle("Game Mind AI")
+            .setContentText("مراقبة الشاشة نشطة بطلب منك")
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+
+        try {
+            startProjection(resultCode, resultData)
+        } catch (_: Exception) {
+            stopCapture()
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun startProjection(resultCode: Int, resultData: Intent) {
+        if (projection != null) return
+
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        val activeProjection = manager.getMediaProjection(resultCode, resultData)
+        projection = activeProjection
+        activeProjection.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() {
+                stopCapture()
+                stopSelf()
+            }
+        }, Handler(mainLooper))
+
+        val metrics = resources.displayMetrics
+        val width = metrics.widthPixels.coerceAtLeast(1)
+        val height = metrics.heightPixels.coerceAtLeast(1)
+        val density = metrics.densityDpi
+
+        workerThread = HandlerThread("GameMindScreenCapture").also { it.start() }
+        workerHandler = Handler(workerThread!!.looper)
+        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).also { reader ->
+            reader.setOnImageAvailableListener({ source ->
+                val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+                try {
+                    val plane = image.planes.firstOrNull() ?: return@setOnImageAvailableListener
+                    val buffer: ByteBuffer = plane.buffer
+                    val pixelStride = plane.pixelStride
+                    val rowStride = plane.rowStride
+                    val rowPadding = (rowStride - pixelStride * width) / pixelStride
+                    val padded = Bitmap.createBitmap(
+                        width + rowPadding,
+                        height,
+                        Bitmap.Config.ARGB_8888
+                    )
+                    buffer.rewind()
+                    padded.copyPixelsFromBuffer(buffer)
+                    val frame = Bitmap.createBitmap(padded, 0, 0, width, height)
+                    val output = ByteArrayOutputStream()
+                    frame.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+                    latestFrame = output.toByteArray()
+                    frame.recycle()
+                    padded.recycle()
+                } catch (_: Exception) {
+                    // A malformed/transient frame is ignored; the next frame may succeed.
+                } finally {
+                    image.close()
+                }
+            }, workerHandler)
+        }
+
+        virtualDisplay = activeProjection.createVirtualDisplay(
+            "GameMindScreen",
+            width,
+            height,
+            density,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            imageReader!!.surface,
+            null,
+            workerHandler
+        )
+    }
+
+    /** Returns the newest frame as base64 JPEG, or null before the first frame. */
+    fun latestFrameBase64(): String? =
+        latestFrame?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+
+    fun stopCapture() {
+        latestFrame = null
+        virtualDisplay?.release()
+        virtualDisplay = null
+        imageReader?.setOnImageAvailableListener(null, null)
+        imageReader?.close()
+        imageReader = null
+        projection?.stop()
+        projection = null
+        workerThread?.quitSafely()
+        workerThread = null
+        workerHandler = null
+    }
+
+    override fun onDestroy() {
+        stopCapture()
+        super.onDestroy()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Game Mind screen capture",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private inline fun <reified T : android.os.Parcelable> Intent.getParcelableExtraCompat(
+        key: String
+    ): T? = if (Build.VERSION.SDK_INT >= 33) {
+        getParcelableExtra(key, T::class.java)
+    } else {
+        @Suppress("DEPRECATION")
+        getParcelableExtra(key)
+    }
+
+    companion object {
+        const val EXTRA_RESULT_CODE = "gamemind.capture.RESULT_CODE"
+        const val EXTRA_RESULT_DATA = "gamemind.capture.RESULT_DATA"
+        private const val CHANNEL_ID = "gamemind_screen_capture"
+        private const val NOTIFICATION_ID = 4102
+        private const val JPEG_QUALITY = 55
+    }
+}
