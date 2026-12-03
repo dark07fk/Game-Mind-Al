@@ -129,6 +129,7 @@
         <div class="actions">
           <button class="small-btn" id="arabicOcrInstallButton" type="button" onclick="installGameMindArabicOcrModels()">تنزيل ملفات OCR العربي والتحقق منها</button>
           <button class="secondary" id="arabicOcrActivateButton" type="button" onclick="activateGameMindArabicOcr()">تفعيل محرك OCR العربي</button>
+          <button class="secondary" id="latinOcrActivateButton" type="button" onclick="activateGameMindLatinOcr()">العودة إلى OCR اللاتيني</button>
         </div>
         <p class="notice" id="arabicOcrInstallStatus" role="status">لم يتم تنزيل ملفات OCR العربي بعد.</p>
       </div>
@@ -248,7 +249,7 @@
       if(nativeProvider)nativeProvider.dispose();
       window.GameMindNativeBridge=window.GameMindNativeBridge||{};
       nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
-      ocrProvider=GameMindOcrProvider.createOcrProvider({providers:{latin:nativeProvider},preferred:'latin'});
+      ocrProvider=GameMindOcrProvider.createOcrProvider({providers:{latin:nativeProvider,arabic:nativeProvider},preferred:'latin'});
       aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
       gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({
         provider:{
@@ -320,7 +321,18 @@
       if(!nativeProvider.selectOcrBackend('paddle-arabic-ppocrv5')){
         status.textContent='تعذر تفعيل محرك OCR العربي.';return false;
       }
-      status.textContent='محرك PaddleOCR العربي مفعّل. سيُحمّل النموذجان عند أول تحليل للشاشة؛ اختر OCR اللاتيني مجدداً من إعدادات المحرك عند الحاجة.';
+      if(ocrProvider)ocrProvider.setPreferred('arabic');
+      status.textContent='محرك PaddleOCR العربي مفعّل. سيُحمّل النموذجان عند أول تحليل للشاشة.';
+      return true;
+    };
+    window.activateGameMindLatinOcr=function(){
+      const status=document.getElementById('arabicOcrInstallStatus');
+      if(!nativeProvider){status.textContent='اتصل بجسر Android أولاً.';return false;}
+      if(!nativeProvider.selectOcrBackend('mlkit-latin')){
+        status.textContent='محرك OCR اللاتيني غير متاح حالياً.';return false;
+      }
+      if(ocrProvider)ocrProvider.setPreferred('latin');
+      status.textContent='تمت العودة إلى محرك OCR اللاتيني ML Kit.';
       return true;
     };
     const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
