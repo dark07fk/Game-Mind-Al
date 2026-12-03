@@ -40,4 +40,4 @@ jobs:
             echo "sdkmanager not found in runner SDK; proceeding to Gradle to report installed-SDK requirements"
           fi
       - name: Compile Kotlin sources only (no APK)
-        run: gradle -p android :app:compileDebugKotlin :llamaRuntime:compileDebugKotlin --no-daemon
+        run: gradle -p android :app:compileDebugKotlin :llamaRuntime:compileDebugKotlin :llamaRuntime:externalNativeBuildDebug --no-daemon
