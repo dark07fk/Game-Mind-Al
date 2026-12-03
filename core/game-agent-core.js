@@ -1,5 +1,10 @@
 'use strict';
 
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.GameMindAgent = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
 const STATES = Object.freeze({
   STOPPED: 'stopped',
   RUNNING: 'running',
@@ -54,7 +59,7 @@ function createGameAgent({
   delay = abortableDelay
 } = {}) {
   for (const [name, fn] of Object.entries({ observe, perceive, plan, execute })) {
-    if (typeof fn !== 'function') throw new TypeError(`${name} must be a function`);
+    if (typeof fn !== 'function') throw new TypeError(name + ' must be a function');
   }
   if (typeof validateAction !== 'function' || typeof onStateChange !== 'function') {
     throw new TypeError('callbacks must be functions');
@@ -175,4 +180,5 @@ function createGameAgent({
   };
 }
 
-module.exports = { createGameAgent, validateActionShape, STATES };
+return { createGameAgent, validateActionShape, STATES };
+});
