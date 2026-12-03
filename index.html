@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101713">
+  <title>Game Mind AI</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101713;--panel:#19231d;--panel2:#202d25;--line:#2c3b31;--text:#f2f5f1;--muted:#a4b1a7;--accent:#9ac7a5;--accentText:#102016}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+    .wrap{width:min(760px,100%);margin:auto;padding:22px 18px 100px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:34px}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px}
+    .mark{width:36px;height:36px;border-radius:12px;background:var(--accent);color:var(--accentText);display:grid;place-items:center;font-weight:900}
+    .icon-btn{width:40px;height:40px;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--text);font-size:18px}
+    .eyebrow{color:var(--accent);font-size:13px;font-weight:650;margin:0 0 8px}
+    h1{font-size:27px;line-height:1.3;margin:0 0 8px}
+    .sub{color:var(--muted);font-size:14px;line-height:1.8;margin:0}
+    .section-head{display:flex;align-items:center;justify-content:space-between;margin:30px 0 14px}
+    h2{font-size:17px;margin:0}
+    .count{font-size:12px;color:var(--muted)}
+    .add-card{width:100%;border:1px dashed #526c59;border-radius:18px;background:var(--panel);padding:22px 18px;text-align:center;color:var(--text);cursor:pointer}
+    .plus{width:42px;height:42px;border-radius:14px;background:var(--panel2);display:grid;place-items:center;margin:0 auto 12px;color:var(--accent);font-size:25px}
+    .add-card strong{display:block;font-size:15px;margin-bottom:5px}
+    .add-card span:last-child{color:var(--muted);font-size:12px}
+    .game-list{display:grid;gap:10px}
+    .game{display:flex;align-items:center;gap:12px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+    .game-mark{width:42px;height:42px;border-radius:13px;background:var(--panel2);display:grid;place-items:center;color:var(--accent);font-size:18px}
+    .game-info{flex:1;min-width:0}.game-info strong{display:block;font-size:14px}.game-info small{color:var(--muted);font-size:12px}
+    .arrow{color:var(--muted);font-size:20px}
+    .info-card{margin-top:24px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+    .info-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}.info-top b{font-size:14px}
+    .info-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}
+    .steps{display:flex;gap:7px;margin-top:16px}.step{height:5px;flex:1;border-radius:9px;background:var(--line)}
+    .step:first-child{background:var(--accent)}
+    .bottom{position:fixed;bottom:0;left:0;right:0;background:#121a15ed;border-top:1px solid var(--line);backdrop-filter:blur(12px);display:flex;justify-content:center;gap:min(12vw,70px);padding:12px 10px calc(12px + env(safe-area-inset-bottom))}
+    .nav{border:0;background:none;color:var(--muted);font:inherit;font-size:11px;display:grid;gap:5px;justify-items:center;min-width:54px;cursor:pointer}
+    .nav .sym{font-size:19px}.nav.active{color:var(--accent)}
+    .page{display:none}.page.active{display:block}
+    .empty{padding:28px 18px;text-align:center;color:var(--muted);background:var(--panel);border-radius:16px;font-size:13px}
+    .primary{border:0;border-radius:13px;background:var(--accent);color:var(--accentText);font-weight:750;padding:12px 18px;font:inherit;cursor:pointer}
+    .modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:18px}
+    .modal.open{display:flex}.dialog{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+    .dialog h3{margin:0 0 8px}.dialog p{color:var(--muted);font-size:13px;line-height:1.7}
+    input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;margin:8px 0 14px;outline:none}
+    input:focus{border-color:var(--accent)}.actions{display:flex;gap:8px}.secondary{flex:1;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;font:inherit}
+    @media(min-width:600px){.wrap{padding-top:34px}.add-card{padding:28px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="brand"><span class="mark">G</span><span>Game Mind AI</span></div>
+      <button class="icon-btn" aria-label="الإعدادات" onclick="showPage('settings')">⚙</button>
+    </header>
+
+    <section id="gamesPage" class="page active">
+      <p class="eyebrow">مساحتك للألعاب</p>
+      <h1>مرحباً بك</h1>
+      <p class="sub">اختر لعبة وابدأ ببناء مساعد يعرف أسلوب لعبك ويتحسن تدريجياً.</p>
+      <div class="section-head"><h2>مكتبة الألعاب</h2><span class="count" id="gameCount">0 ألعاب</span></div>
+      <div id="gameList" class="game-list">
+        <button class="add-card" onclick="openModal()"><span class="plus">＋</span><strong>أضف لعبتك الأولى</strong><span>ابدأ بإنشاء مساحة مستقلة للعبة</span></button>
+      </div>
+      <div class="info-card">
+        <div class="info-top"><span class="game-mark">✦</span><b>التطور التدريجي</b></div>
+        <p>يسجل المساعد النتائج، يقيس جودة اقتراحاته، ثم يعرض تحسينات للمراجعة. لا يغيّر إعداداتك أو يعتمد تحديثاً دون موافقتك.</p>
+        <div class="steps"><span class="step"></span><span class="step"></span><span class="step"></span></div>
+      </div>
+    </section>
+
+    <section id="progressPage" class="page">
+      <p class="eyebrow">متابعة الأداء</p><h1>التطور</h1>
+      <p class="sub">ستظهر هنا مؤشرات كل لعبة بعد إضافتها وتسجيل نتائجها.</p>
+      <div class="empty" style="margin-top:22px">لا توجد بيانات بعد.<br>أضف لعبة وابدأ بتسجيل جلساتك.</div>
+    </section>
+
+    <section id="settingsPage" class="page">
+      <p class="eyebrow">تفضيلات التطبيق</p><h1>الإعدادات</h1>
+      <div class="info-card"><b>الموافقة قبل التغيير</b><p style="margin-top:7px">سيطلب المساعد موافقتك قبل اعتماد أي تحديث أو تعديل مؤثر.</p></div>
+      <div class="info-card"><b>خصوصية بيانات اللعب</b><p style="margin-top:7px">هذا النموذج الأولي لا يرسل بيانات اللعب إلى أي خادم.</p></div>
+      <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة أولية مبسطة لمشروع Game Mind AI.</p></div>
+    </section>
+  </main>
+
+  <nav class="bottom" aria-label="التنقل الرئيسي">
+    <button class="nav active" data-page="games" onclick="showPage('games')"><span class="sym">▦</span><span>الألعاب</span></button>
+    <button class="nav" data-page="progress" onclick="showPage('progress')"><span class="sym">↗</span><span>التطور</span></button>
+    <button class="nav" data-page="settings" onclick="showPage('settings')"><span class="sym">⚙</span><span>الإعدادات</span></button>
+  </nav>
+
+  <div class="modal" id="addModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="dialog">
+      <h3 id="modalTitle">إضافة لعبة</h3>
+      <p>اكتب اسم اللعبة لإنشاء مساحة مستقلة لها. يمكنك إضافة التفاصيل لاحقاً.</p>
+      <input id="gameName" maxlength="60" placeholder="اسم اللعبة" autocomplete="off">
+      <div class="actions"><button class="primary" onclick="addGame()">إضافة</button><button class="secondary" onclick="closeModal()">إلغاء</button></div>
+    </div>
+  </div>
+  <script>
+    const games=[];
+    function showPage(name){
+      document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+      document.getElementById(name+'Page').classList.add('active');
+      document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+    }
+    function openModal(){document.getElementById('addModal').classList.add('open');document.getElementById('gameName').focus()}
+    function closeModal(){document.getElementById('addModal').classList.remove('open')}
+    function addGame(){
+      const input=document.getElementById('gameName');
+      const name=input.value.trim();
+      if(!name){input.focus();return}
+      if(games.some(g=>g.toLocaleLowerCase()===name.toLocaleLowerCase())){input.value='';input.placeholder='اللعبة مضافة بالفعل';return}
+      games.push(name);input.value='';closeModal();renderGames();
+    }
+    function renderGames(){
+      const list=document.getElementById('gameList');
+      document.getElementById('gameCount').textContent=games.length+' ألعاب';
+      list.innerHTML='';
+      games.forEach(name=>{
+        const card=document.createElement('div');card.className='game';
+        const mark=document.createElement('span');mark.className='game-mark';mark.textContent='🎮';
+        const info=document.createElement('div');info.className='game-info';
+        const title=document.createElement('strong');title.textContent=name;
+        const note=document.createElement('small');note.textContent='مساحة جديدة · لم يبدأ التقييم بعد';
+        info.append(title,note);
+        const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='‹';
+        card.append(mark,info,arrow);list.append(card);
+      });
+      const add=document.createElement('button');add.className='add-card';add.onclick=openModal;
+      add.innerHTML='<span class="plus">＋</span><strong>إضافة لعبة أخرى</strong><span>أنشئ مساحة مستقلة للعبة جديدة</span>';list.append(add);
+    }
+    document.getElementById('addModal').addEventListener('click',e=>{if(e.target.id==='addModal')closeModal()});
+    document.getElementById('gameName').addEventListener('keydown',e=>{if(e.key==='Enter')addGame();if(e.key==='Escape')closeModal()});
+  </script>
+</body>
+</html>
