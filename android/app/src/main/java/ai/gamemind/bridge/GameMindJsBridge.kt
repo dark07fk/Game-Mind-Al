@@ -29,13 +29,38 @@ import org.json.JSONObject
 class GameMindJsBridge(
     private val webView: WebView,
     private val engine: InferenceEngine,
-    private val frameProvider: () -> String? = { null }
+    private val frameProvider: () -> String? = { null },
+    private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
+    private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
+        { _, _, _, _, _ -> false }
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val inferenceMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
     private val textRecognizer: TextRecognizer =
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+    /** Dispatches a normalized tap only when the selected game is the active window. */
+    @JavascriptInterface
+    fun tap(x: Float, y: Float): Boolean {
+        if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) return false
+        return tapDispatcher(x, y)
+    }
+
+    /** Dispatches a bounded normalized swipe only to the active selected game. */
+    @JavascriptInterface
+    fun swipe(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        durationMs: Long
+    ): Boolean {
+        val values = listOf(startX, startY, endX, endY)
+        if (values.any { !it.isFinite() || it !in 0f..1f }) return false
+        if (durationMs !in 100L..1000L) return false
+        return swipeDispatcher(startX, startY, endX, endY, durationMs)
+    }
 
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
     @JavascriptInterface
