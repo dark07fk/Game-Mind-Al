@@ -26,7 +26,10 @@
     const base = Math.floor(Math.abs(total) / count);
     const remainder = Math.abs(total) % count;
     const sign = total < 0 ? -1 : 1;
-    return Array.from({ length: count }, (_, index) => sign * (base + (index < remainder ? 1 : 0)));
+    return Array.from({ length: count }, (_, index) => {
+      const value = base + (index < remainder ? 1 : 0);
+      return value === 0 ? 0 : sign * value;
+    });
   }
 
   function parseKeys(text) {
