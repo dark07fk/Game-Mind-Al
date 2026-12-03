@@ -1,9 +1,16 @@
 package ai.gamemind
 
 import ai.gamemind.bridge.GameMindJsBridge
+import ai.gamemind.capture.GameMindScreenCaptureService
 import ai.gamemind.model.GameMindModelManager
+import android.app.Activity
 import android.graphics.Color
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -11,27 +18,71 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.os.IBinder
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
 import com.arm.aichat.InferenceEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private lateinit var modelManager: GameMindModelManager
     private lateinit var webView: WebView
     private lateinit var statusView: TextView
+    private lateinit var captureButton: Button
     private var modelEngine: InferenceEngine? = null
     private var jsBridge: GameMindJsBridge? = null
     private var pageReady = false
+    private var captureService: GameMindScreenCaptureService? = null
+    private var captureBound = false
 
     private val selectModel = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) loadSelectedModel(uri)
+    }
+
+    private val requestScreenCapture = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            val serviceIntent = Intent(this, GameMindScreenCaptureService::class.java).apply {
+                putExtra(GameMindScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(GameMindScreenCaptureService.EXTRA_RESULT_DATA, data)
+            }
+            ContextCompat.startForegroundService(this, serviceIntent)
+            captureBound = bindService(
+                Intent(this, GameMindScreenCaptureService::class.java),
+                captureConnection,
+                Context.BIND_AUTO_CREATE
+            )
+            if (captureBound) {
+                captureButton.text = "إيقاف رؤية الشاشة"
+                statusView.text = "مراقبة الشاشة نشطة بموافقتك"
+            } else {
+                stopService(serviceIntent)
+                captureButton.text = "بدء رؤية الشاشة"
+                statusView.text = "تعذر الاتصال بخدمة مراقبة الشاشة"
+            }
+        } else {
+            statusView.text = "لم يتم منح إذن مراقبة الشاشة"
+        }
+    }
+
+    private val captureConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            captureService = (binder as? GameMindScreenCaptureService.LocalBinder)?.service()
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            captureService = null
+            captureBound = false
+            captureButton.text = "بدء رؤية الشاشة"
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,11 +108,23 @@ class MainActivity : ComponentActivity() {
             text = "اختيار نموذج GGUF"
             setOnClickListener { selectModel.launch(arrayOf("*/*")) }
         }
+        captureButton = Button(this).apply {
+            text = "بدء رؤية الشاشة"
+            setOnClickListener {
+                if (captureBound) {
+                    stopScreenCapture()
+                } else {
+                    val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                    requestScreenCapture.launch(manager.createScreenCaptureIntent())
+                }
+            }
+        }
         toolbar.addView(statusView, LinearLayout.LayoutParams(0, 52, 1f))
         toolbar.addView(chooseButton, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, 52
         ))
         root.addView(toolbar)
+        root.addView(captureButton)
 
         webView = WebView(this)
         webView.setBackgroundColor(Color.rgb(16, 23, 19))
@@ -101,6 +164,18 @@ class MainActivity : ComponentActivity() {
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
 
+    private fun stopScreenCapture() {
+        captureService?.stopCapture()
+        stopService(Intent(this, GameMindScreenCaptureService::class.java))
+        if (captureBound) {
+            unbindService(captureConnection)
+            captureBound = false
+        }
+        captureService = null
+        captureButton.text = "بدء رؤية الشاشة"
+        statusView.text = "مراقبة الشاشة متوقفة"
+    }
+
     private fun loadSelectedModel(uri: android.net.Uri) {
         statusView.text = "جارٍ فحص النموذج وتحميله..."
         lifecycleScope.launch {
@@ -133,6 +208,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (captureBound || captureService != null) stopScreenCapture()
         jsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
         val manager = modelManager
