@@ -116,5 +116,38 @@
     return { accepted: false, reason: 'unsupported_action_type', gestures: [] };
   }
 
-  return { validateCalibration, compile, normalizeVector };
+
+  function dispatch(action, calibration, provider) {
+    const compiled = compile(action, calibration);
+    if (!compiled.accepted) return compiled;
+    if (!provider || typeof provider.executeGameAction !== 'function') {
+      return { accepted: false, reason: 'native_input_provider_unavailable', gestures: [] };
+    }
+    if (compiled.waitMs) return { accepted: true, waitMs: compiled.waitMs, dispatched: false };
+    const results = compiled.gestures.map(gesture => {
+      if (gesture.type === 'tap') {
+        return provider.executeGameAction({ type: 'tap', x: gesture.x, y: gesture.y });
+      }
+      if (gesture.type === 'swipe') {
+        return provider.executeGameAction({
+          type: 'swipe',
+          startX: gesture.start.x,
+          startY: gesture.start.y,
+          endX: gesture.end.x,
+          endY: gesture.end.y,
+          durationMs: gesture.durationMs
+        });
+      }
+      return false;
+    });
+    const dispatched = results.every(result => result === true);
+    return {
+      accepted: dispatched,
+      reason: dispatched ? null : 'android_rejected_gesture',
+      gestures: compiled.gestures,
+      dispatched
+    };
+  }
+
+  return { validateCalibration, compile, normalizeVector, dispatch };
 });
