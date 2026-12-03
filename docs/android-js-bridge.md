@@ -6,7 +6,7 @@
 - `android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt`: جسر Kotlin يستخدم `InferenceEngine.sendUserPrompt` بعد تحميل النموذج.
 - `tests/native-model-provider.test.js`: اختبارات تدفق الطلبات والأخطاء وحدود الإدخال والإغلاق.
 
-## عقد الرسائل
+## مثال تهيئة JavaScript\n\nبعد تحميل ملف الموفر في صفحة التطبيق المحلية، أنشئ كائن الاستدعاءات ثم اربط الجسر:\n\n\`\`\`js\nwindow.GameMindNativeBridge = window.GameMindNativeBridge || {};\nconst nativeProvider = createNativeModelProvider({\n  nativeApi: window.GameMindAndroid,\n  callbackTarget: window.GameMindNativeBridge\n});\nconst adapter = createAiAdapter({\n  generateText: nativeProvider.generateText,\n  engine: gameMindEngine\n});\n\`\`\`\n\nيجب تنفيذ ذلك بعد تسجيل واجهة Kotlin باسم \`GameMindAndroid\` وبعد تحميل النموذج بنجاح.\n\n## عقد الرسائل
 
 1. JavaScript يستدعي `window.GameMindAndroid.generate(prompt, requestId)`.
 2. Kotlin يجمع رموز `sendUserPrompt` ويرسل نتيجة واحدة.
