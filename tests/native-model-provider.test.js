@@ -111,3 +111,48 @@ test('يعيد null عندما لا يتوفر إطار شاشة بعد', () => 
   assert.equal(provider.getLatestFrameDataUrl(), null);
   provider.dispose();
 });
+
+
+test('OCR يعيد نصوص الشاشة ومواقع الأسطر عبر الجسر', async () => {
+  const callbackTarget = {};
+  const provider = createNativeModelProvider({
+    nativeApi: {
+      generate: () => {},
+      recognizeLatestFrame: id => queueMicrotask(() => callbackTarget._resolveOCR(JSON.stringify({
+        id,
+        text: 'PLAY',
+        lines: [{ text: 'PLAY', box: { left: 10, top: 20, right: 80, bottom: 50 } }],
+        script: 'latin'
+      })))
+    },
+    callbackTarget,
+    createRequestId: () => 'ocr-request'
+  });
+  const result = await provider.recognizeLatestFrame();
+  assert.equal(result.text, 'PLAY');
+  assert.equal(result.lines[0].box.left, 10);
+  assert.equal(result.script, 'latin');
+  provider.dispose();
+});
+
+test('OCR يرفض الأخطاء ويحرر الطلب عند الإغلاق', async () => {
+  const callbackTarget = {};
+  const provider = createNativeModelProvider({
+    nativeApi: { generate: () => {}, recognizeLatestFrame: id =>
+      queueMicrotask(() => callbackTarget._rejectOCR(JSON.stringify({ id, error: 'لا توجد صورة شاشة حديثة' })))
+    },
+    callbackTarget,
+    createRequestId: () => 'ocr-error'
+  });
+  await assert.rejects(provider.recognizeLatestFrame(), /لا توجد صورة شاشة حديثة/);
+  provider.dispose();
+
+  const pendingProvider = createNativeModelProvider({
+    nativeApi: { generate: () => {}, recognizeLatestFrame: () => {} },
+    callbackTarget: {},
+    createRequestId: () => 'ocr-pending'
+  });
+  const pending = pendingProvider.recognizeLatestFrame();
+  pendingProvider.dispose();
+  await assert.rejects(pending, /إغلاق موفر تحليل الشاشة/);
+});
