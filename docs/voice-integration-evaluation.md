@@ -92,3 +92,11 @@ Use **sherpa-onnx** as the first integration candidate rather than implementing 
 - This is a source-level coexistence strategy, not yet a proven integration. Before adding Sherpa, build a pinned arm64-only static-runtime AAR, inspect its packaged `jni/<abi>/*.so` entries and ELF `DT_NEEDED` dependencies, verify no external `libonnxruntime.so` dependency remains for Sherpa, then run both Sherpa ASR/TTS and PaddleOCR in the same process on the target phone. Do not use `pickFirst` or silently upgrade PaddleOCR's runtime.
 - The app's actual ABI is still unknown. Do not start the arm64-only build until ABI is confirmed from the device/build configuration.
 - Exact upstream source: https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/build-android-arm64-v8a.sh and https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/CMakeLists.txt
+
+## Latest project CI checkpoint (2026-12-04)
+
+- Repository head checked: `0fd119246ce07827a558fc3a2072375e09c74408`.
+- Node test workflow run `47211757921`: completed successfully; the `npm test` step passed.
+- Android Kotlin workflow run `47211757803`: completed successfully; the `compileDebugKotlin`, `llamaRuntime:compileDebugKotlin`, and `llamaRuntime:externalNativeBuildDebug` task invocation passed. The workflow explicitly compiles Kotlin/native sources only and does not build an APK.
+- Device-level validation remains outstanding. No microphone permission, Sherpa native library, or voice model has been added.
+- Voice integration remains blocked on confirming the target phone ABI and demonstrating that a Sherpa build with statically linked ONNX Runtime can coexist with PaddleOCR's ONNX Runtime Android 1.21.1.
