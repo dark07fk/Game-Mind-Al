@@ -156,3 +156,38 @@ test('OCR يرفض الأخطاء ويحرر الطلب عند الإغلاق', 
   pendingProvider.dispose();
   await assert.rejects(pending, /إغلاق موفر تحليل الشاشة/);
 });
+
+
+test('يرسل tap وswipe إلى Android بعد التحقق من الإحداثيات والمدة', () => {
+  const calls = [];
+  const provider = createNativeModelProvider({
+    nativeApi: {
+      generate: () => {},
+      tap: (x, y) => { calls.push(['tap', x, y]); return true; },
+      swipe: (...args) => { calls.push(['swipe', ...args]); return true; }
+    },
+    callbackTarget: {}
+  });
+  assert.equal(provider.executeGameAction({ type: 'tap', x: 0.25, y: 0.75 }), true);
+  assert.equal(provider.executeGameAction({
+    type: 'swipe', startX: 0.1, startY: 0.2, endX: 0.8, endY: 0.9, durationMs: 400
+  }), true);
+  assert.equal(provider.executeGameAction({ type: 'tap', x: 1.1, y: 0.5 }), false);
+  assert.equal(provider.executeGameAction({
+    type: 'swipe', startX: 0, startY: 0, endX: 1, endY: 1, durationMs: 4000
+  }), false);
+  assert.deepEqual(calls, [
+    ['tap', 0.25, 0.75],
+    ['swipe', 0.1, 0.2, 0.8, 0.9, 400]
+  ]);
+  provider.dispose();
+});
+
+test('لا يرسل إيماءات إذا لم يقدم Android واجهة التحكم', () => {
+  const provider = createNativeModelProvider({
+    nativeApi: { generate: () => {} },
+    callbackTarget: {}
+  });
+  assert.equal(provider.executeGameAction({ type: 'tap', x: 0.5, y: 0.5 }), false);
+  provider.dispose();
+});
