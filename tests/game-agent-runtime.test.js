@@ -57,7 +57,7 @@ test('does not continue if Android refuses to dispatch the selected-game action'
   const runtime = createGameMindAgentRuntime({ provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true, maxActionsPerSession: 1 });
   const result = await runtime.start();
   assert.equal(result.state, 'error');
-  assert.match(result.reason, /رفض Android/);
+  assert.match(result.reason, /رفض محول اللمس/);
 });
 
 test('stops safely when no current screen frame exists', async () => {
@@ -80,10 +80,26 @@ test('refuses calibrated input when the explicit arming gate is closed', async (
   assert.equal(provider.actions.length, 0);
 });
 
-test('requires a valid calibration before the runtime can be constructed', () => {
+test('refuses to dispatch when calibration is missing', async () => {
   const provider = makeProvider();
   const runtime = createGameMindAgentRuntime({
     provider, touchActions, getCalibration:()=>null, isInputArmed:()=>true, maxActionsPerSession:1
   });
-  assert.ok(runtime);
+  const result = await runtime.start();
+  assert.equal(result.state, 'error');
+  assert.equal(provider.actions.length, 0);
+});
+
+test('routes movement vectors through the calibrated joystick zone', async () => {
+  const provider = makeProvider({ plan: '{"type":"move_vector","x":1,"y":0}' });
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true,
+    maxActionsPerSession:1
+  });
+  const result = await runtime.start();
+  assert.equal(result.reason, 'action_limit');
+  assert.equal(provider.actions.length, 1);
+  assert.equal(provider.actions[0].type, 'swipe');
+  assert.ok(provider.actions[0].startX >= calibration.zones.movement.left);
+  assert.ok(provider.actions[0].endX <= calibration.zones.movement.right);
 });
