@@ -34,9 +34,17 @@
       throw new TypeError('متجه الحركة غير صالح');
     }
     const magnitude = Math.hypot(x, y);
-    if (magnitude > 1.001) throw new RangeError('قيمة متجه الحركة تتجاوز الحد');
+    if (magnitude > 1.001) throw new RangeError('قيمة متجه الحركة يتجاوز الحد');
     if (magnitude <= 1) return { x, y };
     return { x: x / magnitude, y: y / magnitude };
+  }
+
+  function normalizeDirection(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 1.001 || Math.abs(y) > 1.001) {
+      throw new RangeError('اتجاه الإيماءة خارج الحدود');
+    }
+    const magnitude = Math.hypot(x, y);
+    return magnitude > 1 ? { x: x / magnitude, y: y / magnitude } : { x, y };
   }
 
   function compile(action, calibration) {
@@ -69,7 +77,7 @@
     if (action.type === 'move_vector') {
       const vector = normalizeVector(action.x, action.y);
       const rect = calibration.zones.movement;
-      const center = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
+      const center = { x: Number(((rect.left + rect.right) / 2).toFixed(12)), y: Number(((rect.top + rect.bottom) / 2).toFixed(12)) };
       const radius = Math.min(rect.right - rect.left, rect.bottom - rect.top) * 0.42;
       return {
         accepted: true,
@@ -88,7 +96,7 @@
 
     if (action.type === 'camera_drag') {
       const rect = calibration.zones.camera;
-      const vector = normalizeVector(action.dx, action.dy);
+      const vector = normalizeDirection(action.dx, action.dy);
       const durationMs = action.durationMs;
       if (!Number.isInteger(durationMs) || durationMs < 100 || durationMs > 800) {
         return { accepted: false, reason: 'invalid_camera_duration', gestures: [] };
