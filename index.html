@@ -125,7 +125,7 @@
       </div>
       <div class="info-card" id="arabicOcrSettings">
         <b>ملفات OCR العربي (تجريبي)</b>
-        <p style="margin-top:7px">بعد تحميل النموذج المحلي وربط Android، ينزّل هذا الزر نموذج الكشف ونموذج التعرّف وملف إعدادات قاموس العربية الرسمي إلى مساحة التطبيق الخاصة، ويتحقق من SHA-256 ثم يفحص أبعاد موترات ONNX. لا يبدأ التنزيل إلا بعد ضغطك، ولا يفعّل المحرك العربي بعد.</p>
+        <p style="margin-top:7px">بعد تحميل النموذج المحلي وربط Android، ينزّل هذا الزر نماذج الكشف والتعرّف وملف قاموس العربية الرسمي إلى مساحة التطبيق الخاصة، ويتحقق من SHA-256 وتوافق موترات ONNX، ثم يسجّل محرك PaddleOCR. اضغط زر التفعيل لاختياره؛ تبقى نماذج OCR محمّلة عند أول تحليل فقط.</p>
         <div class="actions">
           <button class="small-btn" id="arabicOcrInstallButton" type="button" onclick="installGameMindArabicOcrModels()">تنزيل ملفات OCR العربي والتحقق منها</button>
           <button class="secondary" id="arabicOcrActivateButton" type="button" onclick="activateGameMindArabicOcr()">تفعيل محرك OCR العربي</button>

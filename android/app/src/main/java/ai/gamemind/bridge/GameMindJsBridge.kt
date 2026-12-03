@@ -152,6 +152,11 @@ class GameMindJsBridge(
                     ArabicOcrModelInstaller.install(webView.context)
                 }
                 val compatibility = ArabicOcrModelCompatibility.inspect(models)
+                val arabicBackend = PaddleArabicOcrBackend(webView.context.applicationContext, models)
+                if (!registerOcrBackend(arabicBackend)) {
+                    arabicBackend.close()
+                    error("تعذر تسجيل محرك OCR العربي")
+                }
                 val payload = JSONObject()
                     .put("id", requestId)
                     .put("verified", true)
