@@ -156,7 +156,7 @@ class GameMindJsBridge(
                     .put("verified", true)
                     .put("compatible", true)
                     .put("recognizerOutput", compatibility.recognizerOutputName)
-                    .put("recognizerShape", org.json.JSONArray(compatibility.recognizerOutput))
+                    .put("recognizerOutputShape", org.json.JSONArray(compatibility.recognizerOutput))
                     .put("detectorOutputShape", org.json.JSONArray(compatibility.detectorOutput))
                     .put("detectorBytes", models.detector.length())
                     .put("recognizerBytes", models.recognizer.length())
