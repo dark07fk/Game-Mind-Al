@@ -1,0 +1,66 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { validateCalibration, compile } = require('../core/genshin-touch-actions');
+
+const calibration = {
+  orientation: 'landscape',
+  controls: {
+    attack: { x: 0.9, y: 0.7 },
+    skill: { x: 0.82, y: 0.56 },
+    burst: { x: 0.9, y: 0.48 },
+    jump: { x: 0.72, y: 0.72 },
+    interact: { x: 0.5, y: 0.5 },
+    dash: { x: 0.77, y: 0.68 }
+  },
+  zones: {
+    movement: { left: 0.03, top: 0.52, right: 0.3, bottom: 0.96 },
+    camera: { left: 0.34, top: 0.08, right: 0.95, bottom: 0.92 }
+  }
+};
+
+test('requires explicit complete landscape calibration', () => {
+  assert.equal(validateCalibration(calibration), true);
+  assert.equal(compile({ type: 'tap_button', button: 'attack' }, null).accepted, false);
+});
+
+test('compiles only named mobile controls into calibrated gestures', () => {
+  const result = compile({ type: 'tap_button', button: 'skill' }, calibration);
+  assert.equal(result.accepted, true);
+  assert.deepEqual(result.gestures[0], {
+    type: 'tap', x: 0.82, y: 0.56, durationMs: 55, control: 'skill'
+  });
+});
+
+test('movement vectors stay within the calibrated joystick region', () => {
+  const result = compile({ type: 'move_vector', x: 1, y: 0 }, calibration);
+  assert.equal(result.accepted, true);
+  const { start, end } = result.gestures[0];
+  assert.ok(end.x >= calibration.zones.movement.left);
+  assert.ok(end.x <= calibration.zones.movement.right);
+  assert.ok(end.y >= calibration.zones.movement.top);
+  assert.ok(end.y <= calibration.zones.movement.bottom);
+  assert.deepEqual(start, { x: 0.165, y: 0.74 });
+});
+
+test('rejects unknown controls, unsupported PC actions, and unsafe vectors', () => {
+  assert.equal(compile({ type: 'tap_button', button: 'W' }, calibration).accepted, false);
+  assert.equal(compile({ type: 'keyboard_key', key: 'W' }, calibration).accepted, false);
+  assert.equal(compile({ type: 'move_vector', x: 4, y: 0 }, calibration).accepted, false);
+});
+
+test('bounds camera gestures to its calibrated region', () => {
+  const result = compile({ type: 'camera_drag', dx: 1, dy: -1, durationMs: 250 }, calibration);
+  assert.equal(result.accepted, true);
+  const end = result.gestures[0].end;
+  assert.ok(end.x <= calibration.zones.camera.right);
+  assert.ok(end.y >= calibration.zones.camera.top);
+});
+
+test('wait is the only action that does not require screen gestures', () => {
+  assert.deepEqual(compile({ type: 'wait', durationMs: 500 }, calibration), {
+    accepted: true, gestures: [], waitMs: 500
+  });
+  assert.equal(compile({ type: 'wait', durationMs: 9999 }, calibration).accepted, false);
+});
