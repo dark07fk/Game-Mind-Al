@@ -120,6 +120,7 @@
   </div>
   <script src="core/game-mind-core.js"></script>
   <script src="core/game-agent-core.js"></script>
+  <script src="core/game-agent-runtime.js"></script>
   <script src="core/native-model-provider.js"></script>
   <script src="core/ai-adapter.js"></script>
   <script>
@@ -128,14 +129,27 @@
     let selectedGameId=null;
     let nativeProvider=null;
     let aiAdapter=null;
+    let gameplayAgent=null;
     window.connectGameMindModel=function(){
       if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
       if(nativeProvider)nativeProvider.dispose();
       window.GameMindNativeBridge=window.GameMindNativeBridge||{};
       nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
       aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
+      gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({
+        provider:nativeProvider,
+        gameName:'اللعبة المحددة',
+        onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status}))
+      });
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
       window.recognizeGameMindScreen=()=>nativeProvider?nativeProvider.recognizeLatestFrame():Promise.reject(new Error('موفر OCR غير متصل'));
+      window.startGameMindAgent=()=>{
+        if(!gameplayAgent)throw new Error('حمّل النموذج المحلي أولاً');
+        return gameplayAgent.start();
+      };
+      window.pauseGameMindAgent=()=>gameplayAgent?gameplayAgent.pause():false;
+      window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
+      window.stopGameMindAgent=()=>gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});
       return true;
     };
     function persist(){
