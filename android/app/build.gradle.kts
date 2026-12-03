@@ -35,4 +35,5 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.core.ktx)
     implementation("androidx.webkit:webkit:1.14.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
 }
