@@ -66,7 +66,7 @@ test('rejects unknown provider selections and invalid initial configuration', ()
 });
 
 
-test('orders Arabic OCR lines top-to-bottom and right-to-left without reversing characters', () => {
+test('normalizes Arabic CTC line text, then orders lines top-to-bottom and right-to-left', () => {
   const result = normalizeResult({
     script: 'arabic',
     textOrder: 'paddle-arabic-ctc-visual',
