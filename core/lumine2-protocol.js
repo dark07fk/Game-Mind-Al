@@ -1,0 +1,101 @@
+'use strict';
+
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.GameMindLumine2Protocol = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  const START = '<|action_start|>';
+  const SEP = '<|action_sep|>';
+  const END = '<|action_end|>';
+  const MAX_MOUSE_DELTA = 10000;
+  const MAX_WHEEL_DELTA = 120;
+  const KEY_NAMES = new Map();
+
+  const names = [
+    'LB','RB','MB','Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine',
+    ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
+    ...Array.from({ length: 12 }, (_, i) => 'F' + (i + 1)),
+    'Caps','Esc','Alt','Ctrl','Shift','RAlt','RCtrl','RShift','Space','Tab','Backspace','Enter',
+    'PrintScreen','Insert','Delete','PageUp','PageDown','End','Home','Left','Up','Right','Down',
+    ';','=',' ,'.trim(),'-','.','/','`','[','\\',']',"'"
+  ];
+  for (const name of names) KEY_NAMES.set(name.toLowerCase(), name);
+
+  function splitEvenly(total, count) {
+    const base = Math.floor(Math.abs(total) / count);
+    const remainder = Math.abs(total) % count;
+    const sign = total < 0 ? -1 : 1;
+    return Array.from({ length: count }, (_, index) => sign * (base + (index < remainder ? 1 : 0)));
+  }
+
+  function parseKeys(text) {
+    const trimmed = text.trim();
+    if (!trimmed) return [];
+    return trimmed.split(/\\s+/).map(raw => {
+      const key = KEY_NAMES.get(raw.toLowerCase());
+      if (!key) throw new Error('مفتاح غير مدعوم في بروتوكول Lumine 2: ' + raw);
+      return key;
+    });
+  }
+
+  function parseOutput(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) throw new TypeError('استجابة Lumine 2 فارغة');
+    if (raw.split(START).length !== 2 || raw.split(END).length !== 2) {
+      throw new Error('يجب أن تحتوي الاستجابة على كتلة أفعال واحدة مكتملة');
+    }
+    const [before, afterStart] = raw.split(START);
+    const [body, trailing] = afterStart.split(END);
+    if (trailing.trim()) throw new Error('يوجد نص غير مسموح بعد كتلة الأفعال');
+    const parts = body.split(SEP);
+    if (parts.length < 2 || parts.length > 7) {
+      throw new Error('يجب أن تحتوي كتلة Lumine 2 على حركة فأرة و1 إلى 6 شرائح مفاتيح');
+    }
+    const mouse = parts[0].trim().split(/\\s+/);
+    if (mouse.length !== 3 || mouse.some(value => !/^[+-]?\\d+$/.test(value))) {
+      throw new Error('حركة الفأرة يجب أن تتكون من dx وdy وwheel كأعداد صحيحة');
+    }
+    const [dx, dy, wheel] = mouse.map(Number);
+    if (![dx, dy, wheel].every(Number.isSafeInteger) ||
+        Math.abs(dx) > MAX_MOUSE_DELTA || Math.abs(dy) > MAX_MOUSE_DELTA ||
+        Math.abs(wheel) > MAX_WHEEL_DELTA) {
+      throw new RangeError('حركة الفأرة تتجاوز حدود بروتوكول Lumine 2');
+    }
+    const keySlices = parts.slice(1).map(parseKeys);
+    while (keySlices.length < 6) keySlices.push([]);
+    const xSlices = splitEvenly(dx, 6);
+    const ySlices = splitEvenly(dy, 6);
+    const wheelSlices = splitEvenly(wheel, keySlices.length).concat(
+      Array(6 - keySlices.length).fill(0)
+    );
+    const slices = keySlices.map((keys, index) => ({
+      index,
+      durationMs: 33,
+      mouse: { dx: xSlices[index], dy: ySlices[index], wheel: wheelSlices[index] },
+      keys
+    }));
+    return {
+      thought: before.replace(/<think>[\\s\\S]*?<\\/think>/g, '')
+        .replace(/<\\|thought_start\\|>|<\\|thought_end\\|>|<\\|im_start\\|>/g, '').trim(),
+      total: { dx, dy, wheel },
+      slices
+    };
+  }
+
+  // Intentionally does not translate PC keys/mouse into Android gestures.
+  // Genshin mobile has a different touch layout; that mapping must be calibrated
+  // per device/game layout before any action is allowed to execute.
+  function toAndroidActions(parsed) {
+    if (!parsed || !Array.isArray(parsed.slices) || parsed.slices.length !== 6) {
+      throw new TypeError('نتيجة بروتوكول Lumine 2 غير صالحة');
+    }
+    return {
+      supported: false,
+      reason: 'requires_genshin_mobile_control_mapping',
+      actions: [],
+      source: parsed
+    };
+  }
+
+  return { parseOutput, toAndroidActions, splitEvenly };
+});
