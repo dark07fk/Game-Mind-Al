@@ -7,6 +7,46 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const SUPPORTED_SCRIPTS = new Set(['latin', 'arabic', 'mixed', 'unknown']);
 
+  function sortArabicLinesRightToLeft(lines) {
+    const byRow = [...lines].sort((a, b) => {
+      const ay = (a.normalizedBox.top + a.normalizedBox.bottom) / 2;
+      const by = (b.normalizedBox.top + b.normalizedBox.bottom) / 2;
+      if (Math.abs(ay - by) > 0.0001) return ay - by;
+      const ax = (a.normalizedBox.left + a.normalizedBox.right) / 2;
+      const bx = (b.normalizedBox.left + b.normalizedBox.right) / 2;
+      return bx - ax;
+    });
+
+    const rows = [];
+    for (const line of byRow) {
+      const box = line.normalizedBox;
+      const centerY = (box.top + box.bottom) / 2;
+      const height = box.bottom - box.top;
+      const row = rows[rows.length - 1];
+      if (row) {
+        const overlap = Math.max(0, Math.min(row.bottom, box.bottom) - Math.max(row.top, box.top));
+        const overlapRatio = overlap / Math.max(0.000001, Math.min(row.height, height));
+        const centerDistance = Math.abs(centerY - row.centerY);
+        if (overlapRatio >= 0.35 || centerDistance <= Math.max(row.height, height) * 0.45) {
+          row.lines.push(line);
+          row.top = Math.min(row.top, box.top);
+          row.bottom = Math.max(row.bottom, box.bottom);
+          row.height = Math.max(row.height, height);
+          row.centerY = row.lines.reduce((sum, item) =>
+            sum + (item.normalizedBox.top + item.normalizedBox.bottom) / 2, 0) / row.lines.length;
+          continue;
+        }
+      }
+      rows.push({ lines: [line], top: box.top, bottom: box.bottom, height, centerY });
+    }
+
+    return rows.flatMap(row => row.lines.sort((a, b) => {
+      const ax = (a.normalizedBox.left + a.normalizedBox.right) / 2;
+      const bx = (b.normalizedBox.left + b.normalizedBox.right) / 2;
+      return bx - ax;
+    }));
+  }
+
   function normalizeResult(result, providerName) {
     if (!result || typeof result !== 'object' || !Array.isArray(result.lines)) {
       throw new TypeError('نتيجة OCR لا تطابق التنسيق الموحد');
