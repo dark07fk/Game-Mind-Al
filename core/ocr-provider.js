@@ -51,15 +51,28 @@
   // reverse Arabic/symbol runs while keeping Latin and numeric runs intact.
   function reverseArabicPrediction(prediction) {
     if (typeof prediction !== 'string' || !prediction) return prediction;
+
+    // Keep combining marks attached to their base character before reversing.
+    // Reversing code points independently would move Arabic tashkeel away
+    // from the letter it belongs to and can change the displayed reading.
+    const clusters = [];
+    for (const character of prediction) {
+      if (/\\p{M}/u.test(character) && clusters.length) {
+        clusters[clusters.length - 1] += character;
+      } else {
+        clusters.push(character);
+      }
+    }
+
     const parts = [];
     let latinRun = '';
-    for (const character of prediction) {
-      if (!/[A-Za-z0-9 :*./%+-]/.test(character)) {
-        if (latinRun) parts.push(latinRun);
-        parts.push(character);
-        latinRun = '';
+    for (const cluster of clusters) {
+      if (/^[A-Za-z0-9 :*./%+-]+$/.test(cluster)) {
+        latinRun += cluster;
       } else {
-        latinRun += character;
+        if (latinRun) parts.push(latinRun);
+        parts.push(cluster);
+        latinRun = '';
       }
     }
     if (latinRun) parts.push(latinRun);
