@@ -223,3 +223,69 @@ test('handles absent or malformed native OCR backend registry safely', () => {
   assert.equal(provider.selectOcrBackend('paddle-arabic'), false);
   provider.dispose();
 });
+
+
+test('downloads Arabic OCR models only through the explicit native bridge and verifies the response', async () => {
+  const callbackTarget = {};
+  const calls = [];
+  const provider = createNativeModelProvider({
+    nativeApi: {
+      generate: () => {},
+      installArabicOcrModels: id => {
+        calls.push(id);
+        queueMicrotask(() => callbackTarget._resolveArabicOcrInstall(JSON.stringify({
+          id,
+          verified: true,
+          detectorBytes: 4826518,
+          recognizerBytes: 8000000
+        })));
+      }
+    },
+    callbackTarget,
+    createRequestId: () => 'arabic-install'
+  });
+  const result = await provider.installArabicOcrModels();
+  assert.deepEqual(result, {
+    verified: true,
+    detectorBytes: 4826518,
+    recognizerBytes: 8000000
+  });
+  assert.deepEqual(calls, ['arabic-install']);
+  provider.dispose();
+});
+
+test('rejects invalid Arabic OCR download responses and missing native installer', async () => {
+  const callbackTarget = {};
+  const provider = createNativeModelProvider({
+    nativeApi: {
+      generate: () => {},
+      installArabicOcrModels: id => queueMicrotask(() =>
+        callbackTarget._resolveArabicOcrInstall(JSON.stringify({
+          id, verified: false, detectorBytes: 10, recognizerBytes: 20
+        }))
+      )
+    },
+    callbackTarget,
+    createRequestId: () => 'arabic-install-invalid'
+  });
+  await assert.rejects(provider.installArabicOcrModels(), /نتيجة تنزيل ملفات OCR العربي غير صالحة/);
+  provider.dispose();
+
+  const unavailable = createNativeModelProvider({
+    nativeApi: { generate: () => {} },
+    callbackTarget: {}
+  });
+  await assert.rejects(unavailable.installArabicOcrModels(), /تنزيل نماذج OCR العربي غير متاح/);
+  unavailable.dispose();
+});
+
+test('releases a pending Arabic OCR download promise when the provider closes', async () => {
+  const provider = createNativeModelProvider({
+    nativeApi: { generate: () => {}, installArabicOcrModels: () => {} },
+    callbackTarget: {},
+    createRequestId: () => 'arabic-install-pending'
+  });
+  const pending = provider.installArabicOcrModels();
+  provider.dispose();
+  await assert.rejects(pending, /إغلاق موفر تنزيل OCR العربي/);
+});
