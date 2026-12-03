@@ -236,6 +236,8 @@ test('downloads Arabic OCR models only through the explicit native bridge and ve
         queueMicrotask(() => callbackTarget._resolveArabicOcrInstall(JSON.stringify({
           id,
           verified: true,
+          compatible: true,
+          recognizerOutputShape: [1, 40, 90],
           detectorBytes: 4826518,
           recognizerBytes: 8000000,
           configurationBytes: 6170
@@ -250,7 +252,8 @@ test('downloads Arabic OCR models only through the explicit native bridge and ve
     verified: true,
     detectorBytes: 4826518,
     recognizerBytes: 8000000,
-    configurationBytes: 6170
+    configurationBytes: 6170,
+    recognizerOutputShape: [1, 40, 90]
   });
   assert.deepEqual(calls, ['arabic-install']);
   provider.dispose();
@@ -263,7 +266,7 @@ test('rejects invalid Arabic OCR download responses and missing native installer
       generate: () => {},
       installArabicOcrModels: id => queueMicrotask(() =>
         callbackTarget._resolveArabicOcrInstall(JSON.stringify({
-          id, verified: false, detectorBytes: 10, recognizerBytes: 20, configurationBytes: 30
+          id, verified: false, compatible: false, recognizerOutputShape: [1, 40, 90], detectorBytes: 10, recognizerBytes: 20, configurationBytes: 30
         }))
       )
     },
