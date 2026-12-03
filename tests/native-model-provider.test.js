@@ -279,13 +279,16 @@ test('rejects invalid Arabic OCR download responses and missing native installer
   unavailable.dispose();
 });
 
-test('releases a pending Arabic OCR download promise when the provider closes', async () => {
+test('releases pending Arabic OCR download and removes callbacks when provider closes', async () => {
+  const callbackTarget = {};
   const provider = createNativeModelProvider({
     nativeApi: { generate: () => {}, installArabicOcrModels: () => {} },
-    callbackTarget: {},
+    callbackTarget,
     createRequestId: () => 'arabic-install-pending'
   });
   const pending = provider.installArabicOcrModels();
   provider.dispose();
   await assert.rejects(pending, /إغلاق موفر تنزيل OCR العربي/);
+  assert.equal(callbackTarget._resolveArabicOcrInstall, undefined);
+  assert.equal(callbackTarget._rejectArabicOcrInstall, undefined);
 });
