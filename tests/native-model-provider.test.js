@@ -86,3 +86,28 @@ test('يتوافق مباشرة مع محول Game Mind ويترك الاقتر�
   assert.equal(proposal.title, 'راجع توزيع الموارد');
   nativeProvider.dispose();
 });
+
+
+test('يعيد أحدث إطار شاشة محلياً كعنوان JPEG دون حفظه', () => {
+  const provider = createNativeModelProvider({
+    nativeApi: {
+      generate: () => {},
+      latestFrameBase64: () => 'ZmFrZS1mcmFtZQ=='
+    },
+    callbackTarget: {}
+  });
+  assert.equal(
+    provider.getLatestFrameDataUrl(),
+    'data:image/jpeg;base64,ZmFrZS1mcmFtZQ=='
+  );
+  provider.dispose();
+});
+
+test('يعيد null عندما لا يتوفر إطار شاشة بعد', () => {
+  const provider = createNativeModelProvider({
+    nativeApi: { generate: () => {}, latestFrameBase64: () => null },
+    callbackTarget: {}
+  });
+  assert.equal(provider.getLatestFrameDataUrl(), null);
+  provider.dispose();
+});
