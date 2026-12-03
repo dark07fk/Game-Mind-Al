@@ -1,0 +1,44 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { pointFromClient, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
+
+test('maps a screen tap to normalized image coordinates', () => {
+  assert.deepEqual(
+    pointFromClient(150, 75, { left: 100, top: 25, width: 200, height: 100 }),
+    { x: 0.25, y: 0.5 }
+  );
+});
+
+test('rejects calibration taps outside the image', () => {
+  assert.throws(
+    () => pointFromClient(301, 75, { left: 100, top: 25, width: 200, height: 100 }),
+    /خارج الصورة/
+  );
+});
+
+test('requires all six button anchors and both corners of each zone', () => {
+  const points = {};
+  for (const [key] of STEPS) points[key] = { x: 0.5, y: 0.5 };
+  points['movement-top-left'] = { x: 0.05, y: 0.55 };
+  points['movement-bottom-right'] = { x: 0.3, y: 0.95 };
+  points['camera-top-left'] = { x: 0.35, y: 0.08 };
+  points['camera-bottom-right'] = { x: 0.96, y: 0.92 };
+  const calibration = buildCalibration(points);
+  assert.equal(calibration.orientation, 'landscape');
+  assert.equal(calibration.controls.attack.x, 0.5);
+  assert.deepEqual(calibration.zones.movement, {
+    left: 0.05, top: 0.55, right: 0.3, bottom: 0.95
+  });
+});
+
+test('rejects reversed or incomplete zone corners', () => {
+  const points = {};
+  for (const [key] of STEPS) points[key] = { x: 0.5, y: 0.5 };
+  points['movement-top-left'] = { x: 0.6, y: 0.6 };
+  points['movement-bottom-right'] = { x: 0.4, y: 0.4 };
+  assert.throws(() => buildCalibration(points), /حدود منطقة movement غير صالحة/);
+  delete points.attack;
+  assert.throws(() => buildCalibration(points), /لم يتم تحديد جميع الأزرار/);
+});
