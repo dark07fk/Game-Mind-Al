@@ -90,9 +90,14 @@
       for (const line of lines) line.text = reverseArabicPrediction(line.text);
     }
     const orderedLines = script === 'arabic' ? sortArabicLinesRightToLeft(lines) : lines;
-    const text = script === 'arabic' && orderedLines.length
-      ? orderedLines.map(line => line.text).join('\n')
-      : (typeof result.text === 'string' ? result.text : orderedLines.map(line => line.text).join('\n'));
+    const fallbackText = typeof result.text === 'string'
+      ? result.text
+      : orderedLines.map(line => line.text).join('\n');
+    const text = script === 'arabic'
+      ? (orderedLines.length
+          ? orderedLines.map(line => line.text).join('\n')
+          : reverseArabicPrediction(fallbackText))
+      : fallbackText;
     return {
       text,
       lines: orderedLines,
