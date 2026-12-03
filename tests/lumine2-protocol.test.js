@@ -29,43 +29,33 @@ test('rejects incomplete blocks, unknown keys, and unsafe movement values', () =
   assert.throws(() => parseOutput('<|action_start|>0 0 0<|action_sep|>W<|action_sep|>A<|action_sep|>S<|action_sep|>D<|action_sep|>Q<|action_sep|>E<|action_sep|>F<|action_end|>'), /1 إلى 6/);
 });
 
-test('maps supported Genshin PC bindings to named mobile controls', () => {
-  const parsed = parseOutput('<|action_start|>0 0 0<|action_sep|>W LB<|action_sep|>W<|action_sep|>E<|action_sep|>Space<|action_sep|>F<|action_sep|>Q<|action_end|>');
+test('rejects desktop keyboard keys rather than guessing Android taps', () => {
+  const parsed = parseOutput('<|action_start|>0 0 0<|action_sep|>W LB<|action_sep|>E<|action_sep|>Space<|action_sep|>F<|action_sep|>Q<|action_sep|><|action_end|>');
+  const mapped = toAndroidActions(parsed);
+  assert.equal(mapped.supported, false);
+  assert.equal(mapped.reason, 'desktop_keys_have_no_verified_android_touch_mapping');
+  assert.deepEqual(mapped.actions, []);
+});
+
+test('rejects relative mouse motion rather than guessing camera touch gestures', () => {
+  const parsed = parseOutput('<|action_start|>80 -40 0<|action_sep|><|action_end|>');
+  const mapped = toAndroidActions(parsed);
+  assert.equal(mapped.supported, false);
+  assert.equal(mapped.reason, 'relative_mouse_motion_has_no_verified_android_touch_mapping');
+  assert.deepEqual(mapped.actions, []);
+});
+
+test('allows only an empty desktop action as a short observation wait', () => {
+  const parsed = parseOutput('<|action_start|>0 0 0<|action_sep|><|action_end|>');
   const mapped = toAndroidActions(parsed);
   assert.equal(mapped.supported, true);
-  assert.deepEqual(mapped.actions, [
-    { type: 'move_vector', x: 0, y: -1 },
-    { type: 'tap_button', button: 'attack' },
-    { type: 'tap_button', button: 'skill' },
-    { type: 'tap_button', button: 'jump' },
-    { type: 'tap_button', button: 'interact' },
-    { type: 'tap_button', button: 'burst' }
-  ]);
+  assert.deepEqual(mapped.actions, [{ type: 'wait', durationMs: 198 }]);
 });
 
-test('maps mouse movement to a bounded calibrated camera gesture', () => {
-  const parsed = parseOutput('<|action_start|>80 -40 0<|action_sep|><|action_end|>');
-  const mapped = toAndroidActions(parsed, { mouseSensitivity: 400 });
-  assert.equal(mapped.supported, true);
-  assert.deepEqual(mapped.actions, [
-    { type: 'camera_drag', dx: 0.2, dy: -0.1, durationMs: 200 }
-  ]);
-});
-
-test('rejects unsupported keys, opposing directions, wheel input, and excessive camera deltas', () => {
-  const unknown = parseOutput('<|action_start|>0 0 0<|action_sep|>Ctrl<|action_end|>');
-  assert.equal(toAndroidActions(unknown).reason, 'unsupported_pc_keys');
-  const opposing = parseOutput('<|action_start|>0 0 0<|action_sep|>W S<|action_end|>');
-  assert.equal(toAndroidActions(opposing).reason, 'conflicting_movement_keys');
+test('rejects wheel input and malformed parsed data', () => {
   const wheel = parseOutput('<|action_start|>0 0 1<|action_sep|><|action_end|>');
   assert.equal(toAndroidActions(wheel).reason, 'unsupported_mouse_wheel');
-  const excessive = parseOutput('<|action_start|>1000 0 0<|action_sep|><|action_end|>');
-  assert.equal(toAndroidActions(excessive).reason, 'mouse_delta_exceeds_calibrated_range');
-});
-
-test('rejects invalid mouse sensitivity configuration', () => {
-  const parsed = parseOutput('<|action_start|>0 0 0<|action_sep|>W<|action_end|>');
-  assert.throws(() => toAndroidActions(parsed, { mouseSensitivity: 1 }), /حساسية/);
+  assert.throws(() => toAndroidActions({ slices: [] }), /غير صالحة/);
 });
 
 test('splits signed totals exactly across six slices', () => {
