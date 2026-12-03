@@ -265,8 +265,7 @@ class MainActivity : ComponentActivity() {
                 val info = games[index].activityInfo
                 selectedGamePackage = info.packageName
                 selectedGameLabel = labels[index]
-                val armed = GameMindInputAccessibilityService.armForPackage(info.packageName)
-                if (armed) {
+                if (GameMindInputAccessibilityService.isServiceConnected()) {
                     gameStatusView.text = "اللعبة المحددة: ${labels[index]}"
                     launchSelectedGame()
                 } else {
@@ -293,7 +292,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val selectedPackage = selectedGamePackage ?: return
-        if (GameMindInputAccessibilityService.armForPackage(selectedPackage)) {
+        if (GameMindInputAccessibilityService.isServiceConnected()) {
             gameStatusView.text = "اللعبة المحددة: ${selectedGameLabel ?: selectedPackage}"
             if (pendingGameLaunch) launchSelectedGame()
         } else if (pendingGameLaunch) {
