@@ -18,7 +18,7 @@
     ...Array.from({ length: 12 }, (_, i) => 'F' + (i + 1)),
     'Caps','Esc','Alt','Ctrl','Shift','RAlt','RCtrl','RShift','Space','Tab','Backspace','Enter',
     'PrintScreen','Insert','Delete','PageUp','PageDown','End','Home','Left','Up','Right','Down',
-    ';','=',' ,'.trim(),'-','.','/','`','[','\\',']',"'"
+    ';','=',',','-','.','/','`','[','\\',']',"'"
   ];
   for (const name of names) KEY_NAMES.set(name.toLowerCase(), name);
 
@@ -32,7 +32,7 @@
   function parseKeys(text) {
     const trimmed = text.trim();
     if (!trimmed) return [];
-    return trimmed.split(/\\s+/).map(raw => {
+    return trimmed.split(/\s+/).map(raw => {
       const key = KEY_NAMES.get(raw.toLowerCase());
       if (!key) throw new Error('مفتاح غير مدعوم في بروتوكول Lumine 2: ' + raw);
       return key;
@@ -51,8 +51,8 @@
     if (parts.length < 2 || parts.length > 7) {
       throw new Error('يجب أن تحتوي كتلة Lumine 2 على حركة فأرة و1 إلى 6 شرائح مفاتيح');
     }
-    const mouse = parts[0].trim().split(/\\s+/);
-    if (mouse.length !== 3 || mouse.some(value => !/^[+-]?\\d+$/.test(value))) {
+    const mouse = parts[0].trim().split(/\s+/);
+    if (mouse.length !== 3 || mouse.some(value => !/^[+-]?\d+$/.test(value))) {
       throw new Error('حركة الفأرة يجب أن تتكون من dx وdy وwheel كأعداد صحيحة');
     }
     const [dx, dy, wheel] = mouse.map(Number);
@@ -62,10 +62,11 @@
       throw new RangeError('حركة الفأرة تتجاوز حدود بروتوكول Lumine 2');
     }
     const keySlices = parts.slice(1).map(parseKeys);
+    const suppliedSliceCount = keySlices.length;
     while (keySlices.length < 6) keySlices.push([]);
     const xSlices = splitEvenly(dx, 6);
     const ySlices = splitEvenly(dy, 6);
-    const wheelSlices = splitEvenly(wheel, keySlices.length).concat(
+    const wheelSlices = splitEvenly(wheel, suppliedSliceCount).concat(
       Array(6 - keySlices.length).fill(0)
     );
     const slices = keySlices.map((keys, index) => ({
@@ -75,8 +76,8 @@
       keys
     }));
     return {
-      thought: before.replace(/<think>[\\s\\S]*?<\\/think>/g, '')
-        .replace(/<\\|thought_start\\|>|<\\|thought_end\\|>|<\\|im_start\\|>/g, '').trim(),
+      thought: before.replace(/<think>[\s\S]*?<\\/think>/g, '')
+        .replace(/<\|thought_start\|>|<\|thought_end\|>|<\|im_start\|>/g, '').trim(),
       total: { dx, dy, wheel },
       slices
     };
