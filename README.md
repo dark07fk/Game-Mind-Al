@@ -6,7 +6,8 @@
 
 - واجهة عربية أولية في `index.html`.
 - نواة JavaScript مستقلة في `core/game-mind-core.js`.
-- اختبارات أساسية باستخدام Node.js.
+- اختبارات أساسية باستخدام Node.js، مع تشغيل تلقائي عبر GitHub Actions عند الدفع أو فتح طلب دمج.
+- بحث خيارات النماذج المحلية ومحركات Android في [`docs/model-research.md`](docs/model-research.md).
 - لا يوجد APK في هذه المرحلة.
 
 ## مبدأ التطور
@@ -26,7 +27,7 @@
 يتطلب Node.js 18 أو أحدث:
 
 ```bash
-node --test
+npm test
 ```
 
 ## حدود الاستخدام
