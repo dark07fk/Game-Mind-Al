@@ -125,7 +125,7 @@
       </div>
       <div class="info-card" id="arabicOcrSettings">
         <b>ملفات OCR العربي (تجريبي)</b>
-        <p style="margin-top:7px">بعد تحميل النموذج المحلي وربط Android، ينزّل هذا الزر نموذجي الكشف والتعرّف العربيين الرسميين إلى مساحة التطبيق الخاصة ويتحقق من سلامتهما. لا يبدأ التنزيل إلا بعد ضغطك، ولا يفعّل المحرك العربي بعد؛ ما زال ربط محرك ONNX Runtime قيد العمل.</p>
+        <p style="margin-top:7px">بعد تحميل النموذج المحلي وربط Android، ينزّل هذا الزر نموذج الكشف ونموذج التعرّف وملف إعدادات قاموس العربية الرسمي إلى مساحة التطبيق الخاصة ويتحقق من سلامة الملفات الثلاثة. لا يبدأ التنزيل إلا بعد ضغطك، ولا يفعّل المحرك العربي بعد؛ ما زال ربط محرك ONNX Runtime قيد العمل.</p>
         <button class="small-btn" id="arabicOcrInstallButton" type="button" onclick="installGameMindArabicOcrModels()">تنزيل ملفات OCR العربي والتحقق منها</button>
         <p class="notice" id="arabicOcrInstallStatus" role="status">لم يتم تنزيل ملفات OCR العربي بعد.</p>
       </div>
@@ -297,8 +297,8 @@
       status.textContent='جارٍ تنزيل ملفات OCR العربي والتحقق من بصماتها. قد يستغرق ذلك بعض الوقت…';
       try{
         const result=await nativeProvider.installArabicOcrModels();
-        const totalMb=((result.detectorBytes+result.recognizerBytes)/(1024*1024)).toFixed(1);
-        status.textContent='اكتمل التنزيل والتحقق من سلامة الملفين ('+totalMb+' MB). لم يتم تشغيل محرك OCR العربي بعد.';
+        const totalMb=((result.detectorBytes+result.recognizerBytes+result.configurationBytes)/(1024*1024)).toFixed(1);
+        status.textContent='اكتمل التنزيل والتحقق من سلامة الملفات الثلاثة ('+totalMb+' MB). لم يتم تشغيل محرك OCR العربي بعد.';
         return true;
       }catch(error){
         status.textContent='تعذر تنزيل ملفات OCR العربي: '+error.message;
