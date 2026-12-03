@@ -122,12 +122,14 @@
   <script src="core/game-agent-core.js"></script>
   <script src="core/game-agent-runtime.js"></script>
   <script src="core/native-model-provider.js"></script>
+  <script src="core/ocr-provider.js"></script>
   <script src="core/ai-adapter.js"></script>
   <script>
     const STORAGE_KEY='game-mind-ai-v1';
     const engine=new GameMindCore.GameMindEngine();
     let selectedGameId=null;
     let nativeProvider=null;
+    let ocrProvider=null;
     let aiAdapter=null;
     let gameplayAgent=null;
     window.connectGameMindModel=function(){
@@ -135,14 +137,22 @@
       if(nativeProvider)nativeProvider.dispose();
       window.GameMindNativeBridge=window.GameMindNativeBridge||{};
       nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
+      ocrProvider=GameMindOcrProvider.createOcrProvider({providers:{latin:nativeProvider},preferred:'latin'});
       aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
       gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({
-        provider:nativeProvider,
+        provider:{
+          generateText:nativeProvider.generateText,
+          recognizeLatestFrame:()=>ocrProvider.recognizeLatestFrame(),
+          getLatestFrameDataUrl:nativeProvider.getLatestFrameDataUrl,
+          executeGameAction:nativeProvider.executeGameAction
+        },
         gameName:'اللعبة المحددة',
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status}))
       });
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
-      window.recognizeGameMindScreen=()=>nativeProvider?nativeProvider.recognizeLatestFrame():Promise.reject(new Error('موفر OCR غير متصل'));
+      window.recognizeGameMindScreen=()=>ocrProvider?ocrProvider.recognizeLatestFrame():Promise.reject(new Error('موفر OCR غير متصل'));
+      window.setGameMindOcrProvider=name=>ocrProvider?ocrProvider.setPreferred(name):false;
+      window.getGameMindOcrProviders=()=>ocrProvider?ocrProvider.listProviders():[];
       window.startGameMindAgent=()=>{
         if(!gameplayAgent)throw new Error('حمّل النموذج المحلي أولاً');
         return gameplayAgent.start();
