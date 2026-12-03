@@ -91,6 +91,7 @@ class GameMindScreenCaptureService : Service() {
         projection = activeProjection
         activeProjection.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
+                projection = null
                 stopCapture()
                 stopSelf()
             }
@@ -151,16 +152,23 @@ class GameMindScreenCaptureService : Service() {
 
     fun stopCapture() {
         latestFrame = null
-        virtualDisplay?.release()
+        val display = virtualDisplay
         virtualDisplay = null
-        imageReader?.setOnImageAvailableListener(null, null)
-        imageReader?.close()
+        display?.release()
+
+        val reader = imageReader
         imageReader = null
-        projection?.stop()
+        reader?.setOnImageAvailableListener(null, null)
+        reader?.close()
+
+        val activeProjection = projection
         projection = null
-        workerThread?.quitSafely()
+        activeProjection?.stop()
+
+        val thread = workerThread
         workerThread = null
         workerHandler = null
+        thread?.quitSafely()
     }
 
     override fun onDestroy() {
