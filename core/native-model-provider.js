@@ -69,6 +69,13 @@ function createNativeModelProvider({
     });
   }
 
+  function getLatestFrameDataUrl() {
+    if (typeof nativeApi.latestFrameBase64 !== 'function') return null;
+    const encoded = nativeApi.latestFrameBase64();
+    if (typeof encoded !== 'string' || !encoded) return null;
+    return `data:image/jpeg;base64,${encoded}`;
+  }
+
   function dispose() {
     for (const request of pending.values()) {
       clearTimeout(request.timer);
@@ -79,7 +86,7 @@ function createNativeModelProvider({
     delete callbackTarget._reject;
   }
 
-  return { generateText, dispose };
+  return { generateText, getLatestFrameDataUrl, dispose };
 }
 
 return { createNativeModelProvider };
