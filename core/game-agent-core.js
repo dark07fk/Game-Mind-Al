@@ -97,6 +97,7 @@ function createGameAgent({
         const perception = await perceive(observation, { signal, actionCount });
         if (signal.aborted) break;
         const action = await plan(perception, { signal, actionCount });
+        await waitWhilePaused(signal);
 
         if (signal.aborted || state === STATES.STOPPED) break;
         if (action && action.done === true) {
