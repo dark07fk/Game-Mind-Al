@@ -1,0 +1,177 @@
+'use strict';
+
+const STATES = Object.freeze({
+  STOPPED: 'stopped',
+  RUNNING: 'running',
+  PAUSED: 'paused',
+  ERROR: 'error'
+});
+
+function isUnit(value) {
+  return Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function validateActionShape(action, maxActionDurationMs) {
+  if (!action || typeof action !== 'object' || Array.isArray(action)) return false;
+  if (action.type === 'tap') return isUnit(action.x) && isUnit(action.y);
+  if (action.type === 'swipe') {
+    return isUnit(action.startX) && isUnit(action.startY) &&
+      isUnit(action.endX) && isUnit(action.endY) &&
+      Number.isInteger(action.durationMs) &&
+      action.durationMs >= 100 && action.durationMs <= maxActionDurationMs;
+  }
+  if (action.type === 'wait') {
+    return Number.isInteger(action.durationMs) &&
+      action.durationMs >= 0 && action.durationMs <= maxActionDurationMs;
+  }
+  return false;
+}
+
+function abortableDelay(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(new Error('تم إيقاف الوكيل'));
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new Error('تم إيقاف الوكيل'));
+    }, { once: true });
+  });
+}
+
+/**
+ * Small-horizon observe -> perceive -> plan -> validate -> act loop.
+ * Platform adapters are injected; this module never performs device I/O itself.
+ */
+function createGameAgent({
+  observe,
+  perceive,
+  plan,
+  execute,
+  validateAction = () => true,
+  onStateChange = () => {},
+  maxActionsPerSession = 500,
+  maxActionDurationMs = 1000,
+  delay = abortableDelay
+} = {}) {
+  for (const [name, fn] of Object.entries({ observe, perceive, plan, execute })) {
+    if (typeof fn !== 'function') throw new TypeError(`${name} must be a function`);
+  }
+  if (typeof validateAction !== 'function' || typeof onStateChange !== 'function') {
+    throw new TypeError('callbacks must be functions');
+  }
+  if (!Number.isInteger(maxActionsPerSession) || maxActionsPerSession < 1) {
+    throw new RangeError('maxActionsPerSession is invalid');
+  }
+  if (!Number.isInteger(maxActionDurationMs) || maxActionDurationMs < 100 || maxActionDurationMs > 5000) {
+    throw new RangeError('maxActionDurationMs is invalid');
+  }
+
+  let state = STATES.STOPPED;
+  let reason = 'not_started';
+  let actionCount = 0;
+  let controller = null;
+  let resumeWaiter = null;
+  let loopPromise = null;
+
+  function setState(next, nextReason) {
+    state = next;
+    reason = nextReason;
+    onStateChange({ state, reason, actionCount });
+  }
+
+  async function waitWhilePaused(signal) {
+    while (state === STATES.PAUSED && !signal.aborted) {
+      await new Promise(resolve => { resumeWaiter = resolve; });
+      resumeWaiter = null;
+    }
+  }
+
+  async function runLoop(signal) {
+    try {
+      while (!signal.aborted && state !== STATES.STOPPED) {
+        await waitWhilePaused(signal);
+        if (signal.aborted || state === STATES.STOPPED) break;
+
+        const observation = await observe({ signal, actionCount });
+        if (signal.aborted) break;
+        const perception = await perceive(observation, { signal, actionCount });
+        if (signal.aborted) break;
+        const action = await plan(perception, { signal, actionCount });
+
+        if (signal.aborted || state === STATES.STOPPED) break;
+        if (action && action.done === true) {
+          setState(STATES.STOPPED, 'goal_reached');
+          break;
+        }
+
+        if (!validateActionShape(action, maxActionDurationMs) ||
+            !(await validateAction(action, { observation, perception, actionCount }))) {
+          throw new Error('رفض الوكيل خطة غير صالحة أو خارج الحدود');
+        }
+
+        await execute(action, { observation, perception, signal, actionCount });
+        actionCount += 1;
+        if (actionCount >= maxActionsPerSession) {
+          setState(STATES.STOPPED, 'action_limit');
+          break;
+        }
+        if (action.type === 'wait' && action.durationMs > 0) {
+          await delay(action.durationMs, signal);
+        }
+      }
+      if (state !== STATES.ERROR && state !== STATES.STOPPED) {
+        setState(STATES.STOPPED, 'stopped');
+      }
+    } catch (error) {
+      if (signal.aborted) {
+        if (state !== STATES.STOPPED) setState(STATES.STOPPED, 'stopped');
+      } else {
+        setState(STATES.ERROR, error && error.message ? error.message : 'agent_error');
+      }
+    }
+    return { state, reason, actionCount };
+  }
+
+  function start() {
+    if (state === STATES.RUNNING || state === STATES.PAUSED) {
+      throw new Error('الوكيل يعمل بالفعل');
+    }
+    actionCount = 0;
+    controller = new AbortController();
+    setState(STATES.RUNNING, 'started');
+    loopPromise = runLoop(controller.signal);
+    return loopPromise;
+  }
+
+  function pause() {
+    if (state !== STATES.RUNNING) return false;
+    setState(STATES.PAUSED, 'user_paused');
+    return true;
+  }
+
+  function resume() {
+    if (state !== STATES.PAUSED) return false;
+    setState(STATES.RUNNING, 'user_resumed');
+    if (resumeWaiter) resumeWaiter();
+    return true;
+  }
+
+  function stop() {
+    if (state === STATES.STOPPED) return loopPromise || Promise.resolve({ state, reason, actionCount });
+    setState(STATES.STOPPED, 'user_stopped');
+    controller?.abort();
+    if (resumeWaiter) resumeWaiter();
+    return loopPromise || Promise.resolve({ state, reason, actionCount });
+  }
+
+  return {
+    start,
+    pause,
+    resume,
+    stop,
+    getStatus: () => ({ state, reason, actionCount }),
+    STATES
+  };
+}
+
+module.exports = { createGameAgent, validateActionShape, STATES };
