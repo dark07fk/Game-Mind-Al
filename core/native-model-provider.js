@@ -19,6 +19,7 @@ function createNativeModelProvider({
   }
 
   const pending = new Map();
+  const pendingOcr = new Map();
 
   function settle(serialized, failed) {
     let result;
@@ -39,6 +40,26 @@ function createNativeModelProvider({
 
   callbackTarget._resolve = payload => settle(payload, false);
   callbackTarget._reject = payload => settle(payload, true);
+
+  function settleOcr(serialized, failed) {
+    let result;
+    try {
+      result = typeof serialized === 'string' ? JSON.parse(serialized) : serialized;
+    } catch {
+      return;
+    }
+    if (!result || typeof result.id !== 'string') return;
+    const request = pendingOcr.get(result.id);
+    if (!request) return;
+    pendingOcr.delete(result.id);
+    clearTimeout(request.timer);
+    if (failed) request.reject(new Error(String(result.error || 'تعذر تحليل صورة الشاشة')));
+    else if (typeof result.text === 'string' && Array.isArray(result.lines)) request.resolve(result);
+    else request.reject(new Error('نتيجة تحليل الشاشة غير صالحة'));
+  }
+
+  callbackTarget._resolveOCR = payload => settleOcr(payload, false);
+  callbackTarget._rejectOCR = payload => settleOcr(payload, true);
 
   function generateText(prompt) {
     if (typeof prompt !== 'string' || !prompt.trim()) {
@@ -69,6 +90,30 @@ function createNativeModelProvider({
     });
   }
 
+  function recognizeLatestFrame() {
+    if (typeof nativeApi.recognizeLatestFrame !== 'function') {
+      return Promise.reject(new Error('ميزة تحليل نصوص الشاشة غير متاحة'));
+    }
+    const id = createRequestId();
+    if (typeof id !== 'string' || !id || pendingOcr.has(id) || pending.has(id)) {
+      return Promise.reject(new Error('تعذر إنشاء معرف طلب OCR فريد'));
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pendingOcr.delete(id);
+        reject(new Error('انتهت مهلة تحليل الشاشة'));
+      }, timeoutMs);
+      pendingOcr.set(id, { resolve, reject, timer });
+      try {
+        nativeApi.recognizeLatestFrame(id);
+      } catch (error) {
+        pendingOcr.delete(id);
+        clearTimeout(timer);
+        reject(error);
+      }
+    });
+  }
+
   function getLatestFrameDataUrl() {
     if (typeof nativeApi.latestFrameBase64 !== 'function') return null;
     const encoded = nativeApi.latestFrameBase64();
@@ -77,6 +122,11 @@ function createNativeModelProvider({
   }
 
   function dispose() {
+    for (const request of pendingOcr.values()) {
+      clearTimeout(request.timer);
+      request.reject(new Error('تم إغلاق موفر تحليل الشاشة'));
+    }
+    pendingOcr.clear();
     for (const request of pending.values()) {
       clearTimeout(request.timer);
       request.reject(new Error('تم إغلاق موفر النموذج المحلي'));
@@ -84,9 +134,11 @@ function createNativeModelProvider({
     pending.clear();
     delete callbackTarget._resolve;
     delete callbackTarget._reject;
+    delete callbackTarget._resolveOCR;
+    delete callbackTarget._rejectOCR;
   }
 
-  return { generateText, getLatestFrameDataUrl, dispose };
+  return { generateText, recognizeLatestFrame, getLatestFrameDataUrl, dispose };
 }
 
 return { createNativeModelProvider };
