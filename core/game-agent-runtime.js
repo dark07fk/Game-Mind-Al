@@ -79,7 +79,6 @@
         if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
       },
       validateAction: async action => {
-        if (action.type === 'wait') return true;
         if (!isInputArmed()) return false;
         if (!touchActions || typeof touchActions.compile !== 'function') return false;
         try {
