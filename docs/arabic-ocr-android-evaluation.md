@@ -24,6 +24,20 @@
 - ملفات نموذج ONNX: https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/tree/main
 - قائمة اللغات ونماذج PP-OCRv5: https://github.com/PaddlePaddle/PaddleOCR/blob/main/docs/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.en.md
 
+## ملفات النموذج المقترحة للتشغيل المحلي
+
+تم التحقق من ملفات ONNX المنشورة رسمياً على Hugging Face:
+
+| الدور | الملف | الحجم | SHA-256 |
+|---|---|---:|---|
+| كشف النص | [PP-OCRv5 mobile detection](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx) | 4.83 MB | `a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d` |
+| التعرف العربي | [Arabic PP-OCRv5 mobile recognition](https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx) | 8 MB | `799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110` |
+| قاموس التعرف | [inference.yml](https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.yml) | نحو 6 KB | يلزم تثبيت hash للنسخة قبل التنزيل التلقائي |
+
+حجم وزني ONNX معاً نحو 12.83 MB، قبل ملفات الإعداد وأي مساحة مؤقتة. يجب التحقق من SHA-256 بعد التنزيل، ورفض الملفات التي لا تطابق القيم المثبتة. الروابط أعلاه HTTPS، لكن التطبيق لم ينفذ التنزيل بعد.
+
+مصدر SDK الذي تمت مراجعته مثبت عند commit `5cf92330404ea5860077b488557bdce2268e980e` من PaddleOCR. إصداراته المعلنة: ONNX Runtime Android 1.21.1 وOpenCV 4.5.3 وKotlin 2.1.0 وminSdk 26. مشروعنا يستخدم Kotlin 2.3.0 وminSdk 33، لذا لا يكفي توافق minSdk وحده لإثبات التوافق الكامل.
+
 ## نتائج فحص المصدر الرسمي بالتفصيل
 
 - واجهة Android الرسمية تستقبل `Bitmap` أو `ByteArray`، وتعيد النصوص والمربعات وأزمنة الكشف والتعرف.
