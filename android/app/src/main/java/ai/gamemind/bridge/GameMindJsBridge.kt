@@ -1,6 +1,12 @@
 package ai.gamemind.bridge
 
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.webkit.JavascriptInterface
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.webkit.WebView
 import com.arm.aichat.InferenceEngine
 import kotlinx.coroutines.CoroutineScope
@@ -28,10 +34,71 @@ class GameMindJsBridge(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val inferenceMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
+    private val textRecognizer: TextRecognizer =
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
     @JavascriptInterface
     fun latestFrameBase64(): String? = frameProvider()
+
+    /**
+     * Runs bundled, on-device Latin-script OCR over the latest consented screen frame.
+     * The ML Kit Latin recognizer does not recognize Arabic script.
+     */
+    @JavascriptInterface
+    fun recognizeLatestFrame(requestId: String) {
+        if (!REQUEST_ID.matches(requestId)) {
+            rejectOcr(requestId.take(80), "معرف طلب OCR غير صالح")
+            return
+        }
+        val encoded = frameProvider()
+        if (encoded.isNullOrBlank()) {
+            rejectOcr(requestId, "لا توجد صورة شاشة حديثة")
+            return
+        }
+        val bitmap = try {
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (_: Exception) {
+            null
+        }
+        if (bitmap == null) {
+            rejectOcr(requestId, "تعذر قراءة صورة الشاشة")
+            return
+        }
+        val image = InputImage.fromBitmap(bitmap, 0)
+        textRecognizer.process(image)
+            .addOnSuccessListener { result ->
+                val lines = org.json.JSONArray()
+                for (block in result.textBlocks) {
+                    for (line in block.lines) {
+                        val box = line.boundingBox
+                        val item = JSONObject().put("text", line.text)
+                        if (box != null) {
+                            item.put("box", JSONObject()
+                                .put("left", box.left)
+                                .put("top", box.top)
+                                .put("right", box.right)
+                                .put("bottom", box.bottom))
+                        }
+                        lines.put(item)
+                    }
+                }
+                val payload = JSONObject()
+                    .put("id", requestId)
+                    .put("text", result.text)
+                    .put("lines", lines)
+                    .put("script", "latin")
+                    .toString()
+                dispatch("_resolveOCR", payload)
+            }
+            .addOnFailureListener {
+                rejectOcr(requestId, "تعذر تحليل نصوص الشاشة")
+            }
+            .addOnCompleteListener {
+                bitmap.recycle()
+            }
+    }
 
     @JavascriptInterface
     fun generate(prompt: String, requestId: String) {
@@ -59,6 +126,14 @@ class GameMindJsBridge(
         }
         synchronized(activeJobs) { activeJobs.add(job) }
         job.invokeOnCompletion { synchronized(activeJobs) { activeJobs.remove(job) } }
+    }
+
+    private fun rejectOcr(id: String, message: String) {
+        val payload = JSONObject()
+            .put("id", id)
+            .put("error", message)
+            .toString()
+        dispatch("_rejectOCR", payload)
     }
 
     private fun resolve(id: String, text: String) {
@@ -89,6 +164,7 @@ class GameMindJsBridge(
     }
 
     fun close() {
+        textRecognizer.close()
         synchronized(activeJobs) { activeJobs.toList().forEach { it.cancel() } }
         scope.cancel()
     }
