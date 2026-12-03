@@ -3,7 +3,6 @@ package ai.gamemind.input
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
-import android.os.Build
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -97,7 +96,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         /** Arms input for one package chosen by the user; call only after explicit selection. */
         fun armForPackage(packageName: String): Boolean {
             if (!PACKAGE_NAME.matches(packageName)) return false
-            val service = activeService ?: return false
+            if (activeService == null) return false
             targetGamePackage = packageName
             return true
         }
