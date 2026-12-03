@@ -119,10 +119,22 @@
     </div>
   </div>
   <script src="core/game-mind-core.js"></script>
+  <script src="core/native-model-provider.js"></script>
+  <script src="core/ai-adapter.js"></script>
   <script>
     const STORAGE_KEY='game-mind-ai-v1';
     const engine=new GameMindCore.GameMindEngine();
     let selectedGameId=null;
+    let nativeProvider=null;
+    let aiAdapter=null;
+    window.connectGameMindModel=function(){
+      if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
+      if(nativeProvider)nativeProvider.dispose();
+      window.GameMindNativeBridge=window.GameMindNativeBridge||{};
+      nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
+      aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
+      return true;
+    };
     function persist(){
       try{localStorage.setItem(STORAGE_KEY,JSON.stringify(engine.exportState()));return true}
       catch(error){alert('تعذر الحفظ على هذا الجهاز. تحقق من مساحة التخزين أو إعدادات المتصفح.');return false}
@@ -179,6 +191,7 @@
       });
       const add=document.createElement('button');add.className='small-btn';add.textContent='＋ تسجيل جلسة';add.onclick=openSessionModal;box.append(add);
       const suggest=document.createElement('button');suggest.className='small-btn';suggest.textContent='✦ إنشاء اقتراح تحسين';suggest.onclick=()=>createSuggestion(id);box.append(suggest);
+      const aiSuggest=document.createElement('button');aiSuggest.className='small-btn';aiSuggest.textContent='✧ اقتراح بالذكاء الاصطناعي المحلي';aiSuggest.onclick=()=>createAiSuggestion(id,aiSuggest);box.append(aiSuggest);
       const proposalsTitle=document.createElement('h3');proposalsTitle.style.marginTop='22px';proposalsTitle.textContent='اقتراحات التحسين';box.append(proposalsTitle);
       if(!game.proposals.length){const noProposal=document.createElement('p');noProposal.className='notice';noProposal.textContent='لا توجد اقتراحات بعد. يمكنك إنشاء اقتراح يدوي للمراجعة.';box.append(noProposal)}
       game.proposals.slice().reverse().forEach(proposal=>renderProposal(box,id,proposal));
@@ -206,6 +219,19 @@
       const change={type:'review-only',metric,trend:result.trend,suggestedAction:isDown?'راجع ظروف الجلسة والاستراتيجية المستخدمة':'حدد هدفاً قابلاً للقياس للجلسة القادمة'};
       try{engine.proposeImprovement(gameId,{title,reason,change});if(!persist())return;selectGame(gameId);renderProgress()}
       catch(error){alert(error.message)}
+    }
+    async function createAiSuggestion(gameId,button){
+      if(!aiAdapter){alert('اختر نموذج GGUF من الشريط العلوي أولاً.');return}
+      const game=engine.getGame(gameId);if(!game)return;
+      if(!game.sessions.length){alert('سجل جلسة لعب واحدة على الأقل حتى يكون الاقتراح مبنياً على بياناتك.');return}
+      button.disabled=true;const previous=button.textContent;button.textContent='جارٍ تحليل بيانات اللعب...';
+      try{
+        const context={sessions:game.sessions.slice(-8).map(session=>({date:session.date,metrics:session.metrics,note:session.note}))};
+        await aiAdapter.createProposal({gameId,gameName:game.name,context});
+        if(!persist())return;
+        selectGame(gameId);renderProgress();
+      }catch(error){alert('تعذر إنشاء الاقتراح: '+(error.message||'خطأ غير معروف'))}
+      finally{button.disabled=false;button.textContent=previous}
     }
     function renderProposal(container,gameId,proposal){
       const card=document.createElement('div');card.className='proposal';
