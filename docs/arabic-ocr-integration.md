@@ -68,12 +68,13 @@ Rules:
 - Inspect the SDK's transitive dependencies and resolve conflicts with this app's Gradle catalog.
 - Check arm64-v8a and x86_64 packaging, native library size, and model storage size.
 - Add an Android backend behind a narrow Kotlin interface; keep ML Kit as the existing Latin implementation.
+- Compare the probed CTC class count with the exact parsed character dictionary, and verify detector output dimensions and recognition preprocessing against real model metadata.
 - Add tests for Arabic output normalization, right-to-left text preservation, malformed boxes, and provider fallback.
 - Benchmark latency and memory on the actual Android phone before enabling it in normal gameplay.
 
 ## Current status
 
-Research and integration decision only. No PaddleOCR dependency or model asset has been added, and Arabic OCR is not yet available in the app. The current runtime remains Latin-only. No APK has been built.
+An ONNX Runtime Android dependency and a metadata-only compatibility probe have now been added. After the user explicitly requests model installation, the app downloads and SHA-256 verifies the three pinned assets, opens both ONNX sessions, and checks the detector/recognizer input-output tensor ranks and FLOAT types. The recognizer's first output must be rank-3 CTC before the installer reports compatibility. This does not run inference, decode text, or register an Arabic OCR backend. The current runtime remains Latin-only. No APK has been built.
 
 ## Verified upstream Android SDK API (2026-12-03)
 
@@ -99,7 +100,7 @@ The source inspection confirms that the Android SDK has custom model asset paths
 5. Record model file sizes, SHA-256 checksums, and model/data license terms before deciding whether to vendor assets or download them on first run.
 6. Add a Kotlin adapter only after the SDK source/module and dependency versions are pinned to an immutable upstream commit.
 
-The app's existing Latin ML Kit backend remains the only registered OCR backend until the compatibility gate and Android compile pass.
+The app's existing Latin ML Kit backend remains the only registered OCR backend until the remaining dictionary/preprocessing checks, full Android compile, and on-device inference pass.
 
 
 ## Arabic CTC output-order compatibility
