@@ -22,11 +22,16 @@ import org.json.JSONObject
  */
 class GameMindJsBridge(
     private val webView: WebView,
-    private val engine: InferenceEngine
+    private val engine: InferenceEngine,
+    private val frameProvider: () -> String? = { null }
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val inferenceMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
+
+    /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
+    @JavascriptInterface
+    fun latestFrameBase64(): String? = frameProvider()
 
     @JavascriptInterface
     fun generate(prompt: String, requestId: String) {
