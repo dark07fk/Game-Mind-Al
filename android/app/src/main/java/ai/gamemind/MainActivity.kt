@@ -2,8 +2,10 @@ package ai.gamemind
 
 import ai.gamemind.bridge.GameMindJsBridge
 import ai.gamemind.capture.GameMindScreenCaptureService
+import ai.gamemind.input.GameMindInputAccessibilityService
 import ai.gamemind.model.GameMindModelManager
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
@@ -11,7 +13,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import android.view.View
+import android.provider.Settings
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -32,12 +34,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var modelManager: GameMindModelManager
     private lateinit var webView: WebView
     private lateinit var statusView: TextView
+    private lateinit var gameStatusView: TextView
     private lateinit var captureButton: Button
     private var modelEngine: InferenceEngine? = null
     private var jsBridge: GameMindJsBridge? = null
     private var pageReady = false
     private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
+    private var selectedGamePackage: String? = null
+    private var selectedGameLabel: String? = null
+    private var pendingGameLaunch = false
 
     private val selectModel = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -126,6 +132,40 @@ class MainActivity : ComponentActivity() {
         root.addView(toolbar)
         root.addView(captureButton)
 
+        val gameControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(8, 4, 8, 4)
+        }
+        gameStatusView = TextView(this).apply {
+            text = "لم تُحدد لعبة"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val chooseGameButton = Button(this).apply {
+            text = "اختيار لعبة"
+            setOnClickListener { showGamePicker() }
+        }
+        val accessibilityButton = Button(this).apply {
+            text = "إعداد التحكم"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+        val stopInputButton = Button(this).apply {
+            text = "إيقاف التحكم"
+            setOnClickListener {
+                pendingGameLaunch = false
+                GameMindInputAccessibilityService.disarmActiveService()
+                gameStatusView.text = "التحكم متوقف"
+            }
+        }
+        gameControls.addView(gameStatusView, LinearLayout.LayoutParams(0, 52, 1f))
+        gameControls.addView(chooseGameButton)
+        gameControls.addView(accessibilityButton)
+        gameControls.addView(stopInputButton)
+        root.addView(gameControls)
+
         webView = WebView(this)
         webView.setBackgroundColor(Color.rgb(16, 23, 19))
         webView.settings.apply {
@@ -162,6 +202,60 @@ class MainActivity : ComponentActivity() {
         ))
         setContentView(root)
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+
+    private fun showGamePicker() {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val games = packageManager.queryIntentActivities(launcherIntent, 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+
+        if (games.isEmpty()) {
+            gameStatusView.text = "لم يتم العثور على تطبيقات قابلة للتشغيل"
+            return
+        }
+
+        val labels = games.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("اختر اللعبة التي تريد تشغيلها")
+            .setItems(labels) { _, index ->
+                val info = games[index].activityInfo
+                selectedGamePackage = info.packageName
+                selectedGameLabel = labels[index]
+                val armed = GameMindInputAccessibilityService.armForPackage(info.packageName)
+                if (armed) {
+                    gameStatusView.text = "اللعبة المحددة: ${labels[index]}"
+                    launchSelectedGame()
+                } else {
+                    pendingGameLaunch = true
+                    gameStatusView.text = "فعّل خدمة التحكم ثم ارجع إلى التطبيق"
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun launchSelectedGame() {
+        val selectedPackage = selectedGamePackage ?: return
+        val launchIntent = packageManager.getLaunchIntentForPackage(selectedPackage)
+        if (launchIntent == null) {
+            gameStatusView.text = "تعذر تشغيل اللعبة المحددة"
+            return
+        }
+        pendingGameLaunch = false
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(launchIntent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val selectedPackage = selectedGamePackage ?: return
+        if (GameMindInputAccessibilityService.armForPackage(selectedPackage)) {
+            gameStatusView.text = "اللعبة المحددة: ${selectedGameLabel ?: selectedPackage}"
+            if (pendingGameLaunch) launchSelectedGame()
+        } else if (pendingGameLaunch) {
+            gameStatusView.text = "فعّل خدمة التحكم من إعدادات إمكانية الوصول"
+        }
     }
 
     private fun stopScreenCapture() {
@@ -209,6 +303,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (captureBound || captureService != null) stopScreenCapture()
+        GameMindInputAccessibilityService.disarmActiveService()
         jsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
         val manager = modelManager
