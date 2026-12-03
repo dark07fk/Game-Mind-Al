@@ -64,3 +64,21 @@ test('rejects unknown provider selections and invalid initial configuration', ()
   });
   assert.throws(() => router.setPreferred('arabic'), /غير متاح/);
 });
+
+
+test('orders Arabic OCR lines top-to-bottom and right-to-left without reversing characters', () => {
+  const result = normalizeResult({
+    script: 'arabic',
+    lines: [
+      { text: 'السطر الثاني', normalizedBox: { left: 0.55, top: 0.55, right: 0.9, bottom: 0.65 } },
+      { text: 'يسار السطر الأول', normalizedBox: { left: 0.1, top: 0.1, right: 0.45, bottom: 0.2 } },
+      { text: 'يمين السطر الأول', normalizedBox: { left: 0.6, top: 0.11, right: 0.95, bottom: 0.21 } }
+    ]
+  }, 'arabic');
+  assert.deepEqual(result.lines.map(line => line.text), [
+    'يمين السطر الأول',
+    'يسار السطر الأول',
+    'السطر الثاني'
+  ]);
+  assert.equal(result.text, 'يمين السطر الأول\\nيسار السطر الأول\\nالسطر الثاني');
+});
