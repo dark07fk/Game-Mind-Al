@@ -84,3 +84,17 @@ ExecuTorch يوفر AAR وواجهات Java/Kotlin ويدعم XNNPACK CPU، مع
 ## ما لم يتم بعد
 
 لم يتم تنزيل النموذج أو بناء مشروع Android أو قياس الأداء على الهاتف. لم يُنشأ APK. هذه الخطة توثيق هندسي قابل للتنفيذ، وليست ادعاءً بأن المحرك يعمل بالفعل على الجهاز.
+
+
+## تحديث التنفيذ الفعلي (2026-12-04) — يحل محل فقرة «لم يتم بعد» القديمة
+
+تم توصيل جسر Android/JavaScript بعد أن ينجح تحميل نموذج GGUF:
+
+- `GameMindModelManager.loadFromUri(uri)` يستورد الملف إلى مساحة التطبيق الخاصة، يتحقق من بيانات GGUF، ثم يهيئ محرك llama.cpp ويحمل النموذج.
+- `MainActivity.connectJavascriptBridge()` يسجل `GameMindJsBridge` فقط بعد توفر المحرك والصفحة، ويصل callbacks إلى WebView.
+- `GameMindJsBridge.generate(prompt, requestId)` يرسل prompt إلى `InferenceEngine.sendUserPrompt` ويعيد النص إلى JavaScript.
+- `core/native-model-provider.js` يوفر وعداً غير متزامن مع مهلة وتنظيف الطلبات، و`core/ai-adapter.js` يحول خرج النموذج إلى اقتراح JSON متحقق منه يمر عبر Game Mind Engine.
+
+لذلك لم تعد مهمة إنشاء الجسر أو توصيل generate مفتوحة؛ المهام المتبقية هي التحقق من Kotlin/NDK CI، واختبار تحميل GGUF والاستدلال على الهاتف، وقياس الأداء والذاكرة والحرارة، واختبار إلغاء التوليد ودورة حياة المحرك. وجود الجسر في المصدر لا يثبت أن تشغيله نجح على جهاز فعلي.
+
+**سياسة البناء:** فحوص CI الحالية لا تنشئ APK، ولا يزال إنشاء APK مؤجلاً حتى اكتمال المشروع وموافقة المستخدم.
