@@ -3,10 +3,6 @@ package ai.gamemind.bridge
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.webkit.JavascriptInterface
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.TextRecognizer
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.webkit.WebView
 import com.arm.aichat.InferenceEngine
 import kotlinx.coroutines.CoroutineScope
@@ -32,13 +28,12 @@ class GameMindJsBridge(
     private val frameProvider: () -> String? = { null },
     private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
-        { _, _, _, _, _ -> false }
+        { _, _, _, _, _ -> false },
+    private val ocrBackend: GameMindOcrBackend = MlKitLatinOcrBackend()
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val inferenceMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
-    private val textRecognizer: TextRecognizer =
-        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     /** Dispatches a normalized tap only when the selected game is the active window. */
     @JavascriptInterface
@@ -66,10 +61,7 @@ class GameMindJsBridge(
     @JavascriptInterface
     fun latestFrameBase64(): String? = frameProvider()
 
-    /**
-     * Runs bundled, on-device Latin-script OCR over the latest consented screen frame.
-     * The ML Kit Latin recognizer does not recognize Arabic script.
-     */
+    /** Runs the currently configured on-device OCR backend over the latest frame. */
     @JavascriptInterface
     fun recognizeLatestFrame(requestId: String) {
         if (!REQUEST_ID.matches(requestId)) {
@@ -91,43 +83,46 @@ class GameMindJsBridge(
             rejectOcr(requestId, "تعذر قراءة صورة الشاشة")
             return
         }
-        val image = InputImage.fromBitmap(bitmap, 0)
-        textRecognizer.process(image)
-            .addOnSuccessListener { result ->
-                val lines = org.json.JSONArray()
-                for (block in result.textBlocks) {
-                    for (line in block.lines) {
-                        val box = line.boundingBox
-                        val item = JSONObject().put("text", line.text)
-                        if (box != null) {
-                            item.put("box", JSONObject()
-                                .put("left", box.left)
-                                .put("top", box.top)
-                                .put("right", box.right)
-                                .put("bottom", box.bottom))
-                            item.put("normalizedBox", JSONObject()
-                                .put("left", (box.left.toFloat() / bitmap.width).coerceIn(0f, 1f))
-                                .put("top", (box.top.toFloat() / bitmap.height).coerceIn(0f, 1f))
-                                .put("right", (box.right.toFloat() / bitmap.width).coerceIn(0f, 1f))
-                                .put("bottom", (box.bottom.toFloat() / bitmap.height).coerceIn(0f, 1f)))
-                        }
+
+        try {
+            ocrBackend.recognize(
+                bitmap,
+                onSuccess = { result ->
+                    val lines = org.json.JSONArray()
+                    result.lines.forEach { line ->
+                        val item = JSONObject()
+                            .put("text", line.text)
+                            .put("box", JSONObject()
+                                .put("left", line.box.left)
+                                .put("top", line.box.top)
+                                .put("right", line.box.right)
+                                .put("bottom", line.box.bottom))
+                            .put("normalizedBox", JSONObject()
+                                .put("left", line.normalizedBox.left)
+                                .put("top", line.normalizedBox.top)
+                                .put("right", line.normalizedBox.right)
+                                .put("bottom", line.normalizedBox.bottom))
                         lines.put(item)
                     }
+                    val payload = JSONObject()
+                        .put("id", requestId)
+                        .put("text", result.text)
+                        .put("lines", lines)
+                        .put("script", result.script)
+                        .put("provider", ocrBackend.name)
+                        .toString()
+                    dispatch("_resolveOCR", payload)
+                },
+                onFailure = {
+                    rejectOcr(requestId, "تعذر تحليل نصوص الشاشة")
                 }
-                val payload = JSONObject()
-                    .put("id", requestId)
-                    .put("text", result.text)
-                    .put("lines", lines)
-                    .put("script", "latin")
-                    .toString()
-                dispatch("_resolveOCR", payload)
-            }
-            .addOnFailureListener {
-                rejectOcr(requestId, "تعذر تحليل نصوص الشاشة")
-            }
-            .addOnCompleteListener {
-                bitmap.recycle()
-            }
+            )
+        } catch (_: Exception) {
+            rejectOcr(requestId, "تعذر بدء تحليل الشاشة")
+            bitmap.recycle()
+        }
+        // The bitmap is recycled by ML Kit's completion callback below.
+        // Other backends must follow the same ownership contract.
     }
 
     @JavascriptInterface
@@ -194,7 +189,7 @@ class GameMindJsBridge(
     }
 
     fun close() {
-        textRecognizer.close()
+        ocrBackend.close()
         synchronized(activeJobs) { activeJobs.toList().forEach { it.cancel() } }
         scope.cancel()
     }
