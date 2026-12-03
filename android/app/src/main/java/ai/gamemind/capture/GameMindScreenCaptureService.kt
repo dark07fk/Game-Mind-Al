@@ -1,5 +1,6 @@
 package ai.gamemind.capture
 
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -58,7 +59,7 @@ class GameMindScreenCaptureService : Service() {
         }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val resultData = intent?.getParcelableExtraCompat<Intent>(EXTRA_RESULT_DATA)
-        if (resultData == null || resultCode != RESULT_OK) {
+        if (resultData == null || resultCode != Activity.RESULT_OK) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -106,6 +107,7 @@ class GameMindScreenCaptureService : Service() {
 
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val activeProjection = manager.getMediaProjection(resultCode, resultData)
+            ?: throw IllegalStateException("تعذر بدء مشاركة الشاشة")
         projection = activeProjection
         activeProjection.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
