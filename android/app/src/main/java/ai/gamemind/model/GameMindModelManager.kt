@@ -6,18 +6,18 @@ import com.arm.aichat.AiChat
 import com.arm.aichat.InferenceEngine
 import com.arm.aichat.gguf.GgufMetadataReader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
 /**
- * Owns the local llama.android engine and imports a user-selected GGUF file.
- *
- * Call loadFromUri() from a lifecycle-aware coroutine. The selected file is
- * copied into app-private storage; no broad storage permission is required.
+ * Imports a user-selected GGUF model into app-private storage and loads it.
+ * Call from a lifecycle-aware coroutine; no broad storage permission is needed.
  */
 class GameMindModelManager(context: Context) {
     private val appContext = context.applicationContext
@@ -25,11 +25,11 @@ class GameMindModelManager(context: Context) {
 
     @Volatile
     private var engine: InferenceEngine? = null
+    private var activeModelFile: File? = null
 
     suspend fun loadFromUri(uri: Uri): InferenceEngine = loadMutex.withLock {
         withContext(Dispatchers.IO) {
             val resolver = appContext.contentResolver
-            // Parse the GGUF header first to reject unrelated or malformed files.
             resolver.openInputStream(uri)?.use { input ->
                 GgufMetadataReader.create().readStructuredMetadata(input)
             } ?: error("تعذر فتح ملف النموذج المحدد")
@@ -48,7 +48,25 @@ class GameMindModelManager(context: Context) {
                     AiChat.getInferenceEngine(appContext)
                 }.also { engine = it }
 
+                // Recover from a prior model-load error or unload a previous model.
+                when (activeEngine.state.value) {
+                    is InferenceEngine.State.ModelReady,
+                    is InferenceEngine.State.Error -> activeEngine.cleanUp()
+                    else -> Unit
+                }
+
+                // The native library is initialized asynchronously by llama.android.
+                val readyState = withTimeout(120_000) {
+                    activeEngine.state.first { state ->
+                        state is InferenceEngine.State.Initialized ||
+                            state is InferenceEngine.State.Error
+                    }
+                }
+                if (readyState is InferenceEngine.State.Error) throw readyState.exception
+
                 activeEngine.loadModel(modelFile.absolutePath)
+                activeModelFile?.takeIf { it != modelFile }?.delete()
+                activeModelFile = modelFile
                 activeEngine
             } catch (error: Exception) {
                 modelFile.delete()
@@ -62,5 +80,6 @@ class GameMindModelManager(context: Context) {
     fun destroy() {
         engine?.destroy()
         engine = null
+        activeModelFile = null
     }
 }
