@@ -1,0 +1,170 @@
+package ai.gamemind.ocr
+
+import android.content.Context
+import android.os.StatFs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.UUID
+import javax.net.ssl.HttpsURLConnection
+
+/**
+ * Downloads only the pinned official PaddleOCR ONNX artifacts.
+ *
+ * URLs are fixed in code (no caller-supplied URL), HTTPS is mandatory, each
+ * response is size-bounded, and the final file is accepted only after SHA-256
+ * verification. Temporary files live beside the destination for atomic move.
+ */
+object ArabicOcrModelInstaller {
+    data class InstalledModels(
+        val detector: File,
+        val recognizer: File
+    )
+
+    private data class Artifact(
+        val fileName: String,
+        val url: String,
+        val sha256: String,
+        val maxBytes: Long
+    )
+
+    private val detector = Artifact(
+        fileName = "ppocrv5_mobile_det.onnx",
+        url = "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx",
+        sha256 = "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+        maxBytes = 6L * 1024L * 1024L
+    )
+
+    private val arabicRecognizer = Artifact(
+        fileName = "arabic_ppocrv5_mobile_rec.onnx",
+        url = "https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx",
+        sha256 = "799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110",
+        maxBytes = 12L * 1024L * 1024L
+    )
+
+    suspend fun install(context: Context): InstalledModels = withContext(Dispatchers.IO) {
+        val directory = File(context.applicationContext.filesDir, "ocr/paddle-arabic").apply {
+            if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد نماذج OCR")
+        }
+
+        val detectorFile = installArtifact(directory, detector)
+        val recognizerFile = installArtifact(directory, arabicRecognizer)
+        InstalledModels(detector = detectorFile, recognizer = recognizerFile)
+    }
+
+    private suspend fun installArtifact(directory: File, artifact: Artifact): File {
+        val destination = File(directory, artifact.fileName)
+        if (destination.isFile && destination.length() in 1..artifact.maxBytes &&
+            sha256(destination) == artifact.sha256
+        ) {
+            return destination
+        }
+
+        val temporary = File(directory, "${artifact.fileName}.${UUID.randomUUID()}.part")
+        var connection: HttpsURLConnection? = null
+        try {
+            currentCoroutineContext().ensureActive()
+            val url = URL(artifact.url)
+            require(url.protocol.equals("https", ignoreCase = true)) {
+                "تنزيل نماذج OCR يتطلب HTTPS"
+            }
+
+            connection = (url.openConnection() as? HttpsURLConnection)
+                ?: error("اتصال HTTPS غير متاح")
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("Accept", "application/octet-stream")
+            connection.setRequestProperty("User-Agent", "Game-Mind-Al/Arabic-OCR")
+
+            val status = connection.responseCode
+            if (status != HttpURLConnection.HTTP_OK) {
+                error("فشل تنزيل نموذج OCR (HTTP $status)")
+            }
+            if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+                error("تم رفض تحويل تنزيل غير آمن")
+            }
+
+            val announcedLength = connection.contentLengthLong
+            if (announcedLength > artifact.maxBytes) {
+                error("حجم نموذج OCR أكبر من الحد المسموح")
+            }
+
+            val digest = MessageDigest.getInstance("SHA-256")
+            var written = 0L
+            val stat = StatFs(directory.absolutePath)
+            if (stat.availableBytes < artifact.maxBytes + MIN_FREE_BYTES) {
+                error("المساحة المتاحة غير كافية لتنزيل نموذج OCR")
+            }
+
+            connection.inputStream.use { input ->
+                FileOutputStream(temporary).use { output ->
+                    val buffer = ByteArray(BUFFER_BYTES)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+
+                        written += count
+                        if (written > artifact.maxBytes) {
+                            error("تجاوز تنزيل نموذج OCR الحجم المحدد")
+                        }
+                        output.write(buffer, 0, count)
+                        digest.update(buffer, 0, count)
+                    }
+                    output.fd.sync()
+                }
+            }
+
+            if (written == 0L || (announcedLength >= 0L && written != announcedLength)) {
+                error("اكتمل تنزيل نموذج OCR بحجم غير متوقع")
+            }
+
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actualHash.equals(artifact.sha256, ignoreCase = true)) {
+                error("فشل التحقق من سلامة نموذج OCR (SHA-256)")
+            }
+
+            currentCoroutineContext().ensureActive()
+            Files.move(
+                temporary.toPath(),
+                destination.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE
+            )
+            return destination
+        } catch (error: Exception) {
+            temporary.delete()
+            throw error
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(BUFFER_BYTES)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count > 0) digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private const val CONNECT_TIMEOUT_MS = 20_000
+    private const val READ_TIMEOUT_MS = 120_000
+    private const val BUFFER_BYTES = 64 * 1024
+    private const val MIN_FREE_BYTES = 256L * 1024L * 1024L
+}
