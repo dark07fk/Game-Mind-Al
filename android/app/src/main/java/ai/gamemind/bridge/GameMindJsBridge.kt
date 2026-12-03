@@ -154,6 +154,7 @@ class GameMindJsBridge(
                     .put("verified", true)
                     .put("detectorBytes", models.detector.length())
                     .put("recognizerBytes", models.recognizer.length())
+                    .put("configurationBytes", models.configuration.length())
                     .toString()
                 dispatch("_resolveArabicOcrInstall", payload)
             } catch (_: CancellationException) {
