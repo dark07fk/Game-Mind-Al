@@ -6,6 +6,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.arm.aichat.InferenceEngine
 import ai.gamemind.ocr.ArabicOcrModelInstaller
+import ai.gamemind.ocr.ArabicOcrModelCompatibility
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -149,9 +150,14 @@ class GameMindJsBridge(
                 val models = ocrInstallMutex.withLock {
                     ArabicOcrModelInstaller.install(webView.context)
                 }
+                val compatibility = ArabicOcrModelCompatibility.inspect(models)
                 val payload = JSONObject()
                     .put("id", requestId)
                     .put("verified", true)
+                    .put("compatible", true)
+                    .put("recognizerOutput", compatibility.recognizerOutputName)
+                    .put("recognizerShape", org.json.JSONArray(compatibility.recognizerOutput))
+                    .put("detectorOutputShape", org.json.JSONArray(compatibility.detectorOutput))
                     .put("detectorBytes", models.detector.length())
                     .put("recognizerBytes", models.recognizer.length())
                     .put("configurationBytes", models.configuration.length())
