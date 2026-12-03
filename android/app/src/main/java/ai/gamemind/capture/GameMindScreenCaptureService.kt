@@ -3,6 +3,7 @@ package ai.gamemind.capture
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -48,6 +49,13 @@ class GameMindScreenCaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_CAPTURE) {
+            ai.gamemind.input.GameMindInputAccessibilityService.disarmActiveService()
+            stopCapture()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val resultData = intent?.getParcelableExtraCompat<Intent>(EXTRA_RESULT_DATA)
         if (resultData == null || resultCode != RESULT_OK) {
@@ -56,10 +64,20 @@ class GameMindScreenCaptureService : Service() {
         }
 
         createNotificationChannel()
+        val stopIntent = Intent(this, GameMindScreenCaptureService::class.java).apply {
+            action = ACTION_STOP_CAPTURE
+        }
+        val stopPendingIntent = PendingIntent.getForegroundService(
+            this,
+            4103,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("Game Mind AI")
-            .setContentText("مراقبة الشاشة نشطة بطلب منك")
+            .setContentText("مراقبة الشاشة والتحكم النشط بطلب منك")
+            .addAction(android.R.drawable.ic_media_pause, "إيقاف التحكم", stopPendingIntent)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
@@ -201,6 +219,7 @@ class GameMindScreenCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "gamemind.capture.RESULT_DATA"
         private const val CHANNEL_ID = "gamemind_screen_capture"
         private const val NOTIFICATION_ID = 4102
+        private const val ACTION_STOP_CAPTURE = "ai.gamemind.action.STOP_CAPTURE"
         private const val JPEG_QUALITY = 55
     }
 }
