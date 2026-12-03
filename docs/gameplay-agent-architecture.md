@@ -45,3 +45,14 @@ Game-Mind-Al is intended to play a selected Android game on the user's behalf, n
 
 ## Build policy
 No APK is created until the project is sufficiently complete and the user explicitly approves that step.
+
+## Source status update (2026-12-04)
+
+This section supersedes stale statements above where they conflict with current source:
+
+- The Android bridge and local inference connection now exist: after a GGUF model is loaded, `MainActivity` registers `GameMindJsBridge`; its `generate` method calls llama.cpp `InferenceEngine.sendUserPrompt` and returns the result to the JS provider.
+- The JS native provider and AI adapter are connected in source. Model output is parsed as JSON and validated into a proposal; this does not mean the model has been run successfully on the target phone.
+- The Android bridge exposes bounded normalized tap and swipe dispatchers, with game-window gating delegated to the Accessibility service. Actual device behavior still needs testing.
+- Arabic OCR source has advanced beyond the older Latin-only description: the explicit model installer verifies detector, recognizer and YAML files, probes ONNX tensor compatibility, then registers a separate lazy Paddle Arabic backend. ML Kit Latin remains available. The Paddle backend has not yet completed end-to-end screen inference/device validation, so do not claim Arabic OCR is operational on-device.
+- Current CI and source integration are not proof of autonomous gameplay. The target game's full visual state model, icon/non-text perception, robust action selection, and on-device reliability remain open.
+- No APK has been built; this remains intentional until project completion and explicit user approval.
