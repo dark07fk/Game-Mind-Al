@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Thin WebView bridge for the already-loaded llama.cpp InferenceEngine.
@@ -34,10 +35,12 @@ class GameMindJsBridge(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val inferenceMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
+    private val closed = AtomicBoolean(false)
 
     /** Dispatches a normalized tap only when the selected game is the active window. */
     @JavascriptInterface
     fun tap(x: Float, y: Float): Boolean {
+        if (closed.get()) return false
         if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) return false
         return tapDispatcher(x, y)
     }
@@ -51,6 +54,7 @@ class GameMindJsBridge(
         endY: Float,
         durationMs: Long
     ): Boolean {
+        if (closed.get()) return false
         val values = listOf(startX, startY, endX, endY)
         if (values.any { !it.isFinite() || it !in 0f..1f }) return false
         if (durationMs !in 100L..1000L) return false
@@ -59,11 +63,12 @@ class GameMindJsBridge(
 
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
     @JavascriptInterface
-    fun latestFrameBase64(): String? = frameProvider()
+    fun latestFrameBase64(): String? = if (closed.get()) null else frameProvider()
 
     /** Runs the currently configured on-device OCR backend over the latest frame. */
     @JavascriptInterface
     fun recognizeLatestFrame(requestId: String) {
+        if (closed.get()) return
         if (!REQUEST_ID.matches(requestId)) {
             rejectOcr(requestId.take(80), "معرف طلب OCR غير صالح")
             return
@@ -127,6 +132,7 @@ class GameMindJsBridge(
 
     @JavascriptInterface
     fun generate(prompt: String, requestId: String) {
+        if (closed.get()) return
         if (!REQUEST_ID.matches(requestId)) {
             reject(requestId.take(80), "معرف الطلب غير صالح")
             return
@@ -178,8 +184,10 @@ class GameMindJsBridge(
     }
 
     private fun dispatch(method: String, payload: String) {
+        if (closed.get()) return
         val safelyQuotedPayload = JSONObject.quote(payload)
         webView.post {
+            if (closed.get()) return@post
             webView.evaluateJavascript(
                 "window.GameMindNativeBridge && " +
                     "window.GameMindNativeBridge.$method($safelyQuotedPayload)",
@@ -189,6 +197,7 @@ class GameMindJsBridge(
     }
 
     fun close() {
+        if (!closed.compareAndSet(false, true)) return
         ocrBackend.close()
         synchronized(activeJobs) { activeJobs.toList().forEach { it.cancel() } }
         scope.cancel()
