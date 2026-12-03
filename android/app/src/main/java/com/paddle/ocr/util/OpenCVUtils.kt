@@ -21,6 +21,7 @@ object OpenCVUtils {
 
     @Volatile private var initialized = false
 
+    @Synchronized
     fun init(context: Context): Boolean {
         if (initialized) return true
         try {

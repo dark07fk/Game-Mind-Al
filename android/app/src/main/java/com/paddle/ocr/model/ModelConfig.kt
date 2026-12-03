@@ -120,6 +120,8 @@ data class ModelConfig(
 
         private fun parseYamlListScalar(rawValue: String): String {
             val value = rawValue.dropWhile { it == ' ' }
+            // PaddleOCR uses an empty YAML sequence scalar to encode a literal space token.
+            if (value.isEmpty()) return " "
             if (value.length >= 2 && value.first() == '\'' && value.last() == '\'') {
                 return value.substring(1, value.length - 1).replace("''", "'")
             }
