@@ -43,3 +43,10 @@ npm test
 ## الخصوصية
 
 النواة لا تتصل بالإنترنت ولا ترسل البيانات إلى خادم. على التطبيق الذي يدمجها أن يوضح للمستخدم مكان حفظ بياناته، وأن يتيح له مراجعتها وحذفها.
+
+
+## ربط نموذج Android المحلي
+
+- [عقد جسر Kotlin/JavaScript واختباراته](docs/android-js-bridge.md)
+- موفر JavaScript: `core/native-model-provider.js`
+- جسر Kotlin: `android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt`
