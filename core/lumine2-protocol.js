@@ -67,7 +67,7 @@
     const xSlices = splitEvenly(dx, 6);
     const ySlices = splitEvenly(dy, 6);
     const wheelSlices = splitEvenly(wheel, suppliedSliceCount).concat(
-      Array(6 - keySlices.length).fill(0)
+      Array(6 - suppliedSliceCount).fill(0)
     );
     const slices = keySlices.map((keys, index) => ({
       index,
