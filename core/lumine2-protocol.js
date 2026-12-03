@@ -76,7 +76,7 @@
       keys
     }));
     return {
-      thought: before.replace(/<think>[\s\S]*?<\\/think>/g, '')
+      thought: before.replace(/<think>[\s\S]*?<\/think>/g, '')
         .replace(/<\|thought_start\|>|<\|thought_end\|>|<\|im_start\|>/g, '').trim(),
       total: { dx, dy, wheel },
       slices
