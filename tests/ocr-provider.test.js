@@ -1,0 +1,66 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createOcrProvider, normalizeResult } = require('../core/ocr-provider');
+
+test('normalizes OCR output and keeps only safe normalized boxes', () => {
+  const result = normalizeResult({
+    text: 'PLAY',
+    script: 'latin',
+    lines: [
+      { text: 'PLAY', normalizedBox: { left: 0.1, top: 0.2, right: 0.5, bottom: 0.4 } },
+      { text: 'bad', normalizedBox: { left: -1, top: 0, right: 2, bottom: 1 } },
+      { text: 'pixel-only', box: { left: 10, top: 20, right: 30, bottom: 40 } }
+    ]
+  }, 'latin');
+  assert.equal(result.provider, 'latin');
+  assert.equal(result.lines.length, 1);
+  assert.equal(result.lines[0].text, 'PLAY');
+});
+
+test('uses the selected OCR provider and can switch to another registered backend', async () => {
+  const calls = [];
+  const router = createOcrProvider({
+    preferred: 'latin',
+    providers: {
+      latin: { recognizeLatestFrame: async () => {
+        calls.push('latin');
+        return { text: 'PLAY', script: 'latin', lines: [] };
+      } },
+      arabic: { recognizeLatestFrame: async () => {
+        calls.push('arabic');
+        return { text: 'ابدأ', script: 'arabic', lines: [] };
+      } }
+    }
+  });
+  assert.equal((await router.recognizeLatestFrame()).provider, 'latin');
+  router.setPreferred('arabic');
+  const arabic = await router.recognizeLatestFrame();
+  assert.equal(arabic.script, 'arabic');
+  assert.equal(arabic.provider, 'arabic');
+  assert.deepEqual(calls, ['latin', 'arabic']);
+});
+
+test('falls back to another registered provider if the preferred backend fails', async () => {
+  const router = createOcrProvider({
+    preferred: 'arabic',
+    providers: {
+      arabic: { recognizeLatestFrame: async () => { throw new Error('arabic backend unavailable'); } },
+      latin: { recognizeLatestFrame: async () => ({
+        text: 'PLAY', script: 'latin', lines: []
+      }) }
+    }
+  });
+  const result = await router.recognizeLatestFrame();
+  assert.equal(result.provider, 'latin');
+});
+
+test('rejects unknown provider selections and invalid initial configuration', () => {
+  assert.throws(() => createOcrProvider({ providers: {} }), /أي موفر OCR/);
+  const router = createOcrProvider({
+    preferred: 'latin',
+    providers: { latin: { recognizeLatestFrame: async () => ({ text: '', lines: [] }) } }
+  });
+  assert.throws(() => router.setPreferred('arabic'), /غير متاح/);
+});
