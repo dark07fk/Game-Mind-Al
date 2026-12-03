@@ -249,7 +249,8 @@ test('downloads Arabic OCR models only through the explicit native bridge and ve
   assert.deepEqual(result, {
     verified: true,
     detectorBytes: 4826518,
-    recognizerBytes: 8000000
+    recognizerBytes: 8000000,
+    configurationBytes: 6170
   });
   assert.deepEqual(calls, ['arabic-install']);
   provider.dispose();
