@@ -16,7 +16,8 @@ object ArabicOcrModelCompatibility {
         val detectorOutput: List<Long>,
         val recognizerInput: List<Long>,
         val recognizerOutput: List<Long>,
-        val recognizerOutputName: String
+        val recognizerOutputName: String,
+        val characterCount: Int
     )
 
     fun inspect(models: ArabicOcrModelInstaller.InstalledModels): Report {
@@ -58,13 +59,19 @@ object ArabicOcrModelCompatibility {
             require(recOutput[2] == -1L || recOutput[2] > 1L) {
                 "عدد فئات مخرج CTC غير صالح"
             }
+            val characters = parseCharacterDictionary(models.configuration)
+            val expectedClasses = characters.size + 1 // CTC blank class at index zero.
+            require(recOutput[2] == -1L || recOutput[2] == expectedClasses.toLong()) {
+                "عدد فئات مخرج CTC لا يطابق قاموس العربية في inference.yml"
+            }
 
             return Report(
                 detectorInput = detInput,
                 detectorOutput = detOutput,
                 recognizerInput = recInput,
                 recognizerOutput = recOutput,
-                recognizerOutputName = recOutputEntry.key
+                recognizerOutputName = recOutputEntry.key,
+                characterCount = characters.size
             )
         } finally {
             try {
@@ -77,6 +84,58 @@ object ArabicOcrModelCompatibility {
                 }
             }
         }
+    }
+
+    private fun parseCharacterDictionary(file: java.io.File): List<String> {
+        val lines = file.readText(Charsets.UTF_8)
+            .replace("\r\n", "\n")
+            .replace('\r', '\n')
+            .lines()
+        val postProcessLine = lines.indexOfFirst { it.trim() == "PostProcess:" }
+        require(postProcessLine >= 0) { "ملف inference.yml لا يحتوي PostProcess" }
+        val postIndent = lines[postProcessLine].takeWhile { it == ' ' }.length
+        var dictionaryLine = -1
+        for (index in postProcessLine + 1 until lines.size) {
+            val line = lines[index]
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+            val indent = line.takeWhile { it == ' ' }.length
+            if (indent <= postIndent) break
+            if (trimmed == "character_dict:") {
+                dictionaryLine = index
+                break
+            }
+        }
+        require(dictionaryLine >= 0) { "ملف inference.yml لا يحتوي character_dict" }
+        val dictionaryIndent = lines[dictionaryLine].takeWhile { it == ' ' }.length
+        val characters = mutableListOf<String>()
+        for (index in dictionaryLine + 1 until lines.size) {
+            val line = lines[index]
+            val indent = line.takeWhile { it == ' ' }.length
+            val value = line.substring(indent).trim()
+            if (value.isEmpty() || value.startsWith("#")) continue
+            if (indent <= dictionaryIndent) break
+            if (!value.startsWith("-")) continue
+            characters.add(parseYamlScalar(value.drop(1).trimStart()))
+        }
+        require(characters.isNotEmpty()) { "قاموس العربية فارغ" }
+        if (characters.last() != " ") characters.add(" ")
+        return characters
+    }
+
+    private fun parseYamlScalar(raw: String): String {
+        if (raw.length >= 2 && raw.first() == '\'' && raw.last() == '\'') {
+            return raw.substring(1, raw.length - 1).replace("''", "'")
+        }
+        if (raw.length >= 2 && raw.first() == '"' && raw.last() == '"') {
+            return raw.substring(1, raw.length - 1)
+                .replace("\\\"", "\"")
+                .replace("\\\\", "\\")
+                .replace("\\n", "\n")
+                .replace("\\r", "\r")
+                .replace("\\t", "\t")
+        }
+        return raw
     }
 
     private fun tensorShape(info: Any?, label: String): List<Long> {
