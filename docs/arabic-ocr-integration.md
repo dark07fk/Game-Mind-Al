@@ -64,3 +64,29 @@ Rules:
 ## Current status
 
 Research and integration decision only. No PaddleOCR dependency or model asset has been added, and Arabic OCR is not yet available in the app. The current runtime remains Latin-only. No APK has been built.
+
+## Verified upstream Android SDK API (2026-12-03)
+
+The current PaddleOCR Android SDK source was inspected directly, not inferred from the quick-start page.
+
+- Public entry point: `com.paddle.ocr.PaddleOCR`.
+- It exposes a suspending factory:
+  `PaddleOCR.create(context, config, engineConfig, detModelAssetPath, recModelAssetPath, recConfigAssetPath)`.
+- Inference is `suspend fun recognize(bitmap: Bitmap)`; release is `suspend fun release()`.
+- The SDK's `ModelConfig` reads the recognition character list from the supplied inference YAML's `PostProcess.character_dict` block. The Arabic training config points to `ppocrv5_arabic_dict.txt`, but the Android SDK needs the exported inference YAML in the exact format it parses, not the training YAML.
+- The SDK's result contains quadrilateral points, text, and confidence; the Game Mind adapter must compute an axis-aligned bounding rectangle against the exact source bitmap, reject out-of-bounds coordinates, and normalize it before exposing it to the JavaScript OCR router.
+- SDK dependencies are ONNX Runtime Android, OpenCV Android, and Android coroutines. The upstream SDK build currently uses version-catalog aliases, so integration must reconcile those aliases with this app's existing catalog instead of copying its Gradle file blindly.
+- The upstream SDK reads the first ONNX output tensor for recognition and decodes it as CTC with shape [batch, time, classes]. The Arabic PP-OCRv5 training configuration uses a MultiHead architecture (CTCHead plus NRTRHead). Therefore the exported Arabic ONNX model's output ordering and shape must be checked before using this SDK unchanged. If the first output is not the CTC tensor, the upstream recognition adapter needs a narrow compatibility fix or the model export must be configured appropriately.
+
+### Compatibility gate
+
+The source inspection confirms that the Android SDK has custom model asset paths and a configurable character dictionary. It does **not** yet prove that the exported Arabic PP-OCRv5 model is drop-in compatible with the SDK's CTC output assumptions. Do not wire or register the backend until these checks pass:
+
+1. Obtain the official PP-OCRv5 mobile detection ONNX, Arabic recognition ONNX, and Arabic inference YAML from their official release locations.
+2. Verify model output names, output tensor count, dimensions, and first-output CTC compatibility for the Arabic recognizer.
+3. Verify the inference YAML contains the exact `PostProcess.character_dict` list expected by the SDK parser, with character order matching the model.
+4. Verify detector output assumptions and quadrilateral coordinate orientation.
+5. Record model file sizes, SHA-256 checksums, and model/data license terms before deciding whether to vendor assets or download them on first run.
+6. Add a Kotlin adapter only after the SDK source/module and dependency versions are pinned to an immutable upstream commit.
+
+The app's existing Latin ML Kit backend remains the only registered OCR backend until the compatibility gate and Android compile pass.
