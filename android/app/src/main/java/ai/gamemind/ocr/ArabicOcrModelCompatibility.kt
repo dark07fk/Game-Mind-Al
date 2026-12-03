@@ -112,11 +112,14 @@ object ArabicOcrModelCompatibility {
         for (index in dictionaryLine + 1 until lines.size) {
             val line = lines[index]
             val indent = line.takeWhile { it == ' ' }.length
-            val value = line.substring(indent).trim()
-            if (value.isEmpty() || value.startsWith("#")) continue
+            val value = line.substring(indent).trimEnd()
+            if (value.isBlank() || value.trimStart().startsWith("#")) continue
             if (indent <= dictionaryIndent) break
             if (!value.startsWith("-")) continue
-            characters.add(parseYamlScalar(value.drop(1).trimStart()))
+            // YAML represents a literal space character as an empty sequence scalar ("-  ").
+            // Preserve its position in the model vocabulary; dropping it shifts every later CTC class.
+            val scalar = value.drop(1).trimStart()
+            characters.add(if (scalar.isEmpty()) " " else parseYamlScalar(scalar))
         }
         require(characters.isNotEmpty()) { "قاموس العربية فارغ" }
         if (characters.last() != " ") characters.add(" ")
