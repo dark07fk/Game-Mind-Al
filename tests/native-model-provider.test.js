@@ -55,3 +55,34 @@ test('ينهي الطلبات المعلقة عند إغلاق الموفر', as
   provider.dispose();
   await assert.rejects(result, /إغلاق موفر/);
 });
+
+test('يتوافق مباشرة مع محول Game Mind ويترك الاقتراح بانتظار موافقة المستخدم', async () => {
+  const { createAiAdapter } = require('../core/ai-adapter');
+  const callbackTarget = {};
+  const nativeProvider = createNativeModelProvider({
+    nativeApi: { generate: (_prompt, id) => {
+      queueMicrotask(() => callbackTarget._resolve(JSON.stringify({
+        id,
+        text: JSON.stringify({
+          title: 'راجع توزيع الموارد',
+          reason: 'البيانات تشير إلى فرصة لتحسين التخطيط',
+          change: { focus: 'resource-planning' }
+        })
+      })));
+    } },
+    callbackTarget,
+    createRequestId: () => 'adapter-request'
+  });
+  const engine = {
+    proposeImprovement: (_gameId, proposal) => ({ ...proposal, status: 'pending' })
+  };
+  const adapter = createAiAdapter({ generateText: nativeProvider.generateText, engine });
+  const proposal = await adapter.createProposal({
+    gameId: 'game-1',
+    gameName: 'لعبة اختبار',
+    context: { sessions: 3 }
+  });
+  assert.equal(proposal.status, 'pending');
+  assert.equal(proposal.title, 'راجع توزيع الموارد');
+  nativeProvider.dispose();
+});
