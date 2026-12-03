@@ -26,7 +26,8 @@ import javax.net.ssl.HttpsURLConnection
 object ArabicOcrModelInstaller {
     data class InstalledModels(
         val detector: File,
-        val recognizer: File
+        val recognizer: File,
+        val configuration: File
     )
 
     private data class Artifact(
@@ -38,16 +39,24 @@ object ArabicOcrModelInstaller {
 
     private val detector = Artifact(
         fileName = "ppocrv5_mobile_det.onnx",
-        url = "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx",
+        url = "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/df0bd9dee2bc627e80a2a1798ccab35a332e22d6/inference.onnx",
         sha256 = "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
         maxBytes = 6L * 1024L * 1024L
     )
 
     private val arabicRecognizer = Artifact(
         fileName = "arabic_ppocrv5_mobile_rec.onnx",
-        url = "https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx",
+        url = "https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/14aaedcd75825982689ecf5cd64ab33ee083215a/inference.onnx",
         sha256 = "799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110",
         maxBytes = 12L * 1024L * 1024L
+    )
+
+    // The SDK reads PostProcess.character_dict from this exact exported YAML.
+    private val recognizerConfig = Artifact(
+        fileName = "arabic_ppocrv5_mobile_rec_inference.yml",
+        url = "https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/14aaedcd75825982689ecf5cd64ab33ee083215a/inference.yml",
+        sha256 = "21368419e6c016c31db55d316d59e11c128e1913e6e6fe10287084710043d3a6",
+        maxBytes = 16L * 1024L
     )
 
     suspend fun install(context: Context): InstalledModels = withContext(Dispatchers.IO) {
@@ -57,7 +66,12 @@ object ArabicOcrModelInstaller {
 
         val detectorFile = installArtifact(directory, detector)
         val recognizerFile = installArtifact(directory, arabicRecognizer)
-        InstalledModels(detector = detectorFile, recognizer = recognizerFile)
+        val configurationFile = installArtifact(directory, recognizerConfig)
+        InstalledModels(
+            detector = detectorFile,
+            recognizer = recognizerFile,
+            configuration = configurationFile
+        )
     }
 
     private suspend fun installArtifact(directory: File, artifact: Artifact): File {
