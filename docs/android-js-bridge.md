@@ -1,35 +1,62 @@
-# جسر JavaScript إلى محرك Android المحلي
+# تكامل النموذج المحلي على Android
 
-## الملفات المضافة
+## الملفات الموجودة
 
-- `core/native-model-provider.js`: موفر JavaScript يطابق واجهة `generateText(prompt)` التي يتوقعها `createAiAdapter`.
-- `android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt`: جسر Kotlin يستخدم `InferenceEngine.sendUserPrompt` بعد تحميل النموذج.
-- `tests/native-model-provider.test.js`: اختبارات تدفق الطلبات والأخطاء وحدود الإدخال والإغلاق.
+- `core/native-model-provider.js`: موفر JavaScript بواجهة `generateText(prompt)`.
+- `android/app/src/main/java/ai/gamemind/model/GameMindModelManager.kt`: تهيئة محرك llama.android، فحص ترويسة GGUF، ونسخ النموذج المختار إلى مساحة التطبيق الخاصة ثم تحميله.
+- `android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt`: جسر WebView يمرر النص إلى `InferenceEngine.sendUserPrompt` ويعيد النتيجة إلى JavaScript.
+- `tests/native-model-provider.test.js`: اختبارات موفر JavaScript وتدفق الطلبات والأخطاء وحدود الإدخال والإغلاق.
 
-## مثال تهيئة JavaScript\n\nبعد تحميل ملف الموفر في صفحة التطبيق المحلية، أنشئ كائن الاستدعاءات ثم اربط الجسر:\n\n\`\`\`js\nwindow.GameMindNativeBridge = window.GameMindNativeBridge || {};\nconst nativeProvider = createNativeModelProvider({\n  nativeApi: window.GameMindAndroid,\n  callbackTarget: window.GameMindNativeBridge\n});\nconst adapter = createAiAdapter({\n  generateText: nativeProvider.generateText,\n  engine: gameMindEngine\n});\n\`\`\`\n\nيجب تنفيذ ذلك بعد تسجيل واجهة Kotlin باسم \`GameMindAndroid\` وبعد تحميل النموذج بنجاح.\n\n## عقد الرسائل
+## واجهات llama.android التي تم التحقق منها
 
-1. JavaScript يستدعي `window.GameMindAndroid.generate(prompt, requestId)`.
-2. Kotlin يجمع رموز `sendUserPrompt` ويرسل نتيجة واحدة.
-3. النتيجة تعود إلى `window.GameMindNativeBridge._resolve(serializedJson)` أو `_reject(serializedJson)`.
-4. يحول الموفر النتيجة إلى Promise نصية؛ يمكن تمرير `provider.generateText` مباشرة إلى `createAiAdapter`.
+تمت مراجعة مثال `llama.android` الرسمي في مستودع `ggml-org/llama.cpp`. واجهات المثال المستخدمة هنا هي:
 
-## ترتيب التهيئة المطلوب في Activity
+- `AiChat.getInferenceEngine(applicationContext)` لإنشاء المحرك.
+- `GgufMetadataReader.create().readStructuredMetadata(inputStream)` لقراءة بيانات ملف GGUF.
+- `InferenceEngine.loadModel(modelFile.path)` لتحميل الملف.
+- `InferenceEngine.sendUserPrompt(prompt)` لتلقي تدفق النص.
+- `InferenceEngine.destroy()` لتحرير المحرك.
 
-- افتح صفحة Game Mind من أصول التطبيق المحلية فقط.
-- حمّل GGUF باستخدام `InferenceEngine.loadModel(path)` وانتظر اكتماله.
-- أنشئ `GameMindJsBridge(webView, engine)`.
-- أنشئ كائن `window.GameMindNativeBridge` في صفحة الويب قبل بدء الطلبات.
-- سجل الجسر باسم `GameMindAndroid` عبر `addJavascriptInterface` بعد تحميل الصفحة المحلية الموثوقة.
-- عند إغلاق Activity استدعِ `close()` للجسر ثم حرر المحرك وفق دورة حياة مكتبة llama.android.
+المراجع الرسمية:
+- [MainActivity.kt](https://github.com/ggml-org/llama.cpp/blob/master/examples/llama.android/app/src/main/java/com/example/llama/MainActivity.kt)
+- [إعداد وحدة التطبيق](https://github.com/ggml-org/llama.cpp/blob/master/examples/llama.android/app/build.gradle.kts)
+- [إعداد وحدة المحرك الأصلي](https://github.com/ggml-org/llama.cpp/blob/master/examples/llama.android/lib/build.gradle.kts)
+- [إصدارات Gradle وKotlin](https://github.com/ggml-org/llama.cpp/blob/master/examples/llama.android/gradle/libs.versions.toml)
 
-## أمان وتشغيل
+## تدفق تحميل النموذج
 
-- لا تسجل الجسر قبل التأكد من أن WebView يعرض ملفات التطبيق المحلية الموثوقة؛ لا تسمح بتصفح مواقع خارجية في WebView هذا.
-- لا تعرض الجسر لصفحات HTML أو إطارات غير موثوقة؛ واجهة JavaScript الأصلية ليست بديلاً عن عزل المحتوى.
-- حد الطلب 12000 حرف، ومعرف الطلب محصور بأحرف آمنة، والتوليد متسلسل بقفل لتجنب استدعاءات متزامنة غير مدعومة.
-- لا يتلقى Kotlin إلا نصاً للتوليد؛ لا توجد دالة تحكم في اللعبة أو تغيير إعدادات الجهاز.
-- نتيجة النموذج تمر عبر `ai-adapter.js` والتحقق من JSON وتبقى الاقتراحات pending حتى موافقة المستخدم.
+1. يختار المستخدم ملفاً عبر Android Storage Access Framework باستخدام `OpenDocument`.
+2. يمرر الـ Activity قيمة `Uri` إلى `GameMindModelManager.loadFromUri(uri)` ضمن coroutine مرتبطة بدورة حياة الشاشة.
+3. يقرأ المدير بيانات GGUF أولاً، ثم ينسخ الملف إلى `filesDir/models` دون طلب إذن تخزين شامل.
+4. ينشئ المدير `InferenceEngine` عند الحاجة، ثم يستدعي `loadModel`.
+5. بعد اكتمال التحميل فقط، تنشئ الشاشة `GameMindJsBridge(webView, engine)` وتسجل الواجهة باسم `GameMindAndroid`.
+6. يربط JavaScript `createNativeModelProvider` مع `createAiAdapter`. تبقى الاقتراحات بحالة `pending` حتى يوافق المستخدم.
 
-## ما تم اختباره وما لم يتم
+مثال الربط في JavaScript:
 
-اختبارات Node تغطي موفر JavaScript وحده. لم يتم بعد تجميع Kotlin داخل مشروع Android، أو توصيل WebView فعلياً، أو تحميل GGUF، أو قياس الأداء على الهاتف. هذه الملفات خطوة تكامل قابلة للمراجعة وليست إثباتاً أن تطبيق Android يعمل بعد.
+```js
+window.GameMindNativeBridge = window.GameMindNativeBridge || {};
+const nativeProvider = createNativeModelProvider({
+  nativeApi: window.GameMindAndroid,
+  callbackTarget: window.GameMindNativeBridge
+});
+const adapter = createAiAdapter({
+  generateText: nativeProvider.generateText,
+  engine: gameMindEngine
+});
+```
+
+## ضوابط الأمان ودورة الحياة
+
+- افتح ملفات التطبيق المحلية الموثوقة فقط في WebView الذي يسجل الجسر؛ لا تسمح بتصفح مواقع خارجية فيه.
+- لا تعرض `JavascriptInterface` لمحتوى أو إطارات غير موثوقة.
+- حد الطلب 12000 حرف، ومعرف الطلب محدود بأحرف آمنة، والتوليد متسلسل بقفل.
+- لا يوفر الجسر أو مدير النموذج أي دوال للتحكم باللعبة أو تغيير إعدادات الهاتف.
+- عند إغلاق الشاشة، أوقف الجسر عبر `close()` ثم حرر المحرك عبر `destroy()`، مع تجنب تحرير المحرك قبل إيقاف مهام التوليد.
+
+## الحالة والاختبارات
+
+- نجحت اختبارات Node الخاصة بموفر JavaScript وتكامله مع محول الذكاء الاصطناعي في GitHub Actions.
+- أضيف مدير تحميل GGUF بناءً على واجهات المثال الرسمي.
+- لم يتم بعد إنشاء مشروع Android Gradle كامل يضم وحدة llama.cpp الأصلية، ولم يتم تجميع Kotlin، أو تشغيل WebView، أو تحميل نموذج فعلي، أو قياس الأداء على الهاتف.
+- هذه الملفات مكونات تكامل وليست APK أو تطبيق Android مكتمل التشغيل.
