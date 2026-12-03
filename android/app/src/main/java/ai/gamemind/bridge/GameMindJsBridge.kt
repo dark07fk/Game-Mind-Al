@@ -5,6 +5,8 @@ import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.arm.aichat.InferenceEngine
+import ai.gamemind.ocr.ArabicOcrModelInstaller
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,6 +36,7 @@ class GameMindJsBridge(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val inferenceMutex = Mutex()
+    private val ocrInstallMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
     private val closed = AtomicBoolean(false)
     private val ocrBackends = linkedMapOf(ocrBackend.name to ocrBackend)
@@ -130,6 +133,45 @@ class GameMindJsBridge(
             bitmap.recycle()
         }
         // OCR backends own the supplied bitmap and must recycle it on completion.
+    }
+
+    /** Downloads and verifies the official Arabic OCR model files after an explicit UI request. */
+    @JavascriptInterface
+    fun installArabicOcrModels(requestId: String) {
+        if (closed.get()) return
+        if (!REQUEST_ID.matches(requestId)) {
+            rejectArabicOcrInstall(requestId.take(80), "معرف طلب تنزيل OCR غير صالح")
+            return
+        }
+
+        val job = scope.launch {
+            try {
+                val models = ocrInstallMutex.withLock {
+                    ArabicOcrModelInstaller.install(webView.context)
+                }
+                val payload = JSONObject()
+                    .put("id", requestId)
+                    .put("verified", true)
+                    .put("detectorBytes", models.detector.length())
+                    .put("recognizerBytes", models.recognizer.length())
+                    .toString()
+                dispatch("_resolveArabicOcrInstall", payload)
+            } catch (_: CancellationException) {
+                // Activity teardown cancels the request; the installer removes partial files.
+            } catch (_: Exception) {
+                rejectArabicOcrInstall(requestId, "تعذر تنزيل ملفات OCR العربي أو التحقق منها")
+            }
+        }
+        synchronized(activeJobs) { activeJobs.add(job) }
+        job.invokeOnCompletion { synchronized(activeJobs) { activeJobs.remove(job) } }
+    }
+
+    private fun rejectArabicOcrInstall(id: String, message: String) {
+        val payload = JSONObject()
+            .put("id", id)
+            .put("error", message)
+            .toString()
+        dispatch("_rejectArabicOcrInstall", payload)
     }
 
     /** Registers an additional native OCR backend before exposing it to the WebView. */
