@@ -114,6 +114,26 @@ function createNativeModelProvider({
     });
   }
 
+
+  function executeGameAction(action) {
+    if (!action || typeof action !== 'object') return false;
+    if (action.type === 'wait') {
+      return Number.isInteger(action.durationMs) && action.durationMs >= 0 && action.durationMs <= 1000;
+    }
+    if (action.type === 'tap') {
+      if (![action.x, action.y].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) return false;
+      return typeof nativeApi.tap === 'function' && nativeApi.tap(action.x, action.y) === true;
+    }
+    if (action.type === 'swipe') {
+      const values = [action.startX, action.startY, action.endX, action.endY];
+      if (!values.every(value => Number.isFinite(value) && value >= 0 && value <= 1)) return false;
+      if (!Number.isInteger(action.durationMs) || action.durationMs < 100 || action.durationMs > 1000) return false;
+      return typeof nativeApi.swipe === 'function' &&
+        nativeApi.swipe(action.startX, action.startY, action.endX, action.endY, action.durationMs) === true;
+    }
+    return false;
+  }
+
   function getLatestFrameDataUrl() {
     if (typeof nativeApi.latestFrameBase64 !== 'function') return null;
     const encoded = nativeApi.latestFrameBase64();
@@ -138,7 +158,7 @@ function createNativeModelProvider({
     delete callbackTarget._rejectOCR;
   }
 
-  return { generateText, recognizeLatestFrame, getLatestFrameDataUrl, dispose };
+  return { generateText, recognizeLatestFrame, executeGameAction, getLatestFrameDataUrl, dispose };
 }
 
 return { createNativeModelProvider };
