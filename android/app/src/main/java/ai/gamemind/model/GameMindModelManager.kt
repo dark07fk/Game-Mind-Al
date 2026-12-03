@@ -2,10 +2,13 @@ package ai.gamemind.model
 
 import android.content.Context
 import android.net.Uri
+import android.os.StatFs
 import com.arm.aichat.AiChat
 import com.arm.aichat.InferenceEngine
 import com.arm.aichat.gguf.GgufMetadataReader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -17,7 +20,8 @@ import java.util.UUID
 
 /**
  * Imports a user-selected GGUF model into app-private storage and loads it.
- * Call from a lifecycle-aware coroutine; no broad storage permission is needed.
+ * The source URI is read once into a temporary file, validated there, and only
+ * retained as the active model after the inference engine accepts it.
  */
 class GameMindModelManager(context: Context) {
     private val appContext = context.applicationContext
@@ -29,33 +33,56 @@ class GameMindModelManager(context: Context) {
 
     suspend fun loadFromUri(uri: Uri): InferenceEngine = loadMutex.withLock {
         withContext(Dispatchers.IO) {
-            val resolver = appContext.contentResolver
-            resolver.openInputStream(uri)?.use { input ->
-                GgufMetadataReader.create().readStructuredMetadata(input)
-            } ?: error("تعذر فتح ملف النموذج المحدد")
-
             val modelsDirectory = File(appContext.filesDir, "models").apply {
                 if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد النماذج")
             }
-            val modelFile = File(modelsDirectory, "model-${UUID.randomUUID()}.gguf")
+            val modelFile = File(modelsDirectory, "model-\${UUID.randomUUID()}.gguf")
 
             try {
-                resolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(modelFile).use { output -> input.copyTo(output) }
-                } ?: error("تعذر قراءة ملف النموذج مرة ثانية")
+                // Copy once first: document providers are not guaranteed to offer
+                // repeatable streams, and metadata validation must inspect the exact
+                // bytes that will subsequently be loaded by llama.cpp.
+                val input = appContext.contentResolver.openInputStream(uri)
+                    ?: error("تعذر فتح ملف النموذج المحدد")
+                input.use { source ->
+                    FileOutputStream(modelFile).use { output ->
+                        val buffer = ByteArray(COPY_BUFFER_BYTES)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            if (count == 0) continue
+
+                            val available = StatFs(modelsDirectory.absolutePath).availableBytes
+                            if (available - count < MIN_FREE_BYTES) {
+                                error("المساحة المتاحة غير كافية لاستيراد النموذج بأمان")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.fd.sync()
+                    }
+                }
+
+                if (modelFile.length() == 0L) {
+                    error("ملف النموذج فارغ")
+                }
+
+                modelFile.inputStream().use { inputStream ->
+                    GgufMetadataReader.create().readStructuredMetadata(inputStream)
+                }
 
                 val activeEngine = engine ?: withContext(Dispatchers.Default) {
                     AiChat.getInferenceEngine(appContext)
                 }.also { engine = it }
 
-                // Recover from a prior model-load error or unload a previous model.
+                // Recover from a prior loaded model or a failed native load.
                 when (activeEngine.state.value) {
                     is InferenceEngine.State.ModelReady,
                     is InferenceEngine.State.Error -> activeEngine.cleanUp()
                     else -> Unit
                 }
 
-                // The native library is initialized asynchronously by llama.android.
+                // The native library initializes asynchronously.
                 val readyState = withTimeout(120_000) {
                     activeEngine.state.first { state ->
                         state is InferenceEngine.State.Initialized ||
@@ -82,5 +109,10 @@ class GameMindModelManager(context: Context) {
         engine = null
         activeModelFile?.delete()
         activeModelFile = null
+    }
+
+    private companion object {
+        const val COPY_BUFFER_BYTES = 1024 * 1024
+        const val MIN_FREE_BYTES = 256L * 1024L * 1024L
     }
 }
