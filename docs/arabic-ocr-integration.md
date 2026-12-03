@@ -56,7 +56,7 @@ The Arabic backend must return the existing normalized OCR shape:
 Rules:
 1. Coordinates must be normalized against the exact captured bitmap width and height, not the WebView size.
 2. Reject missing, inverted, non-finite, or out-of-range boxes.
-3. Preserve Arabic logical text; do not reverse strings manually. Let Android text rendering and Unicode bidi handling display it.
+3. The official PaddleOCR Arabic CTC decoder applies `pred_reverse` after decoding because the model emits Arabic visual-order runs. Apply the same PaddleOCR rule to each Arabic recognition line before RTL box ordering; do not reverse arbitrary UI strings or Latin-only text.
 4. Keep the current Latin provider available as fallback, but report the actual provider/script used.
 5. Keep the agent's tap validation restricted to a validated OCR text box. OCR confidence and button semantics should be added before treating every recognized line as tappable.
 6. Do not enable swipe or icon taps as a side effect of adding Arabic OCR.
@@ -100,3 +100,8 @@ The source inspection confirms that the Android SDK has custom model asset paths
 6. Add a Kotlin adapter only after the SDK source/module and dependency versions are pinned to an immutable upstream commit.
 
 The app's existing Latin ML Kit backend remains the only registered OCR backend until the compatibility gate and Android compile pass.
+
+
+## Arabic CTC output-order compatibility
+
+The upstream PaddleOCR `CTCLabelDecode` implementation applies `pred_reverse` when its dictionary is identified as Arabic. This is distinct from sorting detected line boxes right-to-left: the former normalizes the decoded character sequence, while the latter orders separate text regions. Game Mind now mirrors that narrowly scoped decoder rule in `core/ocr-provider.js` for results explicitly tagged `script: arabic`. Latin and mixed-script provider results are not changed by this path. Regression tests use visual-order Arabic samples and assert logical-order output. Source: https://github.com/PaddlePaddle/PaddleOCR/blob/main/ppocr/postprocess/rec_postprocess.py
