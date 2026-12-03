@@ -13,7 +13,7 @@ import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
-import android.media.projection.MediaProjection
+import android.media.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Binder
 import android.os.Build
@@ -21,6 +21,8 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.util.Base64
+import android.util.DisplayMetrics
+import android.view.Display
 import androidx.core.app.NotificationCompat
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -43,9 +45,28 @@ class GameMindScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var workerThread: HandlerThread? = null
     private var workerHandler: Handler? = null
+    private var displayListenerRegistered = false
+    private var captureWidth = 0
+    private var captureHeight = 0
+    private var captureDensity = 0
 
     @Volatile
     private var latestFrame: ByteArray? = null
+
+    private val displayManager by lazy {
+        getSystemService(DISPLAY_SERVICE) as DisplayManager
+    }
+
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId != Display.DEFAULT_DISPLAY || projection == null) return
+            val metrics = readDisplayMetrics() ?: return
+            resizeCapture(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder = binder
 
@@ -102,6 +123,14 @@ class GameMindScreenCaptureService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun readDisplayMetrics(): DisplayMetrics? {
+        val display = displayManager.getDisplay(Display.DEFAULT_DISPLAY) ?: return null
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        display.getRealMetrics(metrics)
+        return metrics
+    }
+
     private fun startProjection(resultCode: Int, resultData: Intent) {
         if (projection != null) return
 
@@ -117,42 +146,18 @@ class GameMindScreenCaptureService : Service() {
             }
         }, Handler(mainLooper))
 
-        val metrics = resources.displayMetrics
+        val metrics = readDisplayMetrics()
+            ?: throw IllegalStateException("تعذر قراءة أبعاد الشاشة")
         val width = metrics.widthPixels.coerceAtLeast(1)
         val height = metrics.heightPixels.coerceAtLeast(1)
         val density = metrics.densityDpi
 
         workerThread = HandlerThread("GameMindScreenCapture").also { it.start() }
         workerHandler = Handler(workerThread!!.looper)
-        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).also { reader ->
-            reader.setOnImageAvailableListener({ source ->
-                val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
-                try {
-                    val plane = image.planes.firstOrNull() ?: return@setOnImageAvailableListener
-                    val buffer: ByteBuffer = plane.buffer
-                    val pixelStride = plane.pixelStride
-                    val rowStride = plane.rowStride
-                    val rowPadding = (rowStride - pixelStride * width) / pixelStride
-                    val padded = Bitmap.createBitmap(
-                        width + rowPadding,
-                        height,
-                        Bitmap.Config.ARGB_8888
-                    )
-                    buffer.rewind()
-                    padded.copyPixelsFromBuffer(buffer)
-                    val frame = Bitmap.createBitmap(padded, 0, 0, width, height)
-                    val output = ByteArrayOutputStream()
-                    frame.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
-                    latestFrame = output.toByteArray()
-                    frame.recycle()
-                    padded.recycle()
-                } catch (_: Exception) {
-                    // A malformed/transient frame is ignored; the next frame may succeed.
-                } finally {
-                    image.close()
-                }
-            }, workerHandler)
-        }
+        captureWidth = width
+        captureHeight = height
+        captureDensity = density
+        imageReader = createImageReader(width, height)
 
         virtualDisplay = activeProjection.createVirtualDisplay(
             "GameMindScreen",
@@ -164,6 +169,81 @@ class GameMindScreenCaptureService : Service() {
             null,
             workerHandler
         )
+
+        displayManager.registerDisplayListener(displayListener, workerHandler)
+        displayListenerRegistered = true
+    }
+
+    /**
+     * Display rotation changes the real display dimensions. Recreate the reader
+     * and retarget the virtual display on the capture worker thread so the next
+     * frame uses the new landscape/portrait dimensions rather than a stale buffer.
+     */
+    private fun resizeCapture(width: Int, height: Int, density: Int) {
+        if (workerHandler == null || virtualDisplay == null) return
+        val safeWidth = width.coerceAtLeast(1)
+        val safeHeight = height.coerceAtLeast(1)
+        if (safeWidth == captureWidth && safeHeight == captureHeight && density == captureDensity) {
+            return
+        }
+
+        val replacement = try {
+            createImageReader(safeWidth, safeHeight)
+        } catch (_: Exception) {
+            return
+        }
+
+        val previous = imageReader
+        try {
+            virtualDisplay?.resize(safeWidth, safeHeight, density)
+            virtualDisplay?.setSurface(replacement.surface)
+            imageReader = replacement
+            captureWidth = safeWidth
+            captureHeight = safeHeight
+            captureDensity = density
+
+            previous?.setOnImageAvailableListener(null, null)
+            previous?.close()
+            latestFrame = null
+        } catch (_: Exception) {
+            replacement.setOnImageAvailableListener(null, null)
+            replacement.close()
+        }
+    }
+
+    private fun createImageReader(width: Int, height: Int): ImageReader {
+        return ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).also { reader ->
+            reader.setOnImageAvailableListener({ source ->
+                val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+                var padded: Bitmap? = null
+                var frame: Bitmap? = null
+                try {
+                    val plane = image.planes.firstOrNull() ?: return@setOnImageAvailableListener
+                    val buffer: ByteBuffer = plane.buffer
+                    val pixelStride = plane.pixelStride
+                    val rowStride = plane.rowStride
+                    if (pixelStride <= 0 || rowStride < pixelStride * width) return@setOnImageAvailableListener
+                    val rowPadding = (rowStride - pixelStride * width) / pixelStride
+                    padded = Bitmap.createBitmap(
+                        width + rowPadding,
+                        height,
+                        Bitmap.Config.ARGB_8888
+                    )
+                    buffer.rewind()
+                    padded.copyPixelsFromBuffer(buffer)
+                    frame = Bitmap.createBitmap(padded, 0, 0, width, height)
+                    val output = ByteArrayOutputStream()
+                    frame.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+                    latestFrame = output.toByteArray()
+                } catch (_: Exception) {
+                    // A malformed/transient frame is ignored; the next frame may succeed.
+                } finally {
+                    frame?.takeIf { it !== padded }?.recycle()
+                    padded?.recycle()
+                    image.close()
+                }
+            }, workerHandler)
+        }
     }
 
     /** Returns the newest frame as base64 JPEG, or null before the first frame. */
@@ -172,6 +252,11 @@ class GameMindScreenCaptureService : Service() {
 
     fun stopCapture() {
         latestFrame = null
+        if (displayListenerRegistered) {
+            displayManager.unregisterDisplayListener(displayListener)
+            displayListenerRegistered = false
+        }
+
         val display = virtualDisplay
         virtualDisplay = null
         display?.release()
@@ -185,6 +270,9 @@ class GameMindScreenCaptureService : Service() {
         projection = null
         activeProjection?.stop()
 
+        captureWidth = 0
+        captureHeight = 0
+        captureDensity = 0
         val thread = workerThread
         workerThread = null
         workerHandler = null
