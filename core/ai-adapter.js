@@ -1,5 +1,11 @@
 'use strict';
 
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.GameMindAIAdapter = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+
 function extractJson(text) {
   if (typeof text !== 'string' || !text.trim()) throw new TypeError('استجابة النموذج فارغة');
   const cleaned = text.trim().replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '');
@@ -40,4 +46,5 @@ function createAiAdapter({ generateText, engine }) {
   };
 }
 
-module.exports = { createAiAdapter, extractJson, validateProposal };
+return { createAiAdapter, extractJson, validateProposal };
+});
