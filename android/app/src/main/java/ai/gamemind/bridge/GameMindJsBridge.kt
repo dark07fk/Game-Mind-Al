@@ -105,6 +105,11 @@ class GameMindJsBridge(
                                 .put("top", box.top)
                                 .put("right", box.right)
                                 .put("bottom", box.bottom))
+                            item.put("normalizedBox", JSONObject()
+                                .put("left", (box.left.toFloat() / bitmap.width).coerceIn(0f, 1f))
+                                .put("top", (box.top.toFloat() / bitmap.height).coerceIn(0f, 1f))
+                                .put("right", (box.right.toFloat() / bitmap.width).coerceIn(0f, 1f))
+                                .put("bottom", (box.bottom.toFloat() / bitmap.height).coerceIn(0f, 1f))
                         }
                         lines.put(item)
                     }
