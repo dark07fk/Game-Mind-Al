@@ -75,7 +75,9 @@ function createNativeModelProvider({
     pendingOcrInstall.delete(result.id);
     clearTimeout(request.timer);
     if (failed) request.reject(new Error(String(result.error || 'تعذر تنزيل ملفات OCR العربي')));
-    else if (result.verified === true &&
+    else if (result.verified === true && result.compatible === true &&
+        Array.isArray(result.recognizerOutputShape) && result.recognizerOutputShape.length === 3 &&
+        result.recognizerOutputShape.every(value => Number.isSafeInteger(value)) &&
         Number.isSafeInteger(result.detectorBytes) && result.detectorBytes > 0 &&
         Number.isSafeInteger(result.recognizerBytes) && result.recognizerBytes > 0 &&
         Number.isSafeInteger(result.configurationBytes) && result.configurationBytes > 0) {
@@ -83,7 +85,8 @@ function createNativeModelProvider({
         verified: true,
         detectorBytes: result.detectorBytes,
         recognizerBytes: result.recognizerBytes,
-        configurationBytes: result.configurationBytes
+        configurationBytes: result.configurationBytes,
+        recognizerOutputShape: result.recognizerOutputShape
       });
     } else request.reject(new Error('نتيجة تنزيل ملفات OCR العربي غير صالحة'));
   }
