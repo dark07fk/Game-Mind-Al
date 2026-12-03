@@ -152,9 +152,37 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
         }
+        val startAgentButton = Button(this).apply {
+            text = "تشغيل الوكيل"
+            setOnClickListener {
+                if (selectedGamePackage == null) {
+                    gameStatusView.text = "اختر لعبة أولاً"
+                } else if (modelEngine == null || !pageReady) {
+                    gameStatusView.text = "حمّل نموذج GGUF أولاً"
+                } else if (!captureBound || captureService?.latestFrameBase64() == null) {
+                    gameStatusView.text = "ابدأ مراقبة الشاشة وانتظر ظهور إطار"
+                } else if (!GameMindInputAccessibilityService.armForPackage(selectedGamePackage!!)) {
+                    gameStatusView.text = "فعّل خدمة التحكم من إعدادات إمكانية الوصول"
+                } else {
+                    webView.evaluateJavascript(
+                        "window.startGameMindAgent && window.startGameMindAgent().then(function(r){console.log(r)}).catch(function(e){console.error(e)})",
+                        null
+                    )
+                    gameStatusView.text = "وكيل اللعب يعمل؛ أوقفه عند الحاجة"
+                }
+            }
+        }
+        val stopAgentButton = Button(this).apply {
+            text = "إيقاف الوكيل"
+            setOnClickListener {
+                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
+                gameStatusView.text = "تم طلب إيقاف وكيل اللعب"
+            }
+        }
         val stopInputButton = Button(this).apply {
             text = "إيقاف التحكم"
             setOnClickListener {
+                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 pendingGameLaunch = false
                 GameMindInputAccessibilityService.disarmActiveService()
                 gameStatusView.text = "التحكم متوقف"
@@ -163,6 +191,8 @@ class MainActivity : ComponentActivity() {
         gameControls.addView(gameStatusView, LinearLayout.LayoutParams(0, 52, 1f))
         gameControls.addView(chooseGameButton)
         gameControls.addView(accessibilityButton)
+        gameControls.addView(startAgentButton)
+        gameControls.addView(stopAgentButton)
         gameControls.addView(stopInputButton)
         root.addView(gameControls)
 
@@ -327,6 +357,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (captureBound || captureService != null) stopScreenCapture()
+        webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
         GameMindInputAccessibilityService.disarmActiveService()
         jsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
