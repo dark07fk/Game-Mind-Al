@@ -102,6 +102,17 @@ The source inspection confirms that the Android SDK has custom model asset paths
 
 The app's existing Latin ML Kit backend remains the only registered OCR backend until the remaining dictionary/preprocessing checks, full Android compile, and on-device inference pass.
 
+### Preprocessing contract confirmed from the pinned Android SDK source
+
+The Android SDK sources were inspected at PaddleOCR commit `5cf92330404ea5860077b488557bdce2268e980e`:
+
+- Recognition crops are converted BGR → RGB, resized to height 48 while preserving aspect ratio, normalized as `pixel / 127.5 - 1`, and padded to the batch maximum width. The SDK caps recognition width at 3200 pixels. This matches the Arabic inference YAML's `RecResizeImg.image_shape: [3,48,320]` in height/channel terms; the exported ONNX input metadata remains the final authority for the width.
+- Detection converts the captured image to BGR by default, scales pixels by `1/255`, and applies channel-wise ImageNet mean/std normalization before producing NCHW.
+- The detector postprocessor expects a DB probability map shaped `[N,1,H,W]`, then extracts quadrilateral text boxes.
+- The SDK's current `ORTSessionManager` loads model bytes and YAML through Android `assets`; its public custom-path arguments are asset paths, not filesystem paths. Game Mind downloads to app-private files, so integration must patch the manager/config reader to open verified files from `filesDir` (or stage them into a controlled asset-compatible source) rather than passing filesystem paths to the unmodified SDK.
+- The Android SDK reads the first output tensor from each ONNX session. The compatibility probe therefore checks the first recognizer output as CTC `[N,T,C]` and the detector's first output as a DB map. This metadata gate is necessary but still does not prove preprocessing or decoded text accuracy.
+
+
 
 ## Arabic CTC output-order compatibility
 
