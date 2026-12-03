@@ -14,8 +14,9 @@ The core loop is:
 
 ## Android capabilities and consent
 
-- Screen observation: use Android MediaProjection with the system consent flow and a foreground service. Capture only while the user has started an automation session.
-- Touch and button input: use a dedicated AccessibilityService enabled by the user in Android Settings. Do not silently enable it.
+- Screen observation uses Android MediaProjection after the system consent dialog and runs in a foreground service.
+- Touch input uses an AccessibilityService that the user must enable manually in Android Settings.
+- Input must be armed for one explicitly selected game package and is accepted only while that package is the active accessibility window.
 - Keep automation scoped to the game session explicitly selected by the user. Do not inspect or operate unrelated apps, messages, credentials, payment screens, or system settings.
 - Provide persistent session status and obvious Pause / Stop controls. Stop immediately when the user requests it, the app loses its authorized session, or a safety boundary is reached.
 - Never attempt to bypass Android permission prompts, game protections, anti-cheat systems, or access controls. Respect each game's rules and online-service terms.
@@ -23,7 +24,7 @@ The core loop is:
 ## Agent architecture
 
 ### 1. Observation
-Create a screen-observation provider that receives frames from MediaProjection, applies configurable downscaling/cropping, and exposes timestamps and capture status. Avoid retaining screenshots by default.
+The Android capture service creates a virtual display after user consent, converts the newest frame to an in-memory JPEG, and exposes the newest frame through its local binder. It does not write screenshots to disk. The frame has not yet been connected to the JavaScript agent or a vision model.
 
 ### 2. Game understanding
 Create a game adapter per supported game. It should describe:
@@ -38,7 +39,7 @@ Use on-device vision/OCR where practical. A language model alone should not be e
 A planner converts observations into a small structured action plan. Plans must be validated against the selected game's adapter and action limits before execution. Prefer short action horizons followed by a fresh observation rather than long blind sequences.
 
 ### 4. Input execution
-Create an input provider backed by the user-enabled AccessibilityService. Initially support only basic taps, bounded holds, and swipes inside the game display. Add gamepad/key input only when there is a verified Android implementation. Every action must be cancellable.
+The Android AccessibilityService currently contains bounded tap and swipe primitives. It checks that the selected game package is the active accessibility window and rejects coordinates outside the display. The user must enable the service manually. The package-selection UI and connection to the agent planner are not implemented yet.
 
 ### 5. Control and safety
 - Explicit Start, Pause, Resume, and Stop state machine.
@@ -63,12 +64,18 @@ Not the product's core:
 1. Add explicit product state machine and agent interfaces (observation, perception, planner, input, game adapter).
 2. Implement permission-gated MediaProjection capture and lifecycle handling.
 3. Implement user-enabled AccessibilityService input with cancellation and strict scope.
-4. Build a deterministic mock-game test harness to validate observe-plan-act-observe behavior.
-5. Add one supported game adapter and test it with recorded, non-sensitive sample screens.
-6. Connect local inference to structured planner output; validate outputs before any input.
-7. Test on the user's Android device after confirming Android version, device ABI, and required permissions.
-8. Only after the above works reliably, prepare a test APK with the user's approval.
+4. Connect latest screen frames to an on-device perception layer.
+5. Build a deterministic mock-game test harness to validate observe-plan-act-observe behavior.
+6. Add one supported game adapter and test it with recorded, non-sensitive sample screens.
+7. Connect local inference to structured planner output; validate outputs before any input.
+8. Test on the user's Android device after confirming Android version, device ABI, and required permissions.
+9. Only after the above works reliably, prepare a test APK with the user's approval.
 
 ## Current implementation status
 
-This document records the corrected product direction. It does not claim that screen capture, accessibility input, autonomous planning, or gameplay automation has been implemented. Those capabilities must be added and tested separately. Existing GGUF/Kotlin work is infrastructure that may be reused, not proof of a functioning gameplay agent.
+- Implemented in source: MediaProjection foreground service, user consent launch button, latest-frame in-memory JPEG buffer, and basic AccessibilityService tap/swipe primitives gated by the active selected package.
+- Not yet wired: frame delivery into the agent/vision pipeline, package-selection and Accessibility Settings UI, planner, game adapters, and the observe-plan-act loop.
+- Not yet verified: compilation of the new Android capture/input code, NDK/C++ build, actual screen capture on the user's phone, and gesture execution on a selected game.
+- Existing GGUF/Kotlin work is infrastructure that may be reused, not proof of a functioning gameplay agent.
+
+Do not mark these capabilities complete until CI compilation and device-level tests succeed.
