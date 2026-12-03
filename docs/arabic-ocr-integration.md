@@ -126,3 +126,16 @@ The upstream Python `CTCLabelDecode` includes an Arabic-specific `pred_reverse` 
 - Added a lazy `PaddleArabicOcrBackend`. Successful explicit installation plus tensor compatibility inspection registers it as `paddle-arabic-ppocrv5`; model sessions are initialized only on the first OCR request. Latin ML Kit remains registered and is not replaced.
 - Added a separate user action to select the Arabic backend. Raw PaddleOCR CTC text is marked `paddle-arabic-ctc-visual` so the existing JavaScript normalization applies Arabic decoding order only to this backend.
 - This is source integration, not device validation. OpenCV native loading, model inference, Arabic text accuracy, memory use, and screen-to-agent behavior still require Android device testing. No APK has been built.
+
+
+## Source integration update (2026-12-04) — supersedes earlier «لم تُربط بعد» statements
+
+The source implementation has progressed since the earlier status text in this document:
+
+- The official PaddleOCR Android Kotlin pipeline is vendored under `android/app/src/main/java/com/paddle/ocr/` with its Apache-2.0 license notice preserved.
+- The installer downloads and SHA-256 verifies the pinned detector ONNX, Arabic recognizer ONNX, and recognizer `inference.yml` into app-private storage.
+- After installation, `ArabicOcrModelCompatibility.inspect(...)` opens the ONNX sessions and checks the expected detector/recognizer tensor contracts. Only after that probe succeeds does the bridge create and register `PaddleArabicOcrBackend`.
+- The backend is lazy: model sessions are initialized on the first Arabic OCR request. Latin ML Kit remains a separate backend and is not replaced.
+- The user must explicitly request installation and select the Arabic backend. No model download starts automatically.
+
+This is source-level integration, not completed device validation. Actual inference accuracy, image orientation, RAM/thermal use, and complete screen-to-agent behavior remain unverified on the target phone. Do not mark Arabic OCR as device-tested or fully operational yet.
