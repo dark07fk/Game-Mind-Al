@@ -22,7 +22,7 @@
         url.search || url.hash) {
       throw new Error('يتطلب الاتصال عنوان HTTPS دون بيانات اعتماد مضمنة أو معاملات URL');
     }
-    if (url.pathname !== '/' && url.pathname.replace(/\\/$/, '') !== '') {
+    if (url.pathname !== '/' && url.pathname.replace(/\/$/, '') !== '') {
       throw new Error('أدخل عنوان الخادم الأساسي فقط دون مسار API');
     }
     if (typeof fetchImpl !== 'function') throw new Error('واجهة Fetch غير متاحة في هذا الجهاز');
