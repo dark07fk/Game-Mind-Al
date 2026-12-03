@@ -21,8 +21,15 @@
     gameName = 'اللعبة المحددة',
     goal = 'افهم واجهة اللعبة وتقدم بحذر نحو الهدف الظاهر',
     onStateChange = () => {},
-    maxActionsPerSession = 25
+    maxActionsPerSession = 25,
+    touchActions,
+    getCalibration = () => null,
+    isInputArmed = () => false
   } = {}) {
+    if (!touchActions || typeof touchActions.dispatch !== 'function' ||
+        typeof getCalibration !== 'function' || typeof isInputArmed !== 'function') {
+      throw new TypeError('طبقة اللمس المعاير أو بوابة الموافقة غير متصلة');
+    }
     if (!provider || typeof provider.generateText !== 'function' ||
         typeof provider.recognizeLatestFrame !== 'function' ||
         typeof provider.getLatestFrameDataUrl !== 'function' ||
@@ -68,19 +75,20 @@
       },
       execute: async action => {
         if (action.type === 'wait') return;
-        if (!provider.executeGameAction(action)) {
-          throw new Error('رفض Android تنفيذ الحركة؛ تحقق من اختيار اللعبة وتفعيل التحكم');
-        }
+        if (!isInputArmed()) throw new Error('التحكم غير مسلح بموافقة المستخدم');
+        const result = touchActions.dispatch(action, getCalibration(), provider);
+        if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
       },
-      validateAction: async (action, context) => {
+      validateAction: async action => {
         if (action.type === 'wait') return true;
-        if (action.type !== 'tap') return false;
-        const x = action.x;
-        const y = action.y;
-        return context.perception.lines.some(line =>
-          x >= line.box.left && x <= line.box.right &&
-          y >= line.box.top && y <= line.box.bottom
-        );
+        if (!isInputArmed()) return false;
+        if (!touchActions || typeof touchActions.compile !== 'function') return false;
+        try {
+          const compiled = touchActions.compile(action, getCalibration());
+          return compiled.accepted === true;
+        } catch (_) {
+          return false;
+        }
       },
       onStateChange,
       maxActionsPerSession,
