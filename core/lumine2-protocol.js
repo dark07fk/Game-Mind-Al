@@ -86,90 +86,53 @@
     };
   }
 
-  // Conservative mapping for the standard Genshin PC bindings to named
-  // Android controls. The caller must still require explicit arming and a
-  // completed on-device calibration before dispatching any returned action.
-  const KEY_TO_BUTTON = Object.freeze({
-    space: 'jump',
-    e: 'skill',
-    q: 'burst',
-    f: 'interact',
-    lb: 'attack',
-    rb: 'dash'
-  });
-
-  function toAndroidActions(parsed, options = {}) {
+  // Lumine emits desktop keyboard and relative mouse events. These do not
+  // encode Android touch intent (tap vs hold, joystick center, camera drag).
+  // Refuse to guess; only an empty desktop-action slice is safe to represent
+  // as a short observation wait. Touch execution requires a separately
+  // validated, user-confirmed mapping layer.
+  function toAndroidActions(parsed) {
     if (!parsed || !Array.isArray(parsed.slices) || parsed.slices.length !== 6 ||
         !parsed.slices.every(slice => slice && Array.isArray(slice.keys) &&
           slice.keys.every(key => typeof key === 'string'))) {
       throw new TypeError('نتيجة بروتوكول Lumine 2 غير صالحة');
     }
-    const mouseSensitivity = options.mouseSensitivity === undefined ? 400 : options.mouseSensitivity;
-    if (!Number.isFinite(mouseSensitivity) || mouseSensitivity < 50 || mouseSensitivity > 2000) {
-      throw new RangeError('حساسية تحويل الكاميرا يجب أن تكون بين 50 و2000');
+    const keys = [...new Set(parsed.slices.flatMap(slice => slice.keys))];
+    if (keys.length) {
+      return {
+        supported: false,
+        reason: 'desktop_keys_have_no_verified_android_touch_mapping',
+        unsupported: keys,
+        actions: [],
+        source: parsed
+      };
     }
-    const allKeys = new Set(parsed.slices.flatMap(slice => slice.keys.map(key => key.toLowerCase())));
-    const allowed = new Set(['w','a','s','d', ...Object.keys(KEY_TO_BUTTON)]);
-    const unsupported = [...allKeys].filter(key => !allowed.has(key));
-    if (unsupported.length) {
-      return { supported: false, reason: 'unsupported_pc_keys', unsupported, actions: [], source: parsed };
+    if (!parsed.total || !Number.isFinite(parsed.total.dx) ||
+        !Number.isFinite(parsed.total.dy) || !Number.isFinite(parsed.total.wheel)) {
+      throw new TypeError('إجمالي حركة Lumine 2 غير صالح');
     }
-    if (parsed.total && parsed.total.wheel !== 0) {
-      return { supported: false, reason: 'unsupported_mouse_wheel', unsupported: [], actions: [], source: parsed };
+    if (parsed.total.dx !== 0 || parsed.total.dy !== 0) {
+      return {
+        supported: false,
+        reason: 'relative_mouse_motion_has_no_verified_android_touch_mapping',
+        unsupported: [],
+        actions: [],
+        source: parsed
+      };
     }
-
-    const actions = [];
-    const movementKeys = new Set(['w','a','s','d']);
-    const directionalSlices = parsed.slices.map(slice => {
-      const keys = new Set(slice.keys.map(key => key.toLowerCase()));
-      if ((keys.has('a') && keys.has('d')) || (keys.has('w') && keys.has('s'))) return null;
-      const x = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
-      const y = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0);
-      return { x, y };
-    });
-    if (directionalSlices.some(value => value === null)) {
-      return { supported: false, reason: 'conflicting_movement_keys', unsupported: [], actions: [], source: parsed };
-    }
-
-    let previousVector = '0,0';
-    for (let i = 0; i < directionalSlices.length; i++) {
-      const vector = directionalSlices[i];
-      const key = vector.x + ',' + vector.y;
-      if (key !== previousVector && (vector.x !== 0 || vector.y !== 0)) {
-        actions.push({ type: 'move_vector', x: vector.x, y: vector.y, sourceSlice: i });
-      }
-      previousVector = key;
-    }
-
-    const pressed = new Set();
-    for (let i = 0; i < parsed.slices.length; i++) {
-      const keys = new Set(parsed.slices[i].keys.map(key => key.toLowerCase()));
-      for (const [key, button] of Object.entries(KEY_TO_BUTTON)) {
-        if (keys.has(key) && !pressed.has(key)) {
-          actions.push({ type: 'tap_button', button, sourceSlice: i });
-        }
-        if (!keys.has(key)) pressed.delete(key);
-        else pressed.add(key);
-      }
-    }
-
-    const dx = parsed.total && parsed.total.dx;
-    const dy = parsed.total && parsed.total.dy;
-    if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
-      throw new TypeError('إجمالي حركة الفأرة غير صالح');
-    }
-    const cameraX = dx / mouseSensitivity;
-    const cameraY = dy / mouseSensitivity;
-    if (Math.hypot(cameraX, cameraY) > 1.001) {
-      return { supported: false, reason: 'mouse_delta_exceeds_calibrated_range', unsupported: [], actions: [], source: parsed };
-    }
-    if (cameraX !== 0 || cameraY !== 0) {
-      actions.push({ type: 'camera_drag', dx: cameraX, dy: cameraY, durationMs: 200 });
+    if (parsed.total.wheel !== 0) {
+      return {
+        supported: false,
+        reason: 'unsupported_mouse_wheel',
+        unsupported: [],
+        actions: [],
+        source: parsed
+      };
     }
     return {
       supported: true,
       reason: null,
-      actions: actions.map(({ sourceSlice, ...action }) => action),
+      actions: [{ type: 'wait', durationMs: 198 }],
       source: parsed
     };
   }
