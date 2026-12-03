@@ -191,3 +191,35 @@ test('لا يرسل إيماءات إذا لم يقدم Android واجهة ال�
   assert.equal(provider.executeGameAction({ type: 'tap', x: 0.5, y: 0.5 }), false);
   provider.dispose();
 });
+
+
+test('lists native OCR backends and selects only registered backends', () => {
+  const calls = [];
+  const provider = createNativeModelProvider({
+    nativeApi: {
+      generate: () => {},
+      listOcrBackends: () => JSON.stringify(['mlkit-latin', 'paddle-arabic']),
+      selectOcrBackend: name => { calls.push(name); return name === 'paddle-arabic'; }
+    },
+    callbackTarget: {}
+  });
+  assert.deepEqual(provider.listOcrBackends(), ['mlkit-latin', 'paddle-arabic']);
+  assert.equal(provider.selectOcrBackend('paddle-arabic'), true);
+  assert.equal(provider.selectOcrBackend('unknown'), false);
+  assert.equal(provider.selectOcrBackend('x'.repeat(81)), false);
+  assert.deepEqual(calls, ['paddle-arabic']);
+  provider.dispose();
+});
+
+test('handles absent or malformed native OCR backend registry safely', () => {
+  const provider = createNativeModelProvider({
+    nativeApi: {
+      generate: () => {},
+      listOcrBackends: () => 'not-json'
+    },
+    callbackTarget: {}
+  });
+  assert.deepEqual(provider.listOcrBackends(), []);
+  assert.equal(provider.selectOcrBackend('paddle-arabic'), false);
+  provider.dispose();
+});
