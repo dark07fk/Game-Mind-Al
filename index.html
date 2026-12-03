@@ -144,6 +144,7 @@
     let ocrProvider=null;
     let aiAdapter=null;
     let gameplayAgent=null;
+    let gameMindInputArmed=false;
     window.connectGameMindModel=function(){
       if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
       if(nativeProvider)nativeProvider.dispose();
@@ -158,20 +159,34 @@
           getLatestFrameDataUrl:nativeProvider.getLatestFrameDataUrl,
           executeGameAction:nativeProvider.executeGameAction
         },
-        gameName:'اللعبة المحددة',
+        gameName:'Genshin Impact',
+        touchActions:GameMindGenshinTouch,
+        getCalibration:()=>genshinCalibrationUi.load(),
+        isInputArmed:()=>gameMindInputArmed,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status}))
       });
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
       window.recognizeGameMindScreen=()=>ocrProvider?ocrProvider.recognizeLatestFrame():Promise.reject(new Error('موفر OCR غير متصل'));
       window.setGameMindOcrProvider=name=>ocrProvider?ocrProvider.setPreferred(name):false;
       window.getGameMindOcrProviders=()=>ocrProvider?ocrProvider.listProviders():[];
+      window.armGameMindInput=()=>{
+        if(!genshinCalibrationUi.load())throw new Error('أكمل معايرة Genshin أولاً');
+        gameMindInputArmed=true;
+        return true;
+      };
+      window.disarmGameMindInput=()=>{
+        gameMindInputArmed=false;
+        return true;
+      };
       window.startGameMindAgent=()=>{
         if(!gameplayAgent)throw new Error('حمّل النموذج المحلي أولاً');
+        if(!gameMindInputArmed)throw new Error('فعّل التحكم صراحة بعد اختيار اللعبة');
+        if(!genshinCalibrationUi.load())throw new Error('أكمل معايرة Genshin أولاً');
         return gameplayAgent.start();
       };
       window.pauseGameMindAgent=()=>gameplayAgent?gameplayAgent.pause():false;
       window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
-      window.stopGameMindAgent=()=>gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});
+      window.stopGameMindAgent=()=>{gameMindInputArmed=false;return gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});};
       return true;
     };
     const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
