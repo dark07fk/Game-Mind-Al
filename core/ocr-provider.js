@@ -86,7 +86,10 @@
       }];
     });
     const script = SUPPORTED_SCRIPTS.has(result.script) ? result.script : 'unknown';
-    if (script === 'arabic') {
+    // Reverse only raw PaddleOCR Arabic CTC output. Other Arabic OCR providers
+    // may already return logical-order text; script alone is not sufficient.
+    const needsArabicCtcReverse = result.textOrder === 'paddle-arabic-ctc-visual';
+    if (script === 'arabic' && needsArabicCtcReverse) {
       for (const line of lines) line.text = reverseArabicPrediction(line.text);
     }
     const orderedLines = script === 'arabic' ? sortArabicLinesRightToLeft(lines) : lines;
@@ -96,7 +99,7 @@
     const text = script === 'arabic'
       ? (orderedLines.length
           ? orderedLines.map(line => line.text).join('\n')
-          : reverseArabicPrediction(fallbackText))
+          : (needsArabicCtcReverse ? reverseArabicPrediction(fallbackText) : fallbackText))
       : fallbackText;
     return {
       text,
