@@ -64,3 +64,32 @@ test('wait is the only action that does not require screen gestures', () => {
   });
   assert.equal(compile({ type: 'wait', durationMs: 9999 }, calibration).accepted, false);
 });
+
+test('dispatches only calibrated gestures through the Android provider', () => {
+  const calls = [];
+  const provider = { executeGameAction(action) { calls.push(action); return true; } };
+  const result = require('../core/genshin-touch-actions').dispatch(
+    { type: 'tap_button', button: 'attack' }, calibration, provider
+  );
+  assert.equal(result.accepted, true);
+  assert.deepEqual(calls, [{ type: 'tap', x: 0.9, y: 0.7 }]);
+});
+
+test('does not dispatch without a valid calibration or native provider', () => {
+  const api = require('../core/genshin-touch-actions');
+  assert.equal(api.dispatch({ type: 'tap_button', button: 'attack' }, null, {}).accepted, false);
+  assert.equal(api.dispatch({ type: 'tap_button', button: 'attack' }, calibration, {}).reason,
+    'native_input_provider_unavailable');
+});
+
+test('returns wait duration without sending a gesture', () => {
+  const calls = [];
+  const result = require('../core/genshin-touch-actions').dispatch(
+    { type: 'wait', durationMs: 500 },
+    calibration,
+    { executeGameAction(action) { calls.push(action); return true; } }
+  );
+  assert.equal(result.waitMs, 500);
+  assert.equal(result.dispatched, false);
+  assert.deepEqual(calls, []);
+});
