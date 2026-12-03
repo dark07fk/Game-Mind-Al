@@ -54,6 +54,14 @@
     .dialog h3{margin:0 0 8px}.dialog p{color:var(--muted);font-size:13px;line-height:1.7}
     input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;margin:8px 0 14px;outline:none}
     input:focus{border-color:var(--accent)}.actions{display:flex;gap:8px}.secondary{flex:1;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;font:inherit}
+    .gm-calibration-overlay{position:fixed;inset:0;z-index:9999;background:#000e;display:flex;align-items:center;justify-content:center;padding:10px;direction:rtl}
+    .gm-calibration-panel{width:min(900px,100%);max-height:96vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+    .gm-calibration-panel h2{margin:0 0 8px}.gm-calibration-panel p{color:var(--muted);font-size:13px;line-height:1.6}
+    .gm-calibration-panel [data-step]{display:block;margin:8px 0}.gm-calibration-panel [data-progress]{display:block;color:var(--accent);font-size:12px}
+    .gm-calibration-image-wrap{display:flex;align-items:center;justify-content:center;min-height:120px;background:#080c09;border-radius:10px;padding:4px}
+    .gm-calibration-image-wrap img{display:block;max-width:100%;max-height:52vh;width:auto;height:auto;object-fit:contain;touch-action:manipulation;cursor:crosshair}
+    .gm-calibration-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+    .gm-calibration-actions button{flex:1;min-width:78px;padding:10px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit}
     @media(min-width:600px){.wrap{padding-top:34px}.add-card{padding:28px}}
   </style>
 </head>
@@ -90,6 +98,7 @@
       <p class="eyebrow">تفضيلات التطبيق</p><h1>الإعدادات</h1>
       <div class="info-card"><b>الموافقة قبل التغيير</b><p style="margin-top:7px">سيطلب المساعد موافقتك قبل اعتماد أي تحديث أو تعديل مؤثر.</p></div>
       <div class="info-card"><b>خصوصية بيانات اللعب</b><p style="margin-top:7px">هذا النموذج الأولي لا يرسل بيانات اللعب إلى أي خادم.</p></div>
+      <div class="info-card"><b>معايرة أزرار Genshin Impact</b><p style="margin-top:7px">حدد مراكز الأزرار ومناطق الحركة والكاميرا من صورة لعبتك الفعلية. لا تُنفذ أي حركة أثناء المعايرة.</p><button class="small-btn" type="button" onclick="openGenshinCalibration()">بدء معايرة الشاشة</button><button class="small-btn" type="button" onclick="clearGenshinCalibration()">مسح المعايرة</button><p class="notice" id="genshinCalibrationStatus">لم تُسجل معايرة بعد.</p></div>
       <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة أولية مبسطة لمشروع Game Mind AI.</p></div>
     </section>
   </main>
@@ -118,6 +127,8 @@
       <div class="actions"><button class="primary" onclick="saveSession()">حفظ الجلسة</button><button class="secondary" onclick="closeSessionModal()">إلغاء</button></div>
     </div>
   </div>
+  <script src="core/genshin-touch-actions.js"></script>
+  <script src="core/genshin-calibration-ui.js"></script>
   <script src="core/game-mind-core.js"></script>
   <script src="core/game-agent-core.js"></script>
   <script src="core/game-agent-runtime.js"></script>
@@ -163,6 +174,20 @@
       window.stopGameMindAgent=()=>gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});
       return true;
     };
+    const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
+      getFrame:()=>window.getGameMindScreenFrame?window.getGameMindScreenFrame():null,
+      validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
+      onSaved:()=>{document.getElementById('genshinCalibrationStatus').textContent='المعايرة محفوظة على هذا الجهاز.'}
+    });
+    window.openGenshinCalibration=()=>genshinCalibrationUi.open();
+    window.clearGenshinCalibration=()=>{
+      if(!confirm('هل تريد مسح معايرة Genshin المحفوظة؟'))return;
+      genshinCalibrationUi.clear();
+      document.getElementById('genshinCalibrationStatus').textContent='تم مسح المعايرة.';
+    };
+    window.getGenshinCalibration=()=>genshinCalibrationUi.load();
+    const existingGenshinCalibration=genshinCalibrationUi.load();
+    if(existingGenshinCalibration)document.getElementById('genshinCalibrationStatus').textContent='توجد معايرة محفوظة على هذا الجهاز.';
     function persist(){
       try{localStorage.setItem(STORAGE_KEY,JSON.stringify(engine.exportState()));return true}
       catch(error){alert('تعذر الحفظ على هذا الجهاز. تحقق من مساحة التخزين أو إعدادات المتصفح.');return false}
