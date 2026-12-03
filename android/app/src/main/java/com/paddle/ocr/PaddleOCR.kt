@@ -22,6 +22,7 @@ import com.paddle.ocr.model.OCRRunResult
 import com.paddle.ocr.model.OCRError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class PaddleOCR private constructor(
     private val engine: OCREngine,
@@ -31,11 +32,26 @@ class PaddleOCR private constructor(
 
     companion object {
 
+        private fun createInstalledEngine(
+            context: Context,
+            config: PaddleOCRConfig,
+            engineConfig: EngineConfig,
+        ): OCREngine {
+            val directory = File(context.filesDir, "ocr/paddle-arabic")
+            return OCREngine(
+                context,
+                config,
+                engineConfig,
+                File(directory, "ppocrv5_mobile_det.onnx").absolutePath,
+                File(directory, "arabic_ppocrv5_mobile_rec.onnx").absolutePath,
+                File(directory, "arabic_ppocrv5_mobile_rec_inference.yml").absolutePath,
+            )
+        }
+
         suspend fun create(context: Context): PaddleOCR {
             val appContext = context.applicationContext
             return withContext(Dispatchers.IO) {
-                val engine = OCREngine(appContext, PaddleOCRConfig(), EngineConfig())
-                PaddleOCR(engine)
+                PaddleOCR(createInstalledEngine(appContext, PaddleOCRConfig(), EngineConfig()))
             }
         }
 
@@ -46,8 +62,7 @@ class PaddleOCR private constructor(
         ): PaddleOCR {
             val appContext = context.applicationContext
             return withContext(Dispatchers.IO) {
-                val engine = OCREngine(appContext, config, engineConfig)
-                PaddleOCR(engine)
+                PaddleOCR(createInstalledEngine(appContext, config, engineConfig))
             }
         }
 
