@@ -233,6 +233,8 @@ function createNativeModelProvider({
     delete callbackTarget._reject;
     delete callbackTarget._resolveOCR;
     delete callbackTarget._rejectOCR;
+    delete callbackTarget._resolveArabicOcrInstall;
+    delete callbackTarget._rejectArabicOcrInstall;
   }
 
   return { generateText, recognizeLatestFrame, installArabicOcrModels, listOcrBackends, selectOcrBackend, executeGameAction, getLatestFrameDataUrl, dispose };
