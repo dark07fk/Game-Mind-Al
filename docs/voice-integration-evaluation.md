@@ -58,3 +58,10 @@ Use **sherpa-onnx** as the first integration candidate rather than implementing 
 - The upstream ASR sample requests RECORD_AUDIO and captures mono 16-bit PCM at 16 kHz through AudioRecord. Game-Mind-Al's manifest currently does not declare RECORD_AUDIO; add it only together with a visible, user-initiated push-to-talk feature and its runtime permission flow.
 - The current app has minSdk 33 and Java/Kotlin 17, while the upstream sample uses lower SDK/JVM targets. This does not by itself establish integration compatibility; the exact native archive, Kotlin API source compatibility, packaging, and Gradle build must be validated in CI before enabling voice.
 - Do not copy the upstream sample's immediate microphone request at activity startup. Request permission only after the user taps the voice control, and stop/release AudioRecord on release, cancellation, screen exit, and lifecycle shutdown.
+
+## Sherpa release artifact review
+
+- The official v2.0.3 GitHub release publishes a prebuilt Android AAR named `sherpa-onnx-2.0.3.aar` (52,411,426 bytes) and a JVM API JAR. The AAR's published SHA-256 is `4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50`.
+- This is a more maintainable integration candidate than manually copying Kotlin wrappers and native libraries, but its contents and ABI coverage have not yet been inspected in this environment. Do not add it to Gradle until verifying its `classes.jar`, `jni/<abi>/*.so` contents, and any native-library collisions with the app's existing ONNX Runtime Android dependency (used by Paddle Arabic OCR).
+- Keep the AAR optional until the Sherpa native runtime and the existing ONNX Runtime dependency are proven compatible. Avoid shipping duplicate/conflicting `libonnxruntime.so` copies or silently changing the PaddleOCR runtime.
+- Release reference: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3
