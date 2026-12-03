@@ -65,3 +65,12 @@ Use **sherpa-onnx** as the first integration candidate rather than implementing 
 - This is a more maintainable integration candidate than manually copying Kotlin wrappers and native libraries, but its contents and ABI coverage have not yet been inspected in this environment. Do not add it to Gradle until verifying its `classes.jar`, `jni/<abi>/*.so` contents, and any native-library collisions with the app's existing ONNX Runtime Android dependency (used by Paddle Arabic OCR).
 - Keep the AAR optional until the Sherpa native runtime and the existing ONNX Runtime dependency are proven compatible. Avoid shipping duplicate/conflicting `libonnxruntime.so` copies or silently changing the PaddleOCR runtime.
 - Release reference: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3
+
+
+## AAR source-project inspection (verified; binary still uninspected)
+
+- The upstream repository contains a dedicated Android library module at `android/SherpaOnnxAar/sherpa_onnx`, not just an application sample. Its Gradle module applies the Android library and Kotlin Android plugins, declares minSdk 21, and compiles the Sherpa Kotlin API wrappers into the AAR.
+- The upstream README documents building that AAR by copying the release archive's native libraries into `sherpa_onnx/src/main/jniLibs/` for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`, then running `:sherpa_onnx:assembleRelease`. This confirms the intended AAR packaging layout and that ABI-specific native libraries are a required part of the build.
+- The source tree exposes Kotlin APIs in package `com.k2fsa.sherpa.onnx`, including online recognizer and TTS classes. The regular ASR sample imports and uses these APIs directly.
+- This source inspection does **not** reveal the actual contents of the published 52.4 MB release AAR or the native dependencies inside its .so files. In particular, whether the release package embeds its own ONNX Runtime and whether that conflicts with PaddleOCR's ONNX Runtime Android 1.21.1 remains unverified. Keep the AAR out of the app until the binary can be inspected or a safe native-runtime coexistence path is demonstrated.
+- The Node test workflow for Game-Mind-Al commit `c226e816f5cbc18dbf6ccb386b8f3a1899f11854` completed successfully. The Kotlin compile workflow for the same commit was still running during this inspection; record its final result separately rather than treating it as passed.
