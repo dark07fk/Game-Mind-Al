@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private var selectedGameLabel: String? = null
     private var pendingGameLaunch = false
     private var agentStartPending = false
+    private val mainHandler = android.os.Handler(mainLooper)
+    private var agentStartRunnable: Runnable? = null
 
     private val selectModel = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -165,18 +167,34 @@ class MainActivity : ComponentActivity() {
                 } else if (!GameMindInputAccessibilityService.armForPackage(selectedGamePackage!!)) {
                     gameStatusView.text = "فعّل خدمة التحكم من إعدادات إمكانية الوصول"
                 } else {
+                    cancelPendingAgentStart()
                     gameStatusView.text = "جارٍ فتح اللعبة؛ سيبدأ الوكيل بعد تحميلها"
                     agentStartPending = true
-                    launchSelectedGame()
-                    android.os.Handler(mainLooper).postDelayed({
-                        if (!agentStartPending || isFinishing || selectedGamePackage == null) return@postDelayed
+                    if (!launchSelectedGame()) {
+                        cancelPendingAgentStart()
+                        GameMindInputAccessibilityService.disarmActiveService()
+                        gameStatusView.text = "تعذر فتح اللعبة؛ أُلغي تشغيل الوكيل"
+                        return@setOnClickListener
+                    }
+                    val startRunnable = Runnable {
+                        val packageName = selectedGamePackage
+                        if (!agentStartPending || isFinishing || packageName == null) return@Runnable
+                        if (!GameMindInputAccessibilityService.isTargetGameActive(packageName)) {
+                            cancelPendingAgentStart()
+                            GameMindInputAccessibilityService.disarmActiveService()
+                            gameStatusView.text = "اللعبة ليست في الواجهة؛ أُلغي تشغيل الوكيل"
+                            return@Runnable
+                        }
                         agentStartPending = false
+                        agentStartRunnable = null
                         webView.evaluateJavascript(
                             "try { if (!window.armGameMindInput || !window.armGameMindInput()) throw new Error('تعذر تسليح التحكم'); if (!window.startGameMindAgent) throw new Error('الوكيل غير متصل'); window.startGameMindAgent().then(function(r){console.log(r)}).catch(function(e){console.error(e); window.disarmGameMindInput && window.disarmGameMindInput()}); } catch(e) { console.error(e); window.disarmGameMindInput && window.disarmGameMindInput(); }",
                             null
                         )
                         gameStatusView.text = "تم إرسال طلب تشغيل الوكيل"
-                    }, 3000L)
+                    }
+                    agentStartRunnable = startRunnable
+                    mainHandler.postDelayed(startRunnable, 3000L)
                 }
             }
         }
@@ -186,7 +204,7 @@ class MainActivity : ComponentActivity() {
                 // Stop planning and immediately disarm all game input.
                 webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 pendingGameLaunch = false
-                agentStartPending = false
+                cancelPendingAgentStart()
                 GameMindInputAccessibilityService.disarmActiveService()
                 gameStatusView.text = "تم إيقاف الوكيل وتعطيل التحكم"
             }
@@ -196,7 +214,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener {
                 webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 pendingGameLaunch = false
-                agentStartPending = false
+                cancelPendingAgentStart()
                 GameMindInputAccessibilityService.disarmActiveService()
                 gameStatusView.text = "التحكم متوقف"
             }
@@ -247,6 +265,12 @@ class MainActivity : ComponentActivity() {
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
 
+    private fun cancelPendingAgentStart() {
+        agentStartPending = false
+        agentStartRunnable?.let(mainHandler::removeCallbacks)
+        agentStartRunnable = null
+    }
+
     private fun showGamePicker() {
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val games = packageManager.queryIntentActivities(launcherIntent, 0)
@@ -263,6 +287,8 @@ class MainActivity : ComponentActivity() {
             .setTitle("اختر اللعبة التي تريد تشغيلها")
             .setItems(labels) { _, index ->
                 val info = games[index].activityInfo
+                cancelPendingAgentStart()
+                GameMindInputAccessibilityService.disarmActiveService()
                 selectedGamePackage = info.packageName
                 selectedGameLabel = labels[index]
                 if (GameMindInputAccessibilityService.isServiceConnected()) {
@@ -277,16 +303,22 @@ class MainActivity : ComponentActivity() {
             .show()
     }
 
-    private fun launchSelectedGame() {
-        val selectedPackage = selectedGamePackage ?: return
+    private fun launchSelectedGame(): Boolean {
+        val selectedPackage = selectedGamePackage ?: return false
         val launchIntent = packageManager.getLaunchIntentForPackage(selectedPackage)
         if (launchIntent == null) {
             gameStatusView.text = "تعذر تشغيل اللعبة المحددة"
-            return
+            return false
         }
-        pendingGameLaunch = false
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(launchIntent)
+        return try {
+            pendingGameLaunch = false
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launchIntent)
+            true
+        } catch (error: Exception) {
+            gameStatusView.text = "تعذر فتح اللعبة المحددة"
+            false
+        }
     }
 
     override fun onResume() {
@@ -368,6 +400,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        cancelPendingAgentStart()
         if (captureBound || captureService != null) stopScreenCapture()
         webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
         GameMindInputAccessibilityService.disarmActiveService()

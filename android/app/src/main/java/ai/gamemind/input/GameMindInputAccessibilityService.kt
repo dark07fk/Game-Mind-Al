@@ -104,6 +104,12 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         /** Reports service availability without arming input. */
         fun isServiceConnected(): Boolean = activeService != null
 
+        /** True only when the selected package is armed and is the active accessibility window. */
+        fun isTargetGameActive(packageName: String): Boolean {
+            if (targetGamePackage != packageName) return false
+            return activeService?.isTargetGameActive() == true
+        }
+
         fun disarmActiveService() {
             activeService?.disarm()
         }
