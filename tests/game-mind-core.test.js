@@ -39,3 +39,18 @@ test('rejects invalid sessions and unknown games', () => {
   engine.addGame({ id: 'a', name: 'Game A' });
   assert.throws(() => engine.recordSession('a', { date: 'not-a-date' }), /غير صالح/);
 });
+
+
+test('exports and restores saved game profiles', () => {
+  const original = new GameMindEngine();
+  original.addGame({ id: 'persisted', name: 'Saved Game' });
+  original.recordSession('persisted', { date: '2026-12-03', metrics: { level: 4 } });
+  const restored = new GameMindEngine();
+  restored.importState(original.exportState());
+  assert.equal(restored.getGame('persisted').sessions[0].metrics.level, 4);
+});
+
+test('rejects malformed or duplicate imported profiles', () => {
+  const engine = new GameMindEngine();
+  assert.throws(() => engine.importState([{ id: 'x', name: 'X', sessions: [], proposals: [] }, { id: 'x', name: 'X', sessions: [], proposals: [] }]));
+});
