@@ -63,7 +63,7 @@
           'أنت وكيل يتحكم في لعبة على شاشة Android.',
           'حلل النصوص ومربعاتها المكتشفة بواسطة OCR فقط؛ لا تفترض عناصر غير ظاهرة.',
           'أعد كائن JSON واحداً فقط دون Markdown.',
-          'الأفعال المتاحة: tap_button مع button من attack, skill, burst, jump, interact, dash؛ move_vector مع x وy بين -1 و1؛ camera_drag مع dx وdy بين -1 و1 وdurationMs بين 100 و800؛ wait مع durationMs بين 100 و3000؛ أو done:true.',
+          'الأفعال المتاحة: tap_button مع button من attack, skill, burst, jump, interact, dash؛ move_vector مع x وy بين -1 و1؛ camera_drag مع dx وdy بين -1 و1 وdurationMs بين 100 و800؛ wait مع durationMs بين 100 و1000؛ أو done:true.',
           'استخدم فقط الأزرار ومناطق الحركة والكاميرا التي توفرها معايرة الهاتف. لا تُنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر.',
           'لا تخمّن اتجاه الحركة أو الكاميرا اعتماداً على OCR وحده. إذا لم يكن الإجراء واضحاً من النصوص المرصودة، أعد wait لمدة 500ms.',
           'اللعبة: ' + gameName,
