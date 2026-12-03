@@ -63,7 +63,7 @@
           'أنت وكيل يتحكم في لعبة على شاشة Android.',
           'حلل النصوص ومربعاتها المكتشفة بواسطة OCR فقط؛ لا تفترض عناصر غير ظاهرة.',
           'أعد كائن JSON واحداً فقط دون Markdown.',
-          'الأفعال المتاحة: tap_button مع button من attack, skill, burst, jump, interact, dash؛ move_vector مع x وy بين -1 و1؛ camera_drag مع dx وdy بين -1 و1 وdurationMs بين 100 و800؛ wait مع durationMs بين 100 و1000؛ أو done:true.',
+          'الأفعال المتاحة في وضع OCR الحالي: tap_button مع button=interact فقط عند ظهور خيار نصي واضح مثل Play أو Talk أو Continue أو Confirm؛ wait مع durationMs بين 100 و1000؛ أو done:true. لا تصدر هجوماً أو حركة أو تحريك كاميرا دون تحليل بصري متعدد الوسائط.',
           'استخدم فقط الأزرار ومناطق الحركة والكاميرا التي توفرها معايرة الهاتف. لا تُنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر.',
           'لا تخمّن اتجاه الحركة أو الكاميرا اعتماداً على OCR وحده. إذا لم يكن الإجراء واضحاً من النصوص المرصودة، أعد wait لمدة 500ms.',
           'اللعبة: ' + gameName,
@@ -78,8 +78,14 @@
         const result = touchActions.dispatch(action, getCalibration(), provider);
         if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
       },
-      validateAction: async action => {
+      validateAction: async (action, context) => {
         if (!isInputArmed()) return false;
+        if (action.type === 'tap_button') {
+          if (action.button !== 'interact') return false;
+          const visibleChoice = /\b(play|talk|continue|confirm|interact)\b|ابدأ|تحدث|متابعة|تأكيد|تفاعل/i;
+          return context.perception.lines.some(line => visibleChoice.test(line.text));
+        }
+        if (action.type === 'move_vector' || action.type === 'camera_drag') return false;
         if (!touchActions || typeof touchActions.compile !== 'function') return false;
         try {
           const compiled = touchActions.compile(action, getCalibration());
