@@ -104,12 +104,8 @@ class GameMindModelManager private constructor(context: Context) {
 
     fun currentEngine(): InferenceEngine? = engine
 
-    fun destroy() {
-        engine?.destroy()
-        engine = null
-        activeModelFile?.delete()
-        activeModelFile = null
-    }
+    // Do not destroy the process-wide native engine from Activity.onDestroy().
+    // Android may recreate the Activity while the process and native engine remain alive.
 
     companion object {
         private const val COPY_BUFFER_BYTES = 1024 * 1024
