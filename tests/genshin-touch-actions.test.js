@@ -47,7 +47,7 @@ test('movement vectors stay within the calibrated joystick region', () => {
 test('rejects unknown controls, unsupported PC actions, and unsafe vectors', () => {
   assert.equal(compile({ type: 'tap_button', button: 'W' }, calibration).accepted, false);
   assert.equal(compile({ type: 'keyboard_key', key: 'W' }, calibration).accepted, false);
-  assert.equal(compile({ type: 'move_vector', x: 4, y: 0 }, calibration).accepted, false);
+  assert.throws(() => compile({ type: 'move_vector', x: 4, y: 0 }, calibration), /يتجاوز الحد/);
 });
 
 test('bounds camera gestures to its calibrated region', () => {
