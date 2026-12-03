@@ -29,12 +29,10 @@ class GameMindModelManager(context: Context) {
     suspend fun loadFromUri(uri: Uri): InferenceEngine = loadMutex.withLock {
         withContext(Dispatchers.IO) {
             val resolver = appContext.contentResolver
-            val metadata = resolver.openInputStream(uri)?.use { input ->
+            // Parse the GGUF header first to reject unrelated or malformed files.
+            resolver.openInputStream(uri)?.use { input ->
                 GgufMetadataReader.create().readStructuredMetadata(input)
             } ?: error("تعذر فتح ملف النموذج المحدد")
-
-            // Parsing the GGUF header first rejects unrelated or malformed files.
-            check(metadata.basic != null) { "ملف GGUF لا يحتوي بيانات أساسية صالحة" }
 
             val modelsDirectory = File(appContext.filesDir, "models").apply {
                 if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد النماذج")
