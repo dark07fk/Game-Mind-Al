@@ -80,5 +80,5 @@ test('orders Arabic OCR lines top-to-bottom and right-to-left without reversing 
     'يسار السطر الأول',
     'السطر الثاني'
   ]);
-  assert.equal(result.text, 'يمين السطر الأول\\nيسار السطر الأول\\nالسطر الثاني');
+  assert.equal(result.text, 'يمين السطر الأول\nيسار السطر الأول\nالسطر الثاني');
 });
