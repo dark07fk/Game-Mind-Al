@@ -68,13 +68,13 @@ Rules:
 - Inspect the SDK's transitive dependencies and resolve conflicts with this app's Gradle catalog.
 - Check arm64-v8a and x86_64 packaging, native library size, and model storage size.
 - Add an Android backend behind a narrow Kotlin interface; keep ML Kit as the existing Latin implementation.
-- Compare the probed CTC class count with the exact parsed character dictionary, and verify detector output dimensions and recognition preprocessing against real model metadata.
+- Verify the actual runtime tensor dimensions, detector DB output layout, recognition input size/normalization, and Arabic character ordering against the exported model's official configuration.
 - Add tests for Arabic output normalization, right-to-left text preservation, malformed boxes, and provider fallback.
 - Benchmark latency and memory on the actual Android phone before enabling it in normal gameplay.
 
 ## Current status
 
-An ONNX Runtime Android dependency and a metadata-only compatibility probe have now been added. After the user explicitly requests model installation, the app downloads and SHA-256 verifies the three pinned assets, opens both ONNX sessions, and checks the detector/recognizer input-output tensor ranks and FLOAT types. The recognizer's first output must be rank-3 CTC before the installer reports compatibility. This does not run inference, decode text, or register an Arabic OCR backend. The current runtime remains Latin-only. No APK has been built.
+An ONNX Runtime Android dependency and a metadata-only compatibility probe have now been added. After the user explicitly requests model installation, the app downloads and SHA-256 verifies the three pinned assets, opens both ONNX sessions, and checks the detector/recognizer input-output tensor ranks and FLOAT types. The recognizer's first output must be rank-3 CTC, and when its class dimension is static it must equal the parsed Arabic character dictionary size plus the CTC blank class. Detector/recognizer inputs and detector output must also match the expected tensor ranks and FLOAT type. This does not run inference, decode text, verify real image orientation, or register an Arabic OCR backend. The current runtime remains Latin-only. No APK has been built.
 
 ## Verified upstream Android SDK API (2026-12-03)
 
