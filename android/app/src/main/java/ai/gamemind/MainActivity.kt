@@ -293,7 +293,31 @@ class MainActivity : ComponentActivity() {
         val engine = modelEngine ?: return
         jsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
-        jsBridge = GameMindJsBridge(webView, engine) { captureService?.latestFrameBase64() }
+        jsBridge = GameMindJsBridge(
+            webView,
+            engine,
+            frameProvider = { captureService?.latestFrameBase64() },
+            tapDispatcher = { x, y ->
+                val metrics = android.util.DisplayMetrics()
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay.getRealMetrics(metrics)
+                GameMindInputAccessibilityService.tapActiveGame(
+                    x * (metrics.widthPixels - 1).coerceAtLeast(1),
+                    y * (metrics.heightPixels - 1).coerceAtLeast(1)
+                )
+            },
+            swipeDispatcher = { startX, startY, endX, endY, duration ->
+                val metrics = android.util.DisplayMetrics()
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay.getRealMetrics(metrics)
+                val maxX = (metrics.widthPixels - 1).coerceAtLeast(1)
+                val maxY = (metrics.heightPixels - 1).coerceAtLeast(1)
+                GameMindInputAccessibilityService.swipeActiveGame(
+                    startX * maxX, startY * maxY,
+                    endX * maxX, endY * maxY, duration
+                )
+            }
+        )
         webView.addJavascriptInterface(jsBridge!!, "GameMindAndroid")
         webView.evaluateJavascript(
             "window.connectGameMindModel && window.connectGameMindModel();",
