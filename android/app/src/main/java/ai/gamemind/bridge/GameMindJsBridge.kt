@@ -122,6 +122,7 @@ class GameMindJsBridge(
                         .put("lines", lines)
                         .put("script", result.script)
                         .put("provider", selectedBackend.name)
+                        .put("textOrder", result.textOrder)
                         .toString()
                     dispatch("_resolveOCR", payload)
                 },

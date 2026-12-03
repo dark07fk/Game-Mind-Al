@@ -117,3 +117,12 @@ The Android SDK sources were inspected at PaddleOCR commit `5cf92330404ea5860077
 ## Arabic CTC output-order compatibility
 
 The upstream Python `CTCLabelDecode` includes an Arabic-specific `pred_reverse` path. The Android SDK's current Kotlin `CTCDecoder`, however, performs standard CTC collapse and does not apply that reversal itself. These are distinct from sorting detected line boxes right-to-left. Game Mind therefore applies the reversal only when an adapter explicitly marks raw output with `textOrder: 'paddle-arabic-ctc-visual'`; logical-order Arabic from other providers is preserved. Regression tests cover both cases. Sources: https://github.com/PaddlePaddle/PaddleOCR/blob/main/ppocr/postprocess/rec_postprocess.py and https://github.com/PaddlePaddle/PaddleOCR/blob/main/deploy/ppocr-android/ppocr-sdk/src/main/java/com/paddle/ocr/postprocess/CTCDecoder.kt
+
+## PaddleOCR Android SDK vendoring and backend registration
+
+- Vendored the official PaddleOCR Android SDK Kotlin pipeline from upstream commit `5cf92330404ea5860077b488557bdce2268e980e` under `android/app/src/main/java/com/paddle/ocr/`, preserving upstream Apache-2.0 headers and adding the upstream license at `third_party/PaddleOCR-Android-SDK/LICENSE`.
+- Added the upstream OpenCV Android dependency (`com.quickbirdstudios:opencv:4.5.3`); ONNX Runtime Android remains pinned at 1.21.1.
+- Adapted the SDK model loader and YAML dictionary parser to read the already SHA-256-verified ONNX and `inference.yml` files from the app-private model directory rather than Android assets.
+- Added a lazy `PaddleArabicOcrBackend`. Successful explicit installation plus tensor compatibility inspection registers it as `paddle-arabic-ppocrv5`; model sessions are initialized only on the first OCR request. Latin ML Kit remains registered and is not replaced.
+- Added a separate user action to select the Arabic backend. Raw PaddleOCR CTC text is marked `paddle-arabic-ctc-visual` so the existing JavaScript normalization applies Arabic decoding order only to this backend.
+- This is source integration, not device validation. OpenCV native loading, model inference, Arabic text accuracy, memory use, and screen-to-agent behavior still require Android device testing. No APK has been built.

@@ -40,7 +40,8 @@ data class GameMindOcrLine(
 data class GameMindOcrResult(
     val text: String,
     val script: String,
-    val lines: List<GameMindOcrLine>
+    val lines: List<GameMindOcrLine>,
+    val textOrder: String? = null
 )
 
 /** Existing ML Kit provider, deliberately limited to Latin-script OCR. */

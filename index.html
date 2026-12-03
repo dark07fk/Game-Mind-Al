@@ -126,7 +126,10 @@
       <div class="info-card" id="arabicOcrSettings">
         <b>ملفات OCR العربي (تجريبي)</b>
         <p style="margin-top:7px">بعد تحميل النموذج المحلي وربط Android، ينزّل هذا الزر نموذج الكشف ونموذج التعرّف وملف إعدادات قاموس العربية الرسمي إلى مساحة التطبيق الخاصة، ويتحقق من SHA-256 ثم يفحص أبعاد موترات ONNX. لا يبدأ التنزيل إلا بعد ضغطك، ولا يفعّل المحرك العربي بعد.</p>
-        <button class="small-btn" id="arabicOcrInstallButton" type="button" onclick="installGameMindArabicOcrModels()">تنزيل ملفات OCR العربي والتحقق منها</button>
+        <div class="actions">
+          <button class="small-btn" id="arabicOcrInstallButton" type="button" onclick="installGameMindArabicOcrModels()">تنزيل ملفات OCR العربي والتحقق منها</button>
+          <button class="secondary" id="arabicOcrActivateButton" type="button" onclick="activateGameMindArabicOcr()">تفعيل محرك OCR العربي</button>
+        </div>
         <p class="notice" id="arabicOcrInstallStatus" role="status">لم يتم تنزيل ملفات OCR العربي بعد.</p>
       </div>
       <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة أولية مبسطة لمشروع Game Mind AI.</p></div>
@@ -298,7 +301,7 @@
       try{
         const result=await nativeProvider.installArabicOcrModels();
         const totalMb=((result.detectorBytes+result.recognizerBytes+result.configurationBytes)/(1024*1024)).toFixed(1);
-        status.textContent='اكتمل التنزيل والتحقق من الملفات وفحص توافق موترات ONNX ('+totalMb+' MB). خرج CTC: '+result.recognizerOutputShape.join(' × ')+'. لم يتم تشغيل محرك OCR العربي بعد.';
+        status.textContent='اكتمل التنزيل والتحقق من الملفات وفحص توافق موترات ONNX ('+totalMb+' MB). خرج CTC: '+result.recognizerOutputShape.join(' × ')+'. سُجّل محرك PaddleOCR العربي؛ اضغط تفعيل المحرك لاختياره.';
         return true;
       }catch(error){
         status.textContent='تعذر تنزيل ملفات OCR العربي: '+error.message;
@@ -306,6 +309,19 @@
       }finally{
         if(button)button.disabled=false;
       }
+    };
+    window.activateGameMindArabicOcr=function(){
+      const status=document.getElementById('arabicOcrInstallStatus');
+      if(!nativeProvider){status.textContent='اتصل بجسر Android أولاً.';return false;}
+      const available=nativeProvider.listOcrBackends();
+      if(!available.includes('paddle-arabic-ppocrv5')){
+        status.textContent='نزّل ملفات OCR العربي وتحقق منها أولاً.';return false;
+      }
+      if(!nativeProvider.selectOcrBackend('paddle-arabic-ppocrv5')){
+        status.textContent='تعذر تفعيل محرك OCR العربي.';return false;
+      }
+      status.textContent='محرك PaddleOCR العربي مفعّل. سيُحمّل النموذجان عند أول تحليل للشاشة؛ اختر OCR اللاتيني مجدداً من إعدادات المحرك عند الحاجة.';
+      return true;
     };
     const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,

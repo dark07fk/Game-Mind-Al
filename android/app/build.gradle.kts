@@ -39,4 +39,7 @@ dependencies {
     // Bundled Latin-script OCR; Arabic ONNX files are metadata-checked before backend integration.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.21.1")
+    // PaddleOCR Android SDK preprocessing and DB post-processing.
+    implementation("com.quickbirdstudios:opencv:4.5.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }
