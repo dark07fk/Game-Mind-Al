@@ -23,7 +23,7 @@
       throw new Error('يتطلب الاتصال عنوان HTTPS دون بيانات اعتماد مضمنة أو معاملات URL');
     }
     if (url.pathname !== '/' && url.pathname.replace(/\/$/, '') !== '') {
-      throw new Error('أدخل عنوان الخادم الأساسي فقط دون مسار API');
+      throw new Error('أدخل عنوان الخادم الأساسي فقط؛ لا تضع المسار أو مسار API');
     }
     if (typeof fetchImpl !== 'function') throw new Error('واجهة Fetch غير متاحة في هذا الجهاز');
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 120000) {
