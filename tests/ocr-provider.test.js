@@ -114,5 +114,5 @@ test('does not reverse Arabic unless provider explicitly marks raw Paddle CTC or
 });
 
 test('keeps Arabic diacritics attached to their letters while reversing CTC output', () => {
-  assert.equal(reverseArabicPrediction('اًبَحْرَمَ'), 'مَرْحَبًا');
+  assert.equal(reverseArabicPrediction('ابًحَرْمَ'), 'مَرْحَبًا');
 });
