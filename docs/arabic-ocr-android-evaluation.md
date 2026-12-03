@@ -114,3 +114,6 @@
 - اختبار Node لهذا السلوك أضيف إلى `tests/ocr-provider.test.js`.
 - أضيفت اختبارات سجل موفرات Android واختيار الموفر والتحقق من رفض الاسم غير المسجل في `tests/native-model-provider.test.js`.
 - آخر تشغيل Node للالتزام `f8b349b787ad823951e1cb746023b04140b7c6e5` نجح: 71 اختباراً، دون فشل.
+
+
+Arabic OCR asset installer now pins immutable upstream revisions for the detector and recognizer and also downloads the exported recognizer `inference.yml` configuration. The configuration is SHA-256 verified before acceptance; it contains the `PostProcess.character_dict` expected by the selected SDK path. This is still an asset-installation step only: it does not initialize ONNX Runtime or make Arabic OCR selectable.
