@@ -25,7 +25,12 @@
     .add-card strong{display:block;font-size:15px;margin-bottom:5px}
     .add-card span:last-child{color:var(--muted);font-size:12px}
     .game-list{display:grid;gap:10px}
-    .game{display:flex;align-items:center;gap:12px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+    .game{display:flex;align-items:center;gap:12px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;cursor:pointer}
+    .detail-card{margin-top:16px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:18px;display:none}
+    .detail-card.open{display:block}.detail-card h3{margin:0 0 8px;font-size:16px}
+    .metric-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+    .small-btn{margin-top:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--text);padding:10px 12px;font:inherit;font-size:13px;cursor:pointer}
+    .notice{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.7}
     .game-mark{width:42px;height:42px;border-radius:13px;background:var(--panel2);display:grid;place-items:center;color:var(--accent);font-size:18px}
     .game-info{flex:1;min-width:0}.game-info strong{display:block;font-size:14px}.game-info small{color:var(--muted);font-size:12px}
     .arrow{color:var(--muted);font-size:20px}
@@ -63,6 +68,7 @@
       <div id="gameList" class="game-list">
         <button class="add-card" onclick="openModal()"><span class="plus">＋</span><strong>أضف لعبتك الأولى</strong><span>ابدأ بإنشاء مساحة مستقلة للعبة</span></button>
       </div>
+      <div id="gameDetails" class="detail-card"></div>
       <div class="info-card">
         <div class="info-top"><span class="game-mark">✦</span><b>التطور التدريجي</b></div>
         <p>يسجل المساعد النتائج، يقيس جودة اقتراحاته، ثم يعرض تحسينات للمراجعة. لا يغيّر إعداداتك أو يعتمد تحديثاً دون موافقتك.</p>
@@ -73,7 +79,7 @@
     <section id="progressPage" class="page">
       <p class="eyebrow">متابعة الأداء</p><h1>التطور</h1>
       <p class="sub">ستظهر هنا مؤشرات كل لعبة بعد إضافتها وتسجيل نتائجها.</p>
-      <div class="empty" style="margin-top:22px">لا توجد بيانات بعد.<br>أضف لعبة وابدأ بتسجيل جلساتك.</div>
+      <div id="progressList" class="game-list" style="margin-top:22px"><div class="empty">لا توجد بيانات بعد.<br>أضف لعبة وسجل جلساتك.</div></div>
     </section>
 
     <section id="settingsPage" class="page">
@@ -98,41 +104,101 @@
       <div class="actions"><button class="primary" onclick="addGame()">إضافة</button><button class="secondary" onclick="closeModal()">إلغاء</button></div>
     </div>
   </div>
+  <div class="modal" id="sessionModal" role="dialog" aria-modal="true" aria-labelledby="sessionTitle">
+    <div class="dialog">
+      <h3 id="sessionTitle">تسجيل جلسة لعب</h3>
+      <p>أدخل مقياساً رقمياً واحداً مثل النقاط أو عدد الانتصارات. تحفظ البيانات على هذا الجهاز.</p>
+      <label for="metricName">اسم المقياس</label><input id="metricName" maxlength="40" placeholder="مثال: النقاط">
+      <label for="metricValue">القيمة</label><input id="metricValue" type="number" step="any" placeholder="مثال: 1200">
+      <label for="sessionNote">ملاحظة (اختياري)</label><input id="sessionNote" maxlength="160" placeholder="ماذا حدث في هذه الجلسة؟">
+      <div class="actions"><button class="primary" onclick="saveSession()">حفظ الجلسة</button><button class="secondary" onclick="closeSessionModal()">إلغاء</button></div>
+    </div>
+  </div>
+  <script src="core/game-mind-core.js"></script>
   <script>
-    const games=[];
+    const STORAGE_KEY='game-mind-ai-v1';
+    const engine=new GameMindCore.GameMindEngine();
+    let selectedGameId=null;
+    function persist(){
+      try{localStorage.setItem(STORAGE_KEY,JSON.stringify(engine.exportState()));return true}
+      catch(error){alert('تعذر الحفظ على هذا الجهاز. تحقق من مساحة التخزين أو إعدادات المتصفح.');return false}
+    }
+    function restore(){
+      try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)engine.importState(JSON.parse(raw))}
+      catch(error){console.error('تعذر استعادة البيانات المحفوظة',error);alert('تعذر قراءة البيانات المحفوظة؛ لم يتم استبدالها تلقائياً.')}
+    }
     function showPage(name){
       document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
       document.getElementById(name+'Page').classList.add('active');
       document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+      if(name==='progress')renderProgress();
     }
     function openModal(){document.getElementById('addModal').classList.add('open');document.getElementById('gameName').focus()}
     function closeModal(){document.getElementById('addModal').classList.remove('open')}
     function addGame(){
-      const input=document.getElementById('gameName');
-      const name=input.value.trim();
+      const input=document.getElementById('gameName'),name=input.value.trim();
       if(!name){input.focus();return}
-      if(games.some(g=>g.toLocaleLowerCase()===name.toLocaleLowerCase())){input.value='';input.placeholder='اللعبة مضافة بالفعل';return}
-      games.push(name);input.value='';closeModal();renderGames();
+      const id='game-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
+      try{engine.addGame({id,name});if(!persist())return;input.value='';closeModal();renderGames();selectGame(id)}
+      catch(error){alert(error.message)}
     }
     function renderGames(){
-      const list=document.getElementById('gameList');
+      const list=document.getElementById('gameList'),games=engine.listGames();
       document.getElementById('gameCount').textContent=games.length+' ألعاب';
       list.innerHTML='';
-      games.forEach(name=>{
-        const card=document.createElement('div');card.className='game';
+      games.forEach(game=>{
+        const card=document.createElement('div');card.className='game';card.onclick=()=>selectGame(game.id);
         const mark=document.createElement('span');mark.className='game-mark';mark.textContent='🎮';
         const info=document.createElement('div');info.className='game-info';
-        const title=document.createElement('strong');title.textContent=name;
-        const note=document.createElement('small');note.textContent='مساحة جديدة · لم يبدأ التقييم بعد';
-        info.append(title,note);
-        const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='‹';
+        const title=document.createElement('strong');title.textContent=game.name;
+        const note=document.createElement('small');note.textContent=game.sessionCount+' جلسات مسجلة';
+        info.append(title,note);const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='‹';
         card.append(mark,info,arrow);list.append(card);
       });
       const add=document.createElement('button');add.className='add-card';add.onclick=openModal;
-      add.innerHTML='<span class="plus">＋</span><strong>إضافة لعبة أخرى</strong><span>أنشئ مساحة مستقلة للعبة جديدة</span>';list.append(add);
+      add.innerHTML='<span class="plus">＋</span><strong>'+(games.length?'إضافة لعبة أخرى':'أضف لعبتك الأولى')+'</strong><span>أنشئ مساحة مستقلة للعبة جديدة</span>';list.append(add);
+    }
+    function selectGame(id){
+      selectedGameId=id;const game=engine.getGame(id),box=document.getElementById('gameDetails');
+      if(!game)return;
+      box.classList.add('open');box.innerHTML='';
+      const title=document.createElement('h3');title.textContent=game.name;box.append(title);
+      const intro=document.createElement('p');intro.className='sub';intro.textContent='ملف اللعبة مستقل عن بقية الألعاب.';box.append(intro);
+      const metrics={};game.sessions.forEach(s=>Object.keys(s.metrics).forEach(k=>metrics[k]=true));
+      const keys=Object.keys(metrics);
+      if(!keys.length){const empty=document.createElement('p');empty.className='notice';empty.textContent='لا توجد جلسات بعد. سجل أول جلسة لبدء قياس الأداء.';box.append(empty)}
+      keys.forEach(key=>{
+        const result=engine.evaluate(id,key),row=document.createElement('div');row.className='metric-row';
+        const left=document.createElement('span');left.textContent=key+' · '+result.sampleCount+' عينات';
+        const right=document.createElement('b');right.textContent='الأحدث '+result.latest+' | المتوسط '+result.average.toFixed(2);
+        row.append(left,right);box.append(row);
+      });
+      const add=document.createElement('button');add.className='small-btn';add.textContent='＋ تسجيل جلسة';add.onclick=openSessionModal;box.append(add);
+      const remove=document.createElement('p');remove.className='notice';remove.textContent='البيانات محفوظة محلياً في متصفح هذا الجهاز فقط.';box.append(remove);
+    }
+    function openSessionModal(){document.getElementById('sessionModal').classList.add('open');document.getElementById('metricName').focus()}
+    function closeSessionModal(){document.getElementById('sessionModal').classList.remove('open')}
+    function saveSession(){
+      const key=document.getElementById('metricName').value.trim(),value=Number(document.getElementById('metricValue').value),note=document.getElementById('sessionNote').value.trim();
+      if(!key||document.getElementById('metricValue').value.trim()===''||!Number.isFinite(value)){alert('أدخل اسم المقياس وقيمة رقمية صحيحة.');return}
+      try{engine.recordSession(selectedGameId,{date:new Date().toISOString(),metrics:{[key]:value},note});if(!persist())return;closeSessionModal();document.getElementById('metricName').value='';document.getElementById('metricValue').value='';document.getElementById('sessionNote').value='';renderGames();selectGame(selectedGameId);renderProgress()}
+      catch(error){alert(error.message)}
+    }
+    function renderProgress(){
+      const box=document.getElementById('progressList'),games=engine.listGames();box.innerHTML='';
+      if(!games.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد بيانات بعد. أضف لعبة وسجل جلساتك.';box.append(empty);return}
+      games.forEach(game=>{
+        const card=document.createElement('div');card.className='game';
+        const info=document.createElement('div');info.className='game-info';
+        const title=document.createElement('strong');title.textContent=game.name;
+        const note=document.createElement('small');note.textContent=game.sessionCount+' جلسات · '+game.pendingProposalCount+' اقتراحات معلقة';
+        info.append(title,note);card.append(info);box.append(card);
+      });
     }
     document.getElementById('addModal').addEventListener('click',e=>{if(e.target.id==='addModal')closeModal()});
+    document.getElementById('sessionModal').addEventListener('click',e=>{if(e.target.id==='sessionModal')closeSessionModal()});
     document.getElementById('gameName').addEventListener('keydown',e=>{if(e.key==='Enter')addGame();if(e.key==='Escape')closeModal()});
+    restore();renderGames();renderProgress();
   </script>
 </body>
 </html>
