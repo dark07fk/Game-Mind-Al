@@ -49,3 +49,12 @@ Use **sherpa-onnx** as the first integration candidate rather than implementing 
 - TTS candidate: Nabra-82M Arabic MSA int8 via sherpa-onnx.
 - Engine candidate: official sherpa-onnx Android Java/Kotlin API.
 - Not yet integrated, downloaded, or tested in Game-Mind-Al. No APK has been built.
+
+## Android packaging findings (verified against upstream sample)
+
+- The official Android sample is a standalone application module; its app Gradle file does not expose sherpa-onnx as a normal Maven dependency.
+- The upstream Android build guide distributes prebuilt native Android libraries in a release archive (documented release example: v2.0.3). The application must package the required native .so files for its supported ABI(s), alongside the Kotlin API sources/dependencies.
+- The upstream build guide lists arm64-v8a, armeabi-v7a, x86_64, and x86; it explicitly advises selecting only the ABI(s) actually required. Game-Mind-Al's phone ABI has not been verified, so no Sherpa native library has been added yet.
+- The upstream ASR sample requests RECORD_AUDIO and captures mono 16-bit PCM at 16 kHz through AudioRecord. Game-Mind-Al's manifest currently does not declare RECORD_AUDIO; add it only together with a visible, user-initiated push-to-talk feature and its runtime permission flow.
+- The current app has minSdk 33 and Java/Kotlin 17, while the upstream sample uses lower SDK/JVM targets. This does not by itself establish integration compatibility; the exact native archive, Kotlin API source compatibility, packaging, and Gradle build must be validated in CI before enabling voice.
+- Do not copy the upstream sample's immediate microphone request at activity startup. Request permission only after the user taps the voice control, and stop/release AudioRecord on release, cancellation, screen exit, and lifecycle shutdown.
