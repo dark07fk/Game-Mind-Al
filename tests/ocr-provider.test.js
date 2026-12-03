@@ -30,7 +30,7 @@ test('uses the selected OCR provider and can switch to another registered backen
       } },
       arabic: { recognizeLatestFrame: async () => {
         calls.push('arabic');
-        return { text: 'ابدأ', script: 'arabic', lines: [] };
+        return { text: 'ابدأ', script: 'arabic', textOrder: 'logical', lines: [] };
       } }
     }
   });
@@ -69,6 +69,7 @@ test('rejects unknown provider selections and invalid initial configuration', ()
 test('orders Arabic OCR lines top-to-bottom and right-to-left without reversing characters', () => {
   const result = normalizeResult({
     script: 'arabic',
+    textOrder: 'paddle-arabic-ctc-visual',
     lines: [
       { text: 'يناثلا رطسلا', normalizedBox: { left: 0.55, top: 0.55, right: 0.9, bottom: 0.65 } },
       { text: 'لوألا رطسلا راسي', normalizedBox: { left: 0.1, top: 0.1, right: 0.45, bottom: 0.2 } },
@@ -88,4 +89,26 @@ test('reverses PaddleOCR Arabic CTC visual order into logical reading order', ()
   assert.equal(reverseArabicPrediction('ابحرم'), 'مرحبا');
   assert.equal(reverseArabicPrediction('لوألا رطسلا نيمي'), 'يمين السطر الأول');
   assert.equal(reverseArabicPrediction(''), '');
+});
+
+test('preserves logical-order Arabic from providers that already decode RTL correctly', () => {
+  const result = normalizeResult({
+    text: 'مرحبا بالعالم',
+    script: 'arabic',
+    textOrder: 'logical',
+    lines: [
+      { text: 'مرحبا بالعالم', normalizedBox: { left: 0.1, top: 0.2, right: 0.8, bottom: 0.3 } }
+    ]
+  }, 'arabic');
+  assert.equal(result.text, 'مرحبا بالعالم');
+  assert.equal(result.lines[0].text, 'مرحبا بالعالم');
+});
+
+test('does not reverse Arabic unless provider explicitly marks raw Paddle CTC order', () => {
+  const result = normalizeResult({
+    text: 'ابحرم',
+    script: 'arabic',
+    lines: []
+  }, 'arabic');
+  assert.equal(result.text, 'ابحرم');
 });
