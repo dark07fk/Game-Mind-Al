@@ -85,6 +85,9 @@ class MlKitLatinOcrBackend : GameMindOcrBackend {
             .addOnFailureListener { error ->
                 onFailure(error)
             }
+            .addOnCompleteListener {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
     }
 
     override fun close() {
