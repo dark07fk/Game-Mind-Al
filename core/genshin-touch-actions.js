@@ -1,0 +1,120 @@
+'use strict';
+
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.GameMindGenshinTouch = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  const BUTTONS = new Set(['attack', 'skill', 'burst', 'jump', 'interact', 'dash']);
+  const ZONES = new Set(['movement', 'camera']);
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function validPoint(point) {
+    return point && Number.isFinite(point.x) && Number.isFinite(point.y) &&
+      point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1;
+  }
+
+  function validateCalibration(calibration) {
+    if (!calibration || calibration.orientation !== 'landscape' ||
+        !calibration.controls || !calibration.zones) return false;
+    for (const button of BUTTONS) {
+      if (!validPoint(calibration.controls[button])) return false;
+    }
+    for (const zone of ZONES) {
+      const rect = calibration.zones[zone];
+      if (!rect || !validPoint({ x: rect.left, y: rect.top }) ||
+          !validPoint({ x: rect.right, y: rect.bottom }) ||
+          rect.right <= rect.left || rect.bottom <= rect.top) return false;
+    }
+    return true;
+  }
+
+  function normalizeVector(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new TypeError('متجه الحركة غير صالح');
+    }
+    const magnitude = Math.hypot(x, y);
+    if (magnitude > 1.001) throw new RangeError('قيمة متجه الحركة تتجاوز الحد');
+    if (magnitude <= 1) return { x, y };
+    return { x: x / magnitude, y: y / magnitude };
+  }
+
+  function compile(action, calibration) {
+    if (!validateCalibration(calibration)) {
+      return { accepted: false, reason: 'calibration_missing_or_invalid', gestures: [] };
+    }
+    if (!action || typeof action.type !== 'string') {
+      return { accepted: false, reason: 'invalid_action', gestures: [] };
+    }
+
+    if (action.type === 'wait') {
+      const durationMs = action.durationMs;
+      if (!Number.isInteger(durationMs) || durationMs < 100 || durationMs > 3000) {
+        return { accepted: false, reason: 'invalid_wait_duration', gestures: [] };
+      }
+      return { accepted: true, gestures: [], waitMs: durationMs };
+    }
+
+    if (action.type === 'tap_button') {
+      if (!BUTTONS.has(action.button)) {
+        return { accepted: false, reason: 'unknown_button', gestures: [] };
+      }
+      const point = calibration.controls[action.button];
+      return {
+        accepted: true,
+        gestures: [{ type: 'tap', x: point.x, y: point.y, durationMs: 55, control: action.button }]
+      };
+    }
+
+    if (action.type === 'move_vector') {
+      const vector = normalizeVector(action.x, action.y);
+      const rect = calibration.zones.movement;
+      const center = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
+      const radius = Math.min(rect.right - rect.left, rect.bottom - rect.top) * 0.42;
+      return {
+        accepted: true,
+        gestures: [{
+          type: 'swipe',
+          start: center,
+          end: {
+            x: clamp(center.x + vector.x * radius, rect.left, rect.right),
+            y: clamp(center.y + vector.y * radius, rect.top, rect.bottom)
+          },
+          durationMs: 180,
+          control: 'movement'
+        }]
+      };
+    }
+
+    if (action.type === 'camera_drag') {
+      const rect = calibration.zones.camera;
+      const vector = normalizeVector(action.dx, action.dy);
+      const durationMs = action.durationMs;
+      if (!Number.isInteger(durationMs) || durationMs < 100 || durationMs > 800) {
+        return { accepted: false, reason: 'invalid_camera_duration', gestures: [] };
+      }
+      const start = {
+        x: (rect.left + rect.right) / 2,
+        y: (rect.top + rect.bottom) / 2
+      };
+      const maxDistance = Math.min(rect.right - rect.left, rect.bottom - rect.top) * 0.35;
+      return {
+        accepted: true,
+        gestures: [{
+          type: 'swipe',
+          start,
+          end: {
+            x: clamp(start.x + vector.x * maxDistance, rect.left, rect.right),
+            y: clamp(start.y + vector.y * maxDistance, rect.top, rect.bottom)
+          },
+          durationMs,
+          control: 'camera'
+        }]
+      };
+    }
+
+    return { accepted: false, reason: 'unsupported_action_type', gestures: [] };
+  }
+
+  return { validateCalibration, compile, normalizeVector };
+});
