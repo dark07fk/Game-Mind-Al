@@ -224,16 +224,18 @@ class GameMindScreenCaptureService : Service() {
                     val rowStride = plane.rowStride
                     if (pixelStride <= 0 || rowStride < pixelStride * width) return@setOnImageAvailableListener
                     val rowPadding = (rowStride - pixelStride * width) / pixelStride
-                    padded = Bitmap.createBitmap(
+                    val paddedBitmap = Bitmap.createBitmap(
                         width + rowPadding,
                         height,
                         Bitmap.Config.ARGB_8888
                     )
+                    padded = paddedBitmap
                     buffer.rewind()
-                    padded.copyPixelsFromBuffer(buffer)
-                    frame = Bitmap.createBitmap(padded, 0, 0, width, height)
+                    paddedBitmap.copyPixelsFromBuffer(buffer)
+                    val croppedFrame = Bitmap.createBitmap(paddedBitmap, 0, 0, width, height)
+                    frame = croppedFrame
                     val output = ByteArrayOutputStream()
-                    frame.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+                    croppedFrame.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
                     latestFrame = output.toByteArray()
                 } catch (_: Exception) {
                     // A malformed/transient frame is ignored; the next frame may succeed.
