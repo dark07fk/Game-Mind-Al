@@ -20,6 +20,7 @@ function createNativeModelProvider({
 
   const pending = new Map();
   const pendingOcr = new Map();
+  const pendingOcrInstall = new Map();
 
   function settle(serialized, failed) {
     let result;
@@ -60,6 +61,33 @@ function createNativeModelProvider({
 
   callbackTarget._resolveOCR = payload => settleOcr(payload, false);
   callbackTarget._rejectOCR = payload => settleOcr(payload, true);
+
+  function settleArabicOcrInstall(serialized, failed) {
+    let result;
+    try {
+      result = typeof serialized === 'string' ? JSON.parse(serialized) : serialized;
+    } catch {
+      return;
+    }
+    if (!result || typeof result.id !== 'string') return;
+    const request = pendingOcrInstall.get(result.id);
+    if (!request) return;
+    pendingOcrInstall.delete(result.id);
+    clearTimeout(request.timer);
+    if (failed) request.reject(new Error(String(result.error || 'تعذر تنزيل ملفات OCR العربي')));
+    else if (result.verified === true &&
+        Number.isSafeInteger(result.detectorBytes) && result.detectorBytes > 0 &&
+        Number.isSafeInteger(result.recognizerBytes) && result.recognizerBytes > 0) {
+      request.resolve({
+        verified: true,
+        detectorBytes: result.detectorBytes,
+        recognizerBytes: result.recognizerBytes
+      });
+    } else request.reject(new Error('نتيجة تنزيل ملفات OCR العربي غير صالحة'));
+  }
+
+  callbackTarget._resolveArabicOcrInstall = payload => settleArabicOcrInstall(payload, false);
+  callbackTarget._rejectArabicOcrInstall = payload => settleArabicOcrInstall(payload, true);
 
   function generateText(prompt) {
     if (typeof prompt !== 'string' || !prompt.trim()) {
@@ -115,6 +143,31 @@ function createNativeModelProvider({
   }
 
 
+  function installArabicOcrModels() {
+    if (typeof nativeApi.installArabicOcrModels !== 'function') {
+      return Promise.reject(new Error('تنزيل نماذج OCR العربي غير متاح'));
+    }
+    const id = createRequestId();
+    if (typeof id !== 'string' || !id || pendingOcrInstall.has(id) ||
+        pendingOcr.has(id) || pending.has(id)) {
+      return Promise.reject(new Error('تعذر إنشاء معرف طلب تنزيل فريد'));
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pendingOcrInstall.delete(id);
+        reject(new Error('انتهت مهلة تنزيل ملفات OCR العربي'));
+      }, Math.max(timeoutMs, 300000));
+      pendingOcrInstall.set(id, { resolve, reject, timer });
+      try {
+        nativeApi.installArabicOcrModels(id);
+      } catch (error) {
+        pendingOcrInstall.delete(id);
+        clearTimeout(timer);
+        reject(error);
+      }
+    });
+  }
+
   function listOcrBackends() {
     if (typeof nativeApi.listOcrBackends !== 'function') return [];
     try {
@@ -166,6 +219,11 @@ function createNativeModelProvider({
       request.reject(new Error('تم إغلاق موفر تحليل الشاشة'));
     }
     pendingOcr.clear();
+    for (const request of pendingOcrInstall.values()) {
+      clearTimeout(request.timer);
+      request.reject(new Error('تم إغلاق موفر تنزيل OCR العربي'));
+    }
+    pendingOcrInstall.clear();
     for (const request of pending.values()) {
       clearTimeout(request.timer);
       request.reject(new Error('تم إغلاق موفر النموذج المحلي'));
@@ -177,7 +235,7 @@ function createNativeModelProvider({
     delete callbackTarget._rejectOCR;
   }
 
-  return { generateText, recognizeLatestFrame, listOcrBackends, selectOcrBackend, executeGameAction, getLatestFrameDataUrl, dispose };
+  return { generateText, recognizeLatestFrame, installArabicOcrModels, listOcrBackends, selectOcrBackend, executeGameAction, getLatestFrameDataUrl, dispose };
 }
 
 return { createNativeModelProvider };
