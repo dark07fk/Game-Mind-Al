@@ -123,6 +123,12 @@
         <div class="lumine-status" id="lumineStatus" role="status">غير متصل. لا يوجد خادم Lumine 2 مضبوط.</div>
         <p class="notice">هذه الخطوة ترسل لقطة الشاشة إلى خادمك عند الضغط على التحليل. يحوّل التطبيق الأفعال المعروفة إلى معاينة تحكم لمس وفق معايرة هاتفك، لكنه لا ينفذها تلقائياً. لا تشغّل التحكم الآلي قبل اختبار الخادم والمعايرة على جهازك.</p>
       </div>
+      <div class="info-card" id="nativeRuntimeSettings">
+        <b>فحص توافق الهاتف للصوت</b>
+        <p style="margin-top:7px">يعرض معمارية الجهاز ومعمارية عملية التطبيق وإصدار Android. لا ينزّل مكتبات ولا يطلب إذن الميكروفون.</p>
+        <div class="actions"><button class="small-btn" type="button" onclick="inspectGameMindDeviceRuntime()">فحص معمارية الهاتف</button></div>
+        <p class="notice" id="nativeRuntimeStatus" role="status">لم يُجرَ الفحص بعد.</p>
+      </div>
       <div class="info-card" id="arabicOcrSettings">
         <b>ملفات OCR العربي (تجريبي)</b>
         <p style="margin-top:7px">بعد تحميل النموذج المحلي وربط Android، ينزّل هذا الزر نماذج الكشف والتعرّف وملف قاموس العربية الرسمي إلى مساحة التطبيق الخاصة، ويتحقق من SHA-256 وتوافق موترات ONNX، ثم يسجّل محرك PaddleOCR. اضغط زر التفعيل لاختياره؛ تبقى نماذج OCR محمّلة عند أول تحليل فقط.</p>
@@ -289,6 +295,19 @@
       window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
       window.stopGameMindAgent=()=>{gameMindInputArmed=false;return gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});};
       return true;
+    };
+    window.inspectGameMindDeviceRuntime=function(){
+      const status=document.getElementById('nativeRuntimeStatus');
+      try{
+        if(!window.GameMindAndroid||typeof window.GameMindAndroid.getDeviceRuntimeInfo!=='function')
+          throw new Error('حمّل النموذج المحلي لربط جسر Android أولاً.');
+        const info=JSON.parse(window.GameMindAndroid.getDeviceRuntimeInfo());
+        if(!info.available)throw new Error('معلومات الجهاز غير متاحة حالياً.');
+        const abis=(info.supportedAbis||[]).join('، ')||'غير معروفة';
+        const bitness=info.appProcess64Bit?'64-bit':'32-bit';
+        status.textContent='Android '+info.androidRelease+' (API '+info.sdkInt+') — ABI: '+abis+' — عملية التطبيق: '+bitness+'.';
+        return info;
+      }catch(error){status.textContent='تعذر الفحص: '+error.message;return false;}
     };
     window.installGameMindArabicOcrModels=async function(){
       const status=document.getElementById('arabicOcrInstallStatus');

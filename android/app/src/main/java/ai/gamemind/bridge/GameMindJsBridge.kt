@@ -1,6 +1,8 @@
 package ai.gamemind.bridge
 
 import android.graphics.BitmapFactory
+import android.os.Build
+import android.os.Process
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -65,6 +67,21 @@ class GameMindJsBridge(
         if (values.any { !it.isFinite() || it !in 0f..1f }) return false
         if (durationMs !in 100L..1000L) return false
         return swipeDispatcher(startX, startY, endX, endY, durationMs)
+    }
+
+    /** Device ABI and process bitness for selecting compatible optional native runtimes. */
+    @JavascriptInterface
+    fun getDeviceRuntimeInfo(): String {
+        if (closed.get()) return JSONObject().put("available", false).toString()
+        return JSONObject()
+            .put("available", true)
+            .put("androidRelease", Build.VERSION.RELEASE ?: "unknown")
+            .put("sdkInt", Build.VERSION.SDK_INT)
+            .put("supportedAbis", org.json.JSONArray(Build.SUPPORTED_ABIS.toList()))
+            .put("supported64BitAbis", org.json.JSONArray(Build.SUPPORTED_64_BIT_ABIS.toList()))
+            .put("supported32BitAbis", org.json.JSONArray(Build.SUPPORTED_32_BIT_ABIS.toList()))
+            .put("appProcess64Bit", Process.is64Bit())
+            .toString()
     }
 
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
