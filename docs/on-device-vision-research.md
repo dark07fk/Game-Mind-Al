@@ -69,6 +69,19 @@ Official guide: https://developers.google.com/edge/mediapipe/solutions/tasks
 
 Assessment: keep as a later alternative if a suitable game-specific detector is identified. Avoid adding a dependency before choosing the model and measuring memory/latency on the target phone.
 
+## Exact Android CMake wiring found at the pinned llama.cpp revision
+
+A direct source inspection of the pinned top-level `CMakeLists.txt` and Android sample files confirms the following:
+
+- The pinned top-level CMake declares `LLAMA_BUILD_MTMD` (default OFF). When enabled and the full tools/common combination is not already building it, CMake adds `tools/mtmd`.
+- The Android library's `src/main/cpp/CMakeLists.txt` currently adds the llama.cpp root as `build-llama`, then links the `ai-chat` shared library against `llama` and `llama-common`. It does not currently link `mtmd`.
+- The Android library's `build.gradle.kts` currently sets `LLAMA_BUILD_COMMON=ON`, `LLAMA_BUILD_APP=OFF`, and `GGML_BACKEND_DL=ON`, but does not set `LLAMA_BUILD_MTMD`.
+- Therefore the minimal native build change is not merely a new Kotlin method: the Android library CMake configuration must enable `LLAMA_BUILD_MTMD=ON`, and the JNI shared target must link the resulting `mtmd` target and include the `tools/mtmd` headers.
+- Both Android build files are inside the pinned `llama.cpp` git submodule, not in the Game-Mind-Al superproject. A durable change requires maintaining a small fork/patch of that submodule or another reproducible patch-application step. Editing only the superproject's app module will not modify the submodule's existing native target.
+- The Android library Gradle configuration currently filters ABIs to `arm64-v8a` and `x86_64`. This is an upstream build configuration fact, not confirmation of the user's device ABI. The app's runtime ABI probe remains necessary before choosing packaged native libraries.
+
+This makes the next engineering step precise: prepare a pinned, minimal llama.cpp Android submodule patch that enables and links mtmd, then compile the existing JNI target. Do not add the vision projector loader or enable visual actions until that native target compiles and the matching model format is confirmed.
+
 ## Integration plan
 
 1. Keep the current safe OCR-only action gate unchanged.
