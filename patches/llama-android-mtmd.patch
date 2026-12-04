@@ -1,5 +1,4 @@
 diff --git a/examples/llama.android/lib/build.gradle.kts b/examples/llama.android/lib/build.gradle.kts
-index 0000000..0000000 100644
 --- a/examples/llama.android/lib/build.gradle.kts
 +++ b/examples/llama.android/lib/build.gradle.kts
 @@ -26,6 +26,7 @@ android {
@@ -8,10 +7,9 @@ index 0000000..0000000 100644
                  arguments += "-DLLAMA_BUILD_COMMON=ON"
 +                arguments += "-DLLAMA_BUILD_MTMD=ON"
                  arguments += "-DLLAMA_OPENSSL=OFF"
- 
+
                  arguments += "-DGGML_NATIVE=OFF"
 diff --git a/examples/llama.android/lib/src/main/cpp/CMakeLists.txt b/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
-index 0000000..0000000 100644
 --- a/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
 +++ b/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
 @@ -39,6 +39,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
@@ -20,8 +18,8 @@ index 0000000..0000000 100644
 -        ${LLAMA_SRC}/ggml/src)
 +        ${LLAMA_SRC}/ggml/src
 +        ${LLAMA_SRC}/tools/mtmd)
- 
- target_link_libraries(${CMAKE_PROJECT_NAME}
+
+@@ -46,5 +47,6 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
          llama
 +        mtmd
          llama-common
