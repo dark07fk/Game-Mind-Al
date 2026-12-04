@@ -197,7 +197,7 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPromptWithImage(
     const bool has_chat_template = common_chat_templates_was_explicit(g_chat_templates.get());
     common_chat_msg new_msg;
     new_msg.role = ROLE_USER;
-    new_msg.content = std::string(user_prompt) + "\n" + marker;
+    new_msg.content = std::string(user_prompt) + "\\n" + marker;
     std::string formatted_prompt = new_msg.content;
     if (has_chat_template) {
         formatted_prompt = common_chat_format_single(
