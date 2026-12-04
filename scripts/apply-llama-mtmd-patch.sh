@@ -24,39 +24,40 @@ root = Path(sys.argv[1])
 gradle = root / "examples/llama.android/lib/build.gradle.kts"
 cmake = root / "examples/llama.android/lib/src/main/cpp/CMakeLists.txt"
 
-def ensure_line(path: Path, anchor: str, addition: str) -> None:
+def replace_once(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
-    if addition in text:
+    if new in text:
         return
-    if text.count(anchor) != 1:
-        raise SystemExit(f"Expected exactly one anchor in {path}: {anchor!r}")
-    path.write_text(text.replace(anchor, anchor + addition, 1), encoding="utf-8")
+    if text.count(old) != 1:
+        raise SystemExit(f"Expected exactly one source block in {path}: {old!r}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
-ensure_line(
+replace_once(
     gradle,
     '                arguments += "-DLLAMA_BUILD_COMMON=ON"\n',
+    '                arguments += "-DLLAMA_BUILD_COMMON=ON"\n'
     '                arguments += "-DLLAMA_BUILD_MTMD=ON"\n',
 )
-ensure_line(
+replace_once(
     cmake,
     '        ${LLAMA_SRC}/ggml/src)\n',
+    '        ${LLAMA_SRC}/ggml/src\n'
     '        ${LLAMA_SRC}/tools/mtmd)\n',
 )
-ensure_line(
+replace_once(
     cmake,
     '        llama\n',
+    '        llama\n'
     '        mtmd\n',
 )
 
-# Refuse a partial or malformed result before reporting success.
 g = gradle.read_text(encoding="utf-8")
 c = cmake.read_text(encoding="utf-8")
-required = [
-    ('-DLLAMA_BUILD_MTMD=ON' in g, gradle),
-    ('${LLAMA_SRC}/tools/mtmd' in c, cmake),
-    ('        mtmd\n' in c, cmake),
-]
-if not all(ok for ok, _ in required):
+if not all((
+    '-DLLAMA_BUILD_MTMD=ON' in g,
+    '        ${LLAMA_SRC}/ggml/src\n        ${LLAMA_SRC}/tools/mtmd)' in c,
+    '        llama\n        mtmd\n' in c,
+)):
     raise SystemExit("mtmd integration verification failed")
 print("Applied and verified Android mtmd source edits.")
 PY
