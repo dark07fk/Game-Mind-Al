@@ -82,6 +82,20 @@ A direct source inspection of the pinned top-level `CMakeLists.txt` and Android 
 
 This makes the next engineering step precise: prepare a pinned, minimal llama.cpp Android submodule patch that enables and links mtmd, then compile the existing JNI target. Do not add the vision projector loader or enable visual actions until that native target compiles and the matching model format is confirmed.
 
+## JNI lifecycle constraints confirmed from the pinned Android sample
+
+The pinned Android sample's `ai_chat.cpp` keeps the model, context, batch, sampler, chat history, and token positions in process-global static variables. Its JNI entry points operate on that shared state. The sample does not expose an image-processing entry point or an explicit per-request context object.
+
+Consequences for Game-Mind-Al:
+
+- Do not call text generation and image evaluation concurrently against the same context. The future JNI layer must serialize all inference operations through one native mutex or a single-threaded inference queue.
+- The mmproj handle must be owned alongside the currently loaded text model/context and released before the model is unloaded or replaced.
+- A failed mmproj load must leave the text-only model usable; it must not partially replace or invalidate the existing inference state.
+- Cancellation and stop must be cooperative at the inference-task boundary. Do not free the llama context while an image or text evaluation is still executing.
+- The Android sample currently supports only arm64-v8a and x86_64 in its Gradle ABI filters. Device ABI discovery is still required; do not assume the phone supports either one based only on its Android version.
+
+These are source-derived lifecycle constraints, not implemented functionality. The app remains text-only until the native changes are built and verified.
+
 ## Integration plan
 
 1. Keep the current safe OCR-only action gate unchanged.
