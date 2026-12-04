@@ -280,12 +280,21 @@ class GameMindJsBridge(
             rejectVision(requestId, "لا توجد صورة شاشة حديثة؛ ابدأ مراقبة الشاشة أولاً")
             return
         }
+        if (encoded.length > MAX_IMAGE_BASE64_CHARS) {
+            rejectVision(requestId, "صورة الشاشة غير صالحة أو تتجاوز حد 8 MiB")
+            return
+        }
         val image = try {
             Base64.decode(encoded, Base64.DEFAULT)
         } catch (_: Exception) {
             null
         }
-        if (image == null || image.isEmpty() || image.size > MAX_IMAGE_BYTES) {
+        if (image == null) {
+            rejectVision(requestId, "صورة الشاشة غير صالحة أو تتجاوز حد 8 MiB")
+            return
+        }
+        if (image.isEmpty() || image.size > MAX_IMAGE_BYTES) {
+            image.fill(0)
             rejectVision(requestId, "صورة الشاشة غير صالحة أو تتجاوز حد 8 MiB")
             return
         }
@@ -399,6 +408,7 @@ class GameMindJsBridge(
         private const val MAX_VISION_PROMPT_CHARS = 6000
         private const val MAX_VISION_OUTPUT_CHARS = 20000
         private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
+        private const val MAX_IMAGE_BASE64_CHARS = 11_184_812
         private const val MAX_OCR_IMAGE_BYTES = 8 * 1024 * 1024
         private const val MAX_OCR_BASE64_CHARS = 11_184_812
         private const val MAX_OCR_IMAGE_DIMENSION = 8192
