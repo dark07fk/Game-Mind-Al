@@ -345,6 +345,13 @@
         isInputArmed:()=>gameMindInputArmed,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status}))
       });
+      const genshinAdapter=gameplayAgent.getAdapter();
+      if(!gameAdapterRegistry.has("genshin.ocr"))gameAdapterRegistry.register({
+        id:"genshin.ocr",name:"Genshin Impact · OCR",
+        version:"1",capabilities:["screen-observation","arabic-ocr","calibrated-interact"],
+        requiresCalibration:true,...genshinAdapter
+      });
+      renderGameAdapters();
       managedAgentId="genshin-main";
       if(!agentManager.get(managedAgentId))agentManager.add({id:managedAgentId,name:"وكيل Genshin",gameId:"genshin-impact",instance:gameplayAgent});
       refreshGameMindAgents();
