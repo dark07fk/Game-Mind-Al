@@ -129,6 +129,21 @@ replace_once(impl,
      */
     override suspend fun bench''')
 
+replace_once(impl,
+    '                is InferenceEngine.State.Error -> {\n'
+    '                    Log.i(TAG, "Resetting error states...")\n'
+    '                    _state.value = InferenceEngine.State.Initialized\n'
+    '                    Log.i(TAG, "States reset!")\n'
+    '                    Unit\n'
+    '                }',
+    '                is InferenceEngine.State.Error -> {\n'
+    '                    Log.i(TAG, "Releasing native resources after an error...")\n'
+    '                    unload()\n'
+    '                    _state.value = InferenceEngine.State.Initialized\n'
+    '                    Log.i(TAG, "Native resources released; state reset.")\n'
+    '                    Unit\n'
+    '                }')
+
 replace_once(native, '#include "llama.h"\n',
     '#include "llama.h"\n#include "mtmd.h"\n#include "mtmd-helper.h"\n')
 replace_once(native, 'static common_sampler                   * g_sampler;\n',
@@ -158,6 +173,11 @@ replace_once(native,
     '    return 0;\n'
     '}\n\n'
     'static llama_context *init_context')
+
+replace_once(native,
+    '    if (clear_kv_cache)\n        llama_memory_clear(llama_get_memory(g_context), false);',
+    '    if (clear_kv_cache && g_context)\n'
+    '        llama_memory_clear(llama_get_memory(g_context), false);')
 
 replace_once(native, 'static bool is_valid_utf8(const char *string) {\n',
 '''extern "C"
@@ -248,9 +268,13 @@ static bool is_valid_utf8(const char *string) {
 
 replace_once(native,
     '    // Free up resources\n    common_sampler_free(g_sampler);',
-    '    // Release the projector before the text model it references.\n'
+    '    // Release resources in dependency order; unload is also safe after partial initialization.\n'
     '    if (g_mtmd_ctx) { mtmd_free(g_mtmd_ctx); g_mtmd_ctx = nullptr; }\n'
-    '    // Free up resources\n    common_sampler_free(g_sampler);')
+    '    if (g_sampler) { common_sampler_free(g_sampler); g_sampler = nullptr; }\n'
+    '    g_chat_templates.reset();\n'
+    '    g_batch = common_batch();\n'
+    '    if (g_context) { llama_free(g_context); g_context = nullptr; }\n'
+    '    if (g_model) { llama_model_free(g_model); g_model = nullptr; }')
 
 g = gradle.read_text(encoding="utf-8")
 c = cmake.read_text(encoding="utf-8")
@@ -267,6 +291,9 @@ if not all((
     'loadVisionProjectorNative' in impl_text,
     'mtmd_helper_eval_chunks' in native_text,
     'g_mtmd_ctx = nullptr' in native_text,
+    'if (clear_kv_cache && g_context)' in native_text,
+    'if (g_model) { llama_model_free(g_model); g_model = nullptr; }' in native_text,
+    'Releasing native resources after an error...' in impl_text,
 )):
     raise SystemExit("Android mtmd + JNI multimodal source integration verification failed")
 print("Applied and verified Android mtmd, mmproj lifecycle, and image-input JNI edits.")
