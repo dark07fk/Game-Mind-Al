@@ -186,7 +186,7 @@
       <div class="info-card" id="agentManagerSettings">
         <b>إدارة الوكلاء</b>
         <p style="margin-top:7px">عرض الوكلاء المسجلين وحالتهم، مع أوامر إيقاف مؤقت واستئناف وإيقاف. التحكم يبقى مقفلاً حتى تفعيله صراحة.</p>
-        <div class="manager-actions"><button class="small-btn" type="button" onclick="refreshGameMindAgents()">تحديث الحالة</button><button class="small-btn" type="button" onclick="pauseManagedGameMindAgent()">إيقاف مؤقت</button><button class="small-btn" type="button" onclick="resumeManagedGameMindAgent()">استئناف</button><button class="small-btn" type="button" onclick="stopManagedGameMindAgent()">إيقاف الوكيل</button></div>
+        <div class="manager-actions"><button class="small-btn" type="button" onclick="startManagedGameMindAgent()">تشغيل بعد تفعيل التحكم والمعايرة</button><button class="small-btn" type="button" onclick="refreshGameMindAgents()">تحديث الحالة</button><button class="small-btn" type="button" onclick="pauseManagedGameMindAgent()">إيقاف مؤقت</button><button class="small-btn" type="button" onclick="resumeManagedGameMindAgent()">استئناف</button><button class="small-btn" type="button" onclick="stopManagedGameMindAgent()">إيقاف الوكيل</button></div>
         <div class="manager-list" id="agentManagerList"><div class="empty">لم يتم ربط وكيل بعد.</div></div>
         <p class="manager-status" id="agentManagerStatus" role="status">بانتظار ربط خدمات Android.</p>
       </div>
@@ -460,7 +460,11 @@
     };
     function renderToolRegistry(){
       const box=document.getElementById("toolRegistryList");if(!box)return;box.innerHTML="";
-      toolRegistry.list().forEach(tool=>{const row=document.createElement("div");row.className="manager-item";const title=document.createElement("b");title.textContent=tool.name;const note=document.createElement("small");note.textContent=tool.id+" · "+tool.permission+" · "+(tool.granted?"مسموح":"موقوف");const action=document.createElement("button");action.className="small-btn";action.textContent=tool.granted?"سحب الإذن":"منح الإذن";action.onclick=()=>{if(tool.granted)toolRegistry.revoke(tool.id);else if(confirm("هل تمنح هذه الأداة إذن القراءة فقط؟"))toolRegistry.grant(tool.id,true);renderToolRegistry();};row.append(title,note,action);box.append(row);});
+      toolRegistry.list().forEach(tool=>{const row=document.createElement("div");row.className="manager-item";const title=document.createElement("b");title.textContent=tool.name;const note=document.createElement("small");note.textContent=tool.id+" · "+tool.permission+" · "+(tool.granted?"مسموح":"موقوف");const actions=document.createElement("div");actions.className="manager-actions";
+        const action=document.createElement("button");action.className="small-btn";action.textContent=tool.granted?"سحب الإذن":"منح الإذن";action.onclick=()=>{if(tool.granted)toolRegistry.revoke(tool.id);else if(confirm("هل تمنح هذه الأداة إذن القراءة فقط؟"))toolRegistry.grant(tool.id,true);renderToolRegistry();};
+        actions.append(action);
+        if(tool.granted){const run=document.createElement("button");run.className="small-btn";run.textContent="تنفيذ فحص القراءة";run.onclick=async()=>{run.disabled=true;try{const result=await toolRegistry.invoke(tool.id);document.getElementById("toolRegistryStatus").textContent="نتيجة الفحص: "+JSON.stringify(result);}catch(error){document.getElementById("toolRegistryStatus").textContent="تعذر تنفيذ الأداة: "+error.message;}finally{run.disabled=false;}};actions.append(run);}
+        row.append(title,note,actions);box.append(row);});
     }
     window.stageGameMindUpdate=function(){
       const status=document.getElementById("updateLabStatus");try{
@@ -473,7 +477,9 @@
     function renderUpdateLab(){const box=document.getElementById("updateLabList");if(!box)return;box.innerHTML="";updateLab.list().forEach(e=>{const row=document.createElement("div");row.className="manager-item";row.textContent=e.id+" · "+e.version+" · "+e.state+" · SHA-256: "+e.sha256.slice(0,12)+"…";box.append(row);});}
     function renderGameAdapters(){const box=document.getElementById("gameAdapterList");if(!box)return;box.innerHTML="";const items=gameAdapterRegistry.list();if(!items.length){box.innerHTML='<div class="empty">سجل المحولات جاهز؛ لم يُضف محول مستقل بعد.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.id+" · "+a.capabilities.join("، ");box.append(row);});}
     window.registerGameMindAdapter=adapter=>{const id=gameAdapterRegistry.register(adapter);renderGameAdapters();return id;};
+    window.addEventListener("gamemind-agent-state",event=>{const s=document.getElementById("agentManagerStatus");if(s)s.textContent="حالة الوكيل: "+(event.detail?.state||"غير معروفة")+" · "+(event.detail?.reason||"");window.refreshGameMindAgents();});
     window.refreshGameMindAgents=function(){const box=document.getElementById("agentManagerList");if(!box)return;box.innerHTML="";const items=agentManager.list();if(!items.length){box.innerHTML='<div class="empty">لا يوجد وكيل مسجل حالياً.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.gameId+" · "+a.status.state+" · "+a.status.reason;box.append(row);});};
+    window.startManagedGameMindAgent=()=>{try{if(!managedAgentId)throw new Error("حمّل النموذج المحلي أولاً.");return window.startGameMindAgent();}catch(error){const s=document.getElementById("agentManagerStatus");if(s)s.textContent=error.message;return false;}};
     window.pauseManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"pause"):false;
     window.resumeManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"resume"):false;
     window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
