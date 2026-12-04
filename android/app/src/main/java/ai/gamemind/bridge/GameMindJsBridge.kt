@@ -265,6 +265,68 @@ class GameMindJsBridge(
         job.invokeOnCompletion { synchronized(activeJobs) { activeJobs.remove(job) } }
     }
 
+    /**
+     * Runs the loaded local vision projector over the latest consented screen frame.
+     * The frame stays in memory and is passed directly to llama.cpp; it is not uploaded.
+     */
+    @JavascriptInterface
+    fun analyzeLatestFrame(prompt: String, requestId: String) {
+        if (closed.get()) return
+        if (!REQUEST_ID.matches(requestId)) {
+            rejectVision(requestId.take(80), "معرف طلب الرؤية غير صالح")
+            return
+        }
+        if (prompt.isBlank() || prompt.length > MAX_VISION_PROMPT_CHARS) {
+            rejectVision(requestId, "تعليمات تحليل الصورة فارغة أو طويلة أكثر من الحد المسموح")
+            return
+        }
+        val encoded = frameProvider()
+        if (encoded.isNullOrBlank()) {
+            rejectVision(requestId, "لا توجد صورة شاشة حديثة؛ ابدأ مراقبة الشاشة أولاً")
+            return
+        }
+        val image = try {
+            Base64.decode(encoded, Base64.DEFAULT)
+        } catch (_: Exception) {
+            null
+        }
+        if (image == null || image.isEmpty() || image.size > MAX_IMAGE_BYTES) {
+            rejectVision(requestId, "صورة الشاشة غير صالحة أو تتجاوز حد 8 MiB")
+            return
+        }
+
+        val job = scope.launch {
+            try {
+                val output = StringBuilder()
+                inferenceMutex.withLock {
+                    engine.sendImagePrompt(prompt, image).collect { token ->
+                        output.append(token)
+                        if (output.length > MAX_VISION_OUTPUT_CHARS) {
+                            throw IllegalStateException("Vision output exceeded its limit")
+                        }
+                    }
+                }
+                resolveVision(requestId, output.toString())
+            } catch (_: CancellationException) {
+                // Activity teardown or explicit provider disposal cancels this request.
+            } catch (_: Exception) {
+                rejectVision(requestId, "تعذر تحليل صورة الشاشة؛ تحقق من تحميل mmproj وتوافقه مع النموذج")
+            } finally {
+                image.fill(0)
+            }
+        }
+        synchronized(activeJobs) { activeJobs.add(job) }
+        job.invokeOnCompletion { synchronized(activeJobs) { activeJobs.remove(job) } }
+    }
+
+    private fun resolveVision(id: String, text: String) {
+        dispatch("_resolveVision", JSONObject().put("id", id).put("text", text).toString())
+    }
+
+    private fun rejectVision(id: String, message: String) {
+        dispatch("_rejectVision", JSONObject().put("id", id).put("error", message).toString())
+    }
+
     private fun rejectOcr(id: String, message: String) {
         val payload = JSONObject()
             .put("id", id)
@@ -312,6 +374,9 @@ class GameMindJsBridge(
 
     companion object {
         private const val MAX_PROMPT_CHARS = 12000
+        private const val MAX_VISION_PROMPT_CHARS = 6000
+        private const val MAX_VISION_OUTPUT_CHARS = 20000
+        private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
         private val REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
 }
