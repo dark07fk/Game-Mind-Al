@@ -13,6 +13,8 @@ diff --git a/examples/llama.android/lib/src/main/cpp/CMakeLists.txt b/examples/l
 --- a/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
 +++ b/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
 @@ -39,6 +39,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+         ${LLAMA_SRC}
+         ${LLAMA_SRC}/common
          ${LLAMA_SRC}/include
          ${LLAMA_SRC}/ggml/include
 -        ${LLAMA_SRC}/ggml/src)
