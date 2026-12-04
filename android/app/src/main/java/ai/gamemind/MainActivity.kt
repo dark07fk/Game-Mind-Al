@@ -377,6 +377,8 @@ class MainActivity : ComponentActivity() {
                 val loaded = modelManager.loadFromUri(uri)
                 modelEngine = loaded
                 statusView.text = "النموذج المحلي جاهز"
+                // A new text model invalidates the previously loaded projector.
+                visionStatusView.text = "لم يتم تحميل mmproj لهذا النموذج"
                 if (pageReady) connectJavascriptBridge()
             } catch (error: Exception) {
                 statusView.text = "تعذر تحميل النموذج"
