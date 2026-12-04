@@ -93,10 +93,24 @@ Use **sherpa-onnx** as the first integration candidate rather than implementing 
 - The app's actual ABI is still unknown. Do not start the arm64-only build until ABI is confirmed from the device/build configuration.
 - Exact upstream source: https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/build-android-arm64-v8a.sh and https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/CMakeLists.txt
 
-## Latest project CI checkpoint (2026-12-04)
 
-- Repository head checked: `0fd119246ce07827a558fc3a2072375e09c74408`.
-- Node test workflow run `47211757921`: completed successfully; the `npm test` step passed.
-- Android Kotlin workflow run `47211757803`: completed successfully; the `compileDebugKotlin`, `llamaRuntime:compileDebugKotlin`, and `llamaRuntime:externalNativeBuildDebug` task invocation passed. The workflow explicitly compiles Kotlin/native sources only and does not build an APK.
-- Device-level validation remains outstanding. No microphone permission, Sherpa native library, or voice model has been added.
-- Voice integration remains blocked on confirming the target phone ABI and demonstrating that a Sherpa build with statically linked ONNX Runtime can coexist with PaddleOCR's ONNX Runtime Android 1.21.1.
+## Model-card recheck (2026-12-04)
+
+- The Moonshine Arabic model repository contains a dedicated LICENSE file. Its text explicitly distinguishes English models (MIT) from non-English models, including Arabic, which are under the Moonshine Community License. Treat the Arabic checkpoint as non-commercial unless the license terms are separately reviewed and applicable permission is obtained. The repository's displayed model files total about 142 MB (109 MB decoder + 31.3 MB encoder + tokens/license).
+- A separate Sherpa-compatible Nabra package is available at https://huggingface.co/marwanelamami/nabra-82m-sherpa-onnx. Its model card explicitly lists Apache-2.0 and provides INT4 (57 MB), INT8 (83 MB), and FP16 (163 MB) ONNX variants, plus tokens and voice files. It targets Modern Standard Arabic, one voice (af_msa), and 24 kHz mono output; it is not an Iraqi-dialect voice.
+- The Sherpa package card states that the INT8 variant is intended for clean audio and uses the Kokoro model configuration. A separate upstream Nabra card warns that Arabic pronunciation is best with diacritics and that memory grows with utterance length. Keep speech synthesis sentence-bounded and measure peak memory on-device before enabling it.
+- The earlier csukuangfj/nabra-82m-arabic-int8 page describes a conversion workflow and points to the packaged model repository above. For app integration, prefer the packaged Sherpa-compatible repository with its explicit Apache-2.0 metadata over assuming the conversion-source repository is itself the ready-to-load runtime bundle.
+- The Moonshine ASR model's Arabic license is more restrictive than the Nabra TTS package's Apache-2.0 license. Record and preserve these licenses separately; do not treat the two voice components as having one shared license.
+
+Official model references:
+- https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-ar-quantized-2026-02-27
+- https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/blob/main/LICENSE
+- https://huggingface.co/marwanelamami/nabra-82m-sherpa-onnx
+- https://huggingface.co/oddadmix/Nabra-82M-v0.1
+
+## Latest Game-Mind-Al CI checkpoint (2026-12-04)
+
+- Repository head checked: 2a769e3143583d52cff686a3681bce0e6af3c577.
+- Node test workflow run 47232669754: completed successfully.
+- Android Kotlin/NDK workflow run 47232670161: completed successfully, including the Kotlin and native compile task invocation. The workflow does not build an APK.
+- No microphone permission, Sherpa native library, or voice model has been added. Device ABI confirmation and native-runtime coexistence checks remain prerequisites.
