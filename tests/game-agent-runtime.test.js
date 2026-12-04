@@ -110,3 +110,15 @@ test('blocks combat buttons when OCR-only perception cannot verify the scene', a
   assert.equal(result.state, 'error');
   assert.equal(provider.actions.length, 0);
 });
+
+test('exposes the active Genshin pipeline through the generic adapter contract', () => {
+  const runtime = createGameMindAgentRuntime({
+    provider: makeProvider(), touchActions,
+    getCalibration:()=>calibration, isInputArmed:()=>false
+  });
+  const adapter = runtime.getAdapter();
+  for (const method of ['observe','perceive','plan','validateAction','execute']) {
+    assert.equal(typeof adapter[method], 'function');
+  }
+  assert.equal(Object.isFrozen(adapter), true);
+});
