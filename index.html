@@ -68,6 +68,18 @@
     .lumine-textarea{min-height:120px;resize:vertical;direction:ltr;text-align:left}
     .lumine-status{padding:10px;border-radius:10px;background:var(--panel2);font-size:12px;line-height:1.7;overflow-wrap:anywhere;margin-top:10px}
 
+    .manager-grid{display:grid;gap:10px;margin-top:12px}
+    .manager-card{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
+    .manager-card b{display:block;font-size:13px;margin-bottom:6px}
+    .manager-card p{font-size:12px;color:var(--muted);line-height:1.7;margin:5px 0}
+    .manager-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+    .manager-actions button{flex:1;min-width:90px}
+    .manager-status{font-size:12px;color:var(--accent);margin-top:8px;overflow-wrap:anywhere}
+    .manager-field{display:block;margin:9px 0 4px;color:var(--muted);font-size:12px}
+    .manager-input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;margin:4px 0 8px}
+    .manager-list{display:grid;gap:8px;margin-top:10px}
+    .manager-item{padding:10px;border:1px solid var(--line);border-radius:11px;font-size:12px}
+    .manager-item small{display:block;color:var(--muted);margin-top:4px}
     @media(min-width:600px){.wrap{padding-top:34px}.add-card{padding:28px}}
   </style>
 </head>
@@ -147,6 +159,37 @@
         </div>
         <p class="notice" id="arabicOcrInstallStatus" role="status">لم يتم تنزيل ملفات OCR العربي بعد.</p>
       </div>
+      <div class="info-card" id="toolRegistrySettings">
+        <b>سجل الأدوات والصلاحيات</b>
+        <p style="margin-top:7px">الأداة لا تعمل قبل منحك الإذن. يمكن سحب الإذن في أي وقت؛ ويُسجل النظام عمليات المنح والسحب والاستدعاء.</p>
+        <div class="manager-list" id="toolRegistryList"><div class="empty">لم يتم تحميل سجل الأدوات بعد.</div></div>
+        <p class="notice" id="toolRegistryStatus" role="status">الأدوات المحلية المتاحة ستظهر هنا.</p>
+      </div>
+      <div class="info-card" id="updateLabSettings">
+        <b>مختبر التحديثات المعزول</b>
+        <p style="margin-top:7px">تستطيع تجهيز وصف تحديث ومحتواه للمراجعة. يتحقق التطبيق من SHA-256؛ الموافقة تسجل محلياً فقط ولا تثبّت ملفات أو تشغّل شيفرات تلقائياً.</p>
+        <label class="manager-field" for="labUpdateId">معرّف التحديث</label><input class="manager-input" id="labUpdateId" maxlength="50" placeholder="voice-pack-01">
+        <label class="manager-field" for="labUpdateVersion">الإصدار</label><input class="manager-input" id="labUpdateVersion" maxlength="30" placeholder="1.0.0">
+        <label class="manager-field" for="labUpdateSource">مصدر HTTPS</label><input class="manager-input" id="labUpdateSource" type="url" placeholder="https://example.org/update">
+        <label class="manager-field" for="labUpdateHash">SHA-256 المتوقع</label><input class="manager-input" id="labUpdateHash" maxlength="64" placeholder="64 حرفاً سداسياً">
+        <label class="manager-field" for="labUpdatePayload">محتوى/بيان التحديث للمراجعة</label><textarea class="manager-input" id="labUpdatePayload" rows="3" placeholder="ألصق بيان التحديث أو النص الذي تريد التحقق منه"></textarea>
+        <div class="manager-actions"><button class="small-btn" type="button" onclick="stageGameMindUpdate()">تجهيز في المختبر</button><button class="small-btn" type="button" onclick="verifyGameMindUpdate()">التحقق من SHA-256</button><button class="small-btn" type="button" onclick="approveGameMindUpdate()">موافقة وتسجيل محلي</button></div>
+        <p class="manager-status" id="updateLabStatus" role="status">لا توجد تحديثات مجهزة.</p>
+        <div class="manager-list" id="updateLabList"></div>
+      </div>
+      <div class="info-card" id="adapterManagerSettings">
+        <b>محولات الألعاب</b>
+        <p style="margin-top:7px">واجهة موحدة لتوسعة دعم الألعاب. إضافة محول جديد لا تفعّل التحكم تلقائياً؛ يلزم اختباره ومعايرته وموافقتك.</p>
+        <div class="manager-list" id="gameAdapterList"><div class="empty">لم تسجل محولات إضافية بعد.</div></div>
+        <p class="notice">المحول الحالي لـ Genshin ما زال يستخدم مسار الوكيل والمعايرة الحاليين؛ هذه القائمة مخصصة للتوسعة دون تغيير النواة.</p>
+      </div>
+      <div class="info-card" id="agentManagerSettings">
+        <b>إدارة الوكلاء</b>
+        <p style="margin-top:7px">عرض الوكلاء المسجلين وحالتهم، مع أوامر إيقاف مؤقت واستئناف وإيقاف. التحكم يبقى مقفلاً حتى تفعيله صراحة.</p>
+        <div class="manager-actions"><button class="small-btn" type="button" onclick="refreshGameMindAgents()">تحديث الحالة</button><button class="small-btn" type="button" onclick="pauseManagedGameMindAgent()">إيقاف مؤقت</button><button class="small-btn" type="button" onclick="resumeManagedGameMindAgent()">استئناف</button><button class="small-btn" type="button" onclick="stopManagedGameMindAgent()">إيقاف الوكيل</button></div>
+        <div class="manager-list" id="agentManagerList"><div class="empty">لم يتم ربط وكيل بعد.</div></div>
+        <p class="manager-status" id="agentManagerStatus" role="status">بانتظار ربط خدمات Android.</p>
+      </div>
       <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة أولية مبسطة لمشروع Game Mind AI.</p></div>
     </section>
   </main>
@@ -186,6 +229,10 @@
   <script src="core/native-model-provider.js"></script>
   <script src="core/ocr-provider.js"></script>
   <script src="core/ai-adapter.js"></script>
+  <script src="core/tool-registry.js"></script>
+  <script src="core/update-lab.js"></script>
+  <script src="core/game-adapters.js"></script>
+  <script src="core/agent-manager.js"></script>
   <script>
     let lumineTransport=null;
     let lumineClient=null;
@@ -252,6 +299,26 @@
     };
     const STORAGE_KEY='game-mind-ai-v1';
     const engine=new GameMindCore.GameMindEngine();
+    const toolRegistry=GameMindTools.createToolRegistry({onAudit:event=>{const status=document.getElementById("toolRegistryStatus");if(status)status.textContent="آخر حدث: "+event.event+" · "+event.id;}});
+    const gameAdapterRegistry=GameMindAdapters.createGameAdapterRegistry();
+    const agentManager=GameMindAgentManager.createAgentManager({onChange:()=>refreshGameMindAgents()});
+    let managedAgentId=null;
+    let stagedUpdateId=null;
+    const updateLab=GameMindUpdateLab.createUpdateLab({
+      verify:async({payload,expectedSha256})=>{
+        if(!crypto||!crypto.subtle)throw new Error("Web Crypto غير متاح؛ لا يمكن التحقق على هذا السياق.");
+        const bytes=new TextEncoder().encode(payload);
+        const digest=await crypto.subtle.digest("SHA-256",bytes);
+        const actual=[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");
+        return actual===expectedSha256;
+      },
+      apply:async({id,version,sha256})=>{
+        const approvals=JSON.parse(localStorage.getItem("game-mind-approved-updates-v1")||"[]");
+        approvals.push({id,version,sha256,approvedAt:new Date().toISOString(),mode:"approval-record-only"});
+        localStorage.setItem("game-mind-approved-updates-v1",JSON.stringify(approvals));
+      }
+    });
+    toolRegistry.register({id:"device.runtime.inspect",name:"فحص معمارية الهاتف",description:"قراءة معلومات Android وABI فقط",permission:GameMindTools.RISK.READ,run:()=>window.inspectGameMindDeviceRuntime()});
     let selectedGameId=null;
     let nativeProvider=null;
     let ocrProvider=null;
@@ -278,6 +345,9 @@
         isInputArmed:()=>gameMindInputArmed,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status}))
       });
+      managedAgentId="genshin-main";
+      if(!agentManager.get(managedAgentId))agentManager.add({id:managedAgentId,name:"وكيل Genshin",gameId:"genshin-impact",instance:gameplayAgent});
+      refreshGameMindAgents();
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
       window.recognizeGameMindScreen=()=>ocrProvider?ocrProvider.recognizeLatestFrame():Promise.reject(new Error('موفر OCR غير متصل'));
       window.setGameMindOcrProvider=name=>ocrProvider?ocrProvider.setPreferred(name):false;
@@ -388,6 +458,25 @@
       status.textContent='تمت العودة إلى محرك OCR اللاتيني ML Kit.';
       return true;
     };
+    function renderToolRegistry(){
+      const box=document.getElementById("toolRegistryList");if(!box)return;box.innerHTML="";
+      toolRegistry.list().forEach(tool=>{const row=document.createElement("div");row.className="manager-item";const title=document.createElement("b");title.textContent=tool.name;const note=document.createElement("small");note.textContent=tool.id+" · "+tool.permission+" · "+(tool.granted?"مسموح":"موقوف");const action=document.createElement("button");action.className="small-btn";action.textContent=tool.granted?"سحب الإذن":"منح الإذن";action.onclick=()=>{if(tool.granted)toolRegistry.revoke(tool.id);else if(confirm("هل تمنح هذه الأداة إذن القراءة فقط؟"))toolRegistry.grant(tool.id,true);renderToolRegistry();};row.append(title,note,action);box.append(row);});
+    }
+    window.stageGameMindUpdate=function(){
+      const status=document.getElementById("updateLabStatus");try{
+        const entry=updateLab.stage({id:document.getElementById("labUpdateId").value.trim(),version:document.getElementById("labUpdateVersion").value.trim(),source:document.getElementById("labUpdateSource").value.trim(),sha256:document.getElementById("labUpdateHash").value.trim(),payload:document.getElementById("labUpdatePayload").value});
+        stagedUpdateId=entry.id;status.textContent="تم تجهيز "+entry.id+" في المختبر؛ لم يتم تثبيت شيء.";renderUpdateLab();return true;
+      }catch(error){status.textContent="تعذر التجهيز: "+error.message;return false;}
+    };
+    window.verifyGameMindUpdate=async function(){const status=document.getElementById("updateLabStatus");try{if(!stagedUpdateId)throw new Error("جهّز تحديثاً أولاً.");const e=await updateLab.verify(stagedUpdateId);status.textContent="تم التحقق من SHA-256 للتحديث "+e.id+"؛ بانتظار موافقتك.";renderUpdateLab();return true;}catch(error){status.textContent="فشل التحقق: "+error.message;return false;}};
+    window.approveGameMindUpdate=async function(){const status=document.getElementById("updateLabStatus");try{if(!stagedUpdateId)throw new Error("لا يوجد تحديث محدد.");if(!confirm("تسجيل الموافقة محلياً فقط؟ لن يتم تثبيت أو تشغيل أي ملف."))return false;const e=await updateLab.approveAndApply(stagedUpdateId,true);status.textContent="سُجلت الموافقة محلياً للتحديث "+e.id+"؛ لم يتم تثبيت ملفات.";renderUpdateLab();return true;}catch(error){status.textContent="تعذر تسجيل الموافقة: "+error.message;return false;}};
+    function renderUpdateLab(){const box=document.getElementById("updateLabList");if(!box)return;box.innerHTML="";updateLab.list().forEach(e=>{const row=document.createElement("div");row.className="manager-item";row.textContent=e.id+" · "+e.version+" · "+e.state+" · SHA-256: "+e.sha256.slice(0,12)+"…";box.append(row);});}
+    function renderGameAdapters(){const box=document.getElementById("gameAdapterList");if(!box)return;box.innerHTML="";const items=gameAdapterRegistry.list();if(!items.length){box.innerHTML='<div class="empty">سجل المحولات جاهز؛ لم يُضف محول مستقل بعد.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.id+" · "+a.capabilities.join("، ");box.append(row);});}
+    window.registerGameMindAdapter=adapter=>{const id=gameAdapterRegistry.register(adapter);renderGameAdapters();return id;};
+    window.refreshGameMindAgents=function(){const box=document.getElementById("agentManagerList");if(!box)return;box.innerHTML="";const items=agentManager.list();if(!items.length){box.innerHTML='<div class="empty">لا يوجد وكيل مسجل حالياً.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.gameId+" · "+a.status.state+" · "+a.status.reason;box.append(row);});};
+    window.pauseManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"pause"):false;
+    window.resumeManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"resume"):false;
+    window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
     const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
       validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
@@ -542,7 +631,7 @@
     document.getElementById('addModal').addEventListener('click',e=>{if(e.target.id==='addModal')closeModal()});
     document.getElementById('sessionModal').addEventListener('click',e=>{if(e.target.id==='sessionModal')closeSessionModal()});
     document.getElementById('gameName').addEventListener('keydown',e=>{if(e.key==='Enter')addGame();if(e.key==='Escape')closeModal()});
-    restore();renderGames();renderProgress();
+    restore();renderGames();renderProgress();renderToolRegistry();renderUpdateLab();renderGameAdapters();refreshGameMindAgents();
   </script>
 </body>
 </html>
