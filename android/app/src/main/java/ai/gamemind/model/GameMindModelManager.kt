@@ -30,6 +30,7 @@ class GameMindModelManager private constructor(context: Context) {
     @Volatile
     private var engine: InferenceEngine? = null
     private var activeModelFile: File? = null
+    private var activeProjectorFile: File? = null
 
     suspend fun loadFromUri(uri: Uri): InferenceEngine = loadMutex.withLock {
         withContext(Dispatchers.IO) {
@@ -94,6 +95,9 @@ class GameMindModelManager private constructor(context: Context) {
                 activeEngine.loadModel(modelFile.absolutePath)
                 activeModelFile?.takeIf { it != modelFile }?.delete()
                 activeModelFile = modelFile
+                // Loading a different text model invalidates the previous mmproj context.
+                activeProjectorFile?.delete()
+                activeProjectorFile = null
                 activeEngine
             } catch (error: Exception) {
                 modelFile.delete()
@@ -101,6 +105,59 @@ class GameMindModelManager private constructor(context: Context) {
             }
         }
     }
+
+    /**
+     * Imports and loads a separate mmproj GGUF while preserving the previous
+     * projector file until the native engine confirms the replacement loaded.
+     */
+    suspend fun loadVisionProjectorFromUri(uri: Uri): File = loadMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val activeEngine = engine ?: error("حمّل نموذج GGUF النصي أولاً")
+            check(activeEngine.state.value is InferenceEngine.State.ModelReady) {
+                "يجب أن يكون النموذج النصي محمّلاً وجاهزاً قبل إضافة mmproj"
+            }
+            val modelsDirectory = File(appContext.filesDir, "models").apply {
+                if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد النماذج")
+            }
+            val candidate = File(modelsDirectory, "mmproj-" + UUID.randomUUID() + ".gguf")
+            try {
+                val input = appContext.contentResolver.openInputStream(uri)
+                    ?: error("تعذر فتح ملف mmproj المحدد")
+                input.use { source ->
+                    FileOutputStream(candidate).use { output ->
+                        val buffer = ByteArray(COPY_BUFFER_BYTES)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            if (StatFs(modelsDirectory.absolutePath).availableBytes - count < MIN_FREE_BYTES) {
+                                error("المساحة المتاحة غير كافية لاستيراد mmproj بأمان")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.fd.sync()
+                    }
+                }
+                require(candidate.length() > GGUF_MAGIC.size) { "ملف mmproj فارغ أو غير مكتمل" }
+                candidate.inputStream().use { inputStream ->
+                    val magic = ByteArray(GGUF_MAGIC.size)
+                    require(inputStream.read(magic) == magic.size && magic.contentEquals(GGUF_MAGIC)) {
+                        "الملف المحدد ليس ملف GGUF صالحاً"
+                    }
+                }
+                activeEngine.loadVisionProjector(candidate.absolutePath)
+                activeProjectorFile?.takeIf { it != candidate }?.delete()
+                activeProjectorFile = candidate
+                candidate
+            } catch (error: Exception) {
+                candidate.delete()
+                throw error
+            }
+        }
+    }
+
+    fun currentVisionProjector(): File? = activeProjectorFile?.takeIf { it.exists() }
 
     fun currentEngine(): InferenceEngine? = engine
 
@@ -110,6 +167,7 @@ class GameMindModelManager private constructor(context: Context) {
     companion object {
         private const val COPY_BUFFER_BYTES = 1024 * 1024
         private const val MIN_FREE_BYTES = 256L * 1024L * 1024L
+        private val GGUF_MAGIC = byteArrayOf(0x47, 0x47, 0x55, 0x46)
 
         @Volatile
         private var processInstance: GameMindModelManager? = null
