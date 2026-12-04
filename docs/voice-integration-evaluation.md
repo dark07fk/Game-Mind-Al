@@ -136,3 +136,12 @@ Official model references:
 - The model repository currently has no model card, so the model's metadata and file hashes still need to be pinned from its actual file list before downloading it into the app.
 - Sherpa's upstream Android build script explicitly documents `BUILD_SHARED_LIBS=OFF` as statically linking ONNX Runtime into `libsherpa-onnx-jni.so`. This remains the preferred coexistence experiment with PaddleOCR's ONNX Runtime 1.21.1, but it must be built for the confirmed device ABI and inspected at ELF level before integration.
 - No Sherpa AAR/JNI library, microphone permission, AudioRecord capture, or voice model assets have been added. The next prerequisites are to obtain the phone's ABI from the in-app read-only device inspection, pin the model revision and license, and validate a static Sherpa native build alongside PaddleOCR. Voice remains unintegrated; push-to-talk and transcript confirmation are still enforced by the existing session contract.
+
+
+## Iraqi-dialect TTS candidate (research only; not selected for integration)
+
+- Found a dialect-specific Habibi-TTS IRQ checkpoint, with the source model card identifying the specialized IRQ checkpoint as Apache-2.0. This is a better dialect match than the MSA-only Nabra voice, but it is not yet a drop-in Sherpa-ONNX TTS model.
+- An ONNX export is documented in the OpenVoiceOS phoonnx-f5tts model package. Its documented graph set includes a transformer model, preprocessing graph, and decoder graph, and it requires reference audio plus its transcript for in-context voice generation. It therefore has a different runtime/API and input workflow from the selected Nabra/Kokoro package.
+- Do not bundle or enable this candidate yet. First verify the complete model files, sizes and hashes, runtime license/dependencies, Android CPU/RAM performance, and whether the app can support the reference-audio workflow safely and transparently. Do not describe it as already integrated or as a fixed built-in Iraqi voice.
+- Current practical choice remains Nabra-82M INT8 for a simple fixed MSA voice while investigating the IRQ model separately. The app must not silently substitute one voice for the other.
+- References: https://huggingface.co/SWivid/Habibi-TTS ; https://huggingface.co/OpenVoiceOS/phoonnx-f5tts/tree/main/habibi-tts-irq
