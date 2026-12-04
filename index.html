@@ -129,6 +129,14 @@
         <div class="actions"><button class="small-btn" type="button" onclick="inspectGameMindDeviceRuntime()">فحص معمارية الهاتف</button></div>
         <p class="notice" id="nativeRuntimeStatus" role="status">لم يُجرَ الفحص بعد.</p>
       </div>
+      <div class="info-card" id="localVisionSettings">
+        <b>الرؤية المحلية متعددة الوسائط (تجريبية)</b>
+        <p style="margin-top:7px">حمّل نموذج GGUF النصي ثم اختر ملف mmproj المتوافق معه من الشريط العلوي في Android. بعد بدء مراقبة الشاشة، يمكنك طلب وصف الإطار الحالي محلياً. لا تُرسل الصورة إلى خادم ولا تنفّذ هذه الميزة أي ضغطات أو حركات.</p>
+        <div class="actions">
+          <button class="small-btn" id="localVisionAnalyzeButton" type="button" onclick="analyzeGameMindVisionFrame()">تحليل صورة الشاشة محلياً</button>
+        </div>
+        <p class="notice" id="localVisionStatus" role="status">يتطلب نموذج GGUF وملف mmproj ومراقبة شاشة نشطة.</p>
+      </div>
       <div class="info-card" id="arabicOcrSettings">
         <b>ملفات OCR العربي (تجريبي)</b>
         <p style="margin-top:7px">بعد تحميل النموذج المحلي وربط Android، ينزّل هذا الزر نماذج الكشف والتعرّف وملف قاموس العربية الرسمي إلى مساحة التطبيق الخاصة، ويتحقق من SHA-256 وتوافق موترات ONNX، ثم يسجّل محرك PaddleOCR. اضغط زر التفعيل لاختياره؛ تبقى نماذج OCR محمّلة عند أول تحليل فقط.</p>
@@ -308,6 +316,32 @@
         status.textContent='Android '+info.androidRelease+' (API '+info.sdkInt+') — ABI: '+abis+' — عملية التطبيق: '+bitness+'.';
         return info;
       }catch(error){status.textContent='تعذر الفحص: '+error.message;return false;}
+    };
+    window.analyzeGameMindVisionFrame=async function(){
+      const status=document.getElementById('localVisionStatus');
+      const button=document.getElementById('localVisionAnalyzeButton');
+      if(!nativeProvider){
+        status.textContent='حمّل النموذج المحلي واربط Android أولاً.';
+        return false;
+      }
+      if(!nativeProvider.getLatestFrameDataUrl()){
+        status.textContent='ابدأ مراقبة الشاشة وانتظر ظهور إطار حديث.';
+        return false;
+      }
+      if(button)button.disabled=true;
+      status.textContent='جارٍ تحليل صورة الشاشة على الجهاز باستخدام النموذج المحلي…';
+      try{
+        const result=await nativeProvider.analyzeLatestFrame(
+          'صف ما يظهر في لقطة شاشة اللعبة بدقة وحياد. اذكر النصوص والعناصر المرئية ومواقعها النسبية، وميّز بوضوح بين ما تراه وما لا تستطيع التأكد منه. لا تقترح تنفيذ أي إجراء تحكم.'
+        );
+        status.textContent='نتيجة التحليل المحلي: '+result;
+        return true;
+      }catch(error){
+        status.textContent='تعذر تحليل الصورة: '+(error.message||'خطأ غير معروف')+'. تأكد من تحميل ملف mmproj المتوافق مع النموذج.';
+        return false;
+      }finally{
+        if(button)button.disabled=false;
+      }
     };
     window.installGameMindArabicOcrModels=async function(){
       const status=document.getElementById('arabicOcrInstallStatus');
