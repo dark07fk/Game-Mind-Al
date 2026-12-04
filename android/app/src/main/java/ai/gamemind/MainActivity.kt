@@ -16,6 +16,7 @@ import android.content.ServiceConnection
 import android.provider.Settings
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.JavascriptInterface
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
@@ -254,6 +255,20 @@ class MainActivity : ComponentActivity() {
         root.addView(gameControls)
 
         webView = WebView(this)
+        // Read-only device facts are available before a GGUF model is loaded.
+        // Keep this bridge limited to runtime metadata; no device actions are exposed.
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun getDeviceRuntimeInfo(): String = org.json.JSONObject()
+                .put("available", true)
+                .put("androidRelease", android.os.Build.VERSION.RELEASE ?: "unknown")
+                .put("sdkInt", android.os.Build.VERSION.SDK_INT)
+                .put("supportedAbis", org.json.JSONArray(android.os.Build.SUPPORTED_ABIS.toList()))
+                .put("supported64BitAbis", org.json.JSONArray(android.os.Build.SUPPORTED_64_BIT_ABIS.toList()))
+                .put("supported32BitAbis", org.json.JSONArray(android.os.Build.SUPPORTED_32_BIT_ABIS.toList()))
+                .put("appProcess64Bit", android.os.Process.is64Bit())
+                .toString()
+        }, "GameMindRuntime")
         webView.setBackgroundColor(Color.rgb(16, 23, 19))
         webView.settings.apply {
             javaScriptEnabled = true
