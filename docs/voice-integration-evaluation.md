@@ -124,3 +124,15 @@ Official model references:
 - Speech synthesis is a separate explicit `speak(text)` action; there is no autoplay. Input/output text is bounded to 1,200 characters.
 - Added tests for permission gating, press/release lifecycle, transcript confirmation, bounded input, explicit speech, and stopping an active session.
 - No Android microphone permission, AudioRecord capture, Sherpa AAR/JNI library, or model assets were added. Native integration still waits for ABI and ONNX Runtime coexistence verification.
+
+
+## Latest verification and model-license clarification (2026-12-05)
+
+- Game-Mind-Al head at the start of this checkpoint: `c640ffc905a2527ac469fa2a3e668ed164e507c0`.
+- Node test workflow run `47438181733`: completed successfully.
+- Android Kotlin compile workflow run `47438181722`: completed successfully. Its final step, “Compile Kotlin sources only (no APK)”, succeeded. No APK was built.
+- The Sherpa-ONNX documentation lists an Arabic Moonshine v2 model with an Android streaming-ASR example, and an upstream issue confirms a prebuilt arm64-v8a Arabic Moonshine demo APK. This strengthens the feasibility of Arabic streaming ASR on Android, but it does not prove Game-Mind-Al's AAR/native dependency compatibility or Iraqi-dialect accuracy.
+- Important license check: the exact selected model repository's own `LICENSE` file says models for languages other than English are under the Moonshine Community License, including Arabic. This model-specific license is the relevant artifact notice; do not infer MIT licensing from a general statement about streaming models elsewhere in the Moonshine documentation. Personal/hobby use is described as non-commercial in the license, but any redistribution or commercial use requires separate review of the full terms.
+- The model repository currently has no model card, so the model's metadata and file hashes still need to be pinned from its actual file list before downloading it into the app.
+- Sherpa's upstream Android build script explicitly documents `BUILD_SHARED_LIBS=OFF` as statically linking ONNX Runtime into `libsherpa-onnx-jni.so`. This remains the preferred coexistence experiment with PaddleOCR's ONNX Runtime 1.21.1, but it must be built for the confirmed device ABI and inspected at ELF level before integration.
+- No Sherpa AAR/JNI library, microphone permission, AudioRecord capture, or voice model assets have been added. The next prerequisites are to obtain the phone's ABI from the in-app read-only device inspection, pin the model revision and license, and validate a static Sherpa native build alongside PaddleOCR. Voice remains unintegrated; push-to-talk and transcript confirmation are still enforced by the existing session contract.
