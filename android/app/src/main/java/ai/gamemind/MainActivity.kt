@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var statusView: TextView
     private lateinit var gameStatusView: TextView
     private lateinit var captureButton: Button
+    private lateinit var visionStatusView: TextView
     private var modelEngine: InferenceEngine? = null
     private var jsBridge: GameMindJsBridge? = null
     private var pageReady = false
@@ -51,6 +52,12 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) loadSelectedModel(uri)
+    }
+
+    private val selectVisionProjector = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) loadSelectedVisionProjector(uri)
     }
 
     private val requestScreenCapture = registerForActivityResult(
@@ -133,6 +140,25 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams.WRAP_CONTENT, 52
         ))
         root.addView(toolbar)
+
+        val visionControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(8, 2, 8, 2)
+        }
+        visionStatusView = TextView(this).apply {
+            text = modelManager.currentVisionProjector()?.let { "ملف الرؤية محمّل" }
+                ?: "لم يتم تحميل mmproj"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val chooseVisionButton = Button(this).apply {
+            text = "اختيار ملف mmproj"
+            setOnClickListener { selectVisionProjector.launch(arrayOf("*/*")) }
+        }
+        visionControls.addView(visionStatusView, LinearLayout.LayoutParams(0, 48, 1f))
+        visionControls.addView(chooseVisionButton)
+        root.addView(visionControls)
         root.addView(captureButton)
 
         val gameControls = LinearLayout(this).apply {
@@ -357,6 +383,23 @@ class MainActivity : ComponentActivity() {
                 android.widget.Toast.makeText(
                     this@MainActivity,
                     error.message ?: "فشل تحميل النموذج",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun loadSelectedVisionProjector(uri: android.net.Uri) {
+        visionStatusView.text = "جارٍ فحص ملف mmproj وتحميله..."
+        lifecycleScope.launch {
+            try {
+                modelManager.loadVisionProjectorFromUri(uri)
+                visionStatusView.text = "ملف الرؤية محمّل وجاهز"
+            } catch (error: Exception) {
+                visionStatusView.text = "تعذر تحميل mmproj"
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "فشل تحميل ملف الرؤية",
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }
