@@ -101,12 +101,7 @@ class GameMindJsBridge(
             rejectOcr(requestId, "لا توجد صورة شاشة حديثة")
             return
         }
-        val bitmap = try {
-            val bytes = Base64.decode(encoded, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        } catch (_: Exception) {
-            null
-        }
+        val bitmap = decodeOcrBitmap(encoded)
         if (bitmap == null) {
             rejectOcr(requestId, "تعذر قراءة صورة الشاشة")
             return
@@ -319,6 +314,33 @@ class GameMindJsBridge(
         job.invokeOnCompletion { synchronized(activeJobs) { activeJobs.remove(job) } }
     }
 
+    /** Bounds encoded bytes and decoded dimensions before allocating a screen bitmap. */
+    private fun decodeOcrBitmap(encoded: String): android.graphics.Bitmap? {
+        if (encoded.length > MAX_OCR_BASE64_CHARS) return null
+        val bytes = try {
+            Base64.decode(encoded, Base64.DEFAULT)
+        } catch (_: Exception) {
+            return null
+        }
+        try {
+            if (bytes.isEmpty() || bytes.size > MAX_OCR_IMAGE_BYTES) return null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            val width = bounds.outWidth
+            val height = bounds.outHeight
+            if (width <= 0 || height <= 0 ||
+                width > MAX_OCR_IMAGE_DIMENSION || height > MAX_OCR_IMAGE_DIMENSION ||
+                width.toLong() * height.toLong() > MAX_OCR_IMAGE_PIXELS
+            ) return null
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (_: Exception) {
+            return null
+        } finally {
+            // The encoded screenshot is no longer needed after bitmap decoding.
+            bytes.fill(0)
+        }
+    }
+
     private fun resolveVision(id: String, text: String) {
         dispatch("_resolveVision", JSONObject().put("id", id).put("text", text).toString())
     }
@@ -377,6 +399,10 @@ class GameMindJsBridge(
         private const val MAX_VISION_PROMPT_CHARS = 6000
         private const val MAX_VISION_OUTPUT_CHARS = 20000
         private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
+        private const val MAX_OCR_IMAGE_BYTES = 8 * 1024 * 1024
+        private const val MAX_OCR_BASE64_CHARS = 11_184_812
+        private const val MAX_OCR_IMAGE_DIMENSION = 8192
+        private const val MAX_OCR_IMAGE_PIXELS = 16L * 1024L * 1024L
         private val REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
 }
