@@ -1,3 +1,8 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createNativeModelProvider } = require('../core/native-model-provider');
 
 
 // Multimodal contract tests: the native JNI method is intentionally absent until its lifecycle is implemented.
