@@ -1,18 +1,17 @@
 diff --git a/examples/llama.android/lib/build.gradle.kts b/examples/llama.android/lib/build.gradle.kts
 --- a/examples/llama.android/lib/build.gradle.kts
 +++ b/examples/llama.android/lib/build.gradle.kts
-@@ -26,6 +26,7 @@ android {
+@@ -26,4 +26,5 @@ android {
                  arguments += "-DBUILD_SHARED_LIBS=ON"
                  arguments += "-DLLAMA_BUILD_APP=OFF"
                  arguments += "-DLLAMA_BUILD_COMMON=ON"
 +                arguments += "-DLLAMA_BUILD_MTMD=ON"
                  arguments += "-DLLAMA_OPENSSL=OFF"
-
-                 arguments += "-DGGML_NATIVE=OFF"
 diff --git a/examples/llama.android/lib/src/main/cpp/CMakeLists.txt b/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
 --- a/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
 +++ b/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
 @@ -39,5 +39,6 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+         ${LLAMA_SRC}
          ${LLAMA_SRC}/common
          ${LLAMA_SRC}/include
          ${LLAMA_SRC}/ggml/include
