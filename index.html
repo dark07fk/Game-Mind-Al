@@ -385,9 +385,10 @@
     window.inspectGameMindDeviceRuntime=function(){
       const status=document.getElementById('nativeRuntimeStatus');
       try{
-        if(!window.GameMindAndroid||typeof window.GameMindAndroid.getDeviceRuntimeInfo!=='function')
-          throw new Error('حمّل النموذج المحلي لربط جسر Android أولاً.');
-        const info=JSON.parse(window.GameMindAndroid.getDeviceRuntimeInfo());
+        const runtimeBridge=window.GameMindRuntime||window.GameMindAndroid;
+        if(!runtimeBridge||typeof runtimeBridge.getDeviceRuntimeInfo!=='function')
+          throw new Error('تعذر الوصول إلى جسر معلومات Android.');
+        const info=JSON.parse(runtimeBridge.getDeviceRuntimeInfo());
         if(!info.available)throw new Error('معلومات الجهاز غير متاحة حالياً.');
         const abis=(info.supportedAbis||[]).join('، ')||'غير معروفة';
         const bitness=info.appProcess64Bit?'64-bit':'32-bit';
