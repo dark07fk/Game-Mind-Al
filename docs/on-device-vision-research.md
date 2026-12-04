@@ -80,7 +80,9 @@ A direct source inspection of the pinned top-level `CMakeLists.txt` and Android 
 - Both Android build files are inside the pinned `llama.cpp` git submodule, not in the Game-Mind-Al superproject. A durable change requires maintaining a small fork/patch of that submodule or another reproducible patch-application step. Editing only the superproject's app module will not modify the submodule's existing native target.
 - The Android library Gradle configuration currently filters ABIs to `arm64-v8a` and `x86_64`. This is an upstream build configuration fact, not confirmation of the user's device ABI. The app's runtime ABI probe remains necessary before choosing packaged native libraries.
 
-This makes the next engineering step precise: prepare a pinned, minimal llama.cpp Android submodule patch that enables and links mtmd, then compile the existing JNI target. Do not add the vision projector loader or enable visual actions until that native target compiles and the matching model format is confirmed.
+This submodule change is now implemented reproducibly by `scripts/apply-llama-mtmd-patch.sh`. The script checks the exact pinned revision, applies idempotent source edits to the Android Gradle/CMake files, and verifies all three required settings: `LLAMA_BUILD_MTMD=ON`, the `tools/mtmd` include path, and the `mtmd` link target. The obsolete malformed patch file has been removed.
+
+CI verification on 2026-12-04: workflow run [47252994585](https://github.com/dark67fjk-byte/Game-Mind-Al/actions/runs/47252994585) completed successfully. Its log confirms the script applied and verified the edits, then Gradle compiled Kotlin and completed `:llamaRuntime:externalNativeBuildDebug`. CMake configured and built both `arm64-v8a` and `x86_64`; the run ended with `BUILD SUCCESSFUL`. This verifies native build wiring only, not image inference or a device test. The next engineering step is the matching mmproj lifecycle and serialized image-input JNI path; do not enable visual actions until that path is separately tested.
 
 ## JNI lifecycle constraints confirmed from the pinned Android sample
 
@@ -100,7 +102,7 @@ These are source-derived lifecycle constraints, not implemented functionality. T
 
 1. Keep the current safe OCR-only action gate unchanged.
 2. Add optional mmproj file selection/import separately from the text GGUF, with matching-model validation and app-private storage.
-3. Extend the existing llama.cpp Android native module with `LLAMA_BUILD_MTMD` and link the `mtmd` target only after confirming the pinned submodule CMake configuration and Android ABI.
+3. **Completed in source and CI:** enable `LLAMA_BUILD_MTMD`, add the `tools/mtmd` include path, and link the `mtmd` target in the pinned Android native module. CI built the native target for arm64-v8a and x86_64.
 4. Add JNI lifecycle methods for loading/unloading the matching vision projector and a bounded image-input method. Reuse the current screen-capture frame; do not persist a screenshot history.
 5. Add a Kotlin/JavaScript provider method that passes one selected frame and a structured visual-analysis prompt to the native engine.
 6. Return structured observations with confidence and normalized regions. Reject malformed, out-of-bounds, or low-confidence results.
@@ -112,8 +114,8 @@ These are source-derived lifecycle constraints, not implemented functionality. T
 
 - Preferred engine path: existing llama.cpp plus its `libmtmd` multimodal library.
 - First model candidate: official SmolVLM-256M-Instruct Q8_0 with its matching Q8_0 mmproj.
-- No vision dependency, mmproj model, or image-input JNI method has been added to Game-Mind-Al yet.
-- The current Android JNI bridge remains text-only; the native multimodal API is experimental and requires a careful integration.
+- The `mtmd` library is now included in the Android native build and CI compilation passed for arm64-v8a and x86_64. No mmproj model or image-input JNI method has been added to Game-Mind-Al yet.
+- The current Android JNI bridge remains text-only; successful compilation of `mtmd` does not yet provide image inference. The native multimodal API is experimental and requires a careful integration.
 - No generic object detector is being added without a suitable game-specific model.
 - OCR-only safety restrictions remain in force. No icon-based or guessed-coordinate actions are enabled.
 - No APK is built. Android build CI compiles Kotlin/NDK sources only; device-level inference and performance tests remain outstanding.
