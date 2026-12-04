@@ -305,7 +305,9 @@
     const agentManager=GameMindAgentManager.createAgentManager({onChange:()=>refreshGameMindAgents()});
     let managedAgentId=null;
     let stagedUpdateId=null;
+    const UPDATE_LAB_STORAGE_KEY='gamemind-update-lab-pending-v1';
     const updateLab=GameMindUpdateLab.createUpdateLab({
+      onChange:()=>persistUpdateLabPending(),
       verify:async({payload,expectedSha256})=>{
         if(!crypto||!crypto.subtle)throw new Error("Web Crypto غير متاح؛ لا يمكن التحقق على هذا السياق.");
         const bytes=new TextEncoder().encode(payload);
@@ -474,6 +476,14 @@
         actions.append(action);
         if(tool.granted){const run=document.createElement("button");run.className="small-btn";run.textContent="تنفيذ فحص القراءة";run.onclick=async()=>{run.disabled=true;try{const result=await toolRegistry.invoke(tool.id);document.getElementById("toolRegistryStatus").textContent="نتيجة الفحص: "+JSON.stringify(result);}catch(error){document.getElementById("toolRegistryStatus").textContent="تعذر تنفيذ الأداة: "+error.message;}finally{run.disabled=false;}};actions.append(run);}
         row.append(title,note,actions);box.append(row);});
+    }
+    function persistUpdateLabPending(){
+      try{localStorage.setItem(UPDATE_LAB_STORAGE_KEY,JSON.stringify(updateLab.exportPending()));return true;}
+      catch(error){const status=document.getElementById("updateLabStatus");if(status)status.textContent="تعذر حفظ قائمة المختبر محلياً؛ العناصر الحالية تبقى في الذاكرة حتى إغلاق التطبيق.";return false;}
+    }
+    function restoreUpdateLabPending(){
+      try{const raw=localStorage.getItem(UPDATE_LAB_STORAGE_KEY);if(!raw)return;const records=JSON.parse(raw);const count=updateLab.restorePending(records);stagedUpdateId=updateLab.list().find(e=>e.state==="staged")?.id||null;const status=document.getElementById("updateLabStatus");if(status&&count)status.textContent="استُعيدت "+count+" تحديثات معلّقة؛ أُعيدت جميعها إلى انتظار التحقق ولم يُنفذ أي ملف.";}
+      catch(error){const status=document.getElementById("updateLabStatus");if(status)status.textContent="تعذرت استعادة عناصر المختبر: "+error.message+"؛ لم يتم تشغيل أو تثبيت شيء.";}
     }
     window.stageGameMindUpdate=function(){
       const status=document.getElementById("updateLabStatus");try{
@@ -646,7 +656,7 @@
     document.getElementById('addModal').addEventListener('click',e=>{if(e.target.id==='addModal')closeModal()});
     document.getElementById('sessionModal').addEventListener('click',e=>{if(e.target.id==='sessionModal')closeSessionModal()});
     document.getElementById('gameName').addEventListener('keydown',e=>{if(e.key==='Enter')addGame();if(e.key==='Escape')closeModal()});
-    restore();renderGames();renderProgress();renderToolRegistry();renderUpdateLab();renderGameAdapters();refreshGameMindAgents();
+    restore();restoreUpdateLabPending();renderGames();renderProgress();renderToolRegistry();renderUpdateLab();renderGameAdapters();refreshGameMindAgents();
   </script>
 </body>
 </html>
