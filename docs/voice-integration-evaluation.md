@@ -145,3 +145,12 @@ Official model references:
 - Do not bundle or enable this candidate yet. First verify the complete model files, sizes and hashes, runtime license/dependencies, Android CPU/RAM performance, and whether the app can support the reference-audio workflow safely and transparently. Do not describe it as already integrated or as a fixed built-in Iraqi voice.
 - Current practical choice remains Nabra-82M INT8 for a simple fixed MSA voice while investigating the IRQ model separately. The app must not silently substitute one voice for the other.
 - References: https://huggingface.co/SWivid/Habibi-TTS ; https://huggingface.co/OpenVoiceOS/phoonnx-f5tts/tree/main/habibi-tts-irq
+
+
+## Target phone identified by user (2026-12-05)
+
+- User identified the target device as **TECNO CAMON 40 Pro 5G**, model code **CM7**.
+- TECNO's official specification page lists Android 15 and the MediaTek Dimensity 7300 Ultimate processor. The official product spec lists 8 GB or 12 GB physical RAM configurations (with additional extended RAM marketing figures) and 256 GB storage.
+- The Dimensity 7300 platform is an ARM-based 64-bit platform, so `arm64-v8a` is the expected native ABI target. However, the device's installed firmware ABI list must still be read from Android at runtime before packaging a native library; model specifications alone do not prove which ABIs the firmware exposes.
+- Next implementation target: test the in-app read-only device inspector on this handset, record `supportedAbis`, `supported32BitAbis`, `supported64BitAbis`, and `is64BitProcess`, then build/inspect only the confirmed ABI variant of Sherpa-ONNX with static ONNX Runtime linkage. Keep the Sherpa integration disabled until the same-process PaddleOCR + Sherpa compatibility test passes.
+- Official device specification: https://www.tecno.com/iq-en/phones/tech-specs/techspecs/camon-40-pro-5g/
