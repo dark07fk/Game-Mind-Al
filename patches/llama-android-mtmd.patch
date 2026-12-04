@@ -12,16 +12,14 @@ diff --git a/examples/llama.android/lib/build.gradle.kts b/examples/llama.androi
 diff --git a/examples/llama.android/lib/src/main/cpp/CMakeLists.txt b/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
 --- a/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
 +++ b/examples/llama.android/lib/src/main/cpp/CMakeLists.txt
-@@ -39,6 +39,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-         ${LLAMA_SRC}
+@@ -39,5 +39,6 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
          ${LLAMA_SRC}/common
          ${LLAMA_SRC}/include
          ${LLAMA_SRC}/ggml/include
 -        ${LLAMA_SRC}/ggml/src)
 +        ${LLAMA_SRC}/ggml/src
 +        ${LLAMA_SRC}/tools/mtmd)
-
-@@ -46,5 +47,6 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
+@@ -46,4 +47,5 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
          llama
 +        mtmd
          llama-common
