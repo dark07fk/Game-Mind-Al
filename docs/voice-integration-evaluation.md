@@ -114,3 +114,13 @@ Official model references:
 - Node test workflow run 47232669754: completed successfully.
 - Android Kotlin/NDK workflow run 47232670161: completed successfully, including the Kotlin and native compile task invocation. The workflow does not build an APK.
 - No microphone permission, Sherpa native library, or voice model has been added. Device ABI confirmation and native-runtime coexistence checks remain prerequisites.
+
+
+## Game-Mind-Al voice session contract (2026-12-05)
+
+- Added `core/voice-session.js` and loaded it from `index.html` as a reusable session controller. It is a safety/lifecycle contract, not a claim that microphone capture or Sherpa inference is integrated.
+- The controller requires an explicit microphone-permission grant before push-to-talk; capture starts only on `pressToTalk()` and stops on `release()` or `stop()`.
+- Recognized text remains pending until it is presented to the user and `confirmTranscript(true)` is explicitly called. Only then is it passed to the existing local-AI callback.
+- Speech synthesis is a separate explicit `speak(text)` action; there is no autoplay. Input/output text is bounded to 1,200 characters.
+- Added tests for permission gating, press/release lifecycle, transcript confirmation, bounded input, explicit speech, and stopping an active session.
+- No Android microphone permission, AudioRecord capture, Sherpa AAR/JNI library, or model assets were added. Native integration still waits for ABI and ONNX Runtime coexistence verification.
