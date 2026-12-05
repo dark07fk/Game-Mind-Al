@@ -97,7 +97,7 @@ Use **sherpa-onnx** as the first integration candidate rather than implementing 
 ## Model-card recheck (2026-12-04)
 
 - The Moonshine Arabic model repository contains a dedicated LICENSE file. Its text explicitly distinguishes English models (MIT) from non-English models, including Arabic, which are under the Moonshine Community License. Treat the Arabic checkpoint as non-commercial unless the license terms are separately reviewed and applicable permission is obtained. The repository's displayed model files total about 142 MB (109 MB decoder + 31.3 MB encoder + tokens/license).
-- A separate Sherpa-compatible Nabra package is available at https://huggingface.co/marwanelamami/nabra-82m-sherpa-onnx. Its model card explicitly lists Apache-2.0 and provides INT4 (57 MB), INT8 (83 MB), and FP16 (163 MB) ONNX variants, plus tokens and voice files. It targets Modern Standard Arabic, one voice (af_msa), and 24 kHz mono output; it is not an Iraqi-dialect voice.
+- A separate Sherpa-compatible Nabra package is available at https://huggingface.co/marwanelamami/nabra-82m-sherpa-onnx. Its model card explicitly lists Apache-2.0 and provides INT4 (57 MB), INT8 (83 MB), and FP16 (163 MB) ONNX variants, plus tokens and voice files. It targets Modern Standard Arabic, one voice (af_msa), and 24 kHz mono output; it is the selected Modern Standard Arabic voice.
 - The Sherpa package card states that the INT8 variant is intended for clean audio and uses the Kokoro model configuration. A separate upstream Nabra card warns that Arabic pronunciation is best with diacritics and that memory grows with utterance length. Keep speech synthesis sentence-bounded and measure peak memory on-device before enabling it.
 - The earlier csukuangfj/nabra-82m-arabic-int8 page describes a conversion workflow and points to the packaged model repository above. For app integration, prefer the packaged Sherpa-compatible repository with its explicit Apache-2.0 metadata over assuming the conversion-source repository is itself the ready-to-load runtime bundle.
 - The Moonshine ASR model's Arabic license is more restrictive than the Nabra TTS package's Apache-2.0 license. Record and preserve these licenses separately; do not treat the two voice components as having one shared license.
@@ -131,7 +131,7 @@ Official model references:
 - Game-Mind-Al head at the start of this checkpoint: `c640ffc905a2527ac469fa2a3e668ed164e507c0`.
 - Node test workflow run `47438181733`: completed successfully.
 - Android Kotlin compile workflow run `47438181722`: completed successfully. Its final step, “Compile Kotlin sources only (no APK)”, succeeded. No APK was built.
-- The Sherpa-ONNX documentation lists an Arabic Moonshine v2 model with an Android streaming-ASR example, and an upstream issue confirms a prebuilt arm64-v8a Arabic Moonshine demo APK. This strengthens the feasibility of Arabic streaming ASR on Android, but it does not prove Game-Mind-Al's AAR/native dependency compatibility or Iraqi-dialect accuracy.
+- The Sherpa-ONNX documentation lists an Arabic Moonshine v2 model with an Android streaming-ASR example, and an upstream issue confirms a prebuilt arm64-v8a Arabic Moonshine demo APK. This strengthens the feasibility of Arabic streaming ASR on Android, but it does not prove Game-Mind-Al's AAR/native dependency compatibility or recognition accuracy for Modern Standard Arabic.
 - Important license check: the exact selected model repository's own `LICENSE` file says models for languages other than English are under the Moonshine Community License, including Arabic. This model-specific license is the relevant artifact notice; do not infer MIT licensing from a general statement about streaming models elsewhere in the Moonshine documentation. Personal/hobby use is described as non-commercial in the license, but any redistribution or commercial use requires separate review of the full terms.
 - The model repository currently has no model card, so the model's metadata and file hashes still need to be pinned from its actual file list before downloading it into the app.
 - Sherpa's upstream Android build script explicitly documents `BUILD_SHARED_LIBS=OFF` as statically linking ONNX Runtime into `libsherpa-onnx-jni.so`. This remains the preferred coexistence experiment with PaddleOCR's ONNX Runtime 1.21.1, but it must be built for the confirmed device ABI and inspected at ELF level before integration.
@@ -166,7 +166,7 @@ Official model references:
 - The AAR exposes Kotlin APIs including `OfflineRecognizer`, `OnlineRecognizer`, and `OfflineTts`; the build enables TTS. The AAR was inspected with `javap` to confirm these API classes exist.
 - Node tests, Android Kotlin compile check, and the static AAR experiment all succeeded on commit `791d42293212cd165176da99dd2608564183b076`.
 - **Not yet integrated into the app**: the AAR has not been added to the app's Gradle dependencies, no microphone permission or AudioRecord path has been added, and no speech model has been downloaded. The phone's actual supported ABI is still unverified; the arm64 AAR must not be enabled on the device until the app's runtime ABI probe confirms arm64-v8a.
-- Next steps: verify the target device ABI, add a reproducible way to supply this pinned AAR to Gradle, compile the app with the AAR, implement explicit push-to-talk and lifecycle-safe AudioRecord capture, then test selected Arabic ASR/TTS models and PaddleOCR together on-device. Do not treat the static-linkage audit as proof of runtime correctness or Iraqi-dialect accuracy.
+- Next steps: verify the target device ABI, add a reproducible way to supply this pinned AAR to Gradle, compile the app with the AAR, implement explicit push-to-talk and lifecycle-safe AudioRecord capture, then test selected Arabic ASR/TTS models and PaddleOCR together on-device. Do not treat the static-linkage audit as proof of runtime correctness or Modern Standard Arabic recognition accuracy.
 
 ## Sherpa static AAR app compile finding (2026-12-05; commit e7d47d7)
 
@@ -191,7 +191,7 @@ Official model references:
 - Node test workflow run `47547194145`: succeeded.
 - The previous isolated Sherpa and app integration compile failures are resolved at compile-check level.
 - This is source/API/build validation only. No APK was built; no Sherpa AAR was committed into the app dependencies; no microphone permission, AudioRecord capture, or speech model was added; and no on-device runtime test has been performed.
-- Keep the native AAR disabled pending a read-only ABI check on the target TECNO handset and an on-device same-process test with PaddleOCR. Arabic ASR/TTS accuracy, especially Iraqi dialect quality, remains unmeasured.
+- Keep the native AAR disabled pending a read-only ABI check on the target TECNO handset and an on-device same-process test with PaddleOCR. Modern Standard Arabic ASR/TTS accuracy remains unmeasured.
 
 
 ## Read-only Android ABI inspector confirmed in source (2026-12-05)
@@ -239,14 +239,14 @@ Official model references:
 - The Nabra Sherpa package identifies Apache-2.0 and contains the required Kokoro files. The INT8 model file reports 83.2 MB and SHA-256 `c7d97415185e473be829a35d8db1c33f5a93a8dca2469c27d1a79afc97379aad`; `voices.bin` reports 522 kB and SHA-256 `129d447a7c9bdce1d5b6cb5ecb789bbfd9f427b7775131a97dfa5638583b3b92`. The `tokens.txt` file is 697 bytes; its digest has not yet been recorded.
 - The two model weights alone total approximately 224 MB (Moonshine encoder + decoder + Nabra INT8 model), before tokens, voices, runtime, and temporary download space. Keep downloads optional and user-initiated; never fetch model files silently or send audio off-device.
 - These are verified file-level SHA-256 values from the model-hosting file metadata, not a completed download/install test. The installer must still pin immutable repository revisions, verify every file (including tokens and license), use bounded HTTPS downloads and atomic replacement, and retain the original license notices.
-- Moonshine's Arabic checkpoint remains under the Moonshine Community License for non-English models; Nabra's Sherpa package states Apache-2.0. Keep their licensing records separate. Nabra is MSA, single voice, 24 kHz; do not claim Iraqi dialect support.
+- Moonshine's Arabic checkpoint remains under the Moonshine Community License for non-English models; Nabra's Sherpa package states Apache-2.0. Keep their licensing records separate. Nabra is MSA, single voice, 24 kHz; keep evaluation limited to Modern Standard Arabic.
 - No model files were downloaded or committed, and no app runtime or permission was changed in this metadata-only checkpoint.
 
 
 ## User voice-language decision (2026-12-06)
 
-- User explicitly selected **Modern Standard Arabic (MSA / الفصحى) only** for both speech recognition and speech synthesis. Iraqi-dialect support is out of scope; do not research, add, or substitute dialect-specific voice models unless the user changes this decision.
+- User explicitly selected **Modern Standard Arabic (MSA / الفصحى) only** for both speech recognition and speech synthesis. Dialect support is out of scope; do not research, add, or substitute dialect-specific voice models unless the user changes this decision.
 - Keep Nabra-82M MSA as the selected TTS candidate. Its single-voice, 24 kHz output remains subject to model-file pinning, local installation, runtime integration, and later device validation.
-- Keep Moonshine Arabic as the ASR candidate; the Arabic recognition model is not a dialect-specific Iraqi model. Evaluate it for clear MSA speech and document actual supported-language/accuracy evidence without claiming unverified dialect performance.
+- Keep Moonshine Arabic as the ASR candidate; evaluate it for clear MSA speech and document actual supported-language/accuracy evidence without making unverified dialect claims.
 - Any Arabic sample phrases, prompts, UI labels, and speech tests for this feature should use Modern Standard Arabic. Preserve local-only audio/model handling and explicit push-to-talk/transcript-confirmation controls.
 - This is a scope decision only; it does not mean ASR/TTS runtime integration is complete, and it does not authorize downloading models or building an APK.
