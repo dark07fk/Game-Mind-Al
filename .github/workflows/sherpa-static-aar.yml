@@ -167,10 +167,40 @@ jobs:
           cat > android/app/src/main/java/ai/gamemind/voice/SherpaApiCompileProbe.kt <<'EOF'
           package ai.gamemind.voice
 
+          import com.k2fsa.sherpa.onnx.OfflineModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
           import com.k2fsa.sherpa.onnx.OfflineRecognizer
+          import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
           import com.k2fsa.sherpa.onnx.OfflineTts
+          import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+          import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 
           internal class SherpaApiCompileProbe {
+              fun moonshineArabicConfig(encoder: String, mergedDecoder: String, tokens: String) =
+                  OfflineRecognizerConfig(
+                      modelConfig = OfflineModelConfig(
+                          moonshine = OfflineMoonshineModelConfig(
+                              encoder = encoder,
+                              mergedDecoder = mergedDecoder,
+                          ),
+                          tokens = tokens,
+                      )
+                  )
+
+              fun arabicKokoroTtsConfig(model: String, voices: String, tokens: String) =
+                  OfflineTtsConfig(
+                      model = OfflineTtsModelConfig(
+                          kokoro = OfflineTtsKokoroModelConfig(
+                              model = model,
+                              voices = voices,
+                              tokens = tokens,
+                              lang = "en-us",
+                          ),
+                          numThreads = 2,
+                      )
+                  )
+
               fun release(recognizer: OfflineRecognizer?, tts: OfflineTts?) {
                   recognizer?.release()
                   tts?.release()
@@ -253,9 +283,40 @@ jobs:
           EOF
           cat > sherpa-api-check/src/main/java/ai/gamemind/voice/SherpaApiCompileProbe.kt <<'EOF'
           package ai.gamemind.voice
+          import com.k2fsa.sherpa.onnx.OfflineModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
           import com.k2fsa.sherpa.onnx.OfflineRecognizer
+          import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
           import com.k2fsa.sherpa.onnx.OfflineTts
+          import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+          import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+
           internal class SherpaApiCompileProbe {
+              fun moonshineArabicConfig(encoder: String, mergedDecoder: String, tokens: String) =
+                  OfflineRecognizerConfig(
+                      modelConfig = OfflineModelConfig(
+                          moonshine = OfflineMoonshineModelConfig(
+                              encoder = encoder,
+                              mergedDecoder = mergedDecoder,
+                          ),
+                          tokens = tokens,
+                      )
+                  )
+
+              fun arabicKokoroTtsConfig(model: String, voices: String, tokens: String) =
+                  OfflineTtsConfig(
+                      model = OfflineTtsModelConfig(
+                          kokoro = OfflineTtsKokoroModelConfig(
+                              model = model,
+                              voices = voices,
+                              tokens = tokens,
+                              lang = "en-us",
+                          ),
+                          numThreads = 2,
+                      )
+                  )
+
               fun release(recognizer: OfflineRecognizer?, tts: OfflineTts?) {
                   recognizer?.release()
                   tts?.release()
