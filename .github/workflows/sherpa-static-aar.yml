@@ -117,8 +117,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Check out Game-Mind-Al
+      - name: Check out Game-Mind-Al with llama.cpp submodule
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Set up Java
         uses: actions/setup-java@v4
