@@ -14,6 +14,7 @@ function createUpdateLab({verify,apply,onChange=()=>{}}={}){
  }
  async function verifyEntry(id){const e=entries.get(id);if(!e||e.state!==STATES.STAGED)throw new Error('التحديث ليس في حالة الانتظار');if(busy.has(id))throw new Error('هناك عملية تحقق أو موافقة جارية لهذا التحديث');busy.add(id);try{const ok=await verify({payload:e.payload,expectedSha256:e.sha256,source:e.source});if(ok!==true)throw new Error('فشل التحقق من بصمة التحديث');e.state=STATES.VERIFIED;emit(e,'verified');return snapshot(e);}finally{busy.delete(id);}}
  function reject(id,approved){const e=entries.get(id);if(!e||approved!==true||busy.has(id)||![STATES.STAGED,STATES.VERIFIED].includes(e.state))return false;e.state=STATES.REJECTED;emit(e,'rejected');return true;}
+ function approveForReview(id,approved){const e=entries.get(id);if(!e||approved!==true||busy.has(id)||e.state!==STATES.VERIFIED)throw new Error('يلزم تحقق ناجح وموافقة صريحة');e.state=STATES.APPROVED;emit(e,'approved-for-review');return snapshot(e);}
  async function approveAndApply(id,approved){const e=entries.get(id);if(!e||approved!==true||e.state!==STATES.VERIFIED)throw new Error('يلزم تحقق ناجح وموافقة صريحة');if(busy.has(id))throw new Error('هناك عملية أخرى جارية لهذا التحديث');busy.add(id);try{e.state=STATES.APPROVED;emit(e,'approved');await apply({id:e.id,version:e.version,payload:e.payload,sha256:e.sha256});e.state=STATES.APPLIED;emit(e,'applied');return snapshot(e);}catch(error){e.state=STATES.VERIFIED;emit(e,'apply-failed');throw error;}finally{busy.delete(id);}}
  function exportPending(){return [...entries.values()].filter(e=>[STATES.STAGED,STATES.VERIFIED,STATES.APPROVED].includes(e.state)).map(e=>({id:e.id,version:e.version,source:e.source,sha256:e.sha256,payload:e.payload,notes:e.notes}));}
  function restorePending(records){
@@ -28,7 +29,7 @@ function createUpdateLab({verify,apply,onChange=()=>{}}={}){
   for(const e of restored){const entry={...e,state:STATES.STAGED,createdAt:now};entries.set(entry.id,entry);emit(entry,'restored');}
   return restored.length;
  }
- return Object.freeze({stage,verify:verifyEntry,reject,approveAndApply,exportPending,restorePending,list:()=>[...entries.values()].map(snapshot),get:id=>entries.has(id)?snapshot(entries.get(id)):null,STATES});
+ return Object.freeze({stage,verify:verifyEntry,reject,approveForReview,approveAndApply,exportPending,restorePending,list:()=>[...entries.values()].map(snapshot),get:id=>entries.has(id)?snapshot(entries.get(id)):null,STATES});
 }
 return {createUpdateLab,STATES};
 });
