@@ -163,3 +163,15 @@ Official model references:
 - The audit artifact is attached to workflow run 47531386830 and is retained until 2026-12-19. The report includes the full ELF metadata and archive listing.
 - Next safe experiment: build a pinned, arm64-only Sherpa AAR from the v2.0.3 source with BUILD_SHARED_LIBS=OFF; inspect the resulting AAR and every ELF DT_NEEDED entry to prove the Sherpa native libraries no longer require an external libonnxruntime.so. The source-level build option is not proof that the produced AAR will be collision-free; keep it out of the app until the resulting artifact is inspected and tested alongside PaddleOCR.
 - This audit did not add Sherpa to Gradle, add microphone permission, download speech models, or build an APK.
+
+## Static arm64 AAR experiment (2026-12-05; binary verified)
+
+- Built the upstream Sherpa-ONNX v2.0.3 Android Kotlin AAR from the pinned source tag with `BUILD_SHARED_LIBS=OFF`, TTS enabled, C API disabled, JNI enabled, and arm64-v8a only.
+- GitHub Actions run: https://github.com/dark67fjk-byte/Game-Mind-Al/actions/runs/47534078733 (all build, AAR assembly, native-linkage verification, and artifact upload steps succeeded).
+- Artifact: `sherpa-onnx-v2.0.3-arm64-static.aar`, available from that run's artifact `sherpa-onnx-v2.0.3-static-arm64-aar-experiment` until 2026-12-19. The AAR SHA-256 is `f561adff53578940b9b2759d5275855fd8b1f0d9b6d7c7c26e7453acc455dd84`.
+- Independently downloaded and inspected the produced artifact. It contains `classes.jar` and exactly one native library: `jni/arm64-v8a/libsherpa-onnx-jni.so` (24,743,144 bytes). There is no packaged `libonnxruntime.so`.
+- Independently ran ELF inspection on the JNI library. Its `DT_NEEDED` entries are only Android system libraries (`libandroid.so`, `liblog.so`, `libm.so`, `libdl.so`, and `libc.so`); there is no dynamic dependency on `libonnxruntime.so`. This confirms that Sherpa's ONNX Runtime was statically linked into its JNI library and avoids the duplicate-soname collision with the app's existing ONNX Runtime Android 1.21.1 dependency at the packaging/linker level.
+- The AAR exposes Kotlin APIs including `OfflineRecognizer`, `OnlineRecognizer`, and `OfflineTts`; the build enables TTS. The AAR was inspected with `javap` to confirm these API classes exist.
+- Node tests, Android Kotlin compile check, and the static AAR experiment all succeeded on commit `791d42293212cd165176da99dd2608564183b076`.
+- **Not yet integrated into the app**: the AAR has not been added to the app's Gradle dependencies, no microphone permission or AudioRecord path has been added, and no speech model has been downloaded. The phone's actual supported ABI is still unverified; the arm64 AAR must not be enabled on the device until the app's runtime ABI probe confirms arm64-v8a.
+- Next steps: verify the target device ABI, add a reproducible way to supply this pinned AAR to Gradle, compile the app with the AAR, implement explicit push-to-talk and lifecycle-safe AudioRecord capture, then test selected Arabic ASR/TTS models and PaddleOCR together on-device. Do not treat the static-linkage audit as proof of runtime correctness or Iraqi-dialect accuracy.
