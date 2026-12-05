@@ -227,3 +227,14 @@ Official model references:
 - Therefore the earlier wording describing the selected Moonshine v2 Arabic checkpoint as a streaming recognizer was inaccurate. The correct integration design is push-to-talk audio capture followed by local offline recognition after release; this still preserves the existing explicit confirmation step before text is sent to the local AI.
 - The v2.0.3 TTS API exposes `OfflineTtsConfig` with `OfflineTtsKokoroModelConfig` for Kokoro-compatible packages. This matches the selected Sherpa-compatible Nabra package structure at the API/configuration level, but does not yet prove its model files load successfully.
 - The native API source was inspected at the pinned upstream tag; no app code, manifest permission, model files, or APK were changed in this checkpoint. Next implementation should use the offline Moonshine configuration and explicit AudioRecord lifecycle rather than assuming a streaming ASR path.
+
+
+## Static Sherpa AAR repeat-build and app compile checkpoint (2026-12-06; commit d3c55d07)
+
+- Re-ran the pinned Sherpa-ONNX v2.0.3 static arm64-v8a build from the current workflow. GitHub Actions run `47572824817` completed successfully in all three jobs: static AAR build/linkage audit, isolated Sherpa Kotlin API compile, and full app Kotlin compile against the temporary AAR plus the pinned llama.cpp MTMD patch.
+- Independently downloaded artifact `15955580769` (`sherpa-onnx-v2.0.3-static-arm64-aar-experiment`) and inspected the archive contents. The ZIP digest is `sha256:3bda930573a81ce78771f7f0940485e4fbd96f692f4f745b6f6e0fe12a54d3e1`; the inner AAR is 9,492,228 bytes with SHA-256 `f561adff53578940b9b2759d5275855fd8b1f0d9b6d7c7c26e7453acc455dd84`.
+- The AAR contains `classes.jar` and exactly one native library, `jni/arm64-v8a/libsherpa-onnx-jni.so` (24,743,144 bytes). It does not contain `libonnxruntime.so`.
+- Independent ELF inspection confirms the JNI library is AArch64 and its only dynamic dependencies are Android system libraries: `libandroid.so`, `liblog.so`, `libm.so`, `libdl.so`, and `libc.so`. There is no external `libonnxruntime.so` dependency, confirming the static-linkage packaging result and avoiding the duplicate-soname conflict at the ELF dependency level.
+- The ordinary Node test workflow run `47572824891` and Android Kotlin compile workflow run `47572824829` also completed successfully on the same commit. The Kotlin workflow's final source-only compile step passed; no APK was built.
+- The artifact expires on 2026-12-19. The repeat build confirms reproducibility at the current pinned workflow level, but does not prove runtime model loading, audio capture, ASR/TTS accuracy, thermal behavior, or same-process PaddleOCR + Sherpa execution on the phone.
+- No AAR was added to app runtime dependencies, no microphone permission or `AudioRecord` capture was added, and no speech models were downloaded. Keep phone-only runtime checks deferred until the APK stage, as requested.
