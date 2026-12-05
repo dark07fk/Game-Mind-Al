@@ -263,3 +263,13 @@ Official model references:
   - The model card declares Apache-2.0; preserve that notice with the downloaded model package.
 - Audit workflow run: `47579151970`; artifact `voice-model-token-audit`, SHA-256 `40bd6d9767600c9cfd82776b6849fe5a751fdf329d7957ef08c33dda5d3b2fb8`.
 - These checksums complete the previously missing token-file metadata. They do not establish successful model inference or Android runtime integration. The installer must still verify all files locally after the user explicitly requests model installation.
+
+
+## Latest CI checkpoint (2026-12-06; commit 964273598c6b52408161970aabe8a1b7efa61c44)
+
+- Voice model metadata audit run `47579206432`: completed successfully against the pinned Moonshine and Nabra revisions.
+- Node test workflow run `47579206373`: completed successfully.
+- Android Kotlin compile workflow run `47579206401`: completed successfully.
+- The combined-status endpoint returned no legacy status entries; the three workflow-run records above are the authoritative checks for this commit.
+- This checkpoint adds no runtime voice code and makes no claim of microphone capture, ASR/TTS inference, or on-device accuracy. No speech weights were downloaded, no model was installed, and no APK was built.
+- Next source-side voice milestone: locate and reuse the existing native verified downloader, then add a user-initiated model-package installer that verifies every model/token/license file against immutable revisions and pinned SHA-256 values, stages atomically, and never downloads automatically. Native audio capture and Sherpa runtime integration remain separate later steps.
