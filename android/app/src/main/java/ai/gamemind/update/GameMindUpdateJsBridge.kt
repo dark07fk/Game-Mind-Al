@@ -10,12 +10,18 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Model-independent WebView bridge for verified update downloads.
- * Downloaded bytes remain app-private and are never installed or executed.
+ * Model-independent update bridge. Downloaded content remains app-private.
+ * Approval records review intent only; this bridge never installs or executes content.
  */
 class GameMindUpdateJsBridge(
     private val webView: WebView,
@@ -23,9 +29,11 @@ class GameMindUpdateJsBridge(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val closed = AtomicBoolean(false)
     private val jobs = ConcurrentHashMap<String, Job>()
+    private val appContext = webView.context.applicationContext
+    private val storageDirectory = File(appContext.filesDir, "update-lab")
     private val downloader by lazy {
         VerifiedUpdateDownloader(
-            webView.context.applicationContext,
+            appContext,
             setOf(
                 "github.com",
                 "raw.githubusercontent.com",
@@ -72,6 +80,80 @@ class GameMindUpdateJsBridge(
         jobs[requestId] = job
     }
 
+    /**
+     * Re-hashes the downloaded artifact before recording explicit user approval.
+     * The resulting approval is for review/staging only, never installation or execution.
+     */
+    @JavascriptInterface
+    fun approveVerifiedArtifact(id: String, sha256: String, approved: Boolean): String {
+        return try {
+            check(!closed.get()) { "خدمة مختبر التحديثات غير متاحة" }
+            require(ID_PATTERN.matches(id)) { "معرّف التحديث غير صالح" }
+            require(SHA256_PATTERN.matches(sha256)) { "بصمة SHA-256 غير صالحة" }
+            require(approved) { "يلزم تأكيد الموافقة صراحة" }
+
+            val root = storageDirectory.canonicalFile
+            check(root.isDirectory) { "مجلد التحديثات غير موجود" }
+            val artifact = File(root, "$id.verified").canonicalFile
+            check(artifact.parentFile == root && artifact.isFile) {
+                "الملف المتحقق منه غير موجود داخل مساحة التطبيق"
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var size = 0L
+            FileInputStream(artifact).use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    size += count
+                    digest.update(buffer, 0, count)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            check(actual.equals(sha256, ignoreCase = true)) {
+                "تغير محتوى الملف؛ رُفض تسجيل الموافقة"
+            }
+
+            val approval = JSONObject()
+                .put("id", id)
+                .put("fileName", artifact.name)
+                .put("sizeBytes", size)
+                .put("sha256", actual)
+                .put("approvedAt", System.currentTimeMillis())
+                .put("status", "approved-for-review-only")
+                .put("installed", false)
+                .put("executed", false)
+            val record = File(root, "$id.approval.json").canonicalFile
+            val temporary = File(root, "$id.approval.part").canonicalFile
+            check(record.parentFile == root && temporary.parentFile == root) {
+                "مسار سجل الموافقة غير آمن"
+            }
+            FileOutputStream(temporary, false).use { output ->
+                output.write(approval.toString().toByteArray(Charsets.UTF_8))
+                output.flush()
+                output.fd.sync()
+            }
+            Files.move(
+                temporary.toPath(),
+                record.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+            JSONObject()
+                .put("ok", true)
+                .put("id", id)
+                .put("sha256", actual)
+                .put("approvedForReview", true)
+                .put("installed", false)
+                .put("executed", false)
+                .toString()
+        } catch (error: Exception) {
+            JSONObject().put("ok", false)
+                .put("error", error.message ?: "تعذر تسجيل الموافقة")
+                .toString()
+        }
+    }
+
     @JavascriptInterface
     fun cancel(requestId: String): Boolean {
         if (closed.get() || !REQUEST_ID.matches(requestId)) return false
@@ -106,5 +188,7 @@ class GameMindUpdateJsBridge(
 
     companion object {
         private val REQUEST_ID = Regex("[A-Za-z0-9_-]{1,64}")
+        private val ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+        private val SHA256_PATTERN = Regex("[A-Fa-f0-9]{64}")
     }
 }
