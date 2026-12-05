@@ -11,7 +11,6 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -132,16 +131,12 @@ class VerifiedUpdateDownloader(
                     "فشلت مطابقة بصمة SHA-256؛ تم رفض الملف"
                 }
 
-                try {
-                    Files.move(
-                        partial.toPath(),
-                        target.toPath(),
-                        StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING,
-                    )
-                } catch (_: AtomicMoveNotSupportedException) {
-                    Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                }
+                Files.move(
+                    partial.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
 
                 return@withContext VerifiedArtifact(id, target, total, actualHash)
             }
