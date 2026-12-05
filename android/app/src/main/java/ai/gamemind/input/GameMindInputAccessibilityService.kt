@@ -3,6 +3,10 @@ package ai.gamemind.input
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
+import org.json.JSONArray
+import org.json.JSONObject
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -69,6 +73,105 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         return activePackage == expected
     }
 
+    /**
+     * Returns a bounded, read-only snapshot of visible semantic UI nodes.
+     * The snapshot is scoped to the explicitly armed game package.
+     */
+    private fun snapshotVisibleElements(): String {
+        if (!isTargetGameActive()) return JSONObject()
+            .put("available", false).put("reason", "target_not_active").put("elements", JSONArray()).toString()
+        val root = rootInActiveWindow ?: return JSONObject()
+            .put("available", false).put("reason", "window_unavailable").put("elements", JSONArray()).toString()
+        val elements = JSONArray()
+        var visited = 0
+        fun visit(node: AccessibilityNodeInfo, path: String, depth: Int) {
+            if (visited >= MAX_ACCESSIBILITY_NODES || depth > MAX_ACCESSIBILITY_DEPTH) return
+            visited++
+            if (node.isVisibleToUser) {
+                val text = node.text?.toString()?.trim().orEmpty().take(MAX_NODE_TEXT_CHARS)
+                val description = node.contentDescription?.toString()?.trim().orEmpty().take(MAX_NODE_TEXT_CHARS)
+                if (text.isNotEmpty() || description.isNotEmpty() || node.isClickable) {
+                    val bounds = Rect()
+                    node.getBoundsInScreen(bounds)
+                    elements.put(JSONObject()
+                        .put("path", path)
+                        .put("text", text)
+                        .put("description", description)
+                        .put("className", node.className?.toString().orEmpty().take(120))
+                        .put("clickable", node.isClickable)
+                        .put("enabled", node.isEnabled)
+                        .put("bounds", JSONObject()
+                            .put("left", bounds.left).put("top", bounds.top)
+                            .put("right", bounds.right).put("bottom", bounds.bottom)))
+                }
+            }
+            if (depth >= MAX_ACCESSIBILITY_DEPTH || visited >= MAX_ACCESSIBILITY_NODES) return
+            for (index in 0 until node.childCount) {
+                if (visited >= MAX_ACCESSIBILITY_NODES) break
+                val child = node.getChild(index) ?: continue
+                try { visit(child, if (path.isEmpty()) index.toString() else "$path.$index", depth + 1) }
+                finally { child.recycle() }
+            }
+        }
+        try {
+            visit(root, "", 0)
+        } finally {
+            root.recycle()
+        }
+        return JSONObject().put("available", true).put("package", targetGamePackage)
+            .put("truncated", visited >= MAX_ACCESSIBILITY_NODES)
+            .put("elements", elements).toString()
+    }
+
+    /**
+     * Clicks only one uniquely matching, visible, enabled, clickable node.
+     * Ambiguous labels and stale/non-active windows are rejected.
+     */
+    private fun clickUniqueVisibleLabel(label: String): String {
+        val expected = label.trim()
+        if (expected.isEmpty() || expected.length > MAX_NODE_TEXT_CHARS) return JSONObject()
+            .put("success", false).put("reason", "invalid_label").toString()
+        if (!isTargetGameActive()) return JSONObject()
+            .put("success", false).put("reason", "target_not_active").toString()
+        val root = rootInActiveWindow ?: return JSONObject()
+            .put("success", false).put("reason", "window_unavailable").toString()
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        var visited = 0
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (visited >= MAX_ACCESSIBILITY_NODES || depth > MAX_ACCESSIBILITY_DEPTH) return
+            visited++
+            val text = node.text?.toString()?.trim()
+            val description = node.contentDescription?.toString()?.trim()
+            if (node.isVisibleToUser && node.isEnabled && node.isClickable &&
+                (text == expected || description == expected)
+            ) matches.add(AccessibilityNodeInfo.obtain(node))
+            if (depth >= MAX_ACCESSIBILITY_DEPTH || visited >= MAX_ACCESSIBILITY_NODES) return
+            for (index in 0 until node.childCount) {
+                if (visited >= MAX_ACCESSIBILITY_NODES) break
+                val child = node.getChild(index) ?: continue
+                try { visit(child, depth + 1) } finally { child.recycle() }
+            }
+        }
+        try { visit(root, 0) } finally { root.recycle() }
+        if (matches.isEmpty()) return JSONObject()
+            .put("success", false).put("reason", "no_unique_clickable_match").toString()
+        if (matches.size != 1) {
+            matches.forEach { it.recycle() }
+            return JSONObject().put("success", false).put("reason", "ambiguous_match")
+                .put("matches", matches.size).toString()
+        }
+        val target = matches.single()
+        return try {
+            val success = isTargetGameActive() &&
+                target.isVisibleToUser && target.isEnabled && target.isClickable &&
+                target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            JSONObject().put("success", success)
+                .put("reason", if (success) "clicked" else "click_rejected").toString()
+        } finally {
+            target.recycle()
+        }
+    }
+
     private fun isInsideScreen(x: Float, y: Float): Boolean {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
@@ -86,6 +189,9 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         private const val TAP_DURATION_MS = 55L
         private const val MIN_SWIPE_DURATION_MS = 100L
         private const val MAX_SWIPE_DURATION_MS = 1000L
+        private const val MAX_ACCESSIBILITY_NODES = 80
+        private const val MAX_ACCESSIBILITY_DEPTH = 10
+        private const val MAX_NODE_TEXT_CHARS = 160
 
         @Volatile
         private var activeService: GameMindInputAccessibilityService? = null
@@ -113,6 +219,17 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         fun disarmActiveService() {
             activeService?.disarm()
         }
+
+        /** Read-only semantic snapshot; returns JSON and never arms the service. */
+        fun snapshotActiveGameElements(): String =
+            activeService?.snapshotVisibleElements()
+                ?: JSONObject().put("available", false).put("reason", "service_unavailable")
+                    .put("elements", JSONArray()).toString()
+
+        /** Exact-label click guarded by unique-match and active-package checks. */
+        fun clickUniqueActiveGameElement(label: String): String =
+            activeService?.clickUniqueVisibleLabel(label)
+                ?: JSONObject().put("success", false).put("reason", "service_unavailable").toString()
 
         fun tapActiveGame(x: Float, y: Float): Boolean =
             activeService?.tap(x, y) ?: false
