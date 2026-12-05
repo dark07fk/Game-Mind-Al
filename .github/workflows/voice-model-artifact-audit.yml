@@ -35,22 +35,11 @@ jobs:
             sha256sum audit/moonshine-LICENSE
           } | tee audit/metadata.txt
 
-      - name: Resolve and audit Nabra immutable revision
+      - name: Fetch Nabra token from pinned revision
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY' > audit/nabra-revision.txt
-          import json
-          import urllib.request
-          url = "https://huggingface.co/api/models/marwanelamami/nabra-82m-sherpa-onnx"
-          with urllib.request.urlopen(url, timeout=20) as response:
-              data = json.load(response)
-          revision = data.get("sha", "")
-          if len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
-              raise SystemExit("Hugging Face did not return a valid immutable Nabra revision")
-          print(revision)
-          PY
-          NABRA_REV="$(cat audit/nabra-revision.txt)"
+          NABRA_REV="7fe12ea85baeb7a38c58d7c5370c87c95b16adb9"
           BASE="https://huggingface.co/marwanelamami/nabra-82m-sherpa-onnx/resolve/${NABRA_REV}"
           curl --fail --location --silent --show-error --max-filesize 16384 "${BASE}/tokens.txt" -o audit/nabra-tokens.txt
           {
