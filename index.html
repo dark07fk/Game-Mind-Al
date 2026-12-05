@@ -81,16 +81,72 @@
     .manager-item{padding:10px;border:1px solid var(--line);border-radius:11px;font-size:12px}
     .manager-item small{display:block;color:var(--muted);margin-top:4px}
     @media(min-width:600px){.wrap{padding-top:34px}.add-card{padding:28px}}
-  </style>
+
+    :root{--bg:#030907;--panel:#091713;--panel2:#10231d;--line:#075d50;--text:#f2fffb;--muted:#9ac9bd;--accent:#00e6b3;--accentText:#001b14}
+    body{background:radial-gradient(ellipse at 50% -15%,#07382e 0,#030907 58%);min-height:100vh}
+    .wrap{width:min(760px,100%);padding:16px 14px 108px}
+    header{margin-bottom:18px;padding:8px 2px}
+    .brand{font-size:clamp(21px,5vw,30px);letter-spacing:-.5px}
+    .mark{width:48px;height:48px;border-radius:16px;background:linear-gradient(145deg,#00ffd0,#087bff);box-shadow:0 0 24px #00d9b477;font-size:23px}
+    .home-tagline{display:block;color:#6cebd4;font-size:12px;font-weight:600;margin-top:2px}
+    .home-status{border:1px solid #087d52;background:#062318;color:#51ff9a;border-radius:999px;padding:7px 12px;font-size:11px;white-space:nowrap}
+    .home-hero{position:relative;overflow:hidden;border:1px solid #00bda0;border-radius:24px;padding:19px 16px;margin:12px 0 18px;background:linear-gradient(120deg,#071c21,#03130f 70%);box-shadow:inset 0 0 24px #00d8bd22,0 0 18px #00bda022}
+    .home-hero h1{font-size:21px;margin:0 0 7px;color:#d9eaff}
+    .home-hero p{font-size:13px;line-height:1.8;color:#a8d9d2;margin:0}
+    .home-hero-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .home-mic{flex:0 0 70px;height:70px;border-radius:50%;display:grid;place-items:center;border:2px solid #00e6ce;color:#00f4d2;font-size:31px;box-shadow:0 0 20px #00e6ce55;background:#04231f}
+    .home-wave{margin:13px auto 0;text-align:center;color:#00dfc3;letter-spacing:5px;font-size:18px}
+    .home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+    .home-tile{min-height:132px;border:1px solid var(--tile,#00cdb4);border-radius:21px;padding:15px 11px;background:linear-gradient(145deg,var(--tile-bg,#08251f),#050d0b 85%);color:var(--text);text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:inset 0 0 20px color-mix(in srgb,var(--tile,#00cdb4) 17%,transparent);cursor:pointer;font:inherit}
+    .home-tile:active{transform:scale(.98)}
+    .home-tile .tile-icon{font-size:34px;line-height:1.2;color:var(--tile,#00d6b5)}
+    .home-tile strong{font-size:14px}
+    .home-tile small{font-size:11px;color:#b5d8d0;line-height:1.5}
+    .home-tile.cyan{--tile:#08c9ff;--tile-bg:#06233a}.home-tile.purple{--tile:#c34bff;--tile-bg:#210b35}
+    .home-tile.gold{--tile:#ffbf26;--tile-bg:#352309}.home-tile.green{--tile:#00e99b;--tile-bg:#05291d}
+    .home-tile.pink{--tile:#f04bd9;--tile-bg:#310b2c}
+    .home-status-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+    .home-status-card{border:1px solid #087f7c;border-radius:17px;background:#061a1b;padding:13px 11px;text-align:center}
+    .home-status-card b{display:block;color:#45f4d8;font-size:13px;margin-bottom:5px}
+    .home-status-card span{font-size:11px;color:#c5e5df}
+    .bottom{justify-content:space-around;gap:3px;background:#06110fee;border-top:1px solid #087d70;padding:10px 6px calc(10px + env(safe-area-inset-bottom))}
+    .nav{min-width:55px;font-size:11px}.nav .sym{font-size:21px}
+    .nav.active{color:#00f0c4;text-shadow:0 0 12px #00e6b3}
+    @media(min-width:520px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-tile{min-height:145px}}
+    @media(max-width:360px){.wrap{padding-inline:10px}.home-tile{min-height:118px}.home-tile strong{font-size:12px}.home-status-card span{font-size:10px}}
+\n  </style>
 </head>
 <body>
   <main class="wrap">
     <header>
-      <div class="brand"><span class="mark">G</span><span>Game Mind AI</span></div>
+      <div class="brand"><span class="mark">✦</span><span>Game-Mind-Al<span class="home-tagline">مساعدك الذكي متعدد المهام</span></span></div>
+      <span class="home-status">● محلي</span>
       <button class="icon-btn" aria-label="الإعدادات" onclick="showPage('settings')">⚙</button>
     </header>
 
-    <section id="gamesPage" class="page active">
+    <section id="homePage" class="page active">
+      <div class="home-hero">
+        <div class="home-hero-row">
+          <div><h1>مرحباً بك في Game-Mind-Al</h1><p>مساعدك الذكي جاهز لمساعدتك.<br>اختر القسم الذي تريد فتحه.</p></div>
+          <div class="home-mic" aria-hidden="true">🎙</div>
+        </div>
+        <div class="home-wave" aria-hidden="true">▂ ▄ ▆ ▇ ▆ ▄ ▂</div>
+      </div>
+      <div class="home-grid">
+        <button class="home-tile" onclick="showPage('settings');document.getElementById('agentManagerSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">▣</span><strong>التحكم بالهاتف</strong><small>إدارة الوكلاء والتحكم المصرّح</small></button>
+        <button class="home-tile cyan" onclick="showPage('settings');document.getElementById('localVisionSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">◉</span><strong>الرؤية والتحليل</strong><small>تحليل الشاشة والصور محلياً</small></button>
+        <button class="home-tile purple" onclick="showPage('games')"><span class="tile-icon">🎮</span><strong>محولات الألعاب</strong><small>مكتبة الألعاب ومحولات التشغيل</small></button>
+        <button class="home-tile gold" onclick="showPage('settings');document.getElementById('toolRegistrySettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">◇</span><strong>إدارة الأدوات</strong><small>الأدوات والصلاحيات</small></button>
+        <button class="home-tile green" onclick="showPage('settings');document.getElementById('updateLabSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">⟳</span><strong>مختبر التحديثات</strong><small>فحص التحديثات ومراجعتها</small></button>
+        <button class="home-tile pink" onclick="showPage('settings');document.getElementById('nativeRuntimeSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">♫</span><strong>الصوت العربي</strong><small>قسم فحص جاهزية الصوت المحلي</small></button>
+      </div>
+      <div class="home-status-grid">
+        <div class="home-status-card"><b>حالة النظام</b><span>الواجهة جاهزة · الوظائف حسب حالة الربط</span></div>
+        <div class="home-status-card"><b>معلومات الجهاز</b><span>RAM 12 GB · Storage 256 GB</span></div>
+      </div>
+    </section>
+
+    <section id="gamesPage" class="page">
       <p class="eyebrow">مساحتك للألعاب</p>
       <h1>مرحباً بك</h1>
       <p class="sub">اختر لعبة، وسيعمل الوكيل على رؤية الشاشة وفهم ما يحدث وتنفيذ الحركات نيابةً عنك.</p>
@@ -195,9 +251,10 @@
   </main>
 
   <nav class="bottom" aria-label="التنقل الرئيسي">
-    <button class="nav active" data-page="games" onclick="showPage('games')"><span class="sym">▦</span><span>الألعاب</span></button>
-    <button class="nav" data-page="progress" onclick="showPage('progress')"><span class="sym">↗</span><span>التطور</span></button>
-    <button class="nav" data-page="settings" onclick="showPage('settings')"><span class="sym">⚙</span><span>الإعدادات</span></button>
+    <button class="nav active" data-page="home" onclick="showPage('home')"><span class="sym">⌂</span><span>الرئيسية</span></button>
+    <button class="nav" data-page="games" onclick="showPage('games')"><span class="sym">▦</span><span>الألعاب</span></button>
+    <button class="nav" data-page="progress" onclick="showPage('progress')"><span class="sym">▥</span><span>الإحصائيات</span></button>
+    <button class="nav" data-page="settings" onclick="showPage('settings')"><span class="sym">⚙</span><span>المزيد</span></button>
   </nav>
 
   <div class="modal" id="addModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
