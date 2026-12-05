@@ -38,12 +38,12 @@ test('لوحة الرئيسية تستخدم أيقونات نصية ولا تت
 test('اسم التطبيق موحد وفاحص ABI يعرض معماريات النظام وعملية التطبيق',()=>{
   const manifest=fs.readFileSync(path.join(__dirname,'..','android','app','src','main','AndroidManifest.xml'),'utf8');
   const bridge=fs.readFileSync(path.join(__dirname,'..','android','app','src','main','java','ai','gamemind','bridge','GameMindJsBridge.kt'),'utf8');
-  assert.match(html,/<title>Game-Mind-Al<\\/title>/);
-  assert.match(manifest,/android:label="Game-Mind-Al"/);
-  assert.match(bridge,/Build\\.SUPPORTED_ABIS/);
-  assert.match(bridge,/Build\\.SUPPORTED_64_BIT_ABIS/);
-  assert.match(bridge,/Build\\.SUPPORTED_32_BIT_ABIS/);
-  assert.match(bridge,/Process\\.is64Bit\\(\\)/);
-  assert.match(html,/supported64BitAbis/);
-  assert.match(html,/supported32BitAbis/);
+  assert.ok(html.includes('<title>Game-Mind-Al</title>'));
+  assert.ok(manifest.includes('android:label="Game-Mind-Al"'));
+  assert.ok(bridge.includes('Build.SUPPORTED_ABIS'));
+  assert.ok(bridge.includes('Build.SUPPORTED_64_BIT_ABIS'));
+  assert.ok(bridge.includes('Build.SUPPORTED_32_BIT_ABIS'));
+  assert.ok(bridge.includes('Process.is64Bit()'));
+  assert.ok(html.includes('supported64BitAbis'));
+  assert.ok(html.includes('supported32BitAbis'));
 });
