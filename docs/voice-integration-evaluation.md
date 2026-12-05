@@ -175,3 +175,14 @@ Official model references:
 - Node tests, Android Kotlin compile check, and the static AAR experiment all succeeded on commit `791d42293212cd165176da99dd2608564183b076`.
 - **Not yet integrated into the app**: the AAR has not been added to the app's Gradle dependencies, no microphone permission or AudioRecord path has been added, and no speech model has been downloaded. The phone's actual supported ABI is still unverified; the arm64 AAR must not be enabled on the device until the app's runtime ABI probe confirms arm64-v8a.
 - Next steps: verify the target device ABI, add a reproducible way to supply this pinned AAR to Gradle, compile the app with the AAR, implement explicit push-to-talk and lifecycle-safe AudioRecord capture, then test selected Arabic ASR/TTS models and PaddleOCR together on-device. Do not treat the static-linkage audit as proof of runtime correctness or Iraqi-dialect accuracy.
+
+## Sherpa static AAR app compile finding (2026-12-05; commit e7d47d7)
+
+- The static arm64 AAR build, AAR assembly, and ELF linkage audit all completed successfully in workflow run 47541186084. The recursive llama.cpp submodule checkout also succeeded and resolved the missing version catalog from the previous attempt.
+- The subsequent full app Kotlin compile reached the app sources and failed on two existing multimodal calls:
+  - `GameMindJsBridge.kt` calls `InferenceEngine.sendImagePrompt(prompt, image)`.
+  - `GameMindModelManager.kt` calls `InferenceEngine.loadVisionProjector(path)`.
+- Inspected the exact llama.cpp submodule revision `d4adfb478e8f217a971686ed37a8cedd7c9cc7dd`. Its Android `InferenceEngine` interface exposes text-only `sendUserPrompt(message, predictLength)`, `loadModel(path)`, and lifecycle methods; it does not declare either multimodal method. The API mismatch is therefore real and independent of Sherpa.
+- Do not add fake extension methods, remove the vision calls, or mark this compile as passed. The current app's vision path needs a real multimodal backend compatible with the pinned llama.cpp revision (or a deliberate, separately tested native mtmd integration) before full app Kotlin compilation can pass.
+- Sherpa AAR native packaging remains verified at the ELF level, but its integration is not yet proven by a successful app compile. The failed full-app compile must not be interpreted as a Sherpa API incompatibility.
+- Next: evaluate an actual llama.cpp Android multimodal implementation for the pinned revision and preserve the existing local-only image handling. In parallel, validate Sherpa Kotlin APIs in an isolated compile target so unrelated vision compilation errors do not obscure the speech-library API check. No microphone permission, AudioRecord capture, speech model, or APK has been added/built.
