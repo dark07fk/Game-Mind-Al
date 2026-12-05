@@ -122,6 +122,9 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Apply pinned llama.cpp mtmd integration patch
+        run: bash scripts/apply-llama-mtmd-patch.sh
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -214,6 +217,9 @@ jobs:
           set -euo pipefail
           mkdir -p sherpa-api-check/src/main/java/ai/gamemind/voice sherpa-api-check/libs
           cp /tmp/sherpa-artifact/sherpa-onnx-v2.0.3-arm64-static.aar sherpa-api-check/libs/
+          cat > sherpa-api-check/gradle.properties <<'EOF'
+          android.useAndroidX=true
+          EOF
           cat > sherpa-api-check/settings.gradle.kts <<'EOF'
           pluginManagement {
               repositories { google(); mavenCentral(); gradlePluginPortal() }
