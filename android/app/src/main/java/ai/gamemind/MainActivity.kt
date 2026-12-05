@@ -4,6 +4,7 @@ import ai.gamemind.bridge.GameMindJsBridge
 import ai.gamemind.capture.GameMindScreenCaptureService
 import ai.gamemind.input.GameMindInputAccessibilityService
 import ai.gamemind.model.GameMindModelManager
+import ai.gamemind.update.GameMindUpdateJsBridge
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var visionStatusView: TextView
     private var modelEngine: InferenceEngine? = null
     private var jsBridge: GameMindJsBridge? = null
+    private var updateJsBridge: GameMindUpdateJsBridge? = null
     private var pageReady = false
     private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
@@ -255,6 +257,8 @@ class MainActivity : ComponentActivity() {
         root.addView(gameControls)
 
         webView = WebView(this)
+        updateJsBridge = GameMindUpdateJsBridge(webView)
+        webView.addJavascriptInterface(updateJsBridge!!, "GameMindUpdates")
         // Read-only device facts are available before a GGUF model is loaded.
         // Keep this bridge limited to runtime metadata; no device actions are exposed.
         webView.addJavascriptInterface(object {
@@ -426,7 +430,9 @@ class MainActivity : ComponentActivity() {
     private fun connectJavascriptBridge() {
         val engine = modelEngine ?: return
         jsBridge?.close()
+        updateJsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
+        webView.removeJavascriptInterface("GameMindUpdates")
         jsBridge = GameMindJsBridge(
             webView,
             engine,
