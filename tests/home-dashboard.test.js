@@ -33,3 +33,17 @@ test('لوحة الرئيسية تستخدم أيقونات نصية ولا تت
   assert.doesNotMatch(home,/<img\b/i);
   assert.doesNotMatch(home,/anime|waifu|girl/i);
 });
+
+
+test('اسم التطبيق موحد وفاحص ABI يعرض معماريات النظام وعملية التطبيق',()=>{
+  const manifest=fs.readFileSync(path.join(__dirname,'..','android','app','src','main','AndroidManifest.xml'),'utf8');
+  const bridge=fs.readFileSync(path.join(__dirname,'..','android','app','src','main','java','ai','gamemind','bridge','GameMindJsBridge.kt'),'utf8');
+  assert.match(html,/<title>Game-Mind-Al<\\/title>/);
+  assert.match(manifest,/android:label="Game-Mind-Al"/);
+  assert.match(bridge,/Build\\.SUPPORTED_ABIS/);
+  assert.match(bridge,/Build\\.SUPPORTED_64_BIT_ABIS/);
+  assert.match(bridge,/Build\\.SUPPORTED_32_BIT_ABIS/);
+  assert.match(bridge,/Process\\.is64Bit\\(\\)/);
+  assert.match(html,/supported64BitAbis/);
+  assert.match(html,/supported32BitAbis/);
+});
