@@ -40,10 +40,12 @@
 
 ## الاختبارات وحالة البناء
 
-- اختبارات Node.js على commit `c640ffc905a2527ac469fa2a3e668ed164e507c0` اكتملت بنجاح (workflow run `47438181733`).
-- فحص Android Kotlin على commit نفسه اكتمل بنجاح (workflow run `47438181722`)، بما في ذلك خطوة `Compile Kotlin sources only (no APK)`.
-- تحديثات توثيق الصوت اللاحقة: `b61c1e090db9a91348185839f63a4d786788ac54` و`45b7723cc6ad515a5d3f347d5aa904f90b7f290e`. لم تُشغّل سير عمل CI لهذين التحديثين التوثيقيين.
-- سير عمل Android يفحص مصادر Kotlin وNDK فقط، ولا ينشئ APK.
+- آخر commit تم التحقق منه: `67ecbc6cc12efa1bde879ce6862e1844ceb9bdd4` بتاريخ 2026-12-04، ويتضمن حماية فك ترميز صور الرؤية قبل تخصيص الذاكرة.
+- اختبارات Node.js على هذا commit: نجحت، workflow run [47449421612](https://github.com/dark67fjk-byte/Game-Mind-Al/actions/runs/47449421612).
+- فحص Android Kotlin على commit نفسه: نجح، workflow run [47449421684](https://github.com/dark67fjk-byte/Game-Mind-Al/actions/runs/47449421684).
+- فحوص Android لا تنشئ APK؛ هي فحوص تجميع مصدر Kotlin/NDK فقط.
+- نجاح CI لا يثبت تشغيل GGUF أو OCR أو التحكم أو الصوت على الهاتف الفعلي؛ هذه الاختبارات ما زالت مطلوبة.
+- لا يوجد APK مُنشأ حالياً، وسيظل البناء مؤجلاً حتى اكتمال المشروع وموافقة المستخدم.
 
 لتشغيل اختبارات JavaScript محلياً (Node.js 18 أو أحدث):
 
