@@ -182,3 +182,85 @@ jobs:
 
       - name: Compile app Kotlin against the static Sherpa AAR
         run: gradle -p android :app:compileDebugKotlin --no-daemon
+
+  sherpa-api-isolated-check:
+    needs: build-static-aar
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android compile platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Download the just-built static AAR
+        uses: actions/download-artifact@v4
+        with:
+          name: sherpa-onnx-v2.0.3-static-arm64-aar-experiment
+          path: /tmp/sherpa-artifact
+
+      - name: Create isolated Android library compile project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sherpa-api-check/src/main/java/ai/gamemind/voice sherpa-api-check/libs
+          cp /tmp/sherpa-artifact/sherpa-onnx-v2.0.3-arm64-static.aar sherpa-api-check/libs/
+          cat > sherpa-api-check/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "SherpaApiCheck"
+          EOF
+          cat > sherpa-api-check/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.library") version "8.13.2"
+              id("org.jetbrains.kotlin.android") version "2.3.0"
+          }
+          android {
+              namespace = "ai.gamemind.voicecheck"
+              compileSdk = 36
+              defaultConfig { minSdk = 33 }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlin { jvmToolchain(17) }
+          }
+          dependencies {
+              implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))
+              implementation("androidx.appcompat:appcompat:1.7.1")
+              implementation("com.google.android.material:material:1.13.0")
+          }
+          EOF
+          cat > sherpa-api-check/src/main/java/ai/gamemind/voice/SherpaApiCompileProbe.kt <<'EOF'
+          package ai.gamemind.voice
+          import com.k2fsa.sherpa.onnx.OfflineRecognizer
+          import com.k2fsa.sherpa.onnx.OfflineTts
+          internal class SherpaApiCompileProbe {
+              fun release(recognizer: OfflineRecognizer?, tts: OfflineTts?) {
+                  recognizer?.release()
+                  tts?.release()
+              }
+          }
+          EOF
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Compile Sherpa Kotlin API in isolation
+        run: gradle -p sherpa-api-check :compileDebugKotlin --no-daemon
