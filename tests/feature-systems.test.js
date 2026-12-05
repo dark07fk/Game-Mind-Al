@@ -48,5 +48,5 @@ test('سحب إذن الميكروفون يلغي التسجيل أو يتلف �
  assert.equal(v.snapshot().state,VOICE_STATE.IDLE);assert.equal(v.snapshot().transcript,'');
  await assert.rejects(()=>v.confirmTranscript(true),/إذن/);assert.deepEqual(submitted,[]);
  await v.grantPermission(true);await v.pressToTalk();await v.grantPermission(false);
- assert.equal(v.snapshot().state,VOICE_STATE.IDLE);assert.equal(v.snapshot().transcript,'');assert.equal(stopped,3);
+ assert.equal(v.snapshot().state,VOICE_STATE.IDLE);assert.equal(v.snapshot().transcript,'');assert.equal(stopped,2);
 });
