@@ -249,3 +249,12 @@ Official model references:
 - These are verified file-level SHA-256 values from the model-hosting file metadata, not a completed download/install test. The installer must still pin immutable repository revisions, verify every file (including tokens and license), use bounded HTTPS downloads and atomic replacement, and retain the original license notices.
 - Moonshine's Arabic checkpoint remains under the Moonshine Community License for non-English models; Nabra's Sherpa package states Apache-2.0. Keep their licensing records separate. Nabra is MSA, single voice, 24 kHz; do not claim Iraqi dialect support.
 - No model files were downloaded or committed, and no app runtime or permission was changed in this metadata-only checkpoint.
+
+
+## User voice-language decision (2026-12-06)
+
+- User explicitly selected **Modern Standard Arabic (MSA / الفصحى) only** for both speech recognition and speech synthesis. Iraqi-dialect support is out of scope; do not research, add, or substitute dialect-specific voice models unless the user changes this decision.
+- Keep Nabra-82M MSA as the selected TTS candidate. Its single-voice, 24 kHz output remains subject to model-file pinning, local installation, runtime integration, and later device validation.
+- Keep Moonshine Arabic as the ASR candidate; the Arabic recognition model is not a dialect-specific Iraqi model. Evaluate it for clear MSA speech and document actual supported-language/accuracy evidence without claiming unverified dialect performance.
+- Any Arabic sample phrases, prompts, UI labels, and speech tests for this feature should use Modern Standard Arabic. Preserve local-only audio/model handling and explicit push-to-talk/transcript-confirmation controls.
+- This is a scope decision only; it does not mean ASR/TTS runtime integration is complete, and it does not authorize downloading models or building an APK.
