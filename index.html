@@ -223,13 +223,13 @@
       </div>
       <div class="info-card" id="updateLabSettings">
         <b>مختبر التحديثات المعزول</b>
-        <p style="margin-top:7px">تستطيع تجهيز وصف تحديث ومحتواه للمراجعة. يتحقق التطبيق من SHA-256؛ الموافقة تسجل محلياً فقط ولا تثبّت ملفات أو تشغّل شيفرات تلقائياً.</p>
+        <p style="margin-top:7px">تستطيع تجهيز وصف تحديث ومحتواه للمراجعة. يتحقق التطبيق من SHA-256؛ اعتماد الملف المتحقق منه يسجل قرارك فقط؛ لا يوجد تثبيت أو تشغيل تلقائي. اعتماد الملف المنزّل منفصل عن اعتماد بيان التحديث اليدوي.</p>
         <label class="manager-field" for="labUpdateId">معرّف التحديث</label><input class="manager-input" id="labUpdateId" maxlength="50" placeholder="voice-pack-01">
         <label class="manager-field" for="labUpdateVersion">الإصدار</label><input class="manager-input" id="labUpdateVersion" maxlength="30" placeholder="1.0.0">
         <label class="manager-field" for="labUpdateSource">مصدر HTTPS</label><input class="manager-input" id="labUpdateSource" type="url" placeholder="https://example.org/update">
         <label class="manager-field" for="labUpdateHash">SHA-256 المتوقع</label><input class="manager-input" id="labUpdateHash" maxlength="64" placeholder="64 حرفاً سداسياً">
         <label class="manager-field" for="labUpdatePayload">محتوى/بيان التحديث للمراجعة</label><textarea class="manager-input" id="labUpdatePayload" rows="3" placeholder="ألصق بيان التحديث أو النص الذي تريد التحقق منه"></textarea>
-        <div class="manager-actions"><button class="small-btn" type="button" onclick="downloadGameMindUpdate()">تنزيل الملف والتحقق منه على Android</button><button class="small-btn" type="button" onclick="stageGameMindUpdate()">تجهيز بيان يدوي</button><button class="small-btn" type="button" onclick="verifyGameMindUpdate()">التحقق من SHA-256</button><button class="small-btn" type="button" onclick="approveGameMindUpdate()">موافقة وتسجيل محلي</button></div>
+        <div class="manager-actions"><button class="small-btn" type="button" onclick="downloadGameMindUpdate()">تنزيل الملف والتحقق منه على Android</button><button class="small-btn" id="approveDownloadedUpdate" style="display:none" type="button" onclick="approveDownloadedGameMindUpdate()">اعتماد الملف المنزّل للمراجعة</button><button class="small-btn" type="button" onclick="stageGameMindUpdate()">تجهيز بيان يدوي</button><button class="small-btn" type="button" onclick="verifyGameMindUpdate()">التحقق من SHA-256</button><button class="small-btn" type="button" onclick="approveGameMindUpdate()">موافقة وتسجيل محلي</button></div>
         <p class="manager-status" id="updateLabStatus" role="status">لا توجد تحديثات مجهزة.</p>
         <div class="manager-list" id="updateLabList"></div>
       </div>
@@ -546,6 +546,7 @@
     }
 
     let activeNativeUpdateRequest=null;
+    let lastNativeVerifiedArtifact=null;
     const nativeUpdateDownloads=new Map();
     window._resolveGameMindUpdateDownload=function(payload){
       const data=typeof payload==="string"?JSON.parse(payload):payload;
@@ -573,13 +574,30 @@
       const sha256=document.getElementById("labUpdateHash").value.trim();
       const requestId="upd_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
       activeNativeUpdateRequest=requestId;
+      lastNativeVerifiedArtifact=null;
+      const approvalButton=document.getElementById("approveDownloadedUpdate");if(approvalButton)approvalButton.style.display="none";
       status.textContent="جارٍ التنزيل إلى مساحة التطبيق الخاصة والتحقق من SHA-256…";
       const promise=new Promise((resolve,reject)=>nativeUpdateDownloads.set(requestId,{resolve,reject}));
       window.GameMindUpdates.download(requestId,id,source,sha256);
       promise.then(data=>{
-        status.textContent="تم التنزيل والتحقق بنجاح: "+data.fileName+" · "+data.sizeBytes+" بايت. الملف محفوظ داخل مساحة التطبيق الخاصة، ولم يُثبّت أو يُشغّل. يلزم ربط خطوة الموافقة المنفصلة لاحقاً.";
+        lastNativeVerifiedArtifact={id:data.id,sha256:data.sha256,fileName:data.fileName,sizeBytes:data.sizeBytes};
+        const approvalButton=document.getElementById("approveDownloadedUpdate");if(approvalButton)approvalButton.style.display="inline-block";
+        status.textContent="تم التنزيل والتحقق: "+data.fileName+" · "+data.sizeBytes+" بايت. الملف لم يُثبّت أو يُشغّل. يمكنك الآن اعتماد الملف للمراجعة بخطوة منفصلة.";
       }).catch(error=>{status.textContent="فشل التنزيل/التحقق: "+error.message;});
       return true;
+    };
+
+    window.approveDownloadedGameMindUpdate=function(){
+      const status=document.getElementById("updateLabStatus");
+      try{
+        if(!lastNativeVerifiedArtifact)throw new Error("نزّل ملفاً وتحقق منه أولاً.");
+        if(!window.GameMindUpdates||typeof window.GameMindUpdates.approveVerifiedArtifact!=="function")throw new Error("جسر اعتماد الملفات غير متصل.");
+        if(!confirm("هل توافق على اعتماد هذا الملف للمراجعة فقط؟ لن يتم تثبيته أو تشغيله."))return false;
+        const result=JSON.parse(window.GameMindUpdates.approveVerifiedArtifact(lastNativeVerifiedArtifact.id,lastNativeVerifiedArtifact.sha256,true));
+        if(!result.ok)throw new Error(result.error||"تعذر تسجيل الموافقة.");
+        status.textContent="تم تسجيل اعتماد "+result.id+" للمراجعة فقط. أعيد فحص SHA-256 داخل Android؛ لم يتم التثبيت أو التشغيل.";
+        return true;
+      }catch(error){status.textContent="تعذر اعتماد الملف: "+error.message;return false;}
     };
 
     window.stageGameMindUpdate=function(){
@@ -589,7 +607,7 @@
       }catch(error){status.textContent="تعذر التجهيز: "+error.message;return false;}
     };
     window.verifyGameMindUpdate=async function(){const status=document.getElementById("updateLabStatus");try{if(!stagedUpdateId)throw new Error("جهّز تحديثاً أولاً.");const e=await updateLab.verify(stagedUpdateId);status.textContent="تم التحقق من SHA-256 للتحديث "+e.id+"؛ بانتظار موافقتك.";renderUpdateLab();return true;}catch(error){status.textContent="فشل التحقق: "+error.message;return false;}};
-    window.approveGameMindUpdate=async function(){const status=document.getElementById("updateLabStatus");try{if(!stagedUpdateId)throw new Error("لا يوجد تحديث محدد.");if(!confirm("تسجيل الموافقة محلياً فقط؟ لن يتم تثبيت أو تشغيل أي ملف."))return false;const e=await updateLab.approveAndApply(stagedUpdateId,true);status.textContent="سُجلت الموافقة محلياً للتحديث "+e.id+"؛ لم يتم تثبيت ملفات.";renderUpdateLab();return true;}catch(error){status.textContent="تعذر تسجيل الموافقة: "+error.message;return false;}};
+    window.approveGameMindUpdate=async function(){const status=document.getElementById("updateLabStatus");try{if(!stagedUpdateId)throw new Error("لا يوجد تحديث محدد.");if(!confirm("تسجيل الموافقة محلياً فقط؟ لن يتم تثبيت أو تشغيل أي ملف."))return false;const e=updateLab.approveForReview(stagedUpdateId,true);status.textContent="سُجل اعتماد البيان "+e.id+" للمراجعة فقط؛ لم يتم تطبيق أي تحديث.";renderUpdateLab();return true;}catch(error){status.textContent="تعذر تسجيل الموافقة: "+error.message;return false;}};
     function renderUpdateLab(){const box=document.getElementById("updateLabList");if(!box)return;box.innerHTML="";updateLab.list().forEach(e=>{const row=document.createElement("div");row.className="manager-item";row.textContent=e.id+" · "+e.version+" · "+e.state+" · SHA-256: "+e.sha256.slice(0,12)+"…";box.append(row);});}
     function renderGameAdapters(){const box=document.getElementById("gameAdapterList");if(!box)return;box.innerHTML="";const items=gameAdapterRegistry.list();if(!items.length){box.innerHTML='<div class="empty">سجل المحولات جاهز؛ لم يُضف محول مستقل بعد.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.id+" · "+a.capabilities.join("، ");box.append(row);});}
     window.registerGameMindAdapter=adapter=>{const id=gameAdapterRegistry.register(adapter);renderGameAdapters();return id;};
