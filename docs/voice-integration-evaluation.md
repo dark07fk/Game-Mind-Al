@@ -186,3 +186,17 @@ Official model references:
 - Do not add fake extension methods, remove the vision calls, or mark this compile as passed. The current app's vision path needs a real multimodal backend compatible with the pinned llama.cpp revision (or a deliberate, separately tested native mtmd integration) before full app Kotlin compilation can pass.
 - Sherpa AAR native packaging remains verified at the ELF level, but its integration is not yet proven by a successful app compile. The failed full-app compile must not be interpreted as a Sherpa API incompatibility.
 - Next: evaluate an actual llama.cpp Android multimodal implementation for the pinned revision and preserve the existing local-only image handling. In parallel, validate Sherpa Kotlin APIs in an isolated compile target so unrelated vision compilation errors do not obscure the speech-library API check. No microphone permission, AudioRecord capture, speech model, or APK has been added/built.
+
+## Sherpa + MTMD compile verification (2026-12-05; commit 2daa68f)
+
+- Fixed the Sherpa integration workflow so its app compile job applies the repository's pinned llama.cpp MTMD patch before compiling. This keeps the image APIs under test instead of hiding the pre-existing multimodal source requirement.
+- Added `android.useAndroidX=true` to the isolated Sherpa API probe project; the previous isolated failure was caused by missing AndroidX project configuration, not by the Sherpa API.
+- GitHub Actions run `47547194185`: all three jobs completed successfully:
+  - `build-static-aar`: built the pinned Sherpa-ONNX v2.0.3 arm64-v8a AAR with static ONNX Runtime, assembled the Kotlin API AAR, verified native linkage, and uploaded the experiment artifact.
+  - `app-kotlin-integration-check`: applied the pinned MTMD patch and successfully compiled app Kotlin sources against the just-built Sherpa AAR.
+  - `sherpa-api-isolated-check`: successfully compiled the `OfflineRecognizer` and `OfflineTts` API probe in a minimal Android library module.
+- Android Kotlin/NDK workflow run `47547194247`: succeeded, including the pinned MTMD patch and `:app:compileDebugKotlin` / native build task.
+- Node test workflow run `47547194145`: succeeded.
+- The previous isolated Sherpa and app integration compile failures are resolved at compile-check level.
+- This is source/API/build validation only. No APK was built; no Sherpa AAR was committed into the app dependencies; no microphone permission, AudioRecord capture, or speech model was added; and no on-device runtime test has been performed.
+- Keep the native AAR disabled pending a read-only ABI check on the target TECNO handset and an on-device same-process test with PaddleOCR. Arabic ASR/TTS accuracy, especially Iraqi dialect quality, remains unmeasured.
