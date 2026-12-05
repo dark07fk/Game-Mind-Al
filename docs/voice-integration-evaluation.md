@@ -200,3 +200,13 @@ Official model references:
 - The previous isolated Sherpa and app integration compile failures are resolved at compile-check level.
 - This is source/API/build validation only. No APK was built; no Sherpa AAR was committed into the app dependencies; no microphone permission, AudioRecord capture, or speech model was added; and no on-device runtime test has been performed.
 - Keep the native AAR disabled pending a read-only ABI check on the target TECNO handset and an on-device same-process test with PaddleOCR. Arabic ASR/TTS accuracy, especially Iraqi dialect quality, remains unmeasured.
+
+
+## Read-only Android ABI inspector confirmed in source (2026-12-05)
+
+- Inspected the current `main` source rather than assuming the device inspector was missing. The feature is already implemented in `MainActivity.kt` and exposed as the read-only JavaScript interface `GameMindRuntime.getDeviceRuntimeInfo()`, available before a GGUF model is loaded.
+- The returned fields are Android release, SDK level, `Build.SUPPORTED_ABIS`, `SUPPORTED_64_BIT_ABIS`, `SUPPORTED_32_BIT_ABIS`, and `Process.is64Bit()`. No device-control method is exposed through this metadata-only interface.
+- The settings UI already contains a “فحص معمارية الهاتف” action and renders the ABI lists and app-process bitness. It prefers `GameMindRuntime` and falls back to `GameMindAndroid` after the local model bridge is connected.
+- The application asset mapping is intentional: Gradle includes the repository-root `index.html` and `core/**` into the Android assets directory. There is no separate `android/app/src/main/assets/index.html` file to create.
+- Source inspection confirms the probe exists and is wired to the UI. It does **not** establish the actual ABI values on the TECNO handset; that still requires opening the app and pressing the inspector button. Until those values are observed, the arm64-only Sherpa AAR remains disabled.
+- This check required no code change, no new permission, no APK build, and no device-data upload.
