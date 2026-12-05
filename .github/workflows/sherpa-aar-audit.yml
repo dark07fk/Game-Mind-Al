@@ -1,0 +1,73 @@
+name: Sherpa AAR compatibility audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download pinned Sherpa-ONNX AAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          curl --fail --location --retry 3 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar" \
+            --output audit/sherpa-onnx-2.0.3.aar
+          echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  audit/sherpa-onnx-2.0.3.aar" | sha256sum --check
+          unzip -l audit/sherpa-onnx-2.0.3.aar > audit/archive-list.txt
+          mkdir -p audit/extracted
+          unzip -q audit/sherpa-onnx-2.0.3.aar -d audit/extracted
+          test -d audit/extracted/jni/arm64-v8a
+          {
+            echo "# Sherpa-ONNX 2.0.3 AAR audit"
+            echo
+            echo "- Asset SHA-256: verified"
+            echo "- ABI directories:"
+            find audit/extracted/jni -mindepth 1 -maxdepth 1 -type d -printf '  - %f\n' | sort
+            echo
+            echo "## Native libraries"
+            find audit/extracted/jni -type f -name '*.so' -print | sort
+          } > audit/report.md
+      - name: Inspect ELF dependencies and symbol versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            while IFS= read -r lib; do
+              echo
+              echo "### $lib"
+              readelf -h "$lib" | grep -E 'Class:|Machine:'
+              echo
+              echo "Dynamic dependencies:"
+              readelf -d "$lib" | grep 'NEEDED' || true
+              echo
+              echo "Version requirements:"
+              readelf --version-info "$lib" | sed -n '1,100p' || true
+            done < <(find audit/extracted/jni -type f -name '*.so' | sort)
+          } >> audit/report.md
+          echo >> audit/report.md
+          echo "## ONNX Runtime packaging check" >> audit/report.md
+          if find audit/extracted/jni -type f -name 'libonnxruntime.so' | grep -q .; then
+            echo "AAR contains libonnxruntime.so." >> audit/report.md
+          else
+            echo "AAR does not contain libonnxruntime.so." >> audit/report.md
+          fi
+          if grep -R 'Shared library: \[libonnxruntime.so\]' audit/report.md; then
+            echo "A native library declares a dependency on libonnxruntime.so." >> audit/report.md
+          else
+            echo "No inspected ELF library declares a direct dependency on libonnxruntime.so." >> audit/report.md
+          fi
+      - name: Upload audit report and extracted metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-onnx-2.0.3-aar-audit
+          path: |
+            audit/report.md
+            audit/archive-list.txt
+          if-no-files-found: error
+          retention-days: 14
