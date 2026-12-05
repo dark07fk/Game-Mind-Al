@@ -1,0 +1,69 @@
+name: Voice model metadata audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/voice-integration-evaluation.md"
+      - ".github/workflows/voice-model-artifact-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-token-artifacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch pinned Moonshine token and license metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          MOON_REV="00c1062f1b70e4da96658486f4fd79552d8bc22b"
+          BASE="https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/resolve/${MOON_REV}"
+          curl --fail --location --silent --show-error --max-filesize 1048576 "${BASE}/tokens.txt" -o audit/moonshine-tokens.txt
+          curl --fail --location --silent --show-error --max-filesize 65536 "${BASE}/LICENSE" -o audit/moonshine-LICENSE
+          {
+            echo "Moonshine repository revision: ${MOON_REV}"
+            echo "Moonshine tokens:"
+            wc -c < audit/moonshine-tokens.txt
+            sha256sum audit/moonshine-tokens.txt
+            echo "Moonshine license:"
+            wc -c < audit/moonshine-LICENSE
+            sha256sum audit/moonshine-LICENSE
+          } | tee audit/metadata.txt
+
+      - name: Resolve and audit Nabra immutable revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' > audit/nabra-revision.txt
+          import json
+          import urllib.request
+          url = "https://huggingface.co/api/models/marwanelamami/nabra-82m-sherpa-onnx"
+          with urllib.request.urlopen(url, timeout=20) as response:
+              data = json.load(response)
+          revision = data.get("sha", "")
+          if len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
+              raise SystemExit("Hugging Face did not return a valid immutable Nabra revision")
+          print(revision)
+          PY
+          NABRA_REV="$(cat audit/nabra-revision.txt)"
+          BASE="https://huggingface.co/marwanelamami/nabra-82m-sherpa-onnx/resolve/${NABRA_REV}"
+          curl --fail --location --silent --show-error --max-filesize 16384 "${BASE}/tokens.txt" -o audit/nabra-tokens.txt
+          {
+            echo "Nabra repository revision: ${NABRA_REV}"
+            echo "Nabra tokens:"
+            wc -c < audit/nabra-tokens.txt
+            sha256sum audit/nabra-tokens.txt
+          } | tee -a audit/metadata.txt
+
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-model-token-audit
+          path: audit/metadata.txt
+          if-no-files-found: error
+          retention-days: 14
