@@ -38,6 +38,7 @@ test('لوحة الرئيسية تستخدم أيقونات نصية ولا تت
 test('اسم التطبيق موحد وفاحص ABI يعرض معماريات النظام وعملية التطبيق',()=>{
   const manifest=fs.readFileSync(path.join(__dirname,'..','android','app','src','main','AndroidManifest.xml'),'utf8');
   const bridge=fs.readFileSync(path.join(__dirname,'..','android','app','src','main','java','ai','gamemind','bridge','GameMindJsBridge.kt'),'utf8');
+  const activity=fs.readFileSync(path.join(__dirname,'..','android','app','src','main','java','ai','gamemind','MainActivity.kt'),'utf8');
   assert.ok(html.includes('<title>Game-Mind-Al</title>'));
   assert.ok(manifest.includes('android:label="Game-Mind-Al"'));
   assert.ok(bridge.includes('Build.SUPPORTED_ABIS'));
@@ -46,4 +47,10 @@ test('اسم التطبيق موحد وفاحص ABI يعرض معماريات ا
   assert.ok(bridge.includes('Process.is64Bit()'));
   assert.ok(html.includes('supported64BitAbis'));
   assert.ok(html.includes('supported32BitAbis'));
+  assert.match(activity,/addJavascriptInterface\(object\s*\{[\s\S]*?fun getDeviceRuntimeInfo\(\): String[\s\S]*?\},\s*"GameMindRuntime"\)/);
+  const runtimeBridge=(activity.match(/addJavascriptInterface\(object\s*\{([\s\S]*?)\},\s*"GameMindRuntime"\)/)||[])[1]||'';
+  assert.ok(runtimeBridge.includes('Build.SUPPORTED_ABIS'));
+  assert.ok(runtimeBridge.includes('Process.is64Bit()'));
+  assert.doesNotMatch(runtimeBridge,/fun\s+(tap|swipe|launch|install|execute)\s*\(/);
+  assert.ok(html.includes('onclick="inspectGameMindDeviceRuntime()"'));
 });
