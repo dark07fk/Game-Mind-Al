@@ -35,6 +35,8 @@ class GameMindJsBridge(
     private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
         { _, _, _, _, _ -> false },
+    private val accessibilitySnapshot: () -> String = { JSONObject().put("available", false).toString() },
+    private val accessibilityClick: (String) -> String = { JSONObject().put("success", false).toString() },
     private val ocrBackend: GameMindOcrBackend = MlKitLatinOcrBackend()
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -87,6 +89,26 @@ class GameMindJsBridge(
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
     @JavascriptInterface
     fun latestFrameBase64(): String? = if (closed.get()) null else frameProvider()
+
+    /** Bounded semantic accessibility tree for the currently armed game window. */
+    @JavascriptInterface
+    fun getVisibleAccessibilityElements(): String {
+        if (closed.get()) return JSONObject().put("available", false)
+            .put("reason", "bridge_closed").toString()
+        return try { accessibilitySnapshot() } catch (_: Exception) {
+            JSONObject().put("available", false).put("reason", "inspection_failed").toString()
+        }
+    }
+
+    /** Clicks an exact visible label only when exactly one enabled clickable node matches. */
+    @JavascriptInterface
+    fun clickUniqueAccessibilityLabel(label: String): String {
+        if (closed.get() || label.length > 160) return JSONObject()
+            .put("success", false).put("reason", "invalid_request").toString()
+        return try { accessibilityClick(label) } catch (_: Exception) {
+            JSONObject().put("success", false).put("reason", "click_failed").toString()
+        }
+    }
 
     /** Runs the currently configured on-device OCR backend over the latest frame. */
     @JavascriptInterface
