@@ -250,3 +250,16 @@ Official model references:
 - Keep Moonshine Arabic as the ASR candidate; evaluate it for clear MSA speech and document actual supported-language/accuracy evidence without making unverified dialect claims.
 - Any Arabic sample phrases, prompts, UI labels, and speech tests for this feature should use Modern Standard Arabic. Preserve local-only audio/model handling and explicit push-to-talk/transcript-confirmation controls.
 - This is a scope decision only; it does not mean ASR/TTS runtime integration is complete, and it does not authorize downloading models or building an APK.
+
+
+## Voice token and license checksums verified by CI (2026-12-06)
+
+- Added workflow `.github/workflows/voice-model-artifact-audit.yml` to retrieve the small token/license metadata files from immutable upstream revisions, calculate SHA-256, and retain a short-lived audit report. It does not download the large speech model weights, install anything on the phone, or upload audio.
+- Moonshine Arabic repository revision: `00c1062f1b70e4da96658486f4fd79552d8bc22b`.
+  - `tokens.txt`: 549,350 bytes; SHA-256 `2870d843e14c1e187bf1913a521562a63b53933814bd7f2145120468f494a049`.
+  - `LICENSE`: 13,344 bytes; SHA-256 `6148d7574a6554b7379b633cfd4c4fe5840c3f548d13bc83e00b52dc6fa00abd`.
+- Nabra Sherpa repository revision: `7fe12ea85baeb7a38c58d7c5370c87c95b16adb9`.
+  - `tokens.txt`: 697 bytes; SHA-256 `edfe98c9dd03d52ed8bd8d3cd906e32983cccd4e53b3ebc38f0bd4911276549d`.
+  - The model card declares Apache-2.0; preserve that notice with the downloaded model package.
+- Audit workflow run: `47579151970`; artifact `voice-model-token-audit`, SHA-256 `40bd6d9767600c9cfd82776b6849fe5a751fdf329d7957ef08c33dda5d3b2fb8`.
+- These checksums complete the previously missing token-file metadata. They do not establish successful model inference or Android runtime integration. The installer must still verify all files locally after the user explicitly requests model installation.
