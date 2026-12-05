@@ -42,11 +42,19 @@ jobs:
           NABRA_REV="7fe12ea85baeb7a38c58d7c5370c87c95b16adb9"
           BASE="https://huggingface.co/marwanelamami/nabra-82m-sherpa-onnx/resolve/${NABRA_REV}"
           curl --fail --location --silent --show-error --max-filesize 16384 "${BASE}/tokens.txt" -o audit/nabra-tokens.txt
+          curl --fail --location --silent --show-error --max-filesize 65536 "${BASE}/README.md" -o audit/nabra-README.md
+          curl --fail --location --silent --show-error --max-filesize 65536 "https://www.apache.org/licenses/LICENSE-2.0.txt" -o audit/Apache-2.0.txt
           {
             echo "Nabra repository revision: ${NABRA_REV}"
             echo "Nabra tokens:"
             wc -c < audit/nabra-tokens.txt
             sha256sum audit/nabra-tokens.txt
+            echo "Nabra model-card notice:"
+            wc -c < audit/nabra-README.md
+            sha256sum audit/nabra-README.md
+            echo "Apache-2.0 license text:"
+            wc -c < audit/Apache-2.0.txt
+            sha256sum audit/Apache-2.0.txt
           } | tee -a audit/metadata.txt
 
       - name: Upload audit report
