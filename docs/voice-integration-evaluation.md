@@ -219,3 +219,11 @@ Official model references:
 - Android Kotlin compile workflow run `47567497904`: completed successfully.
 - This commit adds tests only. It does not add Android microphone permission, AudioRecord capture, Sherpa runtime dependency, or speech-model files; no APK was built and no device behavior is claimed.
 - The next app-side voice work remains native microphone/ASR/TTS integration. The Sherpa static AAR is compile-tested in CI but is not yet a production app dependency. Its arm64-only packaging remains gated on the target handset's actual ABI and same-process compatibility verification with PaddleOCR; defer those phone-only checks until the APK stage as requested.
+
+
+## Sherpa v2.0.3 model/API correction (2026-12-06)
+
+- Inspected the pinned v2.0.3 Kotlin API source directly. The selected Arabic Moonshine v2 model is configured under `OfflineRecognizerConfig.modelConfig.moonshine`, not `OnlineRecognizer`. Its official Sherpa preset (model type 60) uses `encoder_model.ort`, `decoder_model_merged.ort`, and `tokens.txt`.
+- Therefore the earlier wording describing the selected Moonshine v2 Arabic checkpoint as a streaming recognizer was inaccurate. The correct integration design is push-to-talk audio capture followed by local offline recognition after release; this still preserves the existing explicit confirmation step before text is sent to the local AI.
+- The v2.0.3 TTS API exposes `OfflineTtsConfig` with `OfflineTtsKokoroModelConfig` for Kokoro-compatible packages. This matches the selected Sherpa-compatible Nabra package structure at the API/configuration level, but does not yet prove its model files load successfully.
+- The native API source was inspected at the pinned upstream tag; no app code, manifest permission, model files, or APK were changed in this checkpoint. Next implementation should use the offline Moonshine configuration and explicit AudioRecord lifecycle rather than assuming a streaming ASR path.
