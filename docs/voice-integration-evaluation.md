@@ -273,3 +273,15 @@ Official model references:
 - The combined-status endpoint returned no legacy status entries; the three workflow-run records above are the authoritative checks for this commit.
 - This checkpoint adds no runtime voice code and makes no claim of microphone capture, ASR/TTS inference, or on-device accuracy. No speech weights were downloaded, no model was installed, and no APK was built.
 - Next source-side voice milestone: locate and reuse the existing native verified downloader, then add a user-initiated model-package installer that verifies every model/token/license file against immutable revisions and pinned SHA-256 values, stages atomically, and never downloads automatically. Native audio capture and Sherpa runtime integration remain separate later steps.
+
+
+## Verified Arabic voice model installer (2026-12-06; source implementation)
+
+- Added `android/app/src/main/java/ai/gamemind/voice/ArabicVoiceModelInstaller.kt`.
+- The installer reuses the existing `VerifiedUpdateDownloader`; it does not create a second downloader. Downloads occur only when the caller explicitly invokes `install(context, selectedPackage)`.
+- Moonshine ASR package pins the immutable revision `00c1062f1b70e4da96658486f4fd79552d8bc22b` and verifies the encoder, merged decoder, tokens, and exact Moonshine Community License file by SHA-256.
+- Nabra MSA TTS package pins `7fe12ea85baeb7a38c58d7c5370c87c95b16adb9` and verifies the INT8 ONNX model, voice vectors, tokens, model-card README, and Apache-2.0 license text by SHA-256. The README and Apache license checksums were audited in CI artifact `15959821675` from run `47583846850`.
+- Each artifact is size-bounded by the reused downloader, downloaded to app-private update-lab storage, copied into a staging directory, re-hashed after copying, and the staged model directory is atomically swapped into place only after every file succeeds. Previous installed files are restored if activation of the staged directory fails. Temporary verified download copies are deleted after staging to avoid retaining a duplicate model set.
+- This is a source-level installer only. It is not yet exposed through the UI or connected to Sherpa inference; no model weights were downloaded and no APK was built.
+- Remaining TTS asset prerequisite: pin and package the matching `espeak-ng-data` required by the Kokoro/Nabra phonemizer path. Native microphone capture, Sherpa runtime integration, and model-load validation remain separate work.
+- Language scope remains Modern Standard Arabic only. Moonshine and Nabra licenses are kept distinct; the Moonshine Arabic model is non-commercial under its Community License.
