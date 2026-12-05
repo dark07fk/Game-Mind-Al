@@ -4,6 +4,7 @@ const {createToolRegistry,RISK}=require('../core/tool-registry');
 const {createUpdateLab,STATES}=require('../core/update-lab');
 const {createGameAdapterRegistry}=require('../core/game-adapters');
 const {createAgentManager}=require('../core/agent-manager');
+const {createVoiceSession,STATE:VOICE_STATE,MAX_TRANSCRIPT_CHARS}=require('../core/voice-session');
 
 test('سجل الأدوات يمنع التشغيل قبل منح الإذن ويسجل المنح والسحب',async()=>{const events=[];const r=createToolRegistry({onAudit:e=>events.push(e)});let ran=0;r.register({id:'local.scan',name:'فحص محلي',permission:RISK.READ,run:async()=>++ran});await assert.rejects(()=>r.invoke('local.scan'),/موافقة/);assert.equal(r.grant('local.scan',false),false);assert.equal(r.grant('local.scan',true),true);assert.equal(await r.invoke('local.scan'),1);assert.equal(r.revoke('local.scan'),true);await assert.rejects(()=>r.invoke('local.scan'),/موافقة/);assert.equal(events.filter(e=>e.event==='invoked').length,1);});
 test('مختبر التحديثات لا يطبق إلا بعد تحقق البصمة وموافقة صريحة',async()=>{let applied=0;const lab=createUpdateLab({verify:async x=>x.expectedSha256==='a'.repeat(64),apply:async()=>{applied++;}});lab.stage({id:'u1',version:'1.1',source:'https://example.org/update',sha256:'a'.repeat(64),payload:'candidate'});assert.equal(applied,0);await lab.verify('u1');await assert.rejects(()=>lab.approveAndApply('u1',false),/موافقة/);assert.equal(applied,0);const out=await lab.approveAndApply('u1',true);assert.equal(out.state,STATES.APPLIED);assert.equal(applied,1);});
