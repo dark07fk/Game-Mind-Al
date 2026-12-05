@@ -111,3 +111,56 @@ jobs:
             audit/report.md
           if-no-files-found: error
           retention-days: 14
+
+  app-kotlin-integration-check:
+    needs: build-static-aar
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out Game-Mind-Al
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android compile platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Download the just-built static AAR
+        uses: actions/download-artifact@v4
+        with:
+          name: sherpa-onnx-v2.0.3-static-arm64-aar-experiment
+          path: /tmp/sherpa-artifact
+
+      - name: Inject temporary local AAR and API compile probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/libs android/app/src/main/java/ai/gamemind/voice
+          cp /tmp/sherpa-artifact/sherpa-onnx-v2.0.3-arm64-static.aar android/app/libs/
+          sed -i '/^dependencies {/a\\    implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))\\n    implementation("androidx.appcompat:appcompat:1.7.1")\\n    implementation("com.google.android.material:material:1.12.0")' android/app/build.gradle.kts
+          cat > android/app/src/main/java/ai/gamemind/voice/SherpaApiCompileProbe.kt <<'EOF'
+          package ai.gamemind.voice
+
+          import com.k2fsa.sherpa.onnx.OfflineRecognizer
+          import com.k2fsa.sherpa.onnx.OfflineTts
+
+          internal class SherpaApiCompileProbe {
+              fun release(recognizer: OfflineRecognizer?, tts: OfflineTts?) {
+                  recognizer?.release()
+                  tts?.release()
+              }
+          }
+          EOF
+
+      - name: Compile app Kotlin against the static Sherpa AAR
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:compileDebugKotlin
