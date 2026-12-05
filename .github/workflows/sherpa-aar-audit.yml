@@ -68,11 +68,11 @@ jobs:
           else
             echo "No inspected ELF library declares a direct dependency on libonnxruntime.so." >> audit/report.md
           fi
-          APP_ORT_VERSION="$(grep -oE 'onnxruntime-android:[0-9]+(\\.[0-9]+)+' android/app/build.gradle.kts | head -n1 | cut -d: -f2 || true)"
+          APP_ORT_VERSION="$(sed -nE 's/.*onnxruntime-android:([0-9]+([.][0-9]+)+).*/\1/p' android/app/build.gradle.kts | head -n1)"
           echo >> audit/report.md
           echo "## Game-Mind-Al compatibility decision" >> audit/report.md
           echo "- App ONNX Runtime dependency: ${APP_ORT_VERSION:-not detected}" >> audit/report.md
-          if grep -q 'Shared library: \\[libonnxruntime.so\\]' audit/report.md && grep -q 'VERS_1.28.2' audit/report.md; then
+          if grep -qF 'Shared library: [libonnxruntime.so]' audit/report.md && grep -q 'VERS_1.28.2' audit/report.md; then
             echo "- Sherpa native runtime requirement: ONNX Runtime 1.28.2 shared ABI" >> audit/report.md
             if [ "${APP_ORT_VERSION:-}" != "1.28.2" ]; then
               echo "- Decision: BLOCKED — do not package this AAR with the app current ONNX Runtime dependency." >> audit/report.md
