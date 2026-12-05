@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101713">
-  <title>Game Mind AI</title>
+  <title>Game-Mind-Al</title>
   <style>
     :root{color-scheme:dark;--bg:#101713;--panel:#19231d;--panel2:#202d25;--line:#2c3b31;--text:#f2f5f1;--muted:#a4b1a7;--accent:#9ac7a5;--accentText:#102016}
     *{box-sizing:border-box}
@@ -246,7 +246,7 @@
         <div class="manager-list" id="agentManagerList"><div class="empty">لم يتم ربط وكيل بعد.</div></div>
         <p class="manager-status" id="agentManagerStatus" role="status">بانتظار ربط خدمات Android.</p>
       </div>
-      <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة أولية مبسطة لمشروع Game Mind AI.</p></div>
+      <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة Game-Mind-Al.</p></div>
     </section>
   </main>
 
@@ -450,8 +450,10 @@
         const info=JSON.parse(runtimeBridge.getDeviceRuntimeInfo());
         if(!info.available)throw new Error('معلومات الجهاز غير متاحة حالياً.');
         const abis=(info.supportedAbis||[]).join('، ')||'غير معروفة';
+        const abis64=(info.supported64BitAbis||[]).join('، ')||'غير متاحة';
+        const abis32=(info.supported32BitAbis||[]).join('، ')||'غير متاحة';
         const bitness=info.appProcess64Bit?'64-bit':'32-bit';
-        status.textContent='Android '+info.androidRelease+' (API '+info.sdkInt+') — ABI: '+abis+' — عملية التطبيق: '+bitness+'.';
+        status.textContent='Android '+info.androidRelease+' (API '+info.sdkInt+') — ABI المدعومة: '+abis+' — 64-bit: '+abis64+' — 32-bit: '+abis32+' — عملية التطبيق: '+bitness+'.';
         return info;
       }catch(error){status.textContent='تعذر الفحص: '+error.message;return false;}
     };
