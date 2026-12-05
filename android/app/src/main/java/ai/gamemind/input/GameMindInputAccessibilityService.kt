@@ -69,8 +69,12 @@ class GameMindInputAccessibilityService : AccessibilityService() {
 
     private fun isTargetGameActive(): Boolean {
         val expected = targetGamePackage ?: return false
-        val activePackage = rootInActiveWindow?.packageName?.toString()
-        return activePackage == expected
+        val root = rootInActiveWindow ?: return false
+        return try {
+            root.packageName?.toString() == expected
+        } finally {
+            root.recycle()
+        }
     }
 
     /**
