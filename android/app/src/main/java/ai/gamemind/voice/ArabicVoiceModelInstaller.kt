@@ -11,7 +11,6 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -183,7 +182,12 @@ object ArabicVoiceModelInstaller {
                             expectedSha256 = artifact.sha256
                         )
                         val stagedFile = File(staging, artifact.fileName)
-                        copyAndVerify(verified.file, stagedFile, artifact.sha256)
+                        try {
+                            copyAndVerify(verified.file, stagedFile, artifact.sha256)
+                        } finally {
+                            // Avoid retaining a second 200+ MB copy in update-lab after staging.
+                            verified.file.delete()
+                        }
                         installedFiles[artifact.fileName] = stagedFile
                     }
 
