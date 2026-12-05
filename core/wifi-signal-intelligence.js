@@ -9,7 +9,7 @@ function finite(value) {
 
 function normalizeScan(scan) {
   if (!scan || !finite(scan.frequencyMhz) || !finite(scan.rssiDbm)) return null;
-  if (scan.frequencyMhz < 2300 || scan.frequencyMhz > 5900) return null;
+  if (scan.frequencyMhz < 2300 || scan.frequencyMhz > 7125) return null;
   if (scan.rssiDbm < -110 || scan.rssiDbm > 0) return null;
   return {
     frequencyMhz: scan.frequencyMhz,
