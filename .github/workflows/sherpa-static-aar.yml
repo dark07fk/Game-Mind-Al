@@ -173,8 +173,10 @@ jobs:
           }
           EOF
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
       - name: Compile app Kotlin against the static Sherpa AAR
-        working-directory: android
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon :app:compileDebugKotlin
+        run: gradle -p android :app:compileDebugKotlin --no-daemon
