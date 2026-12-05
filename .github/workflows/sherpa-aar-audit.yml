@@ -2,6 +2,10 @@ name: Sherpa AAR compatibility audit
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sherpa-aar-audit.yml'
 
 permissions:
   contents: read
