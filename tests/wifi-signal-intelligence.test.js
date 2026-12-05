@@ -33,9 +33,9 @@ test('يقدّر ازدحام القناة من الشبكات المرئية ا
   const result = analyzeWifiEnvironment({
     current: { frequencyMhz: 2437, rssiDbm: -55 },
     scans: [
-      { frequencyMhz: 2412, rssiDbm: -45 },
+      { frequencyMhz: 2432, rssiDbm: -45 },
       { frequencyMhz: 2437, rssiDbm: -50 },
-      { frequencyMhz: 2462, rssiDbm: -48 },
+      { frequencyMhz: 2442, rssiDbm: -48 },
       { frequencyMhz: 5180, rssiDbm: -35 }
     ],
     latencyMs: 24,
