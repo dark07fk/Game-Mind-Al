@@ -210,3 +210,12 @@ Official model references:
 - The application asset mapping is intentional: Gradle includes the repository-root `index.html` and `core/**` into the Android assets directory. There is no separate `android/app/src/main/assets/index.html` file to create.
 - Source inspection confirms the probe exists and is wired to the UI. It does **not** establish the actual ABI values on the TECNO handset; that still requires opening the app and pressing the inspector button. Until those values are observed, the arm64-only Sherpa AAR remains disabled.
 - This check required no code change, no new permission, no APK build, and no device-data upload.
+
+
+## Voice session CI checkpoint (2026-12-06; commit 8fb4d66cf1f3bb8359f79efe570ee3fadd24d85d)
+
+- Added `tests/voice-session.test.js` to cover the existing JavaScript voice-session contract: push-to-talk gating, transcript confirmation before submission, microphone-permission revocation, stopping capture, and explicit speech playback/stop.
+- Node tests workflow run `47567497947`: completed successfully.
+- Android Kotlin compile workflow run `47567497904`: completed successfully.
+- This commit adds tests only. It does not add Android microphone permission, AudioRecord capture, Sherpa runtime dependency, or speech-model files; no APK was built and no device behavior is claimed.
+- The next app-side voice work remains native microphone/ASR/TTS integration. The Sherpa static AAR is compile-tested in CI but is not yet a production app dependency. Its arm64-only packaging remains gated on the target handset's actual ABI and same-process compatibility verification with PaddleOCR; defer those phone-only checks until the APK stage as requested.
