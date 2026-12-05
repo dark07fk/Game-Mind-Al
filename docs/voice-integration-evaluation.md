@@ -238,3 +238,14 @@ Official model references:
 - The ordinary Node test workflow run `47572824891` and Android Kotlin compile workflow run `47572824829` also completed successfully on the same commit. The Kotlin workflow's final source-only compile step passed; no APK was built.
 - The artifact expires on 2026-12-19. The repeat build confirms reproducibility at the current pinned workflow level, but does not prove runtime model loading, audio capture, ASR/TTS accuracy, thermal behavior, or same-process PaddleOCR + Sherpa execution on the phone.
 - No AAR was added to app runtime dependencies, no microphone permission or `AudioRecord` capture was added, and no speech models were downloaded. Keep phone-only runtime checks deferred until the APK stage, as requested.
+
+
+## Arabic voice model artifact pinning (2026-12-06; source metadata audit)
+
+- Rechecked the actual Hugging Face file records instead of relying on model-card size summaries. The Moonshine Arabic repository is at commit `00c1062f1b70e4da96658486f4fd79552d8bc22b`; its decoder file reports size 109,424,552 bytes and SHA-256 `8f272cb50818e28ad86bbffc21e1450a4d57155e95f099ca6a236f38f4d9eafb`; its encoder reports size 31,326,824 bytes and SHA-256 `68e50ebe0317ce909f098044a5dda2a76e6b86dc882829a317771fbafc5826ae`.
+- Moonshine's repository file listing includes `tokens.txt` and a repository-specific LICENSE. Do not infer the token-file digest from the model weights; the exact tokens digest still needs to be recorded before implementing a strict all-files model installer.
+- The Nabra Sherpa package identifies Apache-2.0 and contains the required Kokoro files. The INT8 model file reports 83.2 MB and SHA-256 `c7d97415185e473be829a35d8db1c33f5a93a8dca2469c27d1a79afc97379aad`; `voices.bin` reports 522 kB and SHA-256 `129d447a7c9bdce1d5b6cb5ecb789bbfd9f427b7775131a97dfa5638583b3b92`. The `tokens.txt` file is 697 bytes; its digest has not yet been recorded.
+- The two model weights alone total approximately 224 MB (Moonshine encoder + decoder + Nabra INT8 model), before tokens, voices, runtime, and temporary download space. Keep downloads optional and user-initiated; never fetch model files silently or send audio off-device.
+- These are verified file-level SHA-256 values from the model-hosting file metadata, not a completed download/install test. The installer must still pin immutable repository revisions, verify every file (including tokens and license), use bounded HTTPS downloads and atomic replacement, and retain the original license notices.
+- Moonshine's Arabic checkpoint remains under the Moonshine Community License for non-English models; Nabra's Sherpa package states Apache-2.0. Keep their licensing records separate. Nabra is MSA, single voice, 24 kHz; do not claim Iraqi dialect support.
+- No model files were downloaded or committed, and no app runtime or permission was changed in this metadata-only checkpoint.
