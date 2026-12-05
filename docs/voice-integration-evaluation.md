@@ -154,3 +154,12 @@ Official model references:
 - The Dimensity 7300 platform is an ARM-based 64-bit platform, so `arm64-v8a` is the expected native ABI target. However, the device's installed firmware ABI list must still be read from Android at runtime before packaging a native library; model specifications alone do not prove which ABIs the firmware exposes.
 - Next implementation target: test the in-app read-only device inspector on this handset, record `supportedAbis`, `supported32BitAbis`, `supported64BitAbis`, and `is64BitProcess`, then build/inspect only the confirmed ABI variant of Sherpa-ONNX with static ONNX Runtime linkage. Keep the Sherpa integration disabled until the same-process PaddleOCR + Sherpa compatibility test passes.
 - Official device specification: https://www.tecno.com/iq-en/phones/tech-specs/techspecs/camon-40-pro-5g/
+
+## Published AAR binary audit (2026-12-05; verified artifact)
+
+- The pinned v2.0.3 AAR SHA-256 was verified by the GitHub Actions audit. The archive contains libonnxruntime.so, libsherpa-onnx-c-api.so, libsherpa-onnx-cxx-api.so, and libsherpa-onnx-jni.so for arm64-v8a, armeabi-v7a, x86, and x86_64.
+- ELF inspection confirms that the Sherpa C API, C++ API, and JNI libraries declare a dynamic dependency on libonnxruntime.so. The bundled ONNX Runtime advertises the symbol version namespace VERS_1.28.2; Sherpa native libraries also request that namespace.
+- Game-Mind-Al currently pins com.microsoft.onnxruntime:onnxruntime-android:1.21.1. Therefore the published AAR is NOT safe to add as-is: it brings a second native library with the same soname and Sherpa requests ONNX Runtime 1.28.2 symbols. Do not use Gradle pickFirst, and do not replace the PaddleOCR runtime merely to make packaging pass.
+- The audit artifact is attached to workflow run 47531386830 and is retained until 2026-12-19. The report includes the full ELF metadata and archive listing.
+- Next safe experiment: build a pinned, arm64-only Sherpa AAR from the v2.0.3 source with BUILD_SHARED_LIBS=OFF; inspect the resulting AAR and every ELF DT_NEEDED entry to prove the Sherpa native libraries no longer require an external libonnxruntime.so. The source-level build option is not proof that the produced AAR will be collision-free; keep it out of the app until the resulting artifact is inspected and tested alongside PaddleOCR.
+- This audit did not add Sherpa to Gradle, add microphone permission, download speech models, or build an APK.
