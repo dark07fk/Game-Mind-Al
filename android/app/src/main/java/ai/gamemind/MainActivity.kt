@@ -456,6 +456,12 @@ class MainActivity : ComponentActivity() {
                     startX * maxX, startY * maxY,
                     endX * maxX, endY * maxY, duration
                 )
+            },
+            accessibilitySnapshot = {
+                GameMindInputAccessibilityService.snapshotActiveGameElements()
+            },
+            accessibilityClick = { label ->
+                GameMindInputAccessibilityService.clickUniqueActiveGameElement(label)
             }
         )
         webView.addJavascriptInterface(jsBridge!!, "GameMindAndroid")
