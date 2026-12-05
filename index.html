@@ -379,6 +379,8 @@
       }
     });
     toolRegistry.register({id:"device.runtime.inspect",name:"فحص معمارية الهاتف",description:"قراءة معلومات Android وABI فقط",permission:GameMindTools.RISK.READ,run:()=>window.inspectGameMindDeviceRuntime()});
+    toolRegistry.register({id:"screen.accessibility.inspect",name:"قراءة عناصر الشاشة",description:"قراءة محدودة لعناصر نافذة اللعبة النشطة عبر Accessibility",permission:GameMindTools.RISK.READ,run:()=>window.inspectGameMindAccessibility()});
+    toolRegistry.register({id:"screen.accessibility.click",name:"اختيار عنصر باسم ظاهر",description:"النقر على عنصر واحد فقط عند تطابق الاسم تماماً ووجود نتيجة وحيدة",permission:GameMindTools.RISK.CONTROL,run:input=>window.clickGameMindAccessibilityElement(input&&input.label)});
     let selectedGameId=null;
     let nativeProvider=null;
     let ocrProvider=null;
@@ -416,6 +418,22 @@
       if(!agentManager.get(managedAgentId))agentManager.add({id:managedAgentId,name:"وكيل Genshin",gameId:"genshin-impact",instance:gameplayAgent});
       refreshGameMindAgents();
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
+      window.inspectGameMindAccessibility=()=>{
+        if(!window.GameMindAndroid||typeof window.GameMindAndroid.getVisibleAccessibilityElements!=='function')
+          throw new Error('جسر Accessibility غير متصل');
+        const snapshot=JSON.parse(window.GameMindAndroid.getVisibleAccessibilityElements());
+        if(!snapshot.available)throw new Error('نافذة اللعبة غير متاحة أو التحكم غير مسلح');
+        return snapshot;
+      };
+      window.clickGameMindAccessibilityElement=label=>{
+        if(!gameMindInputArmed)throw new Error('يجب تفعيل التحكم صراحة أولاً');
+        if(typeof label!=='string'||!label.trim()||label.length>160)throw new Error('اسم العنصر غير صالح');
+        if(!window.GameMindAndroid||typeof window.GameMindAndroid.clickUniqueAccessibilityLabel!=='function')
+          throw new Error('جسر Accessibility غير متصل');
+        const result=JSON.parse(window.GameMindAndroid.clickUniqueAccessibilityLabel(label));
+        if(!result.success)throw new Error('لم يتم النقر: '+result.reason);
+        return result;
+      };
       window.recognizeGameMindScreen=()=>ocrProvider?ocrProvider.recognizeLatestFrame():Promise.reject(new Error('موفر OCR غير متصل'));
       window.setGameMindOcrProvider=name=>ocrProvider?ocrProvider.setPreferred(name):false;
       window.getGameMindOcrProviders=()=>ocrProvider?ocrProvider.listProviders():[];
