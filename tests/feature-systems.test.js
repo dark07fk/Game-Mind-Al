@@ -38,3 +38,14 @@ test('تصدير المختبر يستبعد التحديثات المعتمدة
 test('فشل تسجيل الموافقة لا يعلق التحديث في حالة غير قابلة للاستعادة؛ يبقى متحققاً ويحتاج موافقة جديدة',async()=>{let attempts=0;const events=[];const lab=createUpdateLab({verify:async()=>true,apply:async()=>{attempts++;if(attempts===1)throw new Error('storage unavailable');},onChange:event=>events.push(event)});lab.stage({id:'approval-retry',version:'1',source:'https://example.org/update',sha256:'9'.repeat(64),payload:'fixed payload'});await lab.verify('approval-retry');await assert.rejects(()=>lab.approveAndApply('approval-retry',true),/storage unavailable/);assert.equal(lab.get('approval-retry').state,STATES.VERIFIED);assert.equal(lab.get('approval-retry').busy,false);assert.equal(lab.exportPending().some(x=>x.id==='approval-retry'),true);assert.equal(events.some(x=>x.event==='apply-failed'),true);const result=await lab.approveAndApply('approval-retry',true);assert.equal(result.state,STATES.APPLIED);assert.equal(attempts,2);});
 
 test('التحديث الجاري اعتماده يبقى محفوظاً؛ واستعادته تعيده إلى انتظار التحقق لا إلى التطبيق',async()=>{let release;const gate=new Promise(resolve=>{release=resolve});const first=createUpdateLab({verify:async()=>true,apply:async()=>{await gate;}});first.stage({id:'approval-crash-safe',version:'4',source:'https://example.org/update',sha256:'a'.repeat(64),payload:'safe payload'});await first.verify('approval-crash-safe');const pending=first.approveAndApply('approval-crash-safe',true);assert.equal(first.get('approval-crash-safe').state,STATES.APPROVED);const saved=first.exportPending();assert.equal(saved.some(x=>x.id==='approval-crash-safe'),true);const second=createUpdateLab({verify:async()=>true,apply:async()=>{throw new Error('must not auto-apply');}});assert.equal(second.restorePending(saved),1);assert.equal(second.get('approval-crash-safe').state,STATES.STAGED);assert.equal(second.get('approval-crash-safe').busy,false);release();await pending;});
+
+test('سحب إذن الميكروفون يلغي التسجيل أو يتلف النص المعلق ولا يسمح بإرساله',async()=>{
+ let submitted=[];let stopped=0;
+ const v=createVoiceSession({captureStop:async()=>{stopped++;},submitConfirmedText:async text=>submitted.push(text)});
+ await v.grantPermission(true);await v.pressToTalk();await v.release();v.receiveTranscript('نص خاص');
+ await v.grantPermission(false);
+ assert.equal(v.snapshot().state,VOICE_STATE.IDLE);assert.equal(v.snapshot().transcript,'');
+ await assert.rejects(()=>v.confirmTranscript(true),/إذن/);assert.deepEqual(submitted,[]);
+ await v.grantPermission(true);await v.pressToTalk();await v.grantPermission(false);
+ assert.equal(v.snapshot().state,VOICE_STATE.IDLE);assert.equal(v.snapshot().transcript,'');assert.equal(stopped,3);
+});
