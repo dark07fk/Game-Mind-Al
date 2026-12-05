@@ -86,6 +86,11 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             .put("available", false).put("reason", "target_not_active").put("elements", JSONArray()).toString()
         val root = rootInActiveWindow ?: return JSONObject()
             .put("available", false).put("reason", "window_unavailable").put("elements", JSONArray()).toString()
+        if (root.packageName?.toString() != targetGamePackage) {
+            root.recycle()
+            return JSONObject().put("available", false).put("reason", "target_window_changed")
+                .put("elements", JSONArray()).toString()
+        }
         val elements = JSONArray()
         var visited = 0
         fun visit(node: AccessibilityNodeInfo, path: String, depth: Int) {
@@ -139,24 +144,43 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             .put("success", false).put("reason", "target_not_active").toString()
         val root = rootInActiveWindow ?: return JSONObject()
             .put("success", false).put("reason", "window_unavailable").toString()
+        if (root.packageName?.toString() != targetGamePackage) {
+            root.recycle()
+            return JSONObject().put("success", false).put("reason", "target_window_changed").toString()
+        }
         val matches = mutableListOf<AccessibilityNodeInfo>()
         var visited = 0
+        var scanIncomplete = false
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
-            if (visited >= MAX_ACCESSIBILITY_NODES || depth > MAX_ACCESSIBILITY_DEPTH) return
+            if (visited >= MAX_ACCESSIBILITY_NODES || depth > MAX_ACCESSIBILITY_DEPTH) {
+                scanIncomplete = true
+                return
+            }
             visited++
             val text = node.text?.toString()?.trim()
             val description = node.contentDescription?.toString()?.trim()
             if (node.isVisibleToUser && node.isEnabled && node.isClickable &&
                 (text == expected || description == expected)
             ) matches.add(AccessibilityNodeInfo.obtain(node))
-            if (depth >= MAX_ACCESSIBILITY_DEPTH || visited >= MAX_ACCESSIBILITY_NODES) return
+            if (depth >= MAX_ACCESSIBILITY_DEPTH || visited >= MAX_ACCESSIBILITY_NODES) {
+                if (node.childCount > 0) scanIncomplete = true
+                return
+            }
             for (index in 0 until node.childCount) {
-                if (visited >= MAX_ACCESSIBILITY_NODES) break
+                if (visited >= MAX_ACCESSIBILITY_NODES) {
+                    scanIncomplete = true
+                    break
+                }
                 val child = node.getChild(index) ?: continue
                 try { visit(child, depth + 1) } finally { child.recycle() }
             }
         }
         try { visit(root, 0) } finally { root.recycle() }
+        if (scanIncomplete) {
+            matches.forEach { it.recycle() }
+            return JSONObject().put("success", false).put("reason", "scan_incomplete")
+                .put("visited", visited).toString()
+        }
         if (matches.isEmpty()) return JSONObject()
             .put("success", false).put("reason", "no_unique_clickable_match").toString()
         if (matches.size != 1) {
