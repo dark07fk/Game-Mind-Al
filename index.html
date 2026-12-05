@@ -229,7 +229,7 @@
         <label class="manager-field" for="labUpdateSource">مصدر HTTPS</label><input class="manager-input" id="labUpdateSource" type="url" placeholder="https://example.org/update">
         <label class="manager-field" for="labUpdateHash">SHA-256 المتوقع</label><input class="manager-input" id="labUpdateHash" maxlength="64" placeholder="64 حرفاً سداسياً">
         <label class="manager-field" for="labUpdatePayload">محتوى/بيان التحديث للمراجعة</label><textarea class="manager-input" id="labUpdatePayload" rows="3" placeholder="ألصق بيان التحديث أو النص الذي تريد التحقق منه"></textarea>
-        <div class="manager-actions"><button class="small-btn" type="button" onclick="stageGameMindUpdate()">تجهيز في المختبر</button><button class="small-btn" type="button" onclick="verifyGameMindUpdate()">التحقق من SHA-256</button><button class="small-btn" type="button" onclick="approveGameMindUpdate()">موافقة وتسجيل محلي</button></div>
+        <div class="manager-actions"><button class="small-btn" type="button" onclick="downloadGameMindUpdate()">تنزيل الملف والتحقق منه على Android</button><button class="small-btn" type="button" onclick="stageGameMindUpdate()">تجهيز بيان يدوي</button><button class="small-btn" type="button" onclick="verifyGameMindUpdate()">التحقق من SHA-256</button><button class="small-btn" type="button" onclick="approveGameMindUpdate()">موافقة وتسجيل محلي</button></div>
         <p class="manager-status" id="updateLabStatus" role="status">لا توجد تحديثات مجهزة.</p>
         <div class="manager-list" id="updateLabList"></div>
       </div>
@@ -544,6 +544,44 @@
       try{const raw=localStorage.getItem(UPDATE_LAB_STORAGE_KEY);if(!raw)return;const records=JSON.parse(raw);const count=updateLab.restorePending(records);stagedUpdateId=updateLab.list().find(e=>e.state==="staged")?.id||null;const status=document.getElementById("updateLabStatus");if(status&&count)status.textContent="استُعيدت "+count+" تحديثات معلّقة؛ أُعيدت جميعها إلى انتظار التحقق ولم يُنفذ أي ملف.";}
       catch(error){const status=document.getElementById("updateLabStatus");if(status)status.textContent="تعذرت استعادة عناصر المختبر: "+error.message+"؛ لم يتم تشغيل أو تثبيت شيء.";}
     }
+
+    let activeNativeUpdateRequest=null;
+    const nativeUpdateDownloads=new Map();
+    window._resolveGameMindUpdateDownload=function(payload){
+      const data=typeof payload==="string"?JSON.parse(payload):payload;
+      const pending=nativeUpdateDownloads.get(data.requestId);if(!pending)return;
+      nativeUpdateDownloads.delete(data.requestId);
+      if(activeNativeUpdateRequest===data.requestId)activeNativeUpdateRequest=null;
+      pending.resolve(data);
+    };
+    window._rejectGameMindUpdateDownload=function(payload){
+      const data=typeof payload==="string"?JSON.parse(payload):payload;
+      const pending=nativeUpdateDownloads.get(data.requestId);if(!pending)return;
+      nativeUpdateDownloads.delete(data.requestId);
+      if(activeNativeUpdateRequest===data.requestId)activeNativeUpdateRequest=null;
+      pending.reject(new Error(data.error||"فشل تنزيل التحديث"));
+    };
+    window.downloadGameMindUpdate=function(){
+      const status=document.getElementById("updateLabStatus");
+      if(!window.GameMindUpdates||typeof window.GameMindUpdates.download!=="function"){
+        status.textContent="خدمة التنزيل الأصلية غير متصلة؛ افتح التطبيق على Android.";
+        return false;
+      }
+      if(activeNativeUpdateRequest){status.textContent="يوجد تنزيل جارٍ بالفعل.";return false;}
+      const id=document.getElementById("labUpdateId").value.trim();
+      const source=document.getElementById("labUpdateSource").value.trim();
+      const sha256=document.getElementById("labUpdateHash").value.trim();
+      const requestId="upd_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      activeNativeUpdateRequest=requestId;
+      status.textContent="جارٍ التنزيل إلى مساحة التطبيق الخاصة والتحقق من SHA-256…";
+      const promise=new Promise((resolve,reject)=>nativeUpdateDownloads.set(requestId,{resolve,reject}));
+      window.GameMindUpdates.download(requestId,id,source,sha256);
+      promise.then(data=>{
+        status.textContent="تم التنزيل والتحقق بنجاح: "+data.fileName+" · "+data.sizeBytes+" بايت. الملف محفوظ داخل مساحة التطبيق الخاصة، ولم يُثبّت أو يُشغّل. يلزم ربط خطوة الموافقة المنفصلة لاحقاً.";
+      }).catch(error=>{status.textContent="فشل التنزيل/التحقق: "+error.message;});
+      return true;
+    };
+
     window.stageGameMindUpdate=function(){
       const status=document.getElementById("updateLabStatus");try{
         const entry=updateLab.stage({id:document.getElementById("labUpdateId").value.trim(),version:document.getElementById("labUpdateVersion").value.trim(),source:document.getElementById("labUpdateSource").value.trim(),sha256:document.getElementById("labUpdateHash").value.trim(),payload:document.getElementById("labUpdatePayload").value});
