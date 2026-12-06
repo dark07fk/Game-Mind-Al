@@ -495,7 +495,7 @@
         const promise=new Promise((resolve,reject)=>nativeVoiceInstalls.set(requestId,{resolve,reject}));
         window.GameMindVoiceModels.install(requestId,packageId);
         const result=await promise;
-        status.textContent="اكتمل تثبيت الملفات والتحقق منها بنجاح ("+result.files.length+" ملفات). لم يتم تحميل محرك الصوت أو تشغيل الميكروفون.";
+        status.textContent="اكتمل تثبيت الملفات والتحقق منها بنجاح ("+result.files.length+" عناصر مثبتة). لم يتم تحميل محرك الصوت أو تشغيل الميكروفون.";
         return true;
       }catch(error){
         status.textContent="تعذر تثبيت ملفات الصوت: "+error.message;
