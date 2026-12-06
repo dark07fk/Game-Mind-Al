@@ -3,6 +3,7 @@ package ai.gamemind.voice
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,7 +41,7 @@ class GameMindVoiceModelJsBridge(private val webView: WebView) {
             reject(requestId, "يوجد طلب تثبيت بهذا المعرّف")
             return
         }
-        val job = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val installed = ArabicVoiceModelInstaller.install(webView.context, selected)
                 if (closed.get()) return@launch
@@ -62,7 +63,13 @@ class GameMindVoiceModelJsBridge(private val webView: WebView) {
                 jobs.remove(requestId)
             }
         }
-        jobs[requestId] = job
+        val previous = jobs.putIfAbsent(requestId, job)
+        if (previous != null) {
+            job.cancel()
+            reject(requestId, "يوجد طلب تثبيت بهذا المعرّف")
+            return
+        }
+        job.start()
     }
 
     @JavascriptInterface
