@@ -2,8 +2,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const bridge=fs.readFileSync(new URL('../android/app/src/main/java/ai/gamemind/update/GameMindUpdateJsBridge.kt',import.meta.url),'utf8');
+const path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const bridge=fs.readFileSync(path.join(__dirname,'..','android','app','src','main','java','ai','gamemind','update','GameMindUpdateJsBridge.kt'),'utf8');
 
 test('واجهة مختبر التحديثات تعرض رفض البيان وتطلب تأكيداً قبل تنفيذه',()=>{
   assert.match(html,/رفض البيان/);
