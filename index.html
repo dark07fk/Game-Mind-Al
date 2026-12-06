@@ -384,7 +384,7 @@
       finally{if(button)button.disabled=false}
     };
     const STORAGE_KEY='game-mind-ai-v1';
-    const engine=new GameMindCore.GameMindEngine();
+    const engine=new GameMindCore.GameMindEngine({storage:localStorage,storageKey:STORAGE_KEY});
     const toolRegistry=GameMindTools.createToolRegistry({onAudit:event=>{const status=document.getElementById("toolRegistryStatus");if(status)status.textContent="آخر حدث: "+event.event+" · "+event.id;}});
     const gameAdapterRegistry=GameMindAdapters.createGameAdapterRegistry();
     const agentManager=GameMindAgentManager.createAgentManager({onChange:()=>refreshGameMindAgents()});
@@ -892,12 +892,15 @@
     const existingGenshinCalibration=genshinCalibrationUi.load();
     if(existingGenshinCalibration)document.getElementById('genshinCalibrationStatus').textContent='توجد معايرة محفوظة على هذا الجهاز.';
     function persist(){
-      try{localStorage.setItem(STORAGE_KEY,JSON.stringify(engine.exportState()));return true}
+      try{engine.save();return true}
       catch(error){alert('تعذر الحفظ على هذا الجهاز. تحقق من مساحة التخزين أو إعدادات المتصفح.');return false}
     }
     function restore(){
-      try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)engine.importState(JSON.parse(raw))}
-      catch(error){console.error('تعذر استعادة البيانات المحفوظة',error);alert('تعذر قراءة البيانات المحفوظة؛ لم يتم استبدالها تلقائياً.')}
+      const status=engine.getPersistenceStatus();
+      if(status.status==='load-error'){
+        console.error('تعذر استعادة الذاكرة المحلية',status.error);
+        alert('تعذر قراءة الذاكرة المحفوظة؛ لم يتم استبدال البيانات الأصلية تلقائياً.');
+      }
     }
     function showPage(name){
       document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
