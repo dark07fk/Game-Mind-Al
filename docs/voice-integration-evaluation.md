@@ -304,3 +304,12 @@ Official model references:
 - CI downloaded and audited the archive: 7,252,012 bytes; SHA-256 `4135ccf82e1f40613491c0874d4945ae9e9c7840933d8e25a6f9e003d9ebf533`. The extracted directory measured 17,991,651 bytes and contains both `ar_dict` and `phontab`.
 - Added the pinned archive to the Nabra install package. Android now uses Apache Commons Compress to decode BZip2/TAR and extracts only regular files/directories under the expected `espeak-ng-data/` root. It rejects absolute/traversal paths, links, duplicate entries, unexpected entry types, missing Arabic phoneme files, and expansions over 64 MiB. The downloader verifies the compressed archive SHA-256 before extraction.
 - This adds data preparation only; it does not yet call Sherpa TTS, generate speech, or request microphone permission. The archive extraction and Android compile must still pass the latest CI run before this is considered validated.
+
+
+## Voice installer follow-up verification (2026-12-06; commit 6ddffe8)
+
+- The Nabra installer now pins and extracts the required `espeak-ng-data` archive with SHA-256 verification and constrained TAR extraction; this resolves the earlier phonemizer-data prerequisite noted above.
+- The UI status count is described as installed items, not files, because the installer result includes both regular files and the extracted `espeak-ng-data` directory.
+- On commit `6ddffe8d08a17224d81499688b71c56fa47acf6e`, GitHub Actions Node tests and Android Kotlin source compilation both completed successfully (runs `47591637307` and `47591637256`).
+- The update and voice JavaScript interfaces are registered when the WebView is created and remain registered while the local model bridge is connected. Both bridges are closed and removed in `onDestroy()`.
+- Remaining: integrate the pinned Sherpa static AAR into a reproducible app build path only after the target ABI is verified; implement offline Moonshine recognition and Nabra TTS; add explicit push-to-talk microphone lifecycle and local playback; test both engines with PaddleOCR in one process. No microphone permission, model weights, or APK have been added/built.
