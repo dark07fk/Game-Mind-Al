@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.json.JSONObject
 import kotlin.math.max
 
 /** Sherpa-ONNX v2.0.3 Kokoro runtime for the pinned Nabra MSA model. */
@@ -52,6 +53,12 @@ class SherpaArabicNabraEngine(context: Context) : ArabicTtsEngine {
         tts?.let { return it }
         return synchronized(this) { tts } ?: run {
             val directory = File(appContext.filesDir, "voice-models/nabra-82m-msa-int8")
+            val manifestFile = File(directory, "model-manifest.json")
+            check(manifestFile.isFile) { "بيانات تثبيت Nabra غير مكتملة" }
+            val manifest = JSONObject(manifestFile.readText())
+            check(manifest.optBoolean("verified", false) && manifest.optString("id") == NABRA_PACKAGE_ID) {
+                "حزمة Nabra لم تجتز التحقق من التثبيت"
+            }
             val model = File(directory, "model.int8.onnx")
             val voices = File(directory, "voices.bin")
             val tokens = File(directory, "tokens.txt")
@@ -117,7 +124,7 @@ class SherpaArabicNabraEngine(context: Context) : ArabicTtsEngine {
         tts = null
     }
     companion object {
-        private const val ARABIC_LANGUAGE = "ar"
+        private const val NABRA_PACKAGE_ID = "nabra-82m-msa-int8"\n        private const val ARABIC_LANGUAGE = "ar"
         private const val NABRA_SPEAKER_ID = 0
         private const val EXPECTED_SAMPLE_RATE = 24000
         private const val THREAD_COUNT = 2
