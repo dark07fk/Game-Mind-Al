@@ -344,3 +344,12 @@ Important limits:
 - The runtime implementation is intentionally in `src/sherpa/java` and is excluded from the normal source set until the Sherpa AAR can be bundled for the target ABI. The current experimental AAR is arm64-v8a only; actual device ABI and same-process ONNX Runtime compatibility with OCR remain unverified.
 - CI now compiles the app with `-PwithSherpaRuntime=true` against the temporary static AAR. This is a source/API compile check, not an APK build or proof of successful Nabra model loading/audio output.
 - Nabra issue #4057's Arabic tokenization edge case remains an explicit runtime acceptance test. The 480-codepoint preflight limit is conservative, not a verified model maximum. The engine serializes TTS requests, caps text length, supports explicit stop, and avoids freeing the JNI TTS pointer while generation may be active.
+
+
+## Game-Mind-Al integration verification (2026-12-06)
+
+- The optional Sherpa static arm64 AAR experiment completed successfully: AAR assembly, native-linkage audit, isolated Sherpa Kotlin API compile, and full app Kotlin integration compile against the temporary AAR all passed on commit `0af0c5ea8fdd73f18b9202af0a1ac23b711e9b8f`.
+- The normal Android Kotlin compile and Node test workflow also passed on that commit.
+- This verifies source/API/build integration only. It does not verify model inference, Arabic pronunciation, audio output, RAM/thermal behavior, or compatibility on the user's phone. No APK was built.
+- The TTS JavaScript bridge now serializes request admission and stop handling to prevent concurrent JavaScript calls from racing past the single-active-request check.
+- ASR model files may be installed only through the explicit installer control. AudioRecord capture, RECORD_AUDIO permission, and ASR inference remain unimplemented and must be added together behind a visible push-to-talk action and runtime permission request.
