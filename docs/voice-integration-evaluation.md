@@ -362,3 +362,12 @@ Important limits:
 - On commit `0efcd3d0bb1d5252bb164df354eef3b008073d79`, Node tests passed, the Sherpa static arm64 AAR build passed, Sherpa API isolated check passed, and Android Kotlin integration compile passed.
 - This is source/API compile validation only. No microphone capture, runtime permission flow, transcription UI, model inference, Arabic accuracy, or device performance has been validated. Keep `RECORD_AUDIO` absent until the explicit push-to-talk flow is implemented.
 - Moonshine's non-English model terms remain applicable; review the pinned model license before any redistribution or public release.
+
+
+
+## Voice regression-guard verification (2026-12-06)
+
+- Corrected the test source assertion after a JavaScript regular-expression syntax issue in the guard test itself.
+- On commit `0dd3619d146bd92e14f69c141884865d5683d04d`, GitHub Actions Node tests (run `47665800777`) and Android Kotlin source compilation (run `47665800938`) both completed successfully.
+- The regression guard confirms the UI does not claim recording is ready, the Moonshine engine remains isolated in the optional Sherpa source set, and `RECORD_AUDIO` remains absent until the complete explicit capture flow is implemented.
+- This is not microphone or ASR runtime validation. No APK was built.
