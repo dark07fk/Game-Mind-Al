@@ -7,6 +7,10 @@ import ai.gamemind.model.GameMindModelManager
 import ai.gamemind.update.GameMindUpdateJsBridge
 import ai.gamemind.voice.GameMindVoiceModelJsBridge
 import ai.gamemind.voice.GameMindArabicTtsJsBridge
+import ai.gamemind.voice.GameMindAsrProvider
+import ai.gamemind.voice.GameMindLocalPcmRecorder
+import android.Manifest
+import android.content.pm.PackageManager
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
@@ -47,6 +51,10 @@ class MainActivity : ComponentActivity() {
     private var updateJsBridge: GameMindUpdateJsBridge? = null
     private var voiceModelJsBridge: GameMindVoiceModelJsBridge? = null
     private var arabicTtsJsBridge: GameMindArabicTtsJsBridge? = null
+    private var voiceRecorder: GameMindLocalPcmRecorder? = null
+    private var voiceAsrProvider: GameMindAsrProvider? = null
+    private var pendingVoiceStartRequestId: String? = null
+    private var activeVoiceCaptureRequestId: String? = null
     private var pageReady = false
     private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
@@ -67,6 +75,19 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) loadSelectedVisionProjector(uri)
+    }
+
+    private val requestVoicePermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val requestId = pendingVoiceStartRequestId
+        pendingVoiceStartRequestId = null
+        if (requestId == null) return@registerForActivityResult
+        if (granted) {
+            startVoiceCaptureAfterPermission(requestId)
+        } else {
+            dispatchVoiceEvent(requestId, "error", error = "لم يتم منح إذن الميكروفون")
+        }
     }
 
     private val requestScreenCapture = registerForActivityResult(
@@ -269,6 +290,25 @@ class MainActivity : ComponentActivity() {
         webView.addJavascriptInterface(voiceModelJsBridge!!, "GameMindVoiceModels")
         arabicTtsJsBridge = GameMindArabicTtsJsBridge(webView)
         webView.addJavascriptInterface(arabicTtsJsBridge!!, "GameMindArabicTts")
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun start(requestId: String) {
+                if (!VOICE_REQUEST_ID.matches(requestId)) return
+                mainHandler.post { requestVoiceCapture(requestId) }
+            }
+
+            @JavascriptInterface
+            fun stop(requestId: String) {
+                if (!VOICE_REQUEST_ID.matches(requestId)) return
+                mainHandler.post { stopVoiceCapture(requestId) }
+            }
+
+            @JavascriptInterface
+            fun cancel(requestId: String) {
+                if (!VOICE_REQUEST_ID.matches(requestId)) return
+                mainHandler.post { cancelVoiceCapture(requestId) }
+            }
+        }, "GameMindVoiceCapture")
         // Read-only device facts are available before a GGUF model is loaded.
         // Keep this bridge limited to runtime metadata; no device actions are exposed.
         webView.addJavascriptInterface(object {
@@ -340,6 +380,169 @@ class MainActivity : ComponentActivity() {
         ))
         setContentView(root)
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+
+    private fun requestVoiceCapture(requestId: String) {
+        if (isFinishing || isDestroyed) {
+            dispatchVoiceEvent(requestId, "error", error = "التطبيق غير جاهز للتسجيل")
+            return
+        }
+        if (voiceRecorder != null || pendingVoiceStartRequestId != null) {
+            dispatchVoiceEvent(requestId, "error", error = "يوجد تسجيل صوتي قيد التشغيل")
+            return
+        }
+
+        val provider = try {
+            voiceAsrProvider ?: run {
+                val providerClass = Class.forName(
+                    "ai.gamemind.voice.SherpaArabicMoonshineProvider"
+                )
+                val instance = providerClass
+                    .getConstructor(Context::class.java)
+                    .newInstance(applicationContext) as GameMindAsrProvider
+                voiceAsrProvider = instance
+                instance
+            }
+        } catch (_: Exception) {
+            dispatchVoiceEvent(
+                requestId, "error",
+                error = "محرك Moonshine غير متاح في هذا البناء؛ يلزم تضمين Sherpa-ONNX"
+            )
+            return
+        }
+
+        if (!provider.isModelInstalled()) {
+            dispatchVoiceEvent(
+                requestId, "error",
+                error = "ثبّت ملفات نموذج Moonshine العربي أولاً من إعدادات الصوت"
+            )
+            return
+        }
+
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingVoiceStartRequestId = requestId
+            requestVoicePermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        startVoiceCaptureAfterPermission(requestId)
+    }
+
+    private fun startVoiceCaptureAfterPermission(requestId: String) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            dispatchVoiceEvent(requestId, "error", error = "إذن الميكروفون غير ممنوح")
+            return
+        }
+        try {
+            val recorder = GameMindLocalPcmRecorder(applicationContext)
+            recorder.start()
+            voiceRecorder = recorder
+            activeVoiceCaptureRequestId = requestId
+            dispatchVoiceEvent(requestId, "started")
+        } catch (error: Exception) {
+            voiceRecorder?.close()
+            voiceRecorder = null
+            activeVoiceCaptureRequestId = null
+            dispatchVoiceEvent(
+                requestId, "error",
+                error = error.message ?: "تعذر بدء التسجيل المحلي"
+            )
+        }
+    }
+
+    private fun stopVoiceCapture(resultRequestId: String) {
+        val recorder = voiceRecorder
+        val captureId = activeVoiceCaptureRequestId
+        if (recorder == null || captureId == null) {
+            dispatchVoiceEvent(resultRequestId, "error", error = "لا يوجد تسجيل صوتي نشط")
+            return
+        }
+        val samples = try {
+            recorder.stop()
+        } catch (error: Exception) {
+            voiceRecorder = null
+            activeVoiceCaptureRequestId = null
+            dispatchVoiceEvent(
+                resultRequestId, "error",
+                error = error.message ?: "تعذر إيقاف التسجيل"
+            )
+            return
+        }
+        voiceRecorder = null
+        activeVoiceCaptureRequestId = null
+        val provider = voiceAsrProvider
+        if (provider == null) {
+            samples.fill(0f)
+            dispatchVoiceEvent(resultRequestId, "error", error = "محرك التعرف العربي غير متصل")
+            return
+        }
+
+        dispatchVoiceEvent(resultRequestId, "processing")
+        lifecycleScope.launch {
+            try {
+                val transcript = provider.transcribe(samples).trim()
+                if (transcript.isBlank()) {
+                    dispatchVoiceEvent(resultRequestId, "error", error = "لم يتم التعرف على كلام واضح؛ جرّب التسجيل مجدداً")
+                } else if (transcript.length > 1200) {
+                    dispatchVoiceEvent(resultRequestId, "error", error = "النص المستخرج تجاوز الحد المسموح")
+                } else {
+                    dispatchVoiceEvent(resultRequestId, "transcript", transcript = transcript)
+                }
+            } catch (error: Exception) {
+                dispatchVoiceEvent(
+                    resultRequestId, "error",
+                    error = error.message ?: "تعذر التعرف على الكلام محلياً"
+                )
+            } finally {
+                samples.fill(0f)
+            }
+        }
+    }
+
+    private fun cancelVoiceCapture(requestId: String) {
+        pendingVoiceStartRequestId = null
+        val recorder = voiceRecorder
+        voiceRecorder = null
+        activeVoiceCaptureRequestId = null
+        try {
+            recorder?.cancel()
+            dispatchVoiceEvent(requestId, "cancelled")
+        } catch (error: Exception) {
+            dispatchVoiceEvent(
+                requestId, "error",
+                error = error.message ?: "تعذر إلغاء التسجيل"
+            )
+        }
+    }
+
+    private fun dispatchVoiceEvent(
+        requestId: String,
+        event: String,
+        transcript: String? = null,
+        error: String? = null
+    ) {
+        val payload = org.json.JSONObject()
+            .put("requestId", requestId)
+            .put("event", event)
+        if (transcript != null) payload.put("transcript", transcript)
+        if (error != null) payload.put("error", error)
+        val quoted = org.json.JSONObject.quote(payload.toString())
+        if (!::webView.isInitialized || isFinishing || isDestroyed) return
+        webView.post {
+            if (!isFinishing && !isDestroyed) {
+                webView.evaluateJavascript(
+                    "window._onGameMindVoiceCaptureEvent && window._onGameMindVoiceCaptureEvent($quoted)",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun cancelActiveVoiceCapture() {
+        pendingVoiceStartRequestId = null
+        val recorder = voiceRecorder ?: return
+        voiceRecorder = null
+        activeVoiceCaptureRequestId = null
+        runCatching { recorder.cancel() }
     }
 
     private fun cancelPendingAgentStart() {
@@ -501,7 +704,13 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    override fun onStop() {
+        cancelActiveVoiceCapture()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        cancelActiveVoiceCapture()
         cancelPendingAgentStart()
         if (captureBound || captureService != null) stopScreenCapture()
         webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
@@ -514,6 +723,7 @@ class MainActivity : ComponentActivity() {
         webView.removeJavascriptInterface("GameMindUpdates")
         webView.removeJavascriptInterface("GameMindVoiceModels")
         webView.removeJavascriptInterface("GameMindArabicTts")
+        webView.removeJavascriptInterface("GameMindVoiceCapture")
         // The inference engine is process-wide; do not destroy it when this Activity
         // is recreated. The shared manager remains available to the next Activity.
         super.onDestroy()
