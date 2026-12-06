@@ -5,6 +5,7 @@ import ai.gamemind.capture.GameMindScreenCaptureService
 import ai.gamemind.input.GameMindInputAccessibilityService
 import ai.gamemind.model.GameMindModelManager
 import ai.gamemind.update.GameMindUpdateJsBridge
+import ai.gamemind.voice.GameMindVoiceModelJsBridge
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private var modelEngine: InferenceEngine? = null
     private var jsBridge: GameMindJsBridge? = null
     private var updateJsBridge: GameMindUpdateJsBridge? = null
+    private var voiceModelJsBridge: GameMindVoiceModelJsBridge? = null
     private var pageReady = false
     private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
@@ -259,6 +261,8 @@ class MainActivity : ComponentActivity() {
         webView = WebView(this)
         updateJsBridge = GameMindUpdateJsBridge(webView)
         webView.addJavascriptInterface(updateJsBridge!!, "GameMindUpdates")
+        voiceModelJsBridge = GameMindVoiceModelJsBridge(webView)
+        webView.addJavascriptInterface(voiceModelJsBridge!!, "GameMindVoiceModels")
         // Read-only device facts are available before a GGUF model is loaded.
         // Keep this bridge limited to runtime metadata; no device actions are exposed.
         webView.addJavascriptInterface(object {
@@ -477,7 +481,9 @@ class MainActivity : ComponentActivity() {
         webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
         GameMindInputAccessibilityService.disarmActiveService()
         jsBridge?.close()
+        voiceModelJsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
+        webView.removeJavascriptInterface("GameMindVoiceModels")
         // The inference engine is process-wide; do not destroy it when this Activity
         // is recreated. The shared manager remains available to the next Activity.
         super.onDestroy()
