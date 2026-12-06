@@ -478,6 +478,7 @@ class MainActivity : ComponentActivity() {
         } catch (error: Exception) {
             voiceRecorder = null
             activeVoiceCaptureRequestId = null
+            runCatching { recorder.close() }
             dispatchVoiceEvent(
                 resultRequestId, "error",
                 error = error.message ?: "تعذر إيقاف التسجيل"
@@ -761,7 +762,7 @@ class MainActivity : ComponentActivity() {
         voiceModelJsBridge?.close()
         arabicTtsJsBridge?.close()
         voiceAsrProvider?.let { provider ->
-            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                 runCatching { provider.release() }
             }
         }
