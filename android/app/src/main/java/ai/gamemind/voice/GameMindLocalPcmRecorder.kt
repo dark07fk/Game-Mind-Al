@@ -21,6 +21,7 @@ class GameMindLocalPcmRecorder(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private val lock = Any()
     private val running = AtomicBoolean(false)
+    private val closed = AtomicBoolean(false)
 
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var worker: Thread? = null
@@ -30,6 +31,7 @@ class GameMindLocalPcmRecorder(context: Context) : AutoCloseable {
 
     fun start() = synchronized(lock) {
         check(!running.get() && worker == null) { "يوجد تسجيل صوتي قيد التشغيل" }
+        check(!closed.get()) { "مسجل الصوت مغلق ولا يمكن إعادة استخدامه" }
         check(
             appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
@@ -165,7 +167,7 @@ class GameMindLocalPcmRecorder(context: Context) : AutoCloseable {
     }
 
     override fun close() {
-        cancel()
+        if (closed.compareAndSet(false, true)) cancel()
     }
 
     companion object {
