@@ -68,7 +68,7 @@ jobs:
             wc -c < audit/espeak-ng-data.tar.bz2
             sha256sum audit/espeak-ng-data.tar.bz2
             echo "Archive listing (first 30 entries):"
-            tar -tjf audit/espeak-ng-data.tar.bz2 | head -30
+            tar -tjf audit/espeak-ng-data.tar.bz2 | sed -n '1,30p'
           } | tee -a audit/metadata.txt
 
       - name: Upload audit report
