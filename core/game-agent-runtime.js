@@ -24,7 +24,8 @@
     maxActionsPerSession = 25,
     touchActions,
     getCalibration = () => null,
-    isInputArmed = () => false
+    isInputArmed = () => false,
+    useVision = false
   } = {}) {
     if (!touchActions || typeof touchActions.dispatch !== 'function' ||
         typeof getCalibration !== 'function' || typeof isInputArmed !== 'function') {
@@ -38,18 +39,35 @@
     }
 
     const observe = async () => {
-      // OCR and the frame must describe the same captured screen. The native
-      // OCR bridge reads the latest frame asynchronously, so compare the frame
-      // before and after recognition and retry once if capture advanced.
+      // OCR and optional multimodal vision must describe one unchanged frame.
+      // Native bridge calls capture the latest frame independently, so check
+      // after each asynchronous stage and retry the whole observation once.
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const frameBefore = provider.getLatestFrameDataUrl();
         if (!frameBefore) throw new Error('لا توجد صورة شاشة؛ ابدأ مراقبة الشاشة أولاً');
         const ocr = await provider.recognizeLatestFrame();
-        const frameAfter = provider.getLatestFrameDataUrl();
-        if (!frameAfter) throw new Error('اختفت صورة الشاشة أثناء التحليل؛ أعد المحاولة');
-        if (frameBefore === frameAfter) return { frame: frameAfter, ocr };
+        const frameAfterOcr = provider.getLatestFrameDataUrl();
+        if (!frameAfterOcr) throw new Error('اختفت صورة الشاشة أثناء تحليل OCR؛ أعد المحاولة');
+        if (frameBefore !== frameAfterOcr) continue;
+
+        let vision = '';
+        if (useVision) {
+          if (typeof provider.analyzeLatestFrame !== 'function') {
+            throw new Error('تحليل الرؤية متعدد الوسائط غير متاح في الموفر');
+          }
+          vision = await provider.analyzeLatestFrame(
+            'صف عناصر واجهة اللعبة والأيقونات والحالة المرئية بوضوح. لا تخمّن النصوص غير المقروءة ولا تقترح أي إجراء أو ضغط.'
+          );
+          if (typeof vision !== 'string' || !vision.trim() || vision.length > 20000) {
+            throw new Error('نتيجة تحليل الرؤية غير صالحة');
+          }
+          const frameAfterVision = provider.getLatestFrameDataUrl();
+          if (!frameAfterVision) throw new Error('اختفت صورة الشاشة أثناء تحليل الرؤية؛ أعد المحاولة');
+          if (frameAfterOcr !== frameAfterVision) continue;
+        }
+        return { frame: frameAfterOcr, ocr, vision };
       }
-      throw new Error('تغيرت الشاشة أثناء تحليل OCR؛ أعد المحاولة للحصول على قراءة متطابقة');
+      throw new Error('تغيرت الشاشة أثناء تحليل OCR أو الرؤية؛ أعد المحاولة للحصول على قراءة متطابقة');
     };
     const perceive = async observation => {
       const lines = observation.ocr.lines
@@ -63,19 +81,24 @@
             bottom: line.normalizedBox.bottom
           }
         }));
-      return { text: observation.ocr.text || '', lines, script: observation.ocr.script || 'unknown' };
+      return {
+        text: observation.ocr.text || '',
+        lines,
+        script: observation.ocr.script || 'unknown',
+        visual: typeof observation.vision === 'string' ? observation.vision : ''
+      };
     };
     const plan = async perception => {
       const prompt = [
         'أنت وكيل يتحكم في لعبة على شاشة Android.',
-        'حلل النصوص ومربعاتها المكتشفة بواسطة OCR فقط؛ لا تفترض عناصر غير ظاهرة.',
+        'استخدم وصف الرؤية متعدد الوسائط إن توفر لفهم الأيقونات وتخطيط المشهد، واستخدم OCR للنصوص ومربعاتها. لا تفترض عناصر غير ظاهرة ولا تتعامل مع وصف الرؤية كدليل على إحداثيات الضغط.',
         'أعد كائن JSON واحداً فقط دون Markdown.',
-        'الأفعال المتاحة في وضع OCR الحالي: tap_button مع button=interact فقط عند ظهور خيار نصي واضح مثل Play أو Talk أو Continue أو Confirm؛ wait مع durationMs بين 100 و1000؛ أو done:true. لا تصدر هجوماً أو حركة أو تحريك كاميرا دون تحليل بصري متعدد الوسائط.',
+        'الأفعال المسموحة حالياً: tap_button مع button=interact فقط عند ظهور خيار نصي واضح في OCR مثل Play أو Talk أو Continue أو Confirm؛ wait مع durationMs بين 100 و1000؛ أو done:true. لا تصدر هجوماً أو حركة أو تحريك كاميرا؛ ما زالت محولات اللعبة والتحقق من الحركة غير مكتملة.',
         'استخدم فقط الأزرار ومناطق الحركة والكاميرا التي توفرها معايرة الهاتف. لا تُنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر.',
         'لا تخمّن اتجاه الحركة أو الكاميرا اعتماداً على OCR وحده. إذا لم يكن الإجراء واضحاً من النصوص المرصودة، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
         'الهدف: ' + goal,
-        'حالة OCR: ' + JSON.stringify(perception)
+        'حالة OCR والرؤية: ' + JSON.stringify(perception)
       ].join('\n');
       return parsePlan(await provider.generateText(prompt));
     };
