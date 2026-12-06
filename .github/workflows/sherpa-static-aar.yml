@@ -6,6 +6,13 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/sherpa-static-aar.yml'
+      - 'android/app/build.gradle.kts'
+      - 'android/app/src/main/java/ai/gamemind/MainActivity.kt'
+      - 'android/app/src/main/java/ai/gamemind/voice/ArabicPiperPhonemizer.kt'
+      - 'android/app/src/main/java/ai/gamemind/voice/ArabicTtsEngine.kt'
+      - 'android/app/src/main/java/ai/gamemind/voice/GameMindArabicTtsJsBridge.kt'
+      - 'android/app/src/sherpa/**'
+      - 'index.html'
 
 permissions:
   contents: read
