@@ -86,3 +86,44 @@ test('حد الجلسة يوقف الوكيل تلقائياً', async () => {
   assert.equal(result.reason, 'action_limit');
   assert.equal(result.state, STATES.STOPPED);
 });
+
+
+test('يعيد قراءة الشاشة بعد كل إجراء ولا يخطط اعتماداً على إطار قديم', async () => {
+  let observations = 0;
+  let plans = 0;
+  const seen = [];
+  const agent = createGameAgent({
+    observe: async () => ({ frameVersion: ++observations }),
+    perceive: async observation => observation,
+    plan: async perception => {
+      seen.push(perception.frameVersion);
+      return ++plans === 1
+        ? { type: 'tap', x: 0.4, y: 0.5 }
+        : { done: true };
+    },
+    execute: async () => {}
+  });
+  const result = await agent.start();
+  assert.deepEqual(seen, [1, 2]);
+  assert.equal(observations, 2);
+  assert.equal(result.reason, 'goal_reached');
+  assert.equal(result.actionCount, 1);
+});
+
+test('الإيقاف أثناء انتظار التخطيط يمنع تنفيذ الإجراء المتأخر', async () => {
+  let finishPlan;
+  let executed = false;
+  const agent = createGameAgent({
+    observe: async () => ({}),
+    perceive: async () => ({}),
+    plan: async () => new Promise(resolve => { finishPlan = resolve; }),
+    execute: async () => { executed = true; }
+  });
+  const completion = agent.start();
+  await new Promise(resolve => setImmediate(resolve));
+  const stopped = agent.stop();
+  finishPlan({ type: 'tap', x: 0.5, y: 0.5 });
+  await Promise.all([completion, stopped]);
+  assert.equal(executed, false);
+  assert.equal(agent.getStatus().state, STATES.STOPPED);
+});
