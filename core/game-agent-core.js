@@ -123,10 +123,16 @@ function createGameAgent({
           break;
         }
 
-        if (!validateActionShape(action, maxActionDurationMs) ||
-            !(await validateAction(action, { observation, perception, actionCount }))) {
+        const actionIsValid = validateActionShape(action, maxActionDurationMs) &&
+          await validateAction(action, { observation, perception, actionCount });
+        if (!actionIsValid) {
           throw new Error('رفض الوكيل خطة غير صالحة أو خارج الحدود');
         }
+
+        // Re-check pause/stop after asynchronous validation: a late validator
+        // must never release an action after the user has paused or stopped.
+        await waitWhilePaused(signal);
+        if (signal.aborted || state === STATES.STOPPED) break;
 
         await execute(action, { observation, perception, signal, actionCount });
         actionCount += 1;
