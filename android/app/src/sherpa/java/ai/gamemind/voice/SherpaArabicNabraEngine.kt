@@ -56,8 +56,12 @@ class SherpaArabicNabraEngine(context: Context) : ArabicTtsEngine {
             val manifestFile = File(directory, "model-manifest.json")
             check(manifestFile.isFile) { "بيانات تثبيت Nabra غير مكتملة" }
             val manifest = JSONObject(manifestFile.readText())
-            check(manifest.optBoolean("verified", false) && manifest.optString("id") == NABRA_PACKAGE_ID) {
-                "حزمة Nabra لم تجتز التحقق من التثبيت"
+            check(
+                manifest.optBoolean("verified", false) &&
+                    manifest.optString("id") == NABRA_PACKAGE_ID &&
+                    manifest.optString("revision") == NABRA_REVISION
+            ) {
+                "حزمة Nabra لم تجتز التحقق من الإصدار والتثبيت"
             }
             val model = File(directory, "model.int8.onnx")
             val voices = File(directory, "voices.bin")
@@ -125,6 +129,7 @@ class SherpaArabicNabraEngine(context: Context) : ArabicTtsEngine {
     }
     companion object {
         private const val NABRA_PACKAGE_ID = "nabra-82m-msa-int8"
+        private const val NABRA_REVISION = "7fe12ea85baeb7a38c58d7c5370c87c95b16adb9"
         private const val ARABIC_LANGUAGE = "ar"
         private const val NABRA_SPEAKER_ID = 0
         private const val EXPECTED_SAMPLE_RATE = 24000
