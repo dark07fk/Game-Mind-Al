@@ -209,7 +209,20 @@
         <p class="notice" id="voiceTtsInstallStatus" role="status">Nabra: لم يتم تثبيت الملفات.</p>
         <div class="button-row"><button class="small-btn" type="button" onclick="speakArabicTtsSample()">جرّب النطق العربي</button><button class="small-btn" type="button" onclick="stopArabicTts()">إيقاف النطق</button></div>
         <p class="notice" id="voiceTtsPlaybackStatus" role="status">النطق المحلي غير مشغّل بعد.</p>
-        <p class="notice">هذه الملفات للفصحى فقط. Moonshine يخضع لترخيص Moonshine Community License للنماذج غير الإنجليزية، وتُراجع شروطه قبل الاستخدام؛ بينما Nabra بترخيص Apache-2.0. اجتاز محرك Nabra الاختياري ومحرك Moonshine ASR فحوص التكامل البرمجية في CI. أُضيف محرك التعرف إلى مصدر Android الاختياري، لكنه لا يلتقط الصوت بعد: واجهة الضغط للتسجيل، وطلب إذن الميكروفون عند الحاجة، وربط النص الناتج بالجلسة ما زالت قيد التنفيذ. لا يُطلب إذن الميكروفون ولا يُسجّل أي صوت حالياً. عند اكتمالها سيكون التسجيل محلياً بزر واضح، مع الإيقاف والإلغاء، ولن يُرسل النص إلى الذكاء الاصطناعي إلا بعد تأكيدك.</p>
+        <div class="button-row" id="arabicVoiceCaptureControls">
+          <button class="small-btn" id="voiceCaptureStart" type="button" onclick="startArabicVoiceCapture()">بدء التسجيل بالضغط</button>
+          <button class="small-btn" id="voiceCaptureStop" type="button" onclick="stopArabicVoiceCapture()" disabled>إيقاف واستخراج النص</button>
+          <button class="small-btn" id="voiceCaptureCancel" type="button" onclick="cancelArabicVoiceCapture()" disabled>إلغاء التسجيل</button>
+        </div>
+        <p class="notice" id="voiceCaptureStatus" role="status">التسجيل غير نشط. اضغط بدء التسجيل لمنح إذن الميكروفون عند الحاجة.</p>
+        <label for="voiceTranscriptReview">النص المستخرج — راجعه وعدّله قبل الإرسال</label>
+        <textarea id="voiceTranscriptReview" rows="4" maxlength="1200" style="width:100%;box-sizing:border-box;margin-top:8px;background:#101713;color:#fff;border:1px solid #53685c;border-radius:8px;padding:10px" placeholder="سيظهر النص العربي هنا بعد إيقاف التسجيل..."></textarea>
+        <div class="button-row">
+          <button class="small-btn" id="voiceTranscriptConfirm" type="button" onclick="confirmArabicVoiceTranscript()" disabled>تأكيد النص وإرساله إلى الذكاء المحلي</button>
+          <button class="small-btn" id="voiceTranscriptClear" type="button" onclick="clearArabicVoiceTranscript()">مسح النص</button>
+        </div>
+        <p class="notice" id="voiceAiResponse" role="status">لن يُرسل النص إلى النموذج المحلي قبل ضغط زر التأكيد.</p>
+        <p class="notice">هذه الملفات للفصحى فقط. Moonshine يخضع لترخيص Moonshine Community License للنماذج غير الإنجليزية، وتُراجع شروطه قبل الاستخدام؛ بينما Nabra بترخيص Apache-2.0. التسجيل الآن عبر زر صريح، ويُطلب إذن الميكروفون عند أول استخدام فقط. الحد الأقصى 20 ثانية، والصوت يبقى في الذاكرة المؤقتة على الجهاز ولا يُحفظ أو يُرسل إلى الشبكة. أوقف التسجيل لمراجعة النص وتعديله؛ ولا يُرسل إلى النموذج المحلي إلا بعد ضغط زر التأكيد. يتطلب التعرف تضمين بناء Sherpa الاختياري وتثبيت ملفات Moonshine.</p>
       </div>
       <div class="info-card" id="localVisionSettings">
         <b>الرؤية المحلية متعددة الوسائط (تجريبية)</b>
@@ -501,6 +514,108 @@
       if(window.GameMindArabicTts&&typeof window.GameMindArabicTts.stop==="function")window.GameMindArabicTts.stop();
       document.getElementById("voiceTtsPlaybackStatus").textContent="تم طلب إيقاف النطق.";
     };
+    const nativeVoiceCaptureRequests=new Map();
+    window._onGameMindVoiceCaptureEvent=function(payload){
+      let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
+      const pending=nativeVoiceCaptureRequests.get(data.requestId);
+      const status=document.getElementById("voiceCaptureStatus");
+      if(data.event==="processing"){if(status)status.textContent="جارٍ التعرف على الكلام محلياً...";return;}
+      if(data.event==="started"){
+        if(status)status.textContent="التسجيل نشط — تحدث الآن، ثم اضغط إيقاف واستخراج النص.";
+        document.getElementById("voiceCaptureStart").disabled=true;
+        document.getElementById("voiceCaptureStop").disabled=false;
+        document.getElementById("voiceCaptureCancel").disabled=false;
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.resolve(data);}
+        return;
+      }
+      if(data.event==="transcript"){
+        if(status)status.textContent="اكتمل التعرف المحلي. راجع النص قبل إرساله.";
+        document.getElementById("voiceTranscriptReview").value=data.transcript||"";
+        document.getElementById("voiceTranscriptConfirm").disabled=!(data.transcript||"").trim();
+        document.getElementById("voiceCaptureStart").disabled=false;
+        document.getElementById("voiceCaptureStop").disabled=true;
+        document.getElementById("voiceCaptureCancel").disabled=true;
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.resolve(data);}
+        return;
+      }
+      if(data.event==="cancelled"){
+        if(status)status.textContent="تم إلغاء التسجيل ومسح الصوت المؤقت.";
+        document.getElementById("voiceCaptureStart").disabled=false;
+        document.getElementById("voiceCaptureStop").disabled=true;
+        document.getElementById("voiceCaptureCancel").disabled=true;
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.resolve(data);}
+        return;
+      }
+      if(data.event==="error"){
+        if(status)status.textContent=data.error||"تعذر تنفيذ عملية الصوت.";
+        document.getElementById("voiceCaptureStart").disabled=false;
+        document.getElementById("voiceCaptureStop").disabled=true;
+        document.getElementById("voiceCaptureCancel").disabled=true;
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.reject(new Error(data.error||"تعذر تنفيذ عملية الصوت"));}
+      }
+    };
+    function createNativeVoiceCaptureRequest(requestId){
+      return new Promise((resolve,reject)=>nativeVoiceCaptureRequests.set(requestId,{resolve,reject}));
+    }
+    window.startArabicVoiceCapture=async function(){
+      const status=document.getElementById("voiceCaptureStatus");
+      if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.start!=="function"){
+        status.textContent="ميزة التسجيل تتطلب تطبيق Android.";
+        return false;
+      }
+      const requestId="vrec_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      status.textContent="جارٍ تجهيز التسجيل وطلب الإذن عند الحاجة...";
+      try{
+        const pending=createNativeVoiceCaptureRequest(requestId);
+        window.GameMindVoiceCapture.start(requestId);
+        await pending;
+        return true;
+      }catch(error){status.textContent=error.message;return false;}
+    };
+    window.stopArabicVoiceCapture=async function(){
+      const status=document.getElementById("voiceCaptureStatus");
+      if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.stop!=="function")return false;
+      const requestId="vstop_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      status.textContent="جارٍ إيقاف التسجيل...";
+      try{
+        const pending=createNativeVoiceCaptureRequest(requestId);
+        window.GameMindVoiceCapture.stop(requestId);
+        await pending;
+        return true;
+      }catch(error){status.textContent=error.message;return false;}
+    };
+    window.cancelArabicVoiceCapture=async function(){
+      if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.cancel!=="function")return false;
+      const requestId="vcancel_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      try{
+        const pending=createNativeVoiceCaptureRequest(requestId);
+        window.GameMindVoiceCapture.cancel(requestId);
+        await pending;
+        return true;
+      }catch(error){document.getElementById("voiceCaptureStatus").textContent=error.message;return false;}
+    };
+    window.clearArabicVoiceTranscript=function(){
+      document.getElementById("voiceTranscriptReview").value="";
+      document.getElementById("voiceTranscriptConfirm").disabled=true;
+      document.getElementById("voiceAiResponse").textContent="تم مسح النص؛ لم يتم إرساله.";
+    };
+    window.confirmArabicVoiceTranscript=async function(){
+      const text=document.getElementById("voiceTranscriptReview").value.trim();
+      const status=document.getElementById("voiceAiResponse");
+      if(!text||text.length>1200){status.textContent="أدخل نصاً صالحاً للمراجعة أولاً.";return false;}
+      if(!nativeProvider){status.textContent="حمّل نموذج GGUF المحلي أولاً؛ النص لم يُرسل.";return false;}
+      const button=document.getElementById("voiceTranscriptConfirm");
+      button.disabled=true;status.textContent="تم التأكيد؛ جارٍ إرسال النص إلى النموذج المحلي...";
+      try{
+        const response=await nativeProvider.generateText(text);
+        status.textContent=response||"لم يُرجع النموذج نصاً.";
+        return true;
+      }catch(error){status.textContent="تعذر التوليد المحلي: "+error.message;return false;}
+      finally{button.disabled=false;}
+    };
+    document.getElementById("voiceTranscriptReview").addEventListener("input",function(){
+      document.getElementById("voiceTranscriptConfirm").disabled=!this.value.trim();
+    });
     const nativeVoiceInstalls=new Map();
     window._resolveGameMindVoiceInstall=function(payload){
       const data=typeof payload==="string"?JSON.parse(payload):payload;
