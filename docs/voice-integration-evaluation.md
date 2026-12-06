@@ -385,3 +385,11 @@ This section supersedes earlier notes that microphone capture and the permission
 - Added regression tests for the explicit UI, runtime permission request, optional provider boundary, bounded in-memory recorder, and local submission confirmation. Node test run 47674264011 passed after updating the guards.
 - Android Kotlin compile and Sherpa static AAR integration checks were started for the integrated source. Their final results must be recorded separately; source integration is not device runtime validation.
 - Still unverified: actual microphone behavior on device, Moonshine model inference and Arabic transcription quality, permission denial/revocation behavior on the target Android build, and device memory/thermal performance. No APK was built.
+
+
+## Final source-build verification for explicit push-to-talk (2026-12-06; commit 317d77375f93608d0de8dd49fda9fd1303209535)
+
+- Node test workflow run `47674579965`: completed successfully.
+- Android Kotlin source compile workflow run `47674579878`: completed successfully; the job compiles Kotlin sources only and does not build an APK.
+- Sherpa static arm64 AAR workflow run `47674579876`: completed successfully, including static ONNX Runtime build, AAR assembly, native-linkage audit, isolated Sherpa API compile, and full app Kotlin integration compile against the temporary AAR.
+- This confirms source/API integration and native packaging checks in CI. It does not prove microphone operation, Moonshine inference, Arabic transcription quality, Nabra playback, or runtime coexistence/performance on the target phone. No model weights were downloaded to the phone and no APK was built.
