@@ -110,8 +110,11 @@ class SherpaArabicNabraEngine(context: Context) : ArabicTtsEngine {
         synchronized(this) { activeTrack?.let { runCatching { it.pause() }; runCatching { it.flush() } } }
     }
     override fun close() {
+        // Do not free the native TTS pointer while a non-cancellable JNI generation
+        // call may still be in progress. Drop our reference; OfflineTts owns native
+        // cleanup through its finalizer after the active request releases its reference.
         stop()
-        synchronized(this) { tts?.release(); tts = null }
+        tts = null
     }
     companion object {
         private const val ARABIC_LANGUAGE = "ar"
