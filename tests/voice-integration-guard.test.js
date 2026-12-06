@@ -8,12 +8,39 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
-test('Arabic voice UI reports ASR as integrated source but not yet recording-ready', () => {
+test('Arabic voice UI uses explicit push-to-talk, transcript review and confirmed local submission', () => {
   const html = read('index.html');
-  assert.ok(html.includes('أُضيف محرك التعرف إلى مصدر Android الاختياري'));
-  assert.ok(html.includes('واجهة الضغط للتسجيل، وطلب إذن الميكروفون عند الحاجة'));
-  assert.ok(html.includes('لا يُطلب إذن الميكروفون ولا يُسجّل أي صوت حالياً'));
-  assert.ok(!html.includes('التعرف على الكلام Moonshine لم يُربط بعد'));
+  assert.ok(html.includes('startArabicVoiceCapture()'));
+  assert.ok(html.includes('stopArabicVoiceCapture()'));
+  assert.ok(html.includes('cancelArabicVoiceCapture()'));
+  assert.ok(html.includes('voiceTranscriptReview'));
+  assert.ok(html.includes('confirmArabicVoiceTranscript()'));
+  assert.ok(html.includes('await nativeProvider.generateText(text)'));
+  assert.ok(html.includes('لن يُرسل النص إلى النموذج المحلي قبل ضغط زر التأكيد'));
+  assert.ok(html.includes('الصوت يبقى في الذاكرة المؤقتة على الجهاز ولا يُحفظ أو يُرسل إلى الشبكة'));
+});
+
+test('Android requests microphone permission from explicit start action', () => {
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.ok(activity.includes('ActivityResultContracts.RequestPermission()'));
+  assert.ok(activity.includes('requestVoicePermission.launch(Manifest.permission.RECORD_AUDIO)'));
+  assert.ok(activity.includes('fun start(requestId: String)'));
+  assert.ok(activity.includes('fun stop(requestId: String)'));
+  assert.ok(activity.includes('fun cancel(requestId: String)'));
+  assert.ok(activity.includes('onStop()'));
+  assert.ok(manifest.includes('android.permission.RECORD_AUDIO'));
+});
+
+test('Moonshine provider is isolated in the optional Sherpa source set', () => {
+  const provider = read('android/app/src/sherpa/java/ai/gamemind/voice/SherpaArabicMoonshineProvider.kt');
+  const contract = read('android/app/src/main/java/ai/gamemind/voice/GameMindAsrProvider.kt');
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  assert.ok(provider.includes('SherpaArabicMoonshineEngine'));
+  assert.ok(provider.includes('override suspend fun transcribe'));
+  assert.ok(contract.includes('interface GameMindAsrProvider'));
+  assert.ok(activity.includes('Class.forName('));
+  assert.ok(activity.includes('SherpaArabicMoonshineProvider'));
 });
 
 test('Moonshine engine remains isolated behind the optional Sherpa source set', () => {
@@ -40,9 +67,4 @@ test('bounded local PCM recorder requires prior permission and clears in-memory 
   assert.ok(recorder.includes('chunk.fill(0)'));
   assert.ok(!recorder.includes('openConnection'));
   assert.ok(!recorder.includes('FileOutputStream'));
-});
-
-test('microphone permission is not declared until the explicit capture flow is implemented', () => {
-  const manifest = read('android/app/src/main/AndroidManifest.xml');
-  assert.ok(!manifest.includes('android.permission.RECORD_AUDIO'));
 });
