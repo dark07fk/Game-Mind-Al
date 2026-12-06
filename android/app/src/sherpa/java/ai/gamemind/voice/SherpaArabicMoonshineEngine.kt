@@ -43,10 +43,12 @@ class SherpaArabicMoonshineEngine(context: Context) {
 
                 val engine = loadRecognizer()
                 val stream = engine.createStream()
-                stream.use {
-                    it.acceptWaveform(samples, sampleRate)
-                    engine.decode(it)
-                    engine.getResult(it).text.trim()
+                try {
+                    stream.acceptWaveform(samples, sampleRate)
+                    engine.decode(stream)
+                    engine.getResult(stream).text.trim()
+                } finally {
+                    stream.release()
                 }
             }
         }
