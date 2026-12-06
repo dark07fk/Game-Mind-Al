@@ -36,6 +36,7 @@ class PaddleArabicOcrBackend(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     private val closed = AtomicBoolean(false)
+    private val maxImagePixels = 16_000_000L
     private var engine: PaddleOCR? = null
 
     override fun recognize(
@@ -49,7 +50,7 @@ class PaddleArabicOcrBackend(
             return
         }
         if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0 ||
-            bitmap.width.toLong() * bitmap.height.toLong() > MAX_IMAGE_PIXELS
+            bitmap.width.toLong() * bitmap.height.toLong() > maxImagePixels
         ) {
             if (!bitmap.isRecycled) bitmap.recycle()
             onFailure(IllegalArgumentException("صورة OCR فارغة أو تتجاوز حد البكسلات"))
