@@ -51,3 +51,18 @@ test('سحب إذن الميكروفون يلغي التسجيل أو يتلف �
  await v.grantPermission(true);await v.pressToTalk();await v.grantPermission(false);
  assert.equal(v.snapshot().state,VOICE_STATE.IDLE);assert.equal(v.snapshot().transcript,'');assert.equal(stopped,2);
 });
+
+test('مختبر التحديثات لا يقبل الرفض دون موافقة صريحة ويمنع رفض عملية مشغولة',async()=>{
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const lab=createUpdateLab({verify:async()=>{await gate;return true;},apply:async()=>{}});
+  lab.stage({id:'reject-guard',version:'1',source:'https://example.org/u',sha256:'a'.repeat(64),payload:'payload'});
+  assert.equal(lab.reject('reject-guard',false),false);
+  const pending=lab.verify('reject-guard');
+  assert.equal(lab.reject('reject-guard',true),false);
+  release();await pending;
+  assert.equal(lab.reject('reject-guard',true),true);
+  assert.equal(lab.get('reject-guard').state,STATES.REJECTED);
+  assert.equal(lab.reject('reject-guard',true),false);
+});
+
