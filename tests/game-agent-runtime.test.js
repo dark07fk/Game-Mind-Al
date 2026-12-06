@@ -101,6 +101,26 @@ test('combines OCR and multimodal vision only when enabled and keeps one matchin
   assert.equal(visionCalls, 2);
 });
 
+test('reads the explicit vision toggle for each new observation', async () => {
+  const provider = makeProvider();
+  let enabled = false;
+  let visionCalls = 0;
+  provider.analyzeLatestFrame = async () => {
+    visionCalls += 1;
+    return 'وصف مرئي محلي';
+  };
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>false, useVision:()=>enabled
+  });
+  const first = await runtime.getAdapter().observe();
+  assert.equal(first.vision, '');
+  enabled = true;
+  const second = await runtime.getAdapter().observe();
+  assert.equal(second.vision, 'وصف مرئي محلي');
+  assert.equal(visionCalls, 1);
+});
+
 test('fails closed when multimodal vision is requested but unavailable', async () => {
   const provider = makeProvider();
   delete provider.analyzeLatestFrame;
