@@ -82,10 +82,13 @@ class GameMindLocalPcmRecorder(context: Context) : AutoCloseable {
     fun stop(): FloatArray = synchronized(lock) {
         check(worker != null) { "لا يوجد تسجيل صوتي نشط" }
         running.set(false)
-        recorder?.let { audio -> runCatching { audio.stop() } }
+        recorder?.let { audio ->
+            runCatching { audio.stop() }
+            runCatching { audio.release() }
+        }
         val thread = worker
         try {
-            thread?.join()
+            joinWorker(thread)
             captureFailure?.let { throw IllegalStateException(it) }
             check(sampleCount >= SAMPLE_RATE) { "التسجيل أقصر من ثانية واحدة" }
             samples.copyOf(sampleCount)
@@ -97,13 +100,29 @@ class GameMindLocalPcmRecorder(context: Context) : AutoCloseable {
     /** Cancels capture and discards all captured samples. */
     fun cancel() = synchronized(lock) {
         running.set(false)
-        recorder?.let { audio -> runCatching { audio.stop() } }
+        recorder?.let { audio ->
+            runCatching { audio.stop() }
+            runCatching { audio.release() }
+        }
         val thread = worker
         try {
-            thread?.join()
+            joinWorker(thread)
         } finally {
             releaseAndClear()
         }
+    }
+
+    private fun joinWorker(thread: Thread?) {
+        if (thread == null) return
+        var interrupted = false
+        while (thread.isAlive) {
+            try {
+                thread.join()
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
     }
 
     private fun readLoop(audio: AudioRecord) {
