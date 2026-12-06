@@ -353,3 +353,12 @@ Important limits:
 - This verifies source/API/build integration only. It does not verify model inference, Arabic pronunciation, audio output, RAM/thermal behavior, or compatibility on the user's phone. No APK was built.
 - The TTS JavaScript bridge now serializes request admission and stop handling to prevent concurrent JavaScript calls from racing past the single-active-request check.
 - ASR model files may be installed only through the explicit installer control. AudioRecord capture, RECORD_AUDIO permission, and ASR inference remain unimplemented and must be added together behind a visible push-to-talk action and runtime permission request.
+
+
+## Game-Mind-Al implementation update (2026-12-06)
+
+- Added `SherpaArabicMoonshineEngine.kt` in the optional Sherpa source set. It configures Moonshine v2 with the pinned encoder, merged decoder, and token filenames used by the installer; checks the installed manifest identity/revision and required files; accepts only finite mono Float32 PCM at 16 kHz with a 1–20 second bound; serializes recognition and release; and releases each native stream in a `finally` block.
+- The engine does not access the microphone, request permission, persist audio, or use network access. The caller must provide an already-authorized audio buffer and clear it after use.
+- On commit `0efcd3d0bb1d5252bb164df354eef3b008073d79`, Node tests passed, the Sherpa static arm64 AAR build passed, Sherpa API isolated check passed, and Android Kotlin integration compile passed.
+- This is source/API compile validation only. No microphone capture, runtime permission flow, transcription UI, model inference, Arabic accuracy, or device performance has been validated. Keep `RECORD_AUDIO` absent until the explicit push-to-talk flow is implemented.
+- Moonshine's non-English model terms remain applicable; review the pinned model license before any redistribution or public release.
