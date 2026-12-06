@@ -29,6 +29,13 @@
         const raw = this.storage.getItem(this.storageKey);
         if (raw === null || raw === '') return;
         const envelope = JSON.parse(raw);
+        // Migrate the app's previous raw-array save format without discarding data.
+        if (Array.isArray(envelope)) {
+          this.#replaceState(envelope);
+          this.#persist();
+          this.persistenceStatus = 'migrated';
+          return;
+        }
         if (!envelope || envelope.version !== STORAGE_VERSION || !Array.isArray(envelope.profiles)) {
           throw new TypeError('إصدار بيانات الذاكرة غير مدعوم');
         }
@@ -168,6 +175,11 @@
 
     importState(profiles) {
       return this.#mutate(() => this.#replaceState(profiles));
+    }
+
+    save() {
+      this.#persist();
+      return this.getPersistenceStatus();
     }
 
     getPersistenceStatus() {
