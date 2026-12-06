@@ -150,21 +150,26 @@ test('الإيقاف أثناء التحقق غير المتزامن يمنع إ
 
 test('الإيقاف المؤقت أثناء التحقق ينتظر استئناف المستخدم قبل التنفيذ', async () => {
   let finishValidation;
+  let signalValidationStarted;
+  const validationStarted = new Promise(resolve => { signalValidationStarted = resolve; });
   let executed = false;
   const agent = createGameAgent({
     observe: async () => ({}),
     perceive: async () => ({}),
     plan: async () => ({ type: 'tap', x: 0.5, y: 0.5 }),
-    validateAction: async () => new Promise(resolve => { finishValidation = resolve; }),
+    validateAction: async () => {
+      signalValidationStarted();
+      return new Promise(resolve => { finishValidation = resolve; });
+    },
     execute: async () => { executed = true; }
   });
   const completion = agent.start();
-  await new Promise(resolve => setImmediate(resolve));
+  await validationStarted;
   assert.equal(agent.pause(), true);
   finishValidation(true);
-  await new Promise(resolve => setImmediate(resolve));
   assert.equal(executed, false);
   assert.equal(agent.getStatus().state, STATES.PAUSED);
+  // Resume immediately after validation resolves to exercise the fast-resume race.
   assert.equal(agent.resume(), true);
   const result = await completion;
   assert.equal(executed, true);
