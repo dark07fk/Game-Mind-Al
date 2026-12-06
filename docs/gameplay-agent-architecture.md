@@ -75,3 +75,6 @@ This section supersedes stale statements above where they conflict with current 
 - Vision is opt-in at the runtime boundary and is not silently enabled by the app. A compatible GGUF + mmproj pair must be loaded before native image inference can work. The source bridge is present, but target-device model compatibility, inference performance, and visual accuracy are not yet verified.
 - Regression tests cover OCR/vision frame consistency, retry after a frame change during vision, and fail-closed behavior when the vision provider is unavailable.
 - CI compilation/test results must be checked for the commits that add this change. No APK was built.
+
+
+- The Android settings page now exposes an explicit opt-in checkbox for using local multimodal vision inside the gameplay agent. It is off by default and its state is session-only. The runtime receives the live toggle and uses the existing native `analyzeLatestFrame` provider only when enabled.
