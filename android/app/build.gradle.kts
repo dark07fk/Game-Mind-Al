@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.android)
 }
 
+val withSherpaRuntime = providers.gradleProperty("withSherpaRuntime").orNull == "true"
+
 android {
     namespace = "ai.gamemind"
     compileSdk = 36
@@ -24,7 +26,11 @@ android {
         jvmToolchain(17)
     }
 
-    if (withSherpaRuntime) sourceSets.getByName("main").java.srcDir("src/sherpa/java")\n\n    sourceSets.getByName("main").assets.apply {
+    if (withSherpaRuntime) {
+        sourceSets.getByName("main").java.srcDir("src/sherpa/java")
+    }
+
+    sourceSets.getByName("main").assets.apply {
         setSrcDirs(listOf("../../"))
         include("index.html", "core/**")
     }
@@ -43,5 +49,8 @@ dependencies {
     implementation("com.quickbirdstudios:opencv:4.5.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // Local Arabic phonemization for Sherpa Kokoro/Nabra TTS; native Android AAR includes eSpeak data.
-    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")\n    if (withSherpaRuntime) implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))
+    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
+    if (withSherpaRuntime) {
+        implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))
+    }
 }
