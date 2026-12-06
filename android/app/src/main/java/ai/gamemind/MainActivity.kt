@@ -506,6 +506,8 @@ class MainActivity : ComponentActivity() {
                 } else {
                     dispatchVoiceEvent(resultRequestId, "transcript", transcript = transcript)
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 dispatchVoiceEvent(
                     resultRequestId, "error",
@@ -513,8 +515,11 @@ class MainActivity : ComponentActivity() {
                 )
             } finally {
                 samples.fill(0f)
-                voiceTranscriptionJob = null
-                voiceTranscriptionRequestId = null
+                // An older cancelled request must not clear the handles of a newer one.
+                if (voiceTranscriptionRequestId == resultRequestId) {
+                    voiceTranscriptionJob = null
+                    voiceTranscriptionRequestId = null
+                }
             }
         }
     }
