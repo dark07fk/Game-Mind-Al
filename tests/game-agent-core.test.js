@@ -127,3 +127,47 @@ test('الإيقاف أثناء انتظار التخطيط يمنع تنفيذ 
   assert.equal(executed, false);
   assert.equal(agent.getStatus().state, STATES.STOPPED);
 });
+
+
+test('الإيقاف أثناء التحقق غير المتزامن يمنع إطلاق الإجراء بعد انتهاء التحقق', async () => {
+  let finishValidation;
+  let executed = false;
+  const agent = createGameAgent({
+    observe: async () => ({}),
+    perceive: async () => ({}),
+    plan: async () => ({ type: 'tap', x: 0.5, y: 0.5 }),
+    validateAction: async () => new Promise(resolve => { finishValidation = resolve; }),
+    execute: async () => { executed = true; }
+  });
+  const completion = agent.start();
+  await new Promise(resolve => setImmediate(resolve));
+  const stopped = agent.stop();
+  finishValidation(true);
+  await Promise.all([completion, stopped]);
+  assert.equal(executed, false);
+  assert.equal(agent.getStatus().state, STATES.STOPPED);
+});
+
+test('الإيقاف المؤقت أثناء التحقق ينتظر استئناف المستخدم قبل التنفيذ', async () => {
+  let finishValidation;
+  let executed = false;
+  const agent = createGameAgent({
+    observe: async () => ({}),
+    perceive: async () => ({}),
+    plan: async () => ({ type: 'tap', x: 0.5, y: 0.5 }),
+    validateAction: async () => new Promise(resolve => { finishValidation = resolve; }),
+    execute: async () => { executed = true; }
+  });
+  const completion = agent.start();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(agent.pause(), true);
+  finishValidation(true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(executed, false);
+  assert.equal(agent.getStatus().state, STATES.PAUSED);
+  assert.equal(agent.resume(), true);
+  const result = await completion;
+  assert.equal(executed, true);
+  assert.equal(result.state, STATES.STOPPED);
+  assert.equal(result.actionCount, 1);
+});
