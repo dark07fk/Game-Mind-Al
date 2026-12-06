@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
     private var voiceAsrProvider: GameMindAsrProvider? = null
     private var pendingVoiceStartRequestId: String? = null
     private var activeVoiceCaptureRequestId: String? = null
+    private var voiceCaptureLimitRunnable: Runnable? = null
+    private var voiceTranscriptionJob: kotlinx.coroutines.Job? = null
     private var pageReady = false
     private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
@@ -440,6 +442,16 @@ class MainActivity : ComponentActivity() {
             voiceRecorder = recorder
             activeVoiceCaptureRequestId = requestId
             dispatchVoiceEvent(requestId, "started")
+            val limitRunnable = Runnable {
+                val activeId = activeVoiceCaptureRequestId ?: return@Runnable
+                dispatchVoiceEvent(activeId, "limit")
+                stopVoiceCapture(activeId)
+            }
+            voiceCaptureLimitRunnable = limitRunnable
+            mainHandler.postDelayed(
+                limitRunnable,
+                GameMindLocalPcmRecorder.MAX_DURATION_SECONDS * 1000L
+            )
         } catch (error: Exception) {
             voiceRecorder?.close()
             voiceRecorder = null
@@ -452,6 +464,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopVoiceCapture(resultRequestId: String) {
+        voiceCaptureLimitRunnable?.let(mainHandler::removeCallbacks)
+        voiceCaptureLimitRunnable = null
         val recorder = voiceRecorder
         val captureId = activeVoiceCaptureRequestId
         if (recorder == null || captureId == null) {
@@ -479,7 +493,7 @@ class MainActivity : ComponentActivity() {
         }
 
         dispatchVoiceEvent(resultRequestId, "processing")
-        lifecycleScope.launch {
+        voiceTranscriptionJob = lifecycleScope.launch {
             try {
                 val transcript = provider.transcribe(samples).trim()
                 if (transcript.isBlank()) {
@@ -496,11 +510,14 @@ class MainActivity : ComponentActivity() {
                 )
             } finally {
                 samples.fill(0f)
+                voiceTranscriptionJob = null
             }
         }
     }
 
     private fun cancelVoiceCapture(requestId: String) {
+        voiceCaptureLimitRunnable?.let(mainHandler::removeCallbacks)
+        voiceCaptureLimitRunnable = null
         pendingVoiceStartRequestId = null
         val recorder = voiceRecorder
         voiceRecorder = null
@@ -540,6 +557,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun cancelActiveVoiceCapture() {
+        voiceCaptureLimitRunnable?.let(mainHandler::removeCallbacks)
+        voiceCaptureLimitRunnable = null
+        voiceTranscriptionJob?.cancel()
+        voiceTranscriptionJob = null
         pendingVoiceStartRequestId = null
         val recorder = voiceRecorder ?: return
         voiceRecorder = null
