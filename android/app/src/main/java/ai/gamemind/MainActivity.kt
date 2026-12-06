@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
     private var activeVoiceCaptureRequestId: String? = null
     private var voiceCaptureLimitRunnable: Runnable? = null
     private var voiceTranscriptionJob: kotlinx.coroutines.Job? = null
+    private var voiceTranscriptionRequestId: String? = null
     private var pageReady = false
     private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
@@ -493,6 +494,7 @@ class MainActivity : ComponentActivity() {
         }
 
         dispatchVoiceEvent(resultRequestId, "processing")
+        voiceTranscriptionRequestId = resultRequestId
         voiceTranscriptionJob = lifecycleScope.launch {
             try {
                 val transcript = provider.transcribe(samples).trim()
@@ -511,6 +513,7 @@ class MainActivity : ComponentActivity() {
             } finally {
                 samples.fill(0f)
                 voiceTranscriptionJob = null
+                voiceTranscriptionRequestId = null
             }
         }
     }
@@ -559,8 +562,12 @@ class MainActivity : ComponentActivity() {
     private fun cancelActiveVoiceCapture() {
         voiceCaptureLimitRunnable?.let(mainHandler::removeCallbacks)
         voiceCaptureLimitRunnable = null
+        voiceTranscriptionRequestId?.let { requestId ->
+            dispatchVoiceEvent(requestId, "error", error = "أُلغي التعرف الصوتي عند مغادرة التطبيق")
+        }
         voiceTranscriptionJob?.cancel()
         voiceTranscriptionJob = null
+        voiceTranscriptionRequestId = null
         pendingVoiceStartRequestId = null
         val recorder = voiceRecorder ?: return
         voiceRecorder = null
@@ -742,6 +749,12 @@ class MainActivity : ComponentActivity() {
         updateJsBridge?.close()
         voiceModelJsBridge?.close()
         arabicTtsJsBridge?.close()
+        voiceAsrProvider?.let { provider ->
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { provider.release() }
+            }
+        }
+        voiceAsrProvider = null
         webView.removeJavascriptInterface("GameMindAndroid")
         webView.removeJavascriptInterface("GameMindUpdates")
         webView.removeJavascriptInterface("GameMindVoiceModels")
