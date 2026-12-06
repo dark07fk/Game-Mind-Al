@@ -48,7 +48,14 @@ class PaddleArabicOcrBackend(
             onFailure(IllegalStateException("Arabic OCR backend is closed"))
             return
         }
-        scope.launch {
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0 ||
+            bitmap.width.toLong() * bitmap.height.toLong() > MAX_IMAGE_PIXELS
+        ) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            onFailure(IllegalArgumentException("صورة OCR فارغة أو تتجاوز حد البكسلات"))
+            return
+        }
+        val job = scope.launch {
             try {
                 val result = mutex.withLock {
                     check(!closed.get()) { "Arabic OCR backend is closed" }
@@ -73,6 +80,10 @@ class PaddleArabicOcrBackend(
             } finally {
                 if (!bitmap.isRecycled) bitmap.recycle()
             }
+        }
+        // Also recycle when cancellation happens before a queued coroutine starts.
+        job.invokeOnCompletion {
+            if (!bitmap.isRecycled) bitmap.recycle()
         }
     }
 
