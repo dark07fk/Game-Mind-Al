@@ -20,6 +20,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.JavascriptInterface
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.JsResult
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -305,6 +307,28 @@ class MainActivity : ComponentActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 pageReady = url.startsWith("https://appassets.androidplatform.net/assets/")
                 if (pageReady && modelEngine != null) connectJavascriptBridge()
+            }
+        }
+        // Handle JavaScript confirmation prompts used for explicit user approvals.
+        // Only the trusted local app origin may display a confirmation dialog.
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onJsConfirm(
+                view: WebView?,
+                url: String?,
+                message: String?,
+                result: JsResult?
+            ): Boolean {
+                if (url?.startsWith("https://appassets.androidplatform.net/assets/") != true) {
+                    result?.cancel()
+                    return true
+                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setMessage(message ?: "هل تريد المتابعة؟")
+                    .setPositiveButton("موافقة") { _, _ -> result?.confirm() }
+                    .setNegativeButton("إلغاء") { _, _ -> result?.cancel() }
+                    .setOnCancelListener { result?.cancel() }
+                    .show()
+                return true
             }
         }
         root.addView(webView, LinearLayout.LayoutParams(
