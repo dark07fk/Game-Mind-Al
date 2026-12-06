@@ -24,7 +24,7 @@ android {
         jvmToolchain(17)
     }
 
-    sourceSets.getByName("main").assets.apply {
+    if (withSherpaRuntime) sourceSets.getByName("main").java.srcDir("src/sherpa/java")\n\n    sourceSets.getByName("main").assets.apply {
         setSrcDirs(listOf("../../"))
         include("index.html", "core/**")
     }
@@ -43,5 +43,5 @@ dependencies {
     implementation("com.quickbirdstudios:opencv:4.5.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // Local Arabic phonemization for Sherpa Kokoro/Nabra TTS; native Android AAR includes eSpeak data.
-    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
+    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")\n    if (withSherpaRuntime) implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))
 }
