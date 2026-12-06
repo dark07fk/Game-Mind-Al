@@ -7,6 +7,8 @@ on:
       - "docs/voice-integration-evaluation.md"
       - "android/app/src/main/java/ai/gamemind/voice/ArabicVoiceModelInstaller.kt"
       - "android/app/src/sherpa/java/ai/gamemind/voice/SherpaArabicMoonshineEngine.kt"
+      - "android/app/src/sherpa/java/ai/gamemind/voice/SherpaArabicMoonshineProvider.kt"
+      - "tests/voice-model-installer-guard.test.js"
       - "android/app/src/sherpa/java/ai/gamemind/voice/SherpaArabicNabraEngine.kt"
       - ".github/workflows/voice-model-artifact-audit.yml"
   workflow_dispatch:
