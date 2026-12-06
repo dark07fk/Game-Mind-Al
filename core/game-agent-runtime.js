@@ -51,7 +51,8 @@
         if (frameBefore !== frameAfterOcr) continue;
 
         let vision = '';
-        if (useVision) {
+        const visionEnabled = typeof useVision === 'function' ? useVision() === true : useVision === true;
+        if (visionEnabled) {
           if (typeof provider.analyzeLatestFrame !== 'function') {
             throw new Error('تحليل الرؤية متعدد الوسائط غير متاح في الموفر');
           }
