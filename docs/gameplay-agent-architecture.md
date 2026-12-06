@@ -65,3 +65,13 @@ This section supersedes stale statements above where they conflict with current 
 - Regression coverage includes stop during delayed validation, pause during delayed validation, stale-frame re-observation after each action, and stop during delayed planning.
 - The latest Node workflow for commit `be67cddd4183ccffa030a1fab522da0dd0b05d40` passed. Android Kotlin compilation for that commit was still running when this note was recorded; no APK was built.
 - These are control-loop unit/CI checks only. They do not establish successful gestures or gameplay on the physical phone.
+
+
+## OCR + multimodal observation update (2026-12-06)
+
+- The runtime now supports an explicit `useVision: true` mode that enriches OCR perception with a bounded local image description from the existing Android `analyzeLatestFrame` bridge.
+- In this mode, the runtime checks the captured frame after OCR and again after image inference. If the frame changes at either stage, it retries the complete observation once; if the screen keeps changing, it refuses to plan from mixed observations.
+- Vision output is treated as descriptive context only. The planner remains restricted to a clearly OCR-verified interact choice or a bounded wait; movement, combat, and camera actions remain blocked until game-specific perception and action validation are implemented.
+- Vision is opt-in at the runtime boundary and is not silently enabled by the app. A compatible GGUF + mmproj pair must be loaded before native image inference can work. The source bridge is present, but target-device model compatibility, inference performance, and visual accuracy are not yet verified.
+- Regression tests cover OCR/vision frame consistency, retry after a frame change during vision, and fail-closed behavior when the vision provider is unavailable.
+- CI compilation/test results must be checked for the commits that add this change. No APK was built.
