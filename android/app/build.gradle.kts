@@ -42,6 +42,6 @@ dependencies {
     // PaddleOCR Android SDK preprocessing and DB post-processing.
     implementation("com.quickbirdstudios:opencv:4.5.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    // Pure-Java BZip2/TAR reader for the verified offline Arabic eSpeak phoneme data.
-    implementation("org.apache.commons:commons-compress:1.27.1")
+    // Local Arabic phonemization for Sherpa Kokoro/Nabra TTS; native Android AAR includes eSpeak data.
+    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
 }
