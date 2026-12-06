@@ -84,10 +84,8 @@ class GameMindLocalPcmRecorder(context: Context) : AutoCloseable {
         running.set(false)
         recorder?.let { audio -> runCatching { audio.stop() } }
         val thread = worker
-        thread?.join(JOIN_TIMEOUT_MS)
-        check(thread?.isAlive != true) { "تعذر إيقاف التسجيل بأمان" }
-
         try {
+            thread?.join()
             captureFailure?.let { throw IllegalStateException(it) }
             check(sampleCount >= SAMPLE_RATE) { "التسجيل أقصر من ثانية واحدة" }
             samples.copyOf(sampleCount)
@@ -101,9 +99,11 @@ class GameMindLocalPcmRecorder(context: Context) : AutoCloseable {
         running.set(false)
         recorder?.let { audio -> runCatching { audio.stop() } }
         val thread = worker
-        thread?.join(JOIN_TIMEOUT_MS)
-        check(thread?.isAlive != true) { "تعذر إلغاء التسجيل بأمان" }
-        releaseAndClear()
+        try {
+            thread?.join()
+        } finally {
+            releaseAndClear()
+        }
     }
 
     private fun readLoop(audio: AudioRecord) {
@@ -154,7 +154,6 @@ class GameMindLocalPcmRecorder(context: Context) : AutoCloseable {
         const val MAX_DURATION_SECONDS = 20
         private const val MAX_SAMPLES = SAMPLE_RATE * MAX_DURATION_SECONDS
         private const val READ_CHUNK_SAMPLES = 2_048
-        private const val JOIN_TIMEOUT_MS = 2_000L
         private const val PCM16_SCALE = 32768f
     }
 }
