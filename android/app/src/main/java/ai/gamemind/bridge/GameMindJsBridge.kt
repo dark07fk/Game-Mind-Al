@@ -329,7 +329,7 @@ class GameMindJsBridge(
                 imageBounds.outWidth <= MAX_VISION_IMAGE_DIMENSION &&
                 imageBounds.outHeight <= MAX_VISION_IMAGE_DIMENSION &&
                 imageBounds.outWidth.toLong() * imageBounds.outHeight.toLong() <= MAX_VISION_IMAGE_PIXELS &&
-                imageBounds.outMimeType in setOf("image/jpeg", "image/png", "image/webp")
+                imageBounds.outMimeType in setOf("image/jpeg", "image/png")
         } catch (_: Exception) {
             false
         }
