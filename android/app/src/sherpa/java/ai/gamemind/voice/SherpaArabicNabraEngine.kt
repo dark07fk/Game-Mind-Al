@@ -124,7 +124,8 @@ class SherpaArabicNabraEngine(context: Context) : ArabicTtsEngine {
         tts = null
     }
     companion object {
-        private const val NABRA_PACKAGE_ID = "nabra-82m-msa-int8"\n        private const val ARABIC_LANGUAGE = "ar"
+        private const val NABRA_PACKAGE_ID = "nabra-82m-msa-int8"
+        private const val ARABIC_LANGUAGE = "ar"
         private const val NABRA_SPEAKER_ID = 0
         private const val EXPECTED_SAMPLE_RATE = 24000
         private const val THREAD_COUNT = 2
