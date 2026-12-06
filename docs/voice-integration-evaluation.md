@@ -334,3 +334,13 @@ Important limits:
 - Nabra's model-specific phoneme behavior still needs a runtime smoke test. Sherpa issue #4057 documents token-boundary and internal-dot observations on v1.13.8; those observations are not yet proven fixed or unchanged on v2.0.3.
 - The wrapper rejects oversized phoneme sentences before they reach the model, but this preflight is not a substitute for an actual Nabra synthesis test.
 - Piper's embedded eSpeak data is used only for phonemization. All voice processing remains local.
+
+
+## Nabra TTS runtime source integration (2026-12-06)
+
+- Added a Sherpa-only Android source set, enabled with Gradle property `withSherpaRuntime=true`. The regular app source compile remains independent of the experimental arm64-only Sherpa AAR; the Sherpa CI integration job supplies the temporary AAR and enables this source set.
+- Added `SherpaArabicNabraEngine`: it loads only the already-installed Nabra package from app-private storage, configures Sherpa-ONNX v2.0.3 Kokoro for Arabic, obtains phoneme codepoints from the local Piper phonemizer, requests speaker 0 at 24 kHz, converts generated float samples to PCM16, and plays them through Android `AudioTrack`.
+- Added a WebView bridge with explicit speak/stop methods and a short user-triggered Arabic MSA test phrase in Settings. No microphone permission, audio recording, automatic speech, remote audio service, or automatic model download was introduced.
+- The runtime implementation is intentionally in `src/sherpa/java` and is excluded from the normal source set until the Sherpa AAR can be bundled for the target ABI. The current experimental AAR is arm64-v8a only; actual device ABI and same-process ONNX Runtime compatibility with OCR remain unverified.
+- CI now compiles the app with `-PwithSherpaRuntime=true` against the temporary static AAR. This is a source/API compile check, not an APK build or proof of successful Nabra model loading/audio output.
+- Nabra issue #4057's Arabic tokenization edge case remains an explicit runtime acceptance test. The 480-codepoint preflight limit is conservative, not a verified model maximum. The engine serializes TTS requests, caps text length, supports explicit stop, and avoids freeing the JNI TTS pointer while generation may be active.
