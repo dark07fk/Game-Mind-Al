@@ -70,6 +70,17 @@ jobs:
             echo "Archive listing (first 30 entries):"
             tar -tjf audit/espeak-ng-data.tar.bz2 | sed -n '1,30p'
           } | tee -a audit/metadata.txt
+          mkdir -p audit/extracted
+          tar -xjf audit/espeak-ng-data.tar.bz2 -C audit/extracted
+          test -f audit/extracted/espeak-ng-data/ar_dict
+          test -f audit/extracted/espeak-ng-data/phontab
+          {
+            echo "Extracted espeak-ng-data size (bytes):"
+            du -sb audit/extracted/espeak-ng-data
+            echo "Arabic phoneme data:"
+            ls -l audit/extracted/espeak-ng-data/ar_dict audit/extracted/espeak-ng-data/phontab
+          } | tee -a audit/metadata.txt
+          } | tee -a audit/metadata.txt
 
       - name: Upload audit report
         uses: actions/upload-artifact@v4
