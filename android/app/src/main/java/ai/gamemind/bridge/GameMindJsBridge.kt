@@ -361,11 +361,11 @@ class GameMindJsBridge(
         }
         // Also cover cancellation racing with launch: if the body never starts,
         // its finally block cannot clear the copied screenshot bytes.
+        synchronized(activeJobs) { activeJobs.add(job) }
         job.invokeOnCompletion {
             image.fill(0)
             synchronized(activeJobs) { activeJobs.remove(job) }
         }
-        synchronized(activeJobs) { activeJobs.add(job) }
     }
 
     /** Bounds encoded bytes and decoded dimensions before allocating a screen bitmap. */
