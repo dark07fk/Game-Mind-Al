@@ -171,10 +171,12 @@ jobs:
               implementation("androidx.appcompat:appcompat:1.7.1")
               implementation("com.google.android.material:material:1.12.0")
           """
-          marker = 'if (withSherpaRuntime) implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))'
+          marker = '''    if (withSherpaRuntime) {
+                  implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))
+              }'''
           if marker not in content:
-              raise SystemExit("Expected conditional Sherpa dependency not found")
-          content = content.replace(marker, 'implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))', 1)
+              raise SystemExit("Expected conditional Sherpa dependency block not found")
+          content = content.replace(marker, '    implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))', 1)
           path.write_text(content)
           PY
           cat > android/app/src/main/java/ai/gamemind/voice/SherpaApiCompileProbe.kt <<'EOF'
