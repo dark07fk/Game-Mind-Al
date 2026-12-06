@@ -321,3 +321,16 @@ Official model references:
 - Updated both Sherpa Kotlin compile probes in `.github/workflows/sherpa-static-aar.yml` to set `lang = "ar"`. This makes the compile-time configuration match the Arabic model metadata; it does not claim that runtime synthesis has been tested.
 - The Sherpa AAR remains an experimental CI artifact and is not yet an app runtime dependency. Before runtime integration, verify the Kotlin API's phoneme/data-directory configuration against the pinned v2.0.3 API and add Arabic sentence smoke tests. Sherpa-ONNX issue #4057 documents an Arabic Nabra tokenization edge case, so input normalization must be covered rather than assuming arbitrary Arabic text is safe.
 - No microphone permission, audio recording, playback, APK, or model-weight download was added.
+
+
+## Arabic phonemizer for Sherpa-ONNX v2.x
+
+The v2.0.3 Kotlin Kokoro config marks `dataDir` deprecated and ignored. Sherpa's v2.x Android path uses the separate Piper phonemizer instead: the upstream Android TTS app initializes it from the Android context, reads the model language, phonemizes text, and passes the returned phoneme codepoints to `GenerationConfig`. The Piper Android AAR embeds its own eSpeak-NG data and supports the Arabic language code `ar`.
+
+Game-Mind-Al now includes the pinned Android artifact `com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1` and a lazy local Arabic phonemizer wrapper. The old separately downloaded eSpeak archive was removed from the Nabra model package because this Android phonemizer supplies its own embedded data. This reduces duplicate storage and avoids passing the deprecated Sherpa `dataDir` field.
+
+Important limits:
+- This adds a text-to-phoneme frontend only; it does not yet create audio or activate microphone capture.
+- Nabra's model-specific phoneme behavior still needs a runtime smoke test. Sherpa issue #4057 documents token-boundary and internal-dot observations on v1.13.8; those observations are not yet proven fixed or unchanged on v2.0.3.
+- The wrapper rejects oversized phoneme sentences before they reach the model, but this preflight is not a substitute for an actual Nabra synthesis test.
+- Piper's embedded eSpeak data is used only for phonemization. All voice processing remains local.
