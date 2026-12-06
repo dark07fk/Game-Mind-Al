@@ -2,6 +2,7 @@ package ai.gamemind.voice
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,7 +28,8 @@ class GameMindArabicTtsJsBridge(private val webView: WebView) {
         if (text.isBlank() || text.length > MAX_TEXT_CHARACTERS) {
             reject(requestId, "نص النطق فارغ أو يتجاوز الحد المسموح"); return
         }
-        val job = scope.launch {
+        if (jobs.isNotEmpty()) { reject(requestId, "يوجد طلب نطق قيد التشغيل"); return }
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 getEngine().speak(webView.context.applicationContext, text)
                 if (!closed.get()) resolve(requestId)
@@ -38,15 +40,16 @@ class GameMindArabicTtsJsBridge(private val webView: WebView) {
             } finally { jobs.remove(requestId) }
         }
         if (jobs.putIfAbsent(requestId, job) != null) {
-            job.cancel(); reject(requestId, "يوجد طلب نطق بهذا المعرّف")
+            job.cancel(); reject(requestId, "يوجد طلب نطق بهذا المعرّف"); return
         }
+        job.start()
     }
 
     @JavascriptInterface
     fun stop(): Boolean {
         if (closed.get()) return false
         engine?.stop()
-        jobs.values.forEach { it.cancel() }
+        jobs.forEach { (id, job) -> reject(id, "تم إيقاف النطق"); job.cancel() }
         jobs.clear()
         return true
     }
