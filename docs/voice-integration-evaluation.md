@@ -393,3 +393,16 @@ This section supersedes earlier notes that microphone capture and the permission
 - Android Kotlin source compile workflow run `47674579878`: completed successfully; the job compiles Kotlin sources only and does not build an APK.
 - Sherpa static arm64 AAR workflow run `47674579876`: completed successfully, including static ONNX Runtime build, AAR assembly, native-linkage audit, isolated Sherpa API compile, and full app Kotlin integration compile against the temporary AAR.
 - This confirms source/API integration and native packaging checks in CI. It does not prove microphone operation, Moonshine inference, Arabic transcription quality, Nabra playback, or runtime coexistence/performance on the target phone. No model weights were downloaded to the phone and no APK was built.
+
+
+## Current consolidated status (2026-12-06; commit e138e88881270bc2b69fd051bfee3a3e4ddc8836)
+
+This section supersedes older pending-status notes above where they conflict with the later implementation entries.
+
+- Main-source local push-to-talk capture is implemented with runtime microphone permission, a 20-second bound, in-memory PCM handling, cancellation, lifecycle cleanup, transcript review, and explicit confirmation before local-model submission.
+- The optional Sherpa source set contains Moonshine Arabic ASR and Nabra Arabic MSA TTS integrations. Both depend on the optional Sherpa runtime/AAR path; the normal app source set does not directly link those implementations.
+- Voice model installation is explicit and uses the app-private model directory. This does not mean model weights are already installed on the user's phone.
+- Node test workflow for this commit: run 47693326965, completed successfully.
+- Android Kotlin compile workflow for this commit: run 47693327009, completed successfully.
+- These checks validate automated tests and source/API compilation. They do not validate real microphone capture, Moonshine inference, Arabic transcription accuracy, Nabra synthesis/playback, same-process OCR/Sherpa runtime compatibility, or device performance.
+- No APK was built. Do not claim on-device voice functionality until a later user-approved APK has been installed and tested.
