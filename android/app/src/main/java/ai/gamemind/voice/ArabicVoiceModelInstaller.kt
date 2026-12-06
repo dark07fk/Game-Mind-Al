@@ -1,6 +1,7 @@
 package ai.gamemind.voice
 
 import android.content.Context
+import android.os.StatFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -188,8 +189,10 @@ object ArabicVoiceModelInstaller {
                         try {
                             copyAndVerify(verified.file, stagedFile, artifact.sha256)
                         } finally {
-                            // Avoid retaining a second 200+ MB copy in update-lab after staging.
-                            verified.file.delete()
+                            // Do not leave the update-lab copy consuming app storage.
+                            check(!verified.file.exists() || verified.file.delete()) {
+                                "تعذر حذف النسخة المؤقتة من ملف النموذج"
+                            }
                         }
                         installedFiles[artifact.fileName] = stagedFile
                     }
@@ -261,6 +264,11 @@ object ArabicVoiceModelInstaller {
         }
 
     private suspend fun copyAndVerify(source: File, destination: File, expectedSha256: String) {
+        val parent = destination.parentFile
+            ?: error("مجلد النسخ المؤقت غير صالح")
+        check(StatFs(parent.absolutePath).availableBytes > MIN_FREE_BYTES) {
+            "المساحة المتاحة لا تكفي لنسخ النموذج مع الاحتفاظ بالمساحة الاحتياطية"
+        }
         val digest = MessageDigest.getInstance("SHA-256")
         var copied = 0L
         FileInputStream(source).use { input ->
@@ -273,6 +281,9 @@ object ArabicVoiceModelInstaller {
                     if (count == 0) continue
                     copied += count
                     check(copied <= MAX_ARTIFACT_BYTES) { "ملف نموذج الصوت تجاوز الحجم المحدد" }
+                    check(StatFs(parent.absolutePath).availableBytes >= count + MIN_FREE_BYTES) {
+                        "المساحة الاحتياطية غير كافية أثناء نسخ النموذج"
+                    }
                     digest.update(buffer, 0, count)
                     output.write(buffer, 0, count)
                 }
