@@ -520,6 +520,7 @@
       const pending=nativeVoiceCaptureRequests.get(data.requestId);
       const status=document.getElementById("voiceCaptureStatus");
       if(data.event==="processing"){if(status)status.textContent="جارٍ التعرف على الكلام محلياً...";return;}
+      if(data.event==="limit"){if(status)status.textContent="وصل التسجيل إلى الحد الأقصى (20 ثانية)؛ جارٍ استخراج النص.";return;}
       if(data.event==="started"){
         if(status)status.textContent="التسجيل نشط — تحدث الآن، ثم اضغط إيقاف واستخراج النص.";
         document.getElementById("voiceCaptureStart").disabled=true;
