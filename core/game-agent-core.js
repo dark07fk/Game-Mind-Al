@@ -89,6 +89,7 @@ function createGameAgent({
   let actionCount = 0;
   let controller = null;
   let resumeWaiter = null;
+  let pausePromise = null;
   let loopPromise = null;
 
   function setState(next, nextReason) {
@@ -99,7 +100,14 @@ function createGameAgent({
 
   async function waitWhilePaused(signal) {
     while (state === STATES.PAUSED && !signal.aborted) {
-      await new Promise(resolve => { resumeWaiter = resolve; });
+      // Create the gate in pause(), not lazily here, so a fast resume cannot
+      // race ahead of waiter registration.
+      if (!pausePromise) {
+        pausePromise = new Promise(resolve => { resumeWaiter = resolve; });
+      }
+      const waiting = pausePromise;
+      await waiting;
+      if (pausePromise === waiting) pausePromise = null;
       resumeWaiter = null;
     }
   }
@@ -170,6 +178,7 @@ function createGameAgent({
 
   function pause() {
     if (state !== STATES.RUNNING) return false;
+    pausePromise = new Promise(resolve => { resumeWaiter = resolve; });
     setState(STATES.PAUSED, 'user_paused');
     return true;
   }
