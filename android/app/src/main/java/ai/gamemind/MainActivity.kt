@@ -458,9 +458,7 @@ class MainActivity : ComponentActivity() {
     private fun connectJavascriptBridge() {
         val engine = modelEngine ?: return
         jsBridge?.close()
-        updateJsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
-        webView.removeJavascriptInterface("GameMindUpdates")
         jsBridge = GameMindJsBridge(
             webView,
             engine,
@@ -505,6 +503,7 @@ class MainActivity : ComponentActivity() {
         webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
         GameMindInputAccessibilityService.disarmActiveService()
         jsBridge?.close()
+        updateJsBridge?.close()
         voiceModelJsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
         webView.removeJavascriptInterface("GameMindVoiceModels")
