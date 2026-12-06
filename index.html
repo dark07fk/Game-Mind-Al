@@ -205,7 +205,7 @@
           <button class="small-btn" id="voiceTtsInstallButton" type="button" onclick="installGameMindVoiceModel('nabra-82m-msa-int8','voiceTtsInstallStatus','voiceTtsInstallButton')">تنزيل صوت الفصحى (Nabra)</button>
         </div>
         <p class="notice" id="voiceAsrInstallStatus" role="status">Moonshine: لم يتم تثبيت الملفات.</p>
-        <p class="notice" id="voiceTtsInstallStatus" role="status">Nabra: لم يتم تثبيت الملفات.</p>
+        <p class="notice" id="voiceTtsInstallStatus" role="status">Nabra: لم يتم تثبيت الملفات.</p>\n        <div class="button-row"><button class="small-btn" type="button" onclick="speakArabicTtsSample()">جرّب النطق العربي</button><button class="small-btn" type="button" onclick="stopArabicTts()">إيقاف النطق</button></div>\n        <p class="notice" id="voiceTtsPlaybackStatus" role="status">النطق المحلي غير مشغّل بعد.</p>
         <p class="notice">هذه الملفات للفصحى فقط. Moonshine يخضع لترخيص Moonshine Community License للنماذج غير الإنجليزية (راجع شروط الاستخدام غير التجاري)، بينما Nabra بترخيص Apache-2.0. تثبيت الملفات لا يعني أن التسجيل الصوتي أو التعرف أو النطق يعمل؛ محرك Sherpa-ONNX وربط الصوت لا يزالان قيد الدمج. لا يُطلب إذن الميكروفون ولا يُسجّل أي صوت في هذه المرحلة.</p>
       </div>
       <div class="info-card" id="localVisionSettings">
@@ -469,6 +469,34 @@
       window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
       window.stopGameMindAgent=()=>{gameMindInputArmed=false;return gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});};
       return true;
+    };
+    const nativeArabicTtsRequests=new Map();
+    window._resolveGameMindArabicTts=function(payload){
+      let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
+      const pending=nativeArabicTtsRequests.get(data.requestId);if(!pending)return;
+      nativeArabicTtsRequests.delete(data.requestId);pending.resolve(data);
+    };
+    window._rejectGameMindArabicTts=function(payload){
+      let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
+      const pending=nativeArabicTtsRequests.get(data.requestId);if(!pending)return;
+      nativeArabicTtsRequests.delete(data.requestId);pending.reject(new Error(data.error||"تعذر تشغيل النطق"));
+    };
+    window.speakArabicTtsSample=async function(){
+      const status=document.getElementById("voiceTtsPlaybackStatus");
+      if(!window.GameMindArabicTts||typeof window.GameMindArabicTts.speak!=="function"){
+        status.textContent="محرك النطق غير متاح في هذا البناء؛ يلزم تضمين Sherpa-ONNX.";return;
+      }
+      const requestId="tts_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      status.textContent="جارٍ تجهيز محرك النطق المحلي...";
+      try{
+        const promise=new Promise((resolve,reject)=>nativeArabicTtsRequests.set(requestId,{resolve,reject}));
+        window.GameMindArabicTts.speak(requestId,"مرحباً، هذا اختبار للنطق باللغة العربية الفصحى.");
+        await promise;status.textContent="اكتمل اختبار النطق المحلي.";
+      }catch(error){status.textContent="تعذر النطق: "+error.message;}
+    };
+    window.stopArabicTts=function(){
+      if(window.GameMindArabicTts&&typeof window.GameMindArabicTts.stop==="function")window.GameMindArabicTts.stop();
+      document.getElementById("voiceTtsPlaybackStatus").textContent="تم طلب إيقاف النطق.";
     };
     const nativeVoiceInstalls=new Map();
     window._resolveGameMindVoiceInstall=function(payload){
