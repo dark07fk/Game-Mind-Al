@@ -154,6 +154,41 @@ class GameMindUpdateJsBridge(
         }
     }
 
+    /**
+     * Discards a downloaded artifact and its review record after an explicit user decision.
+     * This only deletes app-private staged files; it never installs or executes them.
+     */
+    @JavascriptInterface
+    fun discardVerifiedArtifact(id: String, approved: Boolean): String {
+        return try {
+            check(!closed.get()) { "خدمة مختبر التحديثات غير متاحة" }
+            require(ID_PATTERN.matches(id)) { "معرّف التحديث غير صالح" }
+            require(approved) { "يلزم تأكيد رفض الملف صراحة" }
+
+            val root = storageDirectory.canonicalFile
+            check(root.isDirectory) { "مجلد التحديثات غير موجود" }
+            val artifact = File(root, "$id.verified").canonicalFile
+            val approval = File(root, "$id.approval.json").canonicalFile
+            check(artifact.parentFile == root && approval.parentFile == root) {
+                "مسار ملف الرفض غير آمن"
+            }
+
+            if (artifact.exists()) check(artifact.isFile && artifact.delete()) {
+                "تعذر حذف ملف التحديث"
+            }
+            if (approval.exists()) check(approval.isFile && approval.delete()) {
+                "تعذر حذف سجل الموافقة"
+            }
+            JSONObject().put("ok", true).put("id", id)
+                .put("discarded", true).put("installed", false).put("executed", false)
+                .toString()
+        } catch (error: Exception) {
+            JSONObject().put("ok", false)
+                .put("error", error.message ?: "تعذر رفض الملف وحذفه")
+                .toString()
+        }
+    }
+
     @JavascriptInterface
     fun cancel(requestId: String): Boolean {
         if (closed.get() || !REQUEST_ID.matches(requestId)) return false
