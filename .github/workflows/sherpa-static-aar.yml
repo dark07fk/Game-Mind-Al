@@ -14,6 +14,10 @@ on:
       - 'android/app/src/sherpa/**'
       - 'index.html'
 
+concurrency:
+  group: sherpa-static-aar-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
