@@ -39,6 +39,8 @@ import androidx.webkit.WebViewAssetLoader
 import com.arm.aichat.InferenceEngine
 import kotlinx.coroutines.launch
 
+private val VOICE_REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,80}$")
+
 class MainActivity : ComponentActivity() {
     private lateinit var modelManager: GameMindModelManager
     private lateinit var webView: WebView
