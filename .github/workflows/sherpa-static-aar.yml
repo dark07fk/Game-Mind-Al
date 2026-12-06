@@ -214,7 +214,7 @@ jobs:
           gradle-version: '8.14.3'
 
       - name: Compile app Kotlin against the static Sherpa AAR
-        run: gradle -p android :app:compileDebugKotlin --no-daemon
+        run: gradle -p android -PwithSherpaRuntime=true :app:compileDebugKotlin --no-daemon
 
   sherpa-api-isolated-check:
     needs: build-static-aar
