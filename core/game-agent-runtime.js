@@ -38,10 +38,18 @@
     }
 
     const observe = async () => {
-      const frame = provider.getLatestFrameDataUrl();
-      if (!frame) throw new Error('لا توجد صورة شاشة؛ ابدأ مراقبة الشاشة أولاً');
-      const ocr = await provider.recognizeLatestFrame();
-      return { frame, ocr };
+      // OCR and the frame must describe the same captured screen. The native
+      // OCR bridge reads the latest frame asynchronously, so compare the frame
+      // before and after recognition and retry once if capture advanced.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const frameBefore = provider.getLatestFrameDataUrl();
+        if (!frameBefore) throw new Error('لا توجد صورة شاشة؛ ابدأ مراقبة الشاشة أولاً');
+        const ocr = await provider.recognizeLatestFrame();
+        const frameAfter = provider.getLatestFrameDataUrl();
+        if (!frameAfter) throw new Error('اختفت صورة الشاشة أثناء التحليل؛ أعد المحاولة');
+        if (frameBefore === frameAfter) return { frame: frameAfter, ocr };
+      }
+      throw new Error('تغيرت الشاشة أثناء تحليل OCR؛ أعد المحاولة للحصول على قراءة متطابقة');
     };
     const perceive = async observation => {
       const lines = observation.ocr.lines
