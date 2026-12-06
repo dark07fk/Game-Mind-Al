@@ -320,6 +320,24 @@ class GameMindJsBridge(
             rejectVision(requestId, "صورة الشاشة غير صالحة أو تتجاوز حد 8 MiB")
             return
         }
+        // Bound decoded dimensions before mtmd/stb allocates RGB image memory.
+        val imageBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val imageDecoded = try {
+            BitmapFactory.decodeByteArray(image, 0, image.size, imageBounds)
+            imageBounds.outWidth > 0 &&
+                imageBounds.outHeight > 0 &&
+                imageBounds.outWidth <= MAX_VISION_IMAGE_DIMENSION &&
+                imageBounds.outHeight <= MAX_VISION_IMAGE_DIMENSION &&
+                imageBounds.outWidth.toLong() * imageBounds.outHeight.toLong() <= MAX_VISION_IMAGE_PIXELS &&
+                imageBounds.outMimeType in setOf("image/jpeg", "image/png", "image/webp")
+        } catch (_: Exception) {
+            false
+        }
+        if (!imageDecoded) {
+            image.fill(0)
+            rejectVision(requestId, "أبعاد صورة الشاشة أو تنسيقها غير مدعومين")
+            return
+        }
 
         val job = scope.launch {
             try {
@@ -430,6 +448,8 @@ class GameMindJsBridge(
         private const val MAX_VISION_PROMPT_CHARS = 6000
         private const val MAX_VISION_OUTPUT_CHARS = 20000
         private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
+        private const val MAX_VISION_IMAGE_DIMENSION = 8192
+        private const val MAX_VISION_IMAGE_PIXELS = 16L * 1024L * 1024L
         private const val MAX_IMAGE_BASE64_CHARS = 11_184_812
         private const val MAX_OCR_IMAGE_BYTES = 8 * 1024 * 1024
         private const val MAX_OCR_BASE64_CHARS = 11_184_812
