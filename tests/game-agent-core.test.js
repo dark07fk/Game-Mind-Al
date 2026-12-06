@@ -153,10 +153,13 @@ test('الإيقاف المؤقت أثناء التحقق ينتظر استئن�
   let signalValidationStarted;
   const validationStarted = new Promise(resolve => { signalValidationStarted = resolve; });
   let executed = false;
+  let planCount = 0;
   const agent = createGameAgent({
     observe: async () => ({}),
     perceive: async () => ({}),
-    plan: async () => ({ type: 'tap', x: 0.5, y: 0.5 }),
+    plan: async () => (++planCount === 1
+      ? { type: 'tap', x: 0.5, y: 0.5 }
+      : { done: true }),
     validateAction: async () => {
       signalValidationStarted();
       return new Promise(resolve => { finishValidation = resolve; });
