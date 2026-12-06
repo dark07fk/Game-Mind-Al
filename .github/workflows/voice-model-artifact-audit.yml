@@ -80,7 +80,6 @@ jobs:
             echo "Arabic phoneme data:"
             ls -l audit/extracted/espeak-ng-data/ar_dict audit/extracted/espeak-ng-data/phontab
           } | tee -a audit/metadata.txt
-          } | tee -a audit/metadata.txt
 
       - name: Upload audit report
         uses: actions/upload-artifact@v4
