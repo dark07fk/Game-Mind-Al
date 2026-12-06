@@ -5,7 +5,8 @@ import ai.gamemind.capture.GameMindScreenCaptureService
 import ai.gamemind.input.GameMindInputAccessibilityService
 import ai.gamemind.model.GameMindModelManager
 import ai.gamemind.update.GameMindUpdateJsBridge
-import ai.gamemind.voice.GameMindVoiceModelJsBridge\nimport ai.gamemind.voice.GameMindArabicTtsJsBridge
+import ai.gamemind.voice.GameMindVoiceModelJsBridge
+import ai.gamemind.voice.GameMindArabicTtsJsBridge
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
@@ -44,7 +45,8 @@ class MainActivity : ComponentActivity() {
     private var modelEngine: InferenceEngine? = null
     private var jsBridge: GameMindJsBridge? = null
     private var updateJsBridge: GameMindUpdateJsBridge? = null
-    private var voiceModelJsBridge: GameMindVoiceModelJsBridge? = null\n    private var arabicTtsJsBridge: GameMindArabicTtsJsBridge? = null
+    private var voiceModelJsBridge: GameMindVoiceModelJsBridge? = null
+    private var arabicTtsJsBridge: GameMindArabicTtsJsBridge? = null
     private var pageReady = false
     private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
@@ -264,7 +266,9 @@ class MainActivity : ComponentActivity() {
         updateJsBridge = GameMindUpdateJsBridge(webView)
         webView.addJavascriptInterface(updateJsBridge!!, "GameMindUpdates")
         voiceModelJsBridge = GameMindVoiceModelJsBridge(webView)
-        webView.addJavascriptInterface(voiceModelJsBridge!!, "GameMindVoiceModels")\n        arabicTtsJsBridge = GameMindArabicTtsJsBridge(webView)\n        webView.addJavascriptInterface(arabicTtsJsBridge!!, "GameMindArabicTts")
+        webView.addJavascriptInterface(voiceModelJsBridge!!, "GameMindVoiceModels")
+        arabicTtsJsBridge = GameMindArabicTtsJsBridge(webView)
+        webView.addJavascriptInterface(arabicTtsJsBridge!!, "GameMindArabicTts")
         // Read-only device facts are available before a GGUF model is loaded.
         // Keep this bridge limited to runtime metadata; no device actions are exposed.
         webView.addJavascriptInterface(object {
@@ -504,10 +508,12 @@ class MainActivity : ComponentActivity() {
         GameMindInputAccessibilityService.disarmActiveService()
         jsBridge?.close()
         updateJsBridge?.close()
-        voiceModelJsBridge?.close()\n        arabicTtsJsBridge?.close()
+        voiceModelJsBridge?.close()
+        arabicTtsJsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
         webView.removeJavascriptInterface("GameMindUpdates")
-        webView.removeJavascriptInterface("GameMindVoiceModels")\n        webView.removeJavascriptInterface("GameMindArabicTts")
+        webView.removeJavascriptInterface("GameMindVoiceModels")
+        webView.removeJavascriptInterface("GameMindArabicTts")
         // The inference engine is process-wide; do not destroy it when this Activity
         // is recreated. The shared manager remains available to the next Activity.
         super.onDestroy()
