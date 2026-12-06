@@ -57,6 +57,20 @@ jobs:
             sha256sum audit/Apache-2.0.txt
           } | tee -a audit/metadata.txt
 
+      - name: Pin official Sherpa espeak-ng data archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/espeak-ng-data.tar.bz2"
+          curl --fail --location --silent --show-error --max-filesize 16777216 "$URL" -o audit/espeak-ng-data.tar.bz2
+          {
+            echo "Official Sherpa espeak-ng-data release asset:"
+            wc -c < audit/espeak-ng-data.tar.bz2
+            sha256sum audit/espeak-ng-data.tar.bz2
+            echo "Archive listing (first 30 entries):"
+            tar -tjf audit/espeak-ng-data.tar.bz2 | head -30
+          } | tee -a audit/metadata.txt
+
       - name: Upload audit report
         uses: actions/upload-artifact@v4
         with:
