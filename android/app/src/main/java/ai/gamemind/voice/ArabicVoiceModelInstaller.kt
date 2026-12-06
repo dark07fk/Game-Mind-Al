@@ -9,11 +9,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.io.BufferedInputStream
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -132,12 +129,6 @@ object ArabicVoiceModelInstaller {
                 fileName = "LICENSE-2.0.txt",
                 url = "https://www.apache.org/licenses/LICENSE-2.0.txt",
                 sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-            ),
-            Artifact(
-                id = "voice-nabra-espeak-data",
-                fileName = "espeak-ng-data.tar.bz2",
-                url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/espeak-ng-data.tar.bz2",
-                sha256 = "4135ccf82e1f40613491c0874d4945ae9e9c7840933d8e25a6f9e003d9ebf533"
             )
         )
     )
@@ -201,14 +192,6 @@ object ArabicVoiceModelInstaller {
                             verified.file.delete()
                         }
                         installedFiles[artifact.fileName] = stagedFile
-                    }
-
-                    if (selected == Package.NABRA_MSA_TTS) {
-                        val archive = installedFiles["espeak-ng-data.tar.bz2"]
-                            ?: error("ملف بيانات النطق العربي غير موجود")
-                        val dataDirectory = File(staging, "espeak-ng-data")
-                        extractEspeakData(archive, dataDirectory)
-                        installedFiles["espeak-ng-data"] = dataDirectory
                     }
 
                     val metadata = JSONObject()
@@ -277,95 +260,6 @@ object ArabicVoiceModelInstaller {
             }
         }
 
-    /**
-     * Extracts only regular files/directories under the expected archive root.
-     * Rejects links, traversal paths, duplicate entries, and oversized expansion.
-     */
-    private fun extractEspeakData(archive: File, destination: File) {
-        check(destination.mkdirs()) { "تعذر إنشاء مجلد بيانات النطق" }
-        val root = destination.canonicalFile
-        var entries = 0
-        var expandedBytes = 0L
-        val seen = HashSet<String>()
-
-        BufferedInputStream(FileInputStream(archive)).use { buffered ->
-            BZip2CompressorInputStream(buffered).use { bzip ->
-                TarArchiveInputStream(bzip).use { tar ->
-                    while (true) {
-                        val entry = tar.nextTarEntry ?: break
-                        entries++
-                        check(entries <= MAX_ESPEAK_ENTRIES) { "أرشيف بيانات النطق يحتوي عناصر كثيرة جداً" }
-                        val name = entry.name
-                        check(!name.startsWith("/") && !name.contains('\\')) {
-                            "مسار غير آمن داخل أرشيف بيانات النطق"
-                        }
-                        if (name == "espeak-ng-data" || name == "espeak-ng-data/") {
-                            check(entry.isDirectory) { "نوع عنصر جذر بيانات النطق غير صالح" }
-                            continue
-                        }
-                        check(name.startsWith("espeak-ng-data/")) {
-                            "الأرشيف يحتوي ملفات خارج مجلد بيانات النطق"
-                        }
-                        val relative = name.removePrefix("espeak-ng-data/").trimEnd('/')
-                        check(relative.isNotBlank() && relative.split('/').none { it.isBlank() || it == "." || it == ".." }) {
-                            "مسار عنصر غير صالح داخل أرشيف بيانات النطق"
-                        }
-                        check(seen.add(relative)) { "الأرشيف يحتوي عنصراً مكرراً" }
-                        check(!entry.isSymbolicLink && !entry.isLink && (entry.isDirectory || entry.isFile)) {
-                            "نوع ملف غير مسموح داخل أرشيف بيانات النطق"
-                        }
-
-                        val outputFile = File(root, relative).canonicalFile
-                        check(outputFile.toPath().startsWith(root.toPath())) {
-                            "محاولة خروج من مجلد بيانات النطق"
-                        }
-                        if (entry.isDirectory) {
-                            check(outputFile.mkdirs() || outputFile.isDirectory) {
-                                "تعذر إنشاء مجلد فرعي لبيانات النطق"
-                            }
-                            continue
-                        }
-
-                        check(entry.size in 0..MAX_ESPEAK_EXPANDED_BYTES) {
-                            "حجم عنصر بيانات النطق غير صالح"
-                        }
-                        expandedBytes += entry.size
-                        check(expandedBytes <= MAX_ESPEAK_EXPANDED_BYTES) {
-                            "حجم بيانات النطق بعد فك الضغط تجاوز الحد المسموح"
-                        }
-                        check(tar.canReadEntryData(entry)) { "تعذر قراءة عنصر من بيانات النطق" }
-                        check(outputFile.parentFile?.mkdirs() != false) {
-                            "تعذر إنشاء مسار بيانات النطق"
-                        }
-                        FileOutputStream(outputFile, false).use { output ->
-                            val buffer = ByteArray(COPY_BUFFER_BYTES)
-                            var written = 0L
-                            while (true) {
-                                val count = tar.read(buffer)
-                                if (count < 0) break
-                                written += count
-                                check(written <= entry.size && written <= MAX_ESPEAK_EXPANDED_BYTES) {
-                                    "عنصر بيانات النطق تجاوز حجمه المعلن"
-                                }
-                                output.write(buffer, 0, count)
-                            }
-                            check(written == entry.size) { "حجم عنصر بيانات النطق غير مكتمل" }
-                            output.flush()
-                            output.fd.sync()
-                        }
-                    }
-                }
-            }
-        }
-
-        check(File(root, "ar_dict").isFile && File(root, "phontab").isFile) {
-            "بيانات النطق لا تحتوي ملفات اللغة العربية المطلوبة"
-        }
-        check(expandedBytes >= MIN_ESPEAK_EXPANDED_BYTES) {
-            "بيانات النطق المستخرجة غير مكتملة"
-        }
-    }
-
     private suspend fun copyAndVerify(source: File, destination: File, expectedSha256: String) {
         val digest = MessageDigest.getInstance("SHA-256")
         var copied = 0L
@@ -400,9 +294,6 @@ object ArabicVoiceModelInstaller {
         }
     }
 
-    private const val MAX_ESPEAK_ENTRIES = 4096
-    private const val MAX_ESPEAK_EXPANDED_BYTES = 64L * 1024L * 1024L
-    private const val MIN_ESPEAK_EXPANDED_BYTES = 10L * 1024L * 1024L
     private const val MAX_ARTIFACT_BYTES = 128L * 1024L * 1024L
     private const val MIN_FREE_BYTES = 64L * 1024L * 1024L
     private const val COPY_BUFFER_BYTES = 64 * 1024
