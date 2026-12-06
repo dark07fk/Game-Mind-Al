@@ -20,6 +20,7 @@ class GameMindArabicTtsJsBridge(private val webView: WebView) {
     private val jobs = ConcurrentHashMap<String, Job>()
     @Volatile private var engine: ArabicTtsEngine? = null
 
+    @Synchronized
     @JavascriptInterface
     fun speak(requestId: String, text: String) {
         if (closed.get() || !REQUEST_ID.matches(requestId)) {
@@ -45,6 +46,7 @@ class GameMindArabicTtsJsBridge(private val webView: WebView) {
         job.start()
     }
 
+    @Synchronized
     @JavascriptInterface
     fun stop(): Boolean {
         if (closed.get()) return false
