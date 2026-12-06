@@ -98,3 +98,16 @@ test('rejects malformed experience entries during restore', () => {
   const engine = new GameMindEngine();
   assert.throws(() => engine.importState([{ id: 'a', name: 'A', sessions: [{ id: 4, metrics: {} }], proposals: [] }]), /سجل خبرة تالف/);
 });
+
+test('migrates the previous raw-array save format without losing sessions', () => {
+  const legacy = JSON.stringify([{
+    id: 'legacy', name: 'Legacy Game',
+    sessions: [{ id: 'session-1', date: '2026-12-05T00:00:00.000Z', metrics: { score: 9 }, note: '' }],
+    proposals: []
+  }]);
+  const storage = createMemoryStorage(legacy);
+  const engine = new GameMindEngine({ storage });
+  assert.equal(engine.getGame('legacy').sessions[0].metrics.score, 9);
+  assert.equal(engine.getPersistenceStatus().status, 'migrated');
+  assert.equal(JSON.parse(storage.getItem('game-mind-state-v1')).version, STORAGE_VERSION);
+});
