@@ -195,7 +195,7 @@ jobs:
                               model = model,
                               voices = voices,
                               tokens = tokens,
-                              lang = "en-us",
+                              lang = "ar",
                           ),
                           numThreads = 2,
                       )
@@ -311,7 +311,7 @@ jobs:
                               model = model,
                               voices = voices,
                               tokens = tokens,
-                              lang = "en-us",
+                              lang = "ar",
                           ),
                           numThreads = 2,
                       )
