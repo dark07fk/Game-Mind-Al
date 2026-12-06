@@ -266,8 +266,11 @@ object ArabicVoiceModelInstaller {
     private suspend fun copyAndVerify(source: File, destination: File, expectedSha256: String) {
         val parent = destination.parentFile
             ?: error("مجلد النسخ المؤقت غير صالح")
-        check(StatFs(parent.absolutePath).availableBytes > MIN_FREE_BYTES) {
-            "المساحة المتاحة لا تكفي لنسخ النموذج مع الاحتفاظ بالمساحة الاحتياطية"
+        check(source.isFile && source.length() in 1..MAX_ARTIFACT_BYTES) {
+            "ملف النموذج المؤقت غير صالح أو يتجاوز الحجم المحدد"
+        }
+        check(StatFs(parent.absolutePath).availableBytes >= source.length() + MIN_FREE_BYTES) {
+            "المساحة المتاحة لا تكفي لنسخ الملف كاملاً مع الاحتفاظ بالمساحة الاحتياطية"
         }
         val digest = MessageDigest.getInstance("SHA-256")
         var copied = 0L
