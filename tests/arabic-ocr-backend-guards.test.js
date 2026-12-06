@@ -8,7 +8,7 @@ const source=fs.readFileSync(path.join(__dirname,'..','android','app','src','mai
 test('Arabic OCR rejects recycled, empty, and oversized bitmaps before native inference',()=>{
   assert.match(source,/bitmap\.isRecycled \|\| bitmap\.width <= 0 \|\| bitmap\.height <= 0/);
   assert.match(source,/bitmap\.width\.toLong\(\) \* bitmap\.height\.toLong\(\) > MAX_IMAGE_PIXELS/);
-  assert.match(source,/MAX_IMAGE_PIXELS = 16_000_000L/);
+  assert.match(source,/private const val MAX_IMAGE_PIXELS = 16_000_000L/);
 });
 
 test('Arabic OCR releases bitmap memory even when a queued coroutine is cancelled before starting',()=>{
