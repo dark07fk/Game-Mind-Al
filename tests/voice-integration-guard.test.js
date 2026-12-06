@@ -80,3 +80,16 @@ test('voice teardown releases recorder after stop failure and does not use the d
   assert.ok(activity.includes('CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch'));
   assert.ok(!activity.includes('lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO)'));
 });
+
+
+test('cancelled ASR does not report a false error or clear a newer request handle', () => {
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const start = activity.indexOf('voiceTranscriptionJob = lifecycleScope.launch');
+  const end = activity.indexOf('private fun cancelVoiceCapture(', start);
+  assert.ok(start >= 0 && end > start);
+  const body = activity.slice(start, end);
+  assert.ok(body.includes('catch (cancelled: kotlinx.coroutines.CancellationException)'));
+  assert.ok(body.includes('throw cancelled'));
+  assert.ok(body.includes('if (voiceTranscriptionRequestId == resultRequestId)'));
+  assert.ok(body.includes('samples.fill(0f)'));
+});
