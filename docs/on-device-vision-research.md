@@ -119,3 +119,17 @@ These are source-derived lifecycle constraints, not implemented functionality. T
 - No generic object detector is being added without a suitable game-specific model.
 - OCR-only safety restrictions remain in force. No icon-based or guessed-coordinate actions are enabled.
 - No APK is built. Android build CI compiles Kotlin/NDK sources only; device-level inference and performance tests remain outstanding.
+
+
+## Source status correction (2026-12-06)
+
+The earlier statements above that the Android bridge is text-only and that no image-input method exists are now stale. Current source has advanced:
+
+- `GameMindJsBridge.analyzeLatestFrame(prompt, requestId)` reads the latest consented frame, bounds and decodes the JPEG, calls `InferenceEngine.sendImagePrompt(prompt, image)` under the same inference mutex as text generation, caps output, and zeroes the decoded image bytes in `finally`.
+- `MainActivity` exposes the bridge after the text model is loaded and separately provides the mmproj selection/import flow.
+- The JavaScript provider exposes the asynchronous vision callback with request timeout and disposal handling.
+- The gameplay runtime now has optional multimodal perception. The settings checkbox is off by default; when enabled, the runtime runs OCR and local vision sequentially and verifies that the captured frame remains unchanged before planning. It retries once and fails closed if the frame changes or vision fails.
+- Vision descriptions are supplementary context only. The planner still cannot use visual descriptions to generate icon coordinates or enable movement, combat, or camera actions. Only a clearly OCR-detected interaction choice can authorize the limited interact path.
+- New tests cover vision-provider callback validation, synchronized OCR/vision observations, retry on frame changes during vision, missing-provider rejection, and the live opt-in toggle.
+
+This is source integration and CI compilation, not proof that a compatible mmproj can load or that image inference works on the target phone. The exact text GGUF/mmproj pairing, native inference quality, latency, memory use, thermal behavior, and Arabic/game-icon understanding remain unverified on-device. Keep the checkbox off until the user has imported a matching projector and explicitly chooses to enable it. No APK has been built.
