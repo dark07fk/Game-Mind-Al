@@ -10,11 +10,17 @@ class SherpaArabicMoonshineProvider(context: Context) : GameMindAsrProvider {
 
     override fun isModelInstalled(): Boolean {
         val directory = File(appContext.filesDir, "voice-models/moonshine-ar-v2")
-        val manifest = File(directory, "model-manifest.json")
-        return manifest.isFile &&
-            File(directory, "encoder_model.ort").isFile &&
-            File(directory, "decoder_model_merged.ort").isFile &&
-            File(directory, "tokens.txt").isFile
+        val manifestFile = File(directory, "model-manifest.json")
+        if (!manifestFile.isFile) return false
+        return runCatching {
+            val manifest = org.json.JSONObject(manifestFile.readText())
+            manifest.optBoolean("verified", false) &&
+                manifest.optString("id") == "moonshine-ar-v2" &&
+                manifest.optString("revision") == "00c1062f1b70e4da96658486f4fd79552d8bc22b" &&
+                File(directory, "encoder_model.ort").isFile &&
+                File(directory, "decoder_model_merged.ort").isFile &&
+                File(directory, "tokens.txt").isFile
+        }.getOrDefault(false)
     }
 
     override suspend fun transcribe(samples: FloatArray): String =
