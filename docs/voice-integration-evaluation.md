@@ -371,3 +371,17 @@ Important limits:
 - On commit `0dd3619d146bd92e14f69c141884865d5683d04d`, GitHub Actions Node tests (run `47665800777`) and Android Kotlin source compilation (run `47665800938`) both completed successfully.
 - The regression guard confirms the UI does not claim recording is ready, the Moonshine engine remains isolated in the optional Sherpa source set, and `RECORD_AUDIO` remains absent until the complete explicit capture flow is implemented.
 - This is not microphone or ASR runtime validation. No APK was built.
+
+
+## Explicit local push-to-talk integration (2026-12-06)
+
+This section supersedes earlier notes that microphone capture and the permission flow were still pending.
+
+- Added GameMindLocalPcmRecorder in the main Android source set. It captures mono PCM16 at 16 kHz into a bounded in-memory Float32 buffer, caps capture at 20 seconds, requires the caller to have already received RECORD_AUDIO, and clears its internal sample buffer and temporary short buffer on stop/cancel.
+- Added the GameMindAsrProvider contract in the main source set and SherpaArabicMoonshineProvider in the optional Sherpa source set. The normal build does not directly reference the optional implementation; MainActivity discovers it reflectively.
+- Added a WebView capture bridge. A user click starts the permission flow; only after permission is granted does AudioRecord start. Stop transfers the bounded PCM buffer to the optional local Moonshine recognizer; the sample array is cleared in a finally block. Cancel discards the recording. Leaving the Activity cancels active capture and any in-flight transcription.
+- Added a 20-second auto-stop guard, transcript review/edit UI, and a separate explicit confirmation action that calls the already-connected local model provider. No text is submitted to the model before that confirmation action.
+- Added RECORD_AUDIO to the manifest as part of the same integrated UI/permission implementation. No background recording, audio file persistence, or remote audio upload was added.
+- Added regression tests for the explicit UI, runtime permission request, optional provider boundary, bounded in-memory recorder, and local submission confirmation. Node test run 47674264011 passed after updating the guards.
+- Android Kotlin compile and Sherpa static AAR integration checks were started for the integrated source. Their final results must be recorded separately; source integration is not device runtime validation.
+- Still unverified: actual microphone behavior on device, Moonshine model inference and Arabic transcription quality, permission denial/revocation behavior on the target Android build, and device memory/thermal performance. No APK was built.
