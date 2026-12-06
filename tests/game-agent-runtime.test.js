@@ -20,6 +20,7 @@ function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', acce
       }]
     }),
     generateText: async () => plan,
+    analyzeLatestFrame: async () => 'تظهر واجهة اللعبة وأيقوناتها بوضوح',
     executeGameAction: action => {
       actions.push(action);
       return accepted;
@@ -63,6 +64,53 @@ test('rejects an observation if the screen keeps changing during OCR', async () 
   await assert.rejects(
     runtime.getAdapter().observe(),
     /تغيرت الشاشة أثناء تحليل OCR/
+  );
+});
+
+test('combines OCR and multimodal vision only when enabled and keeps one matching frame', async () => {
+  const provider = makeProvider();
+  const frames = [
+    'data:image/jpeg;base64,frame-a',
+    'data:image/jpeg;base64,frame-a',
+    'data:image/jpeg;base64,frame-b',
+    'data:image/jpeg;base64,frame-b',
+    'data:image/jpeg;base64,frame-b',
+    'data:image/jpeg;base64,frame-b'
+  ];
+  let reads = 0;
+  let ocrCalls = 0;
+  let visionCalls = 0;
+  provider.getLatestFrameDataUrl = () => frames[reads++] || frames[frames.length - 1];
+  provider.recognizeLatestFrame = async () => { ocrCalls += 1; return {
+    text: 'PLAY', script: 'latin', lines: []
+  }; };
+  provider.analyzeLatestFrame = async () => {
+    visionCalls += 1;
+    return 'تظهر أيقونة القائمة في أعلى الشاشة';
+  };
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>false, useVision:true
+  });
+  const observation = await runtime.getAdapter().observe();
+  const perception = await runtime.getAdapter().perceive(observation);
+  assert.equal(observation.frame, 'data:image/jpeg;base64,frame-b');
+  assert.equal(perception.text, 'PLAY');
+  assert.equal(perception.visual, 'تظهر أيقونة القائمة في أعلى الشاشة');
+  assert.equal(ocrCalls, 2);
+  assert.equal(visionCalls, 2);
+});
+
+test('fails closed when multimodal vision is requested but unavailable', async () => {
+  const provider = makeProvider();
+  delete provider.analyzeLatestFrame;
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>false, useVision:true
+  });
+  await assert.rejects(
+    runtime.getAdapter().observe(),
+    /تحليل الرؤية متعدد الوسائط غير متاح/
   );
 });
 
