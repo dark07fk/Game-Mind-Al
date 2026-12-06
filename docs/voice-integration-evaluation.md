@@ -313,3 +313,11 @@ Official model references:
 - On commit `6ddffe8d08a17224d81499688b71c56fa47acf6e`, GitHub Actions Node tests and Android Kotlin source compilation both completed successfully (runs `47591637307` and `47591637256`).
 - The update and voice JavaScript interfaces are registered when the WebView is created and remain registered while the local model bridge is connected. Both bridges are closed and removed in `onDestroy()`.
 - Remaining: integrate the pinned Sherpa static AAR into a reproducible app build path only after the target ABI is verified; implement offline Moonshine recognition and Nabra TTS; add explicit push-to-talk microphone lifecycle and local playback; test both engines with PaddleOCR in one process. No microphone permission, model weights, or APK have been added/built.
+
+
+## Arabic Kokoro configuration correction (2026-12-06)
+
+- Review of the Nabra-82M model card and Sherpa-ONNX Arabic TTS issue confirmed the model uses Arabic phonemization (`ar`), not the English `en-us` setting used by the earlier API compile probes.
+- Updated both Sherpa Kotlin compile probes in `.github/workflows/sherpa-static-aar.yml` to set `lang = "ar"`. This makes the compile-time configuration match the Arabic model metadata; it does not claim that runtime synthesis has been tested.
+- The Sherpa AAR remains an experimental CI artifact and is not yet an app runtime dependency. Before runtime integration, verify the Kotlin API's phoneme/data-directory configuration against the pinned v2.0.3 API and add Arabic sentence smoke tests. Sherpa-ONNX issue #4057 documents an Arabic Nabra tokenization edge case, so input normalization must be covered rather than assuming arbitrary Arabic text is safe.
+- No microphone permission, audio recording, playback, APK, or model-weight download was added.
