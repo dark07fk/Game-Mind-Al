@@ -506,6 +506,7 @@ class MainActivity : ComponentActivity() {
         updateJsBridge?.close()
         voiceModelJsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
+        webView.removeJavascriptInterface("GameMindUpdates")
         webView.removeJavascriptInterface("GameMindVoiceModels")
         // The inference engine is process-wide; do not destroy it when this Activity
         // is recreated. The shared manager remains available to the next Activity.
