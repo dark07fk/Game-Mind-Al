@@ -117,3 +117,15 @@
 
 
 Arabic OCR asset installer now pins immutable upstream revisions for the detector and recognizer and also downloads the exported recognizer `inference.yml` configuration. The configuration is SHA-256 verified before acceptance; it contains the `PostProcess.character_dict` expected by the selected SDK path. This is still an asset-installation step only: it does not initialize ONNX Runtime or make Arabic OCR selectable.
+
+
+## تقوية دورة حياة موفر OCR العربي (2026-12-06)
+
+أُضيفت حواجز إضافية إلى `PaddleArabicOcrBackend` دون تغيير محرك OCR أو موفر ML Kit:
+
+- يرفض الموفر الصور المعاد تدويرها أو ذات الأبعاد غير الصالحة، ويضع سقفاً قدره 16 مليون بكسل قبل إنشاء جلسة المعالجة.
+- يضمن تحرير Bitmap عند اكتمال المهمة، وكذلك عند إلغاء coroutine وهي ما تزال في طابور التنفيذ ولم تبدأ بعد؛ وهذه حالة مهمة عند إغلاق Activity أو الموفر أثناء وجود طلبات OCR متزامنة.
+- تبقى عمليات المحرك الأصلية متسلسلة عبر Mutex، والتحميل كسولاً عند أول طلب فعلي، وليس عند تسجيل الموفر.
+- أضيفت اختبارات Node للتحقق من حواجز الصور والتنظيف عند الإلغاء وتسلسل الوصول إلى المحرك.
+
+نجحت فحوص Kotlin وNode السابقة قبل هذا التعديل، لكن تشغيل CI لهذا التغيير الجديد مطلوب قبل اعتباره متحققاً. لم يتم إجراء inference عربي فعلي على الجهاز، ولم يُغيّر اختيار الموفر الافتراضي تلقائياً.
