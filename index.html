@@ -227,6 +227,7 @@
       <div class="info-card" id="localVisionSettings">
         <b>الرؤية المحلية متعددة الوسائط (تجريبية)</b>
         <p style="margin-top:7px">حمّل نموذج GGUF النصي ثم اختر ملف mmproj المتوافق معه من الشريط العلوي في Android. بعد بدء مراقبة الشاشة، يمكنك طلب وصف الإطار الحالي محلياً. لا تُرسل الصورة إلى خادم ولا تنفّذ هذه الميزة أي ضغطات أو حركات.</p>
+        <label class="notice" style="display:flex;align-items:center;gap:9px"><input id="agentVisionEnabled" type="checkbox" style="width:auto;margin:0" onchange="setGameMindAgentVisionEnabled(this.checked)">استخدم الرؤية متعددة الوسائط أثناء دورة الوكيل (اختياري ويتطلب mmproj متوافقاً)</label>
         <div class="actions">
           <button class="small-btn" id="localVisionAnalyzeButton" type="button" onclick="analyzeGameMindVisionFrame()">تحليل صورة الشاشة محلياً</button>
         </div>
@@ -414,6 +415,15 @@
     let aiAdapter=null;
     let gameplayAgent=null;
     let gameMindInputArmed=false;
+    let gameMindAgentVisionEnabled=false;
+    window.setGameMindAgentVisionEnabled=function(enabled){
+      gameMindAgentVisionEnabled=enabled===true;
+      const status=document.getElementById('localVisionStatus');
+      if(status)status.textContent=gameMindAgentVisionEnabled
+        ?'تم تفعيل الرؤية داخل الوكيل. يتطلب ملف mmproj متوافقاً؛ سيُرفض التخطيط إذا فشل التحليل أو تغيّر إطار الشاشة.'
+        :'الرؤية داخل الوكيل متوقفة؛ يستخدم الوكيل OCR فقط.';
+      return gameMindAgentVisionEnabled;
+    };
     window.connectGameMindModel=function(){
       if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
       if(nativeProvider)nativeProvider.dispose();
@@ -425,6 +435,7 @@
         provider:{
           generateText:nativeProvider.generateText,
           recognizeLatestFrame:()=>ocrProvider.recognizeLatestFrame(),
+          analyzeLatestFrame:nativeProvider.analyzeLatestFrame,
           getLatestFrameDataUrl:nativeProvider.getLatestFrameDataUrl,
           executeGameAction:nativeProvider.executeGameAction
         },
@@ -432,6 +443,7 @@
         touchActions:GameMindGenshinTouch,
         getCalibration:()=>genshinCalibrationUi.load(),
         isInputArmed:()=>gameMindInputArmed,
+        useVision:()=>gameMindAgentVisionEnabled,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status}))
       });
       const genshinAdapter=gameplayAgent.getAdapter();
