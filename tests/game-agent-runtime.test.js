@@ -27,6 +27,45 @@ function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', acce
   };
 }
 
+test('retries observation when the screen changes during OCR and returns a matching frame', async () => {
+  const provider = makeProvider();
+  const frames = [
+    'data:image/jpeg;base64,first',
+    'data:image/jpeg;base64,second',
+    'data:image/jpeg;base64,second',
+    'data:image/jpeg;base64,second'
+  ];
+  let reads = 0;
+  let recognitions = 0;
+  provider.getLatestFrameDataUrl = () => frames[reads++] || frames[frames.length - 1];
+  provider.recognizeLatestFrame = async () => {
+    recognitions += 1;
+    return { text: 'PLAY', script: 'latin', lines: [] };
+  };
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
+  });
+  const observation = await runtime.getAdapter().observe();
+  assert.equal(observation.frame, 'data:image/jpeg;base64,second');
+  assert.equal(recognitions, 2);
+});
+
+test('rejects an observation if the screen keeps changing during OCR', async () => {
+  const provider = makeProvider();
+  let frame = 0;
+  provider.getLatestFrameDataUrl = () => `data:image/jpeg;base64,frame-${++frame}`;
+  provider.recognizeLatestFrame = async () => ({
+    text: 'PLAY', script: 'latin', lines: []
+  });
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
+  });
+  await assert.rejects(
+    runtime.getAdapter().observe(),
+    /تغيرت الشاشة أثناء تحليل OCR/
+  );
+});
+
 test('parses JSON plans including fenced model output', () => {
   assert.deepEqual(parsePlan('```json\n{"type":"wait","durationMs":300}\n```'), {
     type: 'wait',
