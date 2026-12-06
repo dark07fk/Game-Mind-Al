@@ -295,3 +295,12 @@ Official model references:
 - The UI explains the distinct licenses and explicitly warns that installed model files do not mean ASR/TTS inference is available. No permission prompt, audio capture, autoplay, model inference, or automatic download is introduced.
 - Commit: `0a867e82aa2e07db6dcd926543e634396ae92766`. Android Kotlin compile check run `47586512968` was queued/in progress immediately after the UI/bridge change; record its final result separately.
 - This is source integration only. The model weights remain undownloaded, Sherpa remains outside app runtime dependencies, `espeak-ng-data` is still a TTS prerequisite, and no APK was built.
+
+
+## Nabra Arabic phonemizer data pinned (2026-12-06)
+
+- Confirmed the selected Nabra package requires an `espeak-ng-data` directory for Arabic grapheme-to-phoneme conversion; its model card's Kokoro configuration explicitly supplies `data_dir="espeak-ng-data"`.
+- Reused the official Sherpa-ONNX release asset `espeak-ng-data.tar.bz2` rather than recreating phoneme data. The immutable release URL is `https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/espeak-ng-data.tar.bz2`.
+- CI downloaded and audited the archive: 7,252,012 bytes; SHA-256 `4135ccf82e1f40613491c0874d4945ae9e9c7840933d8e25a6f9e003d9ebf533`. The extracted directory measured 17,991,651 bytes and contains both `ar_dict` and `phontab`.
+- Added the pinned archive to the Nabra install package. Android now uses Apache Commons Compress to decode BZip2/TAR and extracts only regular files/directories under the expected `espeak-ng-data/` root. It rejects absolute/traversal paths, links, duplicate entries, unexpected entry types, missing Arabic phoneme files, and expansions over 64 MiB. The downloader verifies the compressed archive SHA-256 before extraction.
+- This adds data preparation only; it does not yet call Sherpa TTS, generate speech, or request microphone permission. The archive extraction and Android compile must still pass the latest CI run before this is considered validated.
