@@ -29,3 +29,30 @@ test('vision inference remains serialized with text inference', () => {
   assert.match(bridge, /inferenceMutex\.withLock\s*\{\s*engine\.sendImagePrompt/);
   assert.match(bridge, /inferenceMutex\.withLock\s*\{\s*engine\.sendUserPrompt/);
 });
+
+const mtmdPatch = fs.readFileSync(
+  path.join(root, 'scripts/apply-llama-mtmd-patch.sh'),
+  'utf8'
+);
+
+test('pinned Android runtime patch adds the real mtmd API and rejects incompatible projectors', () => {
+  assert.ok(mtmdPatch.includes('EXPECTED_REV="d4adfb478e8f217a971686ed37a8cedd7c9cc7dd"'));
+  assert.ok(mtmdPatch.includes('-DLLAMA_BUILD_MTMD=ON'));
+  assert.ok(mtmdPatch.includes('fun sendImagePrompt(message: String, image: ByteArray'));
+  assert.ok(mtmdPatch.includes('suspend fun loadVisionProjector(pathToProjector: String)'));
+  assert.ok(mtmdPatch.includes('mtmd_support_vision(candidate)'));
+  assert.ok(mtmdPatch.includes('if (g_mtmd_ctx) mtmd_free(g_mtmd_ctx)'));
+});
+
+test('native image path bounds JNI input and releases image-processing resources', () => {
+  assert.ok(mtmdPatch.includes('image_size > 8 * 1024 * 1024'));
+  assert.ok(mtmdPatch.includes('n_predict > 2048'));
+  assert.ok(mtmdPatch.includes('mtmd_helper_bitmap_init_from_buf'));
+  assert.ok(mtmdPatch.includes('env->ReleaseByteArrayElements(jimage_bytes, image_bytes, JNI_ABORT)'));
+  assert.ok(mtmdPatch.includes('mtmd_tokenize(g_mtmd_ctx, chunks, &input_text, bitmaps, 1)'));
+  assert.ok(mtmdPatch.includes('mtmd_helper_eval_chunks'));
+  assert.ok(mtmdPatch.includes('mtmd_input_chunks_free(chunks)'));
+  assert.ok(mtmdPatch.includes('mtmd_bitmap_free(bitmap_wrapper.bitmap)'));
+  assert.ok(mtmdPatch.includes('if (bitmap_wrapper.video_ctx) mtmd_helper_video_free(bitmap_wrapper.video_ctx)'));
+  assert.ok(mtmdPatch.includes('if (g_mtmd_ctx) { mtmd_free(g_mtmd_ctx); g_mtmd_ctx = nullptr; }'));
+});
