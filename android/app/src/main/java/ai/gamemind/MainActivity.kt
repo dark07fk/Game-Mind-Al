@@ -469,8 +469,8 @@ class MainActivity : ComponentActivity() {
         voiceCaptureLimitRunnable = null
         val recorder = voiceRecorder
         val captureId = activeVoiceCaptureRequestId
-        if (recorder == null || captureId == null) {
-            dispatchVoiceEvent(resultRequestId, "error", error = "لا يوجد تسجيل صوتي نشط")
+        if (recorder == null || captureId == null || captureId != resultRequestId) {
+            dispatchVoiceEvent(resultRequestId, "error", error = "معرّف طلب التسجيل لا يطابق الجلسة النشطة")
             return
         }
         val samples = try {
@@ -519,21 +519,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun cancelVoiceCapture(requestId: String) {
-        voiceCaptureLimitRunnable?.let(mainHandler::removeCallbacks)
-        voiceCaptureLimitRunnable = null
-        pendingVoiceStartRequestId = null
-        val recorder = voiceRecorder
-        voiceRecorder = null
-        activeVoiceCaptureRequestId = null
-        try {
-            recorder?.cancel()
-            dispatchVoiceEvent(requestId, "cancelled")
-        } catch (error: Exception) {
-            dispatchVoiceEvent(
-                requestId, "error",
-                error = error.message ?: "تعذر إلغاء التسجيل"
-            )
+        if (pendingVoiceStartRequestId == requestId) {
+            pendingVoiceStartRequestId = null
         }
+        if (activeVoiceCaptureRequestId == requestId) {
+            voiceCaptureLimitRunnable?.let(mainHandler::removeCallbacks)
+            voiceCaptureLimitRunnable = null
+            val recorder = voiceRecorder
+            voiceRecorder = null
+            activeVoiceCaptureRequestId = null
+            try {
+                recorder?.cancel()
+                dispatchVoiceEvent(requestId, "cancelled")
+            } catch (error: Exception) {
+                dispatchVoiceEvent(
+                    requestId, "error",
+                    error = error.message ?: "تعذر إلغاء التسجيل"
+                )
+            }
+            return
+        }
+        if (voiceTranscriptionRequestId == requestId) {
+            voiceTranscriptionJob?.cancel()
+            dispatchVoiceEvent(requestId, "cancelled")
+            return
+        }
+        dispatchVoiceEvent(requestId, "error", error = "لا توجد جلسة صوتية مطابقة لهذا المعرّف")
     }
 
     private fun dispatchVoiceEvent(
