@@ -20,6 +20,7 @@ test('voice model artifacts are pinned to immutable revisions with SHA-256 diges
 test('staging copies retain the configured free-space reserve and remove verified duplicates', () => {
   const installer = read('android/app/src/main/java/ai/gamemind/voice/ArabicVoiceModelInstaller.kt');
   assert.ok(installer.includes('StatFs(parent.absolutePath).availableBytes'));
+  assert.ok(installer.includes('source.length() + MIN_FREE_BYTES'));
   assert.ok(installer.includes('count + MIN_FREE_BYTES'));
   assert.ok(installer.includes('verified.file.delete()'));
   assert.ok(installer.includes('private const val MIN_FREE_BYTES = 64L * 1024L * 1024L'));
