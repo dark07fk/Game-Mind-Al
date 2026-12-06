@@ -7,7 +7,11 @@ interface ArabicTtsEngine {
 }
 object ArabicTtsEngineFactory {
     fun create(context: Context): ArabicTtsEngine {
-        val implementation = Class.forName("ai.gamemind.voice.SherpaArabicNabraEngine")
+        val implementation = try {
+            Class.forName("ai.gamemind.voice.SherpaArabicNabraEngine")
+        } catch (_: ClassNotFoundException) {
+            throw IllegalStateException("محرك Sherpa-ONNX غير مضمن في هذا البناء التجريبي")
+        }
         return implementation.getConstructor(Context::class.java)
             .newInstance(context.applicationContext) as ArabicTtsEngine
     }
