@@ -1,6 +1,6 @@
 # Offline voice stack evaluation
 
-Status: selected upstream candidates; Android integration and device validation are still pending.
+Status (2026-12-06): local push-to-talk capture and optional Sherpa Moonshine/Nabra source integrations are implemented and pass CI source/API checks. Model inference and audio behavior remain unverified on the target phone; no APK has been built.
 
 ## Recommended existing engine
 
@@ -45,10 +45,11 @@ Use **sherpa-onnx** as the first integration candidate rather than implementing 
 
 ## Current decision
 
-- ASR candidate: Moonshine v2 base Arabic quantized via sherpa-onnx.
-- TTS candidate: Nabra-82M Arabic MSA int8 via sherpa-onnx.
-- Engine candidate: official sherpa-onnx Android Java/Kotlin API.
-- Not yet integrated, downloaded, or tested in Game-Mind-Al. No APK has been built.
+- ASR: Moonshine v2 base Arabic quantized through the optional Sherpa-ONNX v2.0.3 runtime source set.
+- TTS: Nabra-82M Arabic MSA int8 through the optional Sherpa-ONNX v2.0.3 runtime source set.
+- Engine: pinned Sherpa-ONNX Android API, built as an arm64 static-ONNX experiment for CI.
+- Main-source push-to-talk capture, runtime permission flow, transcript review, and explicit local submission are implemented.
+- These are source/API integrations only. Model weights are not confirmed installed on the phone, and device inference/audio output remain untested. No APK has been built.
 
 ## Android packaging findings (verified against upstream sample)
 
