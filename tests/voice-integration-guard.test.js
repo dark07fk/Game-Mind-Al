@@ -28,6 +28,20 @@ test('Moonshine engine remains isolated behind the optional Sherpa source set', 
   assert.ok(engine.includes('engineMutex.withLock'));
 });
 
+test('bounded local PCM recorder requires prior permission and clears in-memory samples', () => {
+  const recorder = read('android/app/src/main/java/ai/gamemind/voice/GameMindLocalPcmRecorder.kt');
+  assert.ok(recorder.includes('Manifest.permission.RECORD_AUDIO'));
+  assert.ok(recorder.includes('PackageManager.PERMISSION_GRANTED'));
+  assert.ok(recorder.includes('AudioFormat.CHANNEL_IN_MONO'));
+  assert.ok(recorder.includes('SAMPLE_RATE = 16_000'));
+  assert.ok(recorder.includes('MAX_DURATION_SECONDS = 20'));
+  assert.ok(recorder.includes('samples.copyOf(sampleCount)'));
+  assert.ok(recorder.includes('samples.fill(0f)'));
+  assert.ok(recorder.includes('chunk.fill(0)'));
+  assert.ok(!recorder.includes('openConnection'));
+  assert.ok(!recorder.includes('FileOutputStream'));
+});
+
 test('microphone permission is not declared until the explicit capture flow is implemented', () => {
   const manifest = read('android/app/src/main/AndroidManifest.xml');
   assert.ok(!manifest.includes('android.permission.RECORD_AUDIO'));
