@@ -197,6 +197,17 @@
         <div class="actions"><button class="small-btn" type="button" onclick="inspectGameMindDeviceRuntime()">فحص معمارية الهاتف</button></div>
         <p class="notice" id="nativeRuntimeStatus" role="status">لم يُجرَ الفحص بعد.</p>
       </div>
+      <div class="info-card" id="arabicVoiceModelSettings">
+        <b>حزم الصوت العربي الفصيح (مرحلة تجهيز الملفات)</b>
+        <p style="margin-top:7px">نزّل ملفات التعرف على الكلام Moonshine Arabic أو ملفات تحويل النص إلى كلام Nabra MSA. يبدأ التنزيل فقط عند ضغط الزر، وتُفحص بصمات SHA-256 قبل تثبيت الملفات في مساحة التطبيق الخاصة.</p>
+        <div class="actions">
+          <button class="small-btn" id="voiceAsrInstallButton" type="button" onclick="installGameMindVoiceModel('moonshine-ar-v2','voiceAsrInstallStatus','voiceAsrInstallButton')">تنزيل نموذج التعرف العربي (Moonshine)</button>
+          <button class="small-btn" id="voiceTtsInstallButton" type="button" onclick="installGameMindVoiceModel('nabra-82m-msa-int8','voiceTtsInstallStatus','voiceTtsInstallButton')">تنزيل صوت الفصحى (Nabra)</button>
+        </div>
+        <p class="notice" id="voiceAsrInstallStatus" role="status">Moonshine: لم يتم تثبيت الملفات.</p>
+        <p class="notice" id="voiceTtsInstallStatus" role="status">Nabra: لم يتم تثبيت الملفات.</p>
+        <p class="notice">هذه الملفات للفصحى فقط. Moonshine يخضع لترخيص Moonshine Community License للنماذج غير الإنجليزية (راجع شروط الاستخدام غير التجاري)، بينما Nabra بترخيص Apache-2.0. تثبيت الملفات لا يعني أن التسجيل الصوتي أو التعرف أو النطق يعمل؛ محرك Sherpa-ONNX وربط الصوت لا يزالان قيد الدمج. لا يُطلب إذن الميكروفون ولا يُسجّل أي صوت في هذه المرحلة.</p>
+      </div>
       <div class="info-card" id="localVisionSettings">
         <b>الرؤية المحلية متعددة الوسائط (تجريبية)</b>
         <p style="margin-top:7px">حمّل نموذج GGUF النصي ثم اختر ملف mmproj المتوافق معه من الشريط العلوي في Android. بعد بدء مراقبة الشاشة، يمكنك طلب وصف الإطار الحالي محلياً. لا تُرسل الصورة إلى خادم ولا تنفّذ هذه الميزة أي ضغطات أو حركات.</p>
@@ -458,6 +469,38 @@
       window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
       window.stopGameMindAgent=()=>{gameMindInputArmed=false;return gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});};
       return true;
+    };
+    const nativeVoiceInstalls=new Map();
+    window._resolveGameMindVoiceInstall=function(payload){
+      const data=typeof payload==="string"?JSON.parse(payload):payload;
+      const pending=nativeVoiceInstalls.get(data.requestId);if(!pending)return;
+      nativeVoiceInstalls.delete(data.requestId);pending.resolve(data);
+    };
+    window._rejectGameMindVoiceInstall=function(payload){
+      const data=typeof payload==="string"?JSON.parse(payload):payload;
+      const pending=nativeVoiceInstalls.get(data.requestId);if(!pending)return;
+      nativeVoiceInstalls.delete(data.requestId);pending.reject(new Error(data.error||"فشل تثبيت ملفات الصوت"));
+    };
+    window.installGameMindVoiceModel=async function(packageId,statusId,buttonId){
+      const status=document.getElementById(statusId);
+      const button=document.getElementById(buttonId);
+      if(!window.GameMindVoiceModels||typeof window.GameMindVoiceModels.install!=="function"){
+        status.textContent="جسر تثبيت نماذج الصوت غير متصل؛ افتح التطبيق على Android.";
+        return false;
+      }
+      if(button)button.disabled=true;
+      status.textContent="جارٍ التنزيل والتحقق من جميع الملفات؛ لا تغلق التطبيق أثناء العملية…";
+      const requestId="voice_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      try{
+        const promise=new Promise((resolve,reject)=>nativeVoiceInstalls.set(requestId,{resolve,reject}));
+        window.GameMindVoiceModels.install(requestId,packageId);
+        const result=await promise;
+        status.textContent="اكتمل تثبيت الملفات والتحقق منها بنجاح ("+result.files.length+" ملفات). لم يتم تحميل محرك الصوت أو تشغيل الميكروفون.";
+        return true;
+      }catch(error){
+        status.textContent="تعذر تثبيت ملفات الصوت: "+error.message;
+        return false;
+      }finally{if(button)button.disabled=false;}
     };
     window.inspectGameMindDeviceRuntime=function(){
       const status=document.getElementById('nativeRuntimeStatus');
