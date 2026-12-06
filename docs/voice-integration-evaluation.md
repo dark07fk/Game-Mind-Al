@@ -285,3 +285,13 @@ Official model references:
 - This is a source-level installer only. It is not yet exposed through the UI or connected to Sherpa inference; no model weights were downloaded and no APK was built.
 - Remaining TTS asset prerequisite: pin and package the matching `espeak-ng-data` required by the Kokoro/Nabra phonemizer path. Native microphone capture, Sherpa runtime integration, and model-load validation remain separate work.
 - Language scope remains Modern Standard Arabic only. Moonshine and Nabra licenses are kept distinct; the Moonshine Arabic model is non-commercial under its Community License.
+
+
+## Voice model installer UI bridge (2026-12-06; source integration)
+
+- Added `GameMindVoiceModelJsBridge.kt` and registered it in `MainActivity` as `GameMindVoiceModels`.
+- The bridge accepts only the two pinned package identifiers (Moonshine Arabic ASR and Nabra MSA TTS), starts the existing installer in an IO coroutine, and returns a structured success/failure callback to the WebView. Requests can be cancelled when the Activity is destroyed; no microphone or recording API is exposed.
+- Added two explicit buttons to the Settings page in the repository-root `index.html`. Each button initiates only its selected package install; the UI reports verification and installation status separately for ASR and TTS.
+- The UI explains the distinct licenses and explicitly warns that installed model files do not mean ASR/TTS inference is available. No permission prompt, audio capture, autoplay, model inference, or automatic download is introduced.
+- Commit: `0a867e82aa2e07db6dcd926543e634396ae92766`. Android Kotlin compile check run `47586512968` was queued/in progress immediately after the UI/bridge change; record its final result separately.
+- This is source integration only. The model weights remain undownloaded, Sherpa remains outside app runtime dependencies, `espeak-ng-data` is still a TTS prerequisite, and no APK was built.
