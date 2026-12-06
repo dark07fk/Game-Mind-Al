@@ -56,3 +56,12 @@ This section supersedes stale statements above where they conflict with current 
 - Arabic OCR source has advanced beyond the older Latin-only description: the explicit model installer verifies detector, recognizer and YAML files, probes ONNX tensor compatibility, then registers a separate lazy Paddle Arabic backend. ML Kit Latin remains available. The Paddle backend has not yet completed end-to-end screen inference/device validation, so do not claim Arabic OCR is operational on-device.
 - Current CI and source integration are not proof of autonomous gameplay. The target game's full visual state model, icon/non-text perception, robust action selection, and on-device reliability remain open.
 - No APK has been built; this remains intentional until project completion and explicit user approval.
+
+
+## Control-loop hardening update (2026-12-06)
+
+- The agent now re-checks pause/stop state after asynchronous action validation and immediately before dispatch. A validator that finishes late cannot release an action after the user has stopped the agent.
+- The pause gate is created at the moment pause is requested, avoiding a resume-before-waiter-registration race.
+- Regression coverage includes stop during delayed validation, pause during delayed validation, stale-frame re-observation after each action, and stop during delayed planning.
+- The latest Node workflow for commit `be67cddd4183ccffa030a1fab522da0dd0b05d40` passed. Android Kotlin compilation for that commit was still running when this note was recorded; no APK was built.
+- These are control-loop unit/CI checks only. They do not establish successful gestures or gameplay on the physical phone.
