@@ -68,3 +68,15 @@ test('bounded local PCM recorder requires prior permission and clears in-memory 
   assert.ok(!recorder.includes('openConnection'));
   assert.ok(!recorder.includes('FileOutputStream'));
 });
+
+
+test('voice teardown releases recorder after stop failure and does not use the destroyed Activity scope', () => {
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const stopStart = activity.indexOf('private fun stopVoiceCapture(');
+  const stopEnd = activity.indexOf('private fun cancelVoiceCapture(', stopStart);
+  assert.ok(stopStart >= 0 && stopEnd > stopStart);
+  const stopBody = activity.slice(stopStart, stopEnd);
+  assert.ok(stopBody.includes('runCatching { recorder.close() }'));
+  assert.ok(activity.includes('CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch'));
+  assert.ok(!activity.includes('lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO)'));
+});
