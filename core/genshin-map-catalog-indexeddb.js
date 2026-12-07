@@ -5,9 +5,9 @@
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.GenshinMapCatalogIndexedDB=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
-  const DB_VERSION=1;
+  const DB_VERSION=2;
   const DEFAULT_DB='game-mind-al.genshin-map-catalog';
-  const MARKERS='markers', SOURCES='sources';
+  const MARKERS='markers', SOURCES='sources', MARKER_STATUS='markerStatus';
 
   function requestResult(request){
     return new Promise((resolve,reject)=>{
@@ -33,6 +33,7 @@
           const db=request.result;
           if(!db.objectStoreNames.contains(MARKERS))db.createObjectStore(MARKERS,{keyPath:'id'});
           if(!db.objectStoreNames.contains(SOURCES))db.createObjectStore(SOURCES,{keyPath:'key'});
+          if(!db.objectStoreNames.contains(MARKER_STATUS))db.createObjectStore(MARKER_STATUS,{keyPath:'markerId'});
         };
         request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db);};
         request.onerror=()=>reject(request.error||new Error('تعذر فتح قاعدة بيانات الخرائط'));
@@ -75,11 +76,49 @@
       const types=root.GenshinMapCatalog.TYPES;
       return {region:region||null,total:markers.length,byType:types.map(type=>({type,count:markers.filter(m=>m.type===type).length})).filter(x=>x.count)};
     }
+    async function getMarkerStatuses(ids){
+      if(!Array.isArray(ids))throw new TypeError('قائمة معرّفات المواقع غير صالحة');
+      const unique=[...new Set(ids.filter(id=>typeof id==='string'&&id.trim()))];
+      const db=await open(),tx=db.transaction(MARKER_STATUS,'readonly'),done=transactionDone(tx);
+      const rows=await Promise.all(unique.map(id=>requestResult(tx.objectStore(MARKER_STATUS).get(id))));
+      await done;
+      const result={};
+      rows.forEach(row=>{if(row)result[row.markerId]=row.status;});
+      return result;
+    }
+    async function setMarkerStatus(markerId,status){
+      if(typeof markerId!=='string'||!markerId.trim())throw new TypeError('معرّف الموقع غير صالح');
+      if(!['pending','done','skipped'].includes(status))throw new TypeError('حالة الموقع غير صالحة');
+      const db=await open(),tx=db.transaction([MARKERS,MARKER_STATUS],'readwrite'),done=transactionDone(tx);
+      const marker=await requestResult(tx.objectStore(MARKERS).get(markerId));
+      if(!marker){tx.abort();try{await done;}catch(_){}throw new Error('الموقع غير موجود في فهرس الخريطة');}
+      tx.objectStore(MARKER_STATUS).put({markerId,status,updatedAt:Date.now()});
+      await done;
+      return {markerId,status};
+    }
+    async function statsByRegionType(region){
+      const db=await open(),tx=db.transaction([MARKERS,MARKER_STATUS],'readonly'),done=transactionDone(tx);
+      const [markers,statuses]=await Promise.all([
+        requestResult(tx.objectStore(MARKERS).getAll()),
+        requestResult(tx.objectStore(MARKER_STATUS).getAll())
+      ]);
+      await done;
+      const statusById=new Map(statuses.map(item=>[item.markerId,item.status]));
+      const selected=markers.filter(marker=>!region||marker.region===region);
+      const groups=new Map();
+      for(const marker of selected){
+        const key=marker.region+'|'+marker.type;
+        if(!groups.has(key))groups.set(key,{region:marker.region,type:marker.type,total:0,done:0,pending:0,skipped:0});
+        const row=groups.get(key);row.total++;
+        const status=statusById.get(marker.id)||'pending';row[status]++;
+      }
+      return [...groups.values()].sort((a,b)=>a.region.localeCompare(b.region)||a.type.localeCompare(b.type));
+    }
     async function exportData(){
       const markers=await list();
       return JSON.stringify({version:root.GenshinMapCatalog.VERSION,source:{name:'Game-Mind-Al local catalog',url:'',license:'user-managed'},markers},null,2);
     }
-    return Object.freeze({load,list,importData,stats,exportData});
+    return Object.freeze({load,list,importData,stats,getMarkerStatuses,setMarkerStatus,statsByRegionType,exportData});
   }
   return Object.freeze({DB_VERSION,DEFAULT_DB,createGenshinMapCatalogIndexedDBStore});
 });
