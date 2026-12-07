@@ -79,3 +79,36 @@ test('لا يستبدل الحالة إذا فشل الحفظ',()=>{
   assert.throws(()=>store.add(quest('new')),/تعذر حفظ/);
   assert.deepEqual(store.list().map(item=>item.id),['old']);
 });
+
+test('يستورد عناوين ومعرّفات مصدر خارجي دون نسخ نصوص الحوارات أو تخمين النوع',()=>{
+  const store=createGenshinQuestStore();
+  const result=store.importSourceDataset([
+    {id:505174,name:'Quest Alpha',text:'dialogue should not be copied',mission:[]},
+    {id:505175,name:'Quest Beta',text:'another dialogue',mission:[]},
+    {id:505175,name:'Duplicate'}
+  ]);
+  assert.deepEqual(result,{added:2,skipped:0,invalid:1,total:3});
+  const records=store.list();
+  assert.equal(records.length,2);
+  assert.equal(records[0].type,'unclassified');
+  assert.equal(records[0].title,'Quest Alpha');
+  assert.equal(records[0].sourceUrl,'https://github.com/hbprotoss/genshin-story-data/blob/master/export/mission_filtered.json');
+  assert.equal(Object.hasOwn(records[0],'text'),false);
+  assert.equal(store.importSourceDataset([{id:505174,name:'Quest Alpha'}]).skipped,1);
+});
+
+test('يرفض صيغة المصدر غير الصالحة ويحافظ على السجلات الحالية',()=>{
+  const store=createGenshinQuestStore();
+  store.add(quest('existing'));
+  assert.throws(()=>store.importSourceDataset('{bad'),/JSON صالح/);
+  assert.throws(()=>store.importSourceDataset({records:[]}),/صيغة المصدر/);
+  assert.equal(store.stats().total,1);
+});
+
+test('يسمح بتصنيف سجل مستورد بعد مراجعته',()=>{
+  const store=createGenshinQuestStore();
+  store.importSourceDataset([{id:77,name:'Quest To Review'}]);
+  const id='story-data-77';
+  store.update(id,{type:'world',chapter:'Series Act I',region:'Natlan'});
+  assert.equal(store.list({type:'world'})[0].id,id);
+});
