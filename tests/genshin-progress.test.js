@@ -74,3 +74,18 @@ test('لا يغير الذاكرة إذا فشل حفظ الإضافة أو ال
   assert.equal(store.list()[0].id,'stable');
   assert.equal(store.list()[0].status,'pending');
 });
+
+test('يعرض إحصاءات منفصلة لكل تصنيف مع احترام المنطقة والحالة',()=>{
+  const store=createGenshinProgressStore();
+  store.add({id:'w1',type:'waypoint',region:'Mondstadt',title:'نقطة انتقال'});
+  store.add({id:'c1',type:'chest',region:'Mondstadt',title:'صندوق'});
+  store.add({id:'c2',type:'chest',region:'Liyue',title:'صندوق آخر'});
+  store.update('c1',{status:'done'});
+  assert.deepEqual(store.statsByType('Mondstadt'),[
+    {type:'waypoint',total:1,done:0,pending:1,skipped:0,percent:0},
+    {type:'chest',total:1,done:1,pending:0,skipped:0,percent:100}
+  ]);
+  assert.deepEqual(store.statsByType().find(item=>item.type==='chest'),{
+    type:'chest',total:2,done:1,pending:1,skipped:0,percent:50
+  });
+});
