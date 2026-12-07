@@ -3,7 +3,17 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.android)
 }
 
+import org.gradle.api.tasks.Copy
+
 val withSherpaRuntime = providers.gradleProperty("withSherpaRuntime").orNull == "true"
+
+val prepareWebAssets by tasks.registering(Copy::class) {
+    from(rootProject.projectDir.parentFile) {
+        include("index.html")
+        include("core/**")
+    }
+    into(layout.buildDirectory.dir("generated/webAssets"))
+}
 
 android {
     namespace = "ai.gamemind"
@@ -30,10 +40,13 @@ android {
         sourceSets.getByName("main").java.srcDir("src/sherpa/java")
     }
 
-    sourceSets.getByName("main").assets.apply {
-        setSrcDirs(listOf("../../"))
-        include("index.html", "core/**")
-    }
+    sourceSets.getByName("main").assets.setSrcDirs(
+        listOf(layout.buildDirectory.dir("generated/webAssets"))
+    )
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(prepareWebAssets)
 }
 
 dependencies {
