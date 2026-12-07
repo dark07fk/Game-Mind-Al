@@ -184,7 +184,7 @@
       <div class="info-card">
         <b>إضافة عنصر استكشاف</b>
         <label class="manager-field" for="genshinRegionInput">اسم المنطقة</label>
-        <input class="manager-input" id="genshinRegionInput" maxlength="100" placeholder="مثال: Mondstadt">
+        <input class="manager-input" id="genshinRegionInput" list="genshinRegions" maxlength="100" placeholder="اختر منطقة أو اكتب اسماً مخصصاً"><datalist id="genshinRegions"></datalist>
         <label class="manager-field" for="genshinTitleInput">العنصر أو المهمة</label>
         <input class="manager-input" id="genshinTitleInput" maxlength="160" placeholder="مثال: نقطة انتقال قرب المدينة">
         <label class="manager-field" for="genshinTypeInput">التصنيف</label>
@@ -360,6 +360,7 @@
   <script src="core/game-adapters.js"></script>
   <script src="core/agent-manager.js"></script>
   <script src="core/genshin-progress.js"></script>
+  <script src="core/genshin-regions.js"></script>
   <script src="core/genshin-progress-ui.js"></script>
   <script src="core/voice-session.js"></script>
   <script>
