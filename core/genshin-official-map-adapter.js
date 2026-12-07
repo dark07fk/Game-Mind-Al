@@ -53,18 +53,16 @@
   }
   function indexLabels(roots){
     const index=new Map();
-    function visit(nodes,path,rootId){
+    function visit(nodes,path,pathIds,rootId){
       for(const node of nodes||[]){
         if(!node||!Number.isInteger(Number(node.id)))continue;
         const next=[...path,String(node.name||('تصنيف '+node.id))];
-        const id=Number(node.id);
-        const pathIds=path.map((_,index)=>index===0?rootId:id);
-        pathIds.push(id);
-        index.set(id,{path:next,pathIds,rootId:rootId===null?id:rootId,name:next[next.length-1]});
-        visit(node.children,next,rootId===null?id:rootId);
+        const id=Number(node.id),nextIds=[...pathIds,id];
+        index.set(id,{path:next,pathIds:nextIds,rootId:rootId===null?id:rootId,name:next[next.length-1]});
+        visit(node.children,next,nextIds,rootId===null?id:rootId);
       }
     }
-    visit(roots,[],null);
+    visit(roots,[],[],null);
     return index;
   }
   function classify(label){
