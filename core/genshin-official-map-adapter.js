@@ -43,11 +43,11 @@
     const joined=label.path.join(' ');
     if(joined.includes('七天神像'))return 'statue';
     if(label.rootId===1||joined.includes('传送点'))return 'waypoint';
-    if(label.rootId===13||joined.includes('宝箱'))return 'chest';
-    if(label.rootId===186||joined.includes('解谜'))return 'puzzle';
-    if(label.rootId===4||joined.includes('神瞳'))return joined.includes('神瞳')?'oculus':'other';
+    if(joined.includes('解谜')||label.rootId===186)return 'puzzle';
     if(joined.includes('世界任务')||joined.includes('任务点'))return 'world_quest';
     if(joined.includes('秘境入口')||joined.includes('隐藏区域'))return 'hidden_area';
+    if(label.rootId===13||joined.includes('宝箱'))return 'chest';
+    if(label.rootId===4||joined.includes('神瞳'))return 'oculus';
     return 'other';
   }
   function convertOfficialMap(input){
