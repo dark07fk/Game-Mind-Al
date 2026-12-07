@@ -178,13 +178,29 @@
       <p class="sub">سجّل ما اكتشفته بنفسك، وتابع المتبقي لكل منطقة. لا يقرأ التطبيق تقدم حسابك تلقائياً بعد؛ هذا السجل يدوي ومحفوظ على هاتفك.</p>
       <div class="info-card"><b>خريطة Teyvat التفاعلية الرسمية</b><p class="notice">افتح خريطة HoYoverse لمراجعة مواقع الصناديق والتماثيل ونقاط الانتقال والعناصر، ثم سجّل ما أنجزته هنا.</p><a class="small-btn" href="https://genshin.hoyoverse.com/en/map" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">فتح خريطة Genshin الرسمية</a></div>
       <div class="info-card">
-        <b>استيراد فهرس مواقع الاستكشاف</b>
-        <p class="notice">يمكن استيراد فهرس JSON موحّد يحتوي على مواقع موثقة وإحداثيات اختيارية. يجب أن يتضمن الملف اسم المصدر وترخيصه. لا يتم تنزيل بيانات خارجية أو اعتمادها تلقائياً.</p>
-        <label class="manager-field" for="genshinMapCatalogFile">اختيار ملف فهرس المواقع JSON</label>
-        <input class="manager-input" id="genshinMapCatalogFile" type="file" accept="application/json,.json" onchange="importGenshinMapCatalogFile(this)">
+        <b>استيراد مواقع الخريطة الرسمية</b>
+        <p class="notice">حمّل ملفات المصدر من مستودع البيانات ثم اخترها هنا: points.json وlabels.json وareas.json وmaps.json وfloors.json. يعالج التطبيق منطقة واحدة في كل مرة ويحفظها محلياً.</p>
+        <p class="notice"><a href="https://github.com/kxxoling/genshin-map-data/tree/main/data" target="_blank" rel="noopener noreferrer">فتح ملفات بيانات الخرائط</a></p>
+        <label class="manager-field" for="genshinSourcePoints">ملف النقاط points.json</label>
+        <input class="manager-input" id="genshinSourcePoints" type="file" accept="application/json,.json">
+        <label class="manager-field" for="genshinSourceLabels">ملف التصنيفات labels.json</label>
+        <input class="manager-input" id="genshinSourceLabels" type="file" accept="application/json,.json">
+        <label class="manager-field" for="genshinSourceAreas">ملف المناطق areas.json</label>
+        <input class="manager-input" id="genshinSourceAreas" type="file" accept="application/json,.json">
+        <label class="manager-field" for="genshinSourceMaps">ملف الخرائط maps.json</label>
+        <input class="manager-input" id="genshinSourceMaps" type="file" accept="application/json,.json">
+        <label class="manager-field" for="genshinSourceFloors">ملف الطوابق floors.json</label>
+        <input class="manager-input" id="genshinSourceFloors" type="file" accept="application/json,.json">
+        <button class="small-btn" type="button" onclick="loadGenshinOfficialSource()">تحميل ملفات المصدر</button>
+        <label class="manager-field" for="genshinSourceMap">الخريطة</label>
+        <select class="manager-input" id="genshinSourceMap" onchange="populateGenshinSourceAreas()"></select>
+        <label class="manager-field" for="genshinSourceArea">المنطقة</label>
+        <select class="manager-input" id="genshinSourceArea"></select>
+        <button class="primary" type="button" onclick="importGenshinOfficialArea()">استيراد المنطقة المحددة</button>
         <p class="notice" id="genshinMapCatalogSummary" aria-live="polite">جارٍ تحميل فهرس المواقع…</p>
         <p class="notice" id="genshinMapCatalogRegions">—</p>
-        <p class="manager-status" id="genshinMapCatalogStatus" role="status">الفهرس منفصل عن سجل تقدمك، والاستيراد لا يستبدل المواقع الموجودة.</p>
+        <p class="manager-status" id="genshinMapCatalogStatus" role="status">الفهرس منفصل عن سجل تقدمك. لا تُستبدل المواقع السابقة.</p>
+        <p class="notice">تنبيه: ملفات البيانات نفسها غير مشمولة برخصة MIT للمستودع؛ راجع شروط المصدر قبل إعادة توزيعها.</p>
       </div>
       <div class="info-card">
         <div class="section-head"><h2>التقدم المسجل</h2><strong id="genshinTrackerPercent">0%</strong></div>
@@ -403,6 +419,7 @@
   <script src="core/genshin-quests-ui.js"></script>
   <script src="core/genshin-regions.js"></script>
   <script src="core/genshin-map-catalog.js"></script>
+  <script src="core/genshin-official-map-adapter.js"></script>
   <script src="core/genshin-map-catalog-ui.js"></script>
   <script src="core/genshin-progress-ui.js"></script>
   <script src="core/voice-session.js"></script>
