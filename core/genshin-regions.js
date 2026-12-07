@@ -14,7 +14,7 @@
     {id:'Fontaine',name:'Fontaine',label:'فونتين'},
     {id:'Natlan',name:'Natlan',label:'ناتلان'},
     {id:'Nod-Krai',name:'Nod-Krai',label:'نود-كراي'},
-    {id:'Snezhnaya',name:'Snezhnaya',label:'سنيجنایا'}
+    {id:'Snezhnaya',name:'Snezhnaya',label:'سنيجنيا'}
   ]);
   const SEPARATE_MAPS=Object.freeze([
     {id:'Enkanomiya',name:'Enkanomiya',label:'إنكانوميا'},
