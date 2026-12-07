@@ -203,6 +203,27 @@
       </div>
       <div class="section-head"><h2>العناصر المسجلة</h2><select class="manager-input" id="genshinRegionFilter" style="width:auto;max-width:55%;margin:0"><option value="">كل المناطق</option></select></div>
       <div class="manager-list" id="genshinTrackerList"><div class="empty">جارٍ تحميل السجل المحلي…</div></div>
+      <div class="section-head"><h2>فهرس المهام</h2></div>
+      <div class="info-card">
+        <b>المهام الرئيسية والعالمية والقصصية</b>
+        <p class="notice">أضف المهام مع مصدر موثوق، واربط المتطلبات بمعرّفات مهام موجودة. الفهرس يبدأ فارغاً ولا يفترض بيانات غير مؤكدة.</p>
+        <label class="manager-field" for="genshinQuestType">نوع المهمة</label>
+        <select class="manager-input" id="genshinQuestType"><option value="archon">رئيسية (Archon)</option><option value="world">عالمية (World)</option><option value="story">قصص الشخصيات</option><option value="hangout">لقاءات (Hangout)</option><option value="commission">تكليف يومي</option></select>
+        <label class="manager-field" for="genshinQuestTitle">عنوان المهمة</label><input class="manager-input" id="genshinQuestTitle" maxlength="180" placeholder="اسم المهمة كما في المصدر">
+        <label class="manager-field" for="genshinQuestChapter">الفصل</label><input class="manager-input" id="genshinQuestChapter" maxlength="180" placeholder="الفصل أو الحلقة إن وُجدت">
+        <label class="manager-field" for="genshinQuestSeries">السلسلة</label><input class="manager-input" id="genshinQuestSeries" maxlength="180" placeholder="اسم سلسلة المهام">
+        <label class="manager-field" for="genshinQuestRegion">المنطقة</label><input class="manager-input" id="genshinQuestRegion" maxlength="100" placeholder="المنطقة إن كانت معروفة">
+        <label class="manager-field" for="genshinQuestPrereqs">معرّفات المتطلبات (افصل بينها بفواصل)</label><input class="manager-input" id="genshinQuestPrereqs" maxlength="500" placeholder="اتركه فارغاً إن لم توجد متطلبات موثقة">
+        <label class="manager-field" for="genshinQuestSource">مرجع المصدر</label><input class="manager-input" id="genshinQuestSource" maxlength="240" placeholder="اسم الموقع أو المرجع">
+        <label class="manager-field" for="genshinQuestSourceUrl">رابط المصدر HTTPS (اختياري)</label><input class="manager-input" id="genshinQuestSourceUrl" maxlength="500" placeholder="https://...">
+        <button class="primary" type="button" onclick="addGenshinQuest()">إضافة إلى فهرس المهام</button>
+        <p class="manager-status" id="genshinQuestStatus" role="status">الفهرس محلي على هذا الجهاز.</p>
+      </div>
+      <div class="info-card">
+        <div class="section-head"><h2>المهام المسجلة</h2><select class="manager-input" id="genshinQuestTypeFilter" style="width:auto;max-width:55%;margin:0"><option value="">كل الأنواع</option><option value="archon">رئيسية</option><option value="world">عالمية</option><option value="story">قصص</option><option value="hangout">لقاءات</option><option value="commission">تكليف يومي</option></select></div>
+        <p class="notice" id="genshinQuestSummary">لا توجد مهام مسجلة بعد.</p>
+        <div class="manager-list" id="genshinQuestList"><div class="empty">جارٍ تحميل فهرس المهام…</div></div>
+      </div>
       <div class="info-card">
         <b>نسخ بياناتك واستعادتها</b>
         <p class="notice">يمكنك تصدير السجل أو استيراد نسخة سابقة. الاستيراد يستبدل السجل الحالي بعد التحقق من الملف.</p>
@@ -362,6 +383,8 @@
   <script src="core/game-adapters.js"></script>
   <script src="core/agent-manager.js"></script>
   <script src="core/genshin-progress.js"></script>
+  <script src="core/genshin-quests.js"></script>
+  <script src="core/genshin-quests-ui.js"></script>
   <script src="core/genshin-regions.js"></script>
   <script src="core/genshin-progress-ui.js"></script>
   <script src="core/voice-session.js"></script>
