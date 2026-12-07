@@ -7,6 +7,7 @@ const input={
   map:{id:2,slug:'teyvat',name:'Teyvat'},
   labels:[
     {id:1,name:'传送点',children:[{id:2,name:'七天神像'},{id:3,name:'传送锚点'}]},
+    {id:51,name:'见闻',children:[{id:52,name:'世界任务'}]},
     {id:4,name:'贵重收集物',children:[{id:5,name:'风神瞳'}]},
     {id:13,name:'露天宝箱',children:[{id:17,name:'普通的宝箱'}]},
     {id:186,name:'解谜宝箱',children:[{id:18,name:'指引仙灵'}]}
@@ -16,7 +17,8 @@ const input={
     {id:10,labelId:2,x:12.5,y:-4,areaId:1},
     {id:11,labelId:5,x:13,y:7,areaId:1},
     {id:12,labelId:17,x:20,y:30,areaId:1},
-    {id:13,labelId:18,x:22,y:31,areaId:1,floorId:4}
+    {id:13,labelId:18,x:22,y:31,areaId:1,floorId:4},
+    {id:14,labelId:52,x:23,y:32,areaId:1}
   ],
   floors:[{id:4,name:'Underground',floors:[]}]
 };
@@ -24,7 +26,7 @@ const input={
 test('converts official points and preserves map coordinates',()=>{
   const result=adapter.convertOfficialMap(input);
   assert.equal(result.version,1);
-  assert.equal(result.markers.length,4);
+  assert.equal(result.markers.length,5);
   assert.deepEqual(result.markers[0],{
     id:'teyvat:10',type:'waypoint',region:'Mondstadt',
     title:'传送点 / 七天神像',x:12.5,y:-4
@@ -32,6 +34,7 @@ test('converts official points and preserves map coordinates',()=>{
   assert.equal(result.markers[1].type,'oculus');
   assert.equal(result.markers[2].type,'chest');
   assert.equal(result.markers[3].type,'puzzle');
+  assert.equal(result.markers[4].type,'world_quest');
   assert.equal(result.markers[3].floor,'Underground');
 });
 
@@ -52,7 +55,7 @@ test('rejects duplicate source point ids',()=>{
 test('supports region-sized batches and rejects oversized all-region imports',()=>{
   const multi={...input,points:[...input.points,{id:14,labelId:2,x:1,y:2,areaId:2}],areas:[...input.areas,{id:2,name:'Liyue'}]};
   const batch=adapter.convertOfficialMap({...multi,areaId:1});
-  assert.equal(batch.markers.length,4);
+  assert.equal(batch.markers.length,5);
   assert.ok(batch.markers.every(marker=>marker.region==='Mondstadt'));
   assert.throws(()=>adapter.convertOfficialMap({...input,points:Array.from({length:50001},(_,i)=>({id:i+1,labelId:2,x:i,y:i,areaId:1}))}),/اختر منطقة واحدة/);
 });
