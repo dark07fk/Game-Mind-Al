@@ -36,8 +36,8 @@
     try{
       store.add({id,region,title,type:$('genshinTypeInput').value,note:$('genshinNoteInput').value.trim()});
       $('genshinTitleInput').value='';$('genshinNoteInput').value='';
-      $('genshinRegionFilter').value=region;
-      render();persistStatus('تمت إضافة العنصر وحفظه محلياً على هذا الجهاز.');
+      render();$('genshinRegionFilter').value=region;render();
+      persistStatus('تمت إضافة العنصر وحفظه محلياً على هذا الجهاز.');
     }catch(error){persistStatus('تعذرت الإضافة: '+error.message);}
   };
   $('genshinTrackerList').addEventListener('click',event=>{
