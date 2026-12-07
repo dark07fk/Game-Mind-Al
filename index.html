@@ -214,6 +214,11 @@
         </div>
         <canvas id="genshinMapCanvas" aria-label="خريطة Genshin التفاعلية" style="display:block;width:100%;height:420px;border:1px solid var(--line);border-radius:14px;touch-action:none;background:#1b2720"></canvas>
         <p class="notice" id="genshinMapSelected" aria-live="polite">اضغط على علامة لعرض معلوماتها.</p>
+        <div id="genshinMarkerStatusControls" style="display:none;gap:8px;flex-wrap:wrap;margin:8px 0">
+          <button class="small-btn" id="genshinMarkerStatusDone" type="button" onclick="window.setSelectedGenshinMarkerStatus&&window.setSelectedGenshinMarkerStatus('done')">تسجيل: تم العثور عليه</button>
+          <button class="small-btn" id="genshinMarkerStatusPending" type="button" onclick="window.setSelectedGenshinMarkerStatus&&window.setSelectedGenshinMarkerStatus('pending')">إعادة إلى غير مكتمل</button>
+          <button class="small-btn" id="genshinMarkerStatusSkipped" type="button" onclick="window.setSelectedGenshinMarkerStatus&&window.setSelectedGenshinMarkerStatus('skipped')">تخطي هذا الموقع</button>
+        </div>
         <p class="notice">تعتمد صورة الخريطة على مربعات HoYoverse عبر الإنترنت؛ أما العلامات المستوردة فمحفوظة محلياً. لا تُحمّل صورة الخريطة دون اتصال.</p>
       </div>
       <div class="info-card">
