@@ -98,7 +98,19 @@
       commit(next);
       return list();
     }
-    return Object.freeze({load,list,add,update,remove,stats,statsByType,exportData,importData});
+    function mergeData(raw){
+      let parsed;
+      try{parsed=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){throw new Error('ملف الاستيراد ليس JSON صالحاً');}
+      if(!parsed||parsed.version!==1||!Array.isArray(parsed.entries))throw new Error('صيغة ملف التقدم غير مدعومة');
+      const incoming=parsed.entries.map(normalizeEntry);
+      if(new Set(incoming.map(item=>item.id)).size!==incoming.length)throw new Error('ملف التقدم يحتوي على معرّفات مكررة');
+      const existingIds=new Set(entries.map(item=>item.id));
+      const additions=incoming.filter(item=>!existingIds.has(item.id));
+      const next=[...entries,...additions];
+      commit(next);
+      return {added:additions.length,skipped:incoming.length-additions.length,total:next.length};
+    }
+    return Object.freeze({load,list,add,update,remove,stats,statsByType,exportData,importData,mergeData});
   }
   return {createGenshinProgressStore,STATUSES,TYPES,DEFAULT_KEY};
 });
