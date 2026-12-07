@@ -4,6 +4,8 @@
   const store=window.GenshinMapCatalog.createGenshinMapCatalogStore({storage:window.localStorage});
   const $=id=>document.getElementById(id);
   const status=$('genshinMapCatalogStatus'),summary=$('genshinMapCatalogSummary'),regions=$('genshinMapCatalogRegions');
+  const sourceFiles={};
+  const fileIds={points:'genshinSourcePoints',labels:'genshinSourceLabels',areas:'genshinSourceAreas',maps:'genshinSourceMaps',floors:'genshinSourceFloors'};
   function render(){
     const all=store.list(),stats=store.stats();
     summary.textContent='المواقع المحفوظة: '+stats.total+' · المناطق التي تحتوي مواقع: '+new Set(all.map(x=>x.region)).size;
@@ -11,21 +13,67 @@
     all.forEach(item=>counts.set(item.region,(counts.get(item.region)||0)+1));
     regions.textContent=counts.size?[...counts.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([name,count])=>name+': '+count).join(' · '):'لم يُستورد فهرس مواقع بعد.';
   }
-  window.importGenshinMapCatalogFile=function(input){
-    const file=input&&input.files&&input.files[0];
-    if(!file){status.textContent='اختر ملف JSON أولاً.';return;}
-    if(file.size>15*1024*1024){status.textContent='حجم الملف يتجاوز 15 ميغابايت.';input.value='';return;}
-    const reader=new FileReader();
-    reader.onload=()=>{
-      try{
-        const result=store.importData(String(reader.result));
-        render();
-        status.textContent='تم الاستيراد من '+result.source+': أضيف '+result.added+' موقع، وتُرك '+result.duplicates+' مكرر دون استبدال. الإجمالي '+result.total+'.';
-      }catch(error){status.textContent='لم يُستورد الملف: '+(error.message||'صيغة غير صالحة');}
-      input.value='';
-    };
-    reader.onerror=()=>{status.textContent='تعذرت قراءة الملف.';input.value='';};
-    reader.readAsText(file);
+  function readFile(file){
+    return new Promise((resolve,reject)=>{
+      if(!file){reject(new Error('اختر كل ملفات المصدر المطلوبة'));return;}
+      if(file.size>15*1024*1024){reject(new Error('حجم '+file.name+' يتجاوز 15 ميغابايت'));return;}
+      const reader=new FileReader();
+      reader.onload=()=>resolve(String(reader.result));
+      reader.onerror=()=>reject(new Error('تعذرت قراءة '+file.name));
+      reader.readAsText(file);
+    });
+  }
+  function parseJson(raw,label){
+    try{return JSON.parse(raw);}catch(_){throw new Error('ملف '+label+' ليس JSON صالحاً');}
+  }
+  function populateMaps(){
+    const maps=parseJson(sourceFiles.maps,'الخرائط');
+    const select=$('genshinSourceMap');
+    select.replaceChildren();
+    maps.forEach(map=>{
+      const option=document.createElement('option');
+      option.value=String(map.id);option.textContent=map.name+' ('+map.slug+')';
+      select.appendChild(option);
+    });
+    populateAreas();
+  }
+  function populateAreas(){
+    const maps=parseJson(sourceFiles.maps,'الخرائط');
+    const areas=parseJson(sourceFiles.areas,'المناطق');
+    const map=maps.find(item=>String(item.id)===$('genshinSourceMap').value);
+    const select=$('genshinSourceArea');
+    select.replaceChildren();
+    if(!map)return;
+    areas.filter(area=>Number(area.mapId)===Number(map.id)).forEach(area=>{
+      const option=document.createElement('option');
+      option.value=String(area.id);option.textContent=area.name+' · '+area.id;
+      select.appendChild(option);
+    });
+    status.textContent='تم تحميل فهارس المصدر. اختر المنطقة ثم ابدأ الاستيراد.';
+  }
+  window.loadGenshinOfficialSource=async function(){
+    try{
+      status.textContent='جارٍ قراءة ملفات المصدر…';
+      const keys=Object.keys(fileIds);
+      const values=await Promise.all(keys.map(key=>readFile($(fileIds[key]).files[0])));
+      keys.forEach((key,index)=>sourceFiles[key]=parseJson(values[index],key));
+      populateMaps();
+    }catch(error){status.textContent='تعذر تجهيز المصدر: '+error.message;}
+  };
+  window.importGenshinOfficialArea=function(){
+    try{
+      if(!sourceFiles.points||!sourceFiles.labels||!sourceFiles.areas||!sourceFiles.maps)throw new Error('حمّل ملفات المصدر الخمسة أولاً');
+      const map=sourceFiles.maps.find(item=>String(item.id)===$('genshinSourceMap').value);
+      const areaId=Number($('genshinSourceArea').value);
+      if(!map||!Number.isInteger(areaId))throw new Error('اختر خريطة ومنطقة صحيحتين');
+      const doc=window.GenshinOfficialMapAdapter.convertOfficialMap({
+        map,points:sourceFiles.points,labels:sourceFiles.labels,areas:sourceFiles.areas,
+        floors:sourceFiles.floors,areaId
+      });
+      const result=store.importData(doc);
+      render();
+      status.textContent='اكتمل استيراد '+map.name+' / '+(sourceFiles.areas.find(x=>Number(x.id)===areaId)?.name||areaId)+': أضيف '+result.added+' موقع، وتُرك '+result.duplicates+' مكرر. الإجمالي '+result.total+'.';
+    }catch(error){status.textContent='لم يكتمل الاستيراد: '+(error.message||'خطأ غير معروف');}
   };
   try{store.load();render();}catch(error){status.textContent='تعذر تحميل فهرس المواقع: '+error.message;}
 })();
