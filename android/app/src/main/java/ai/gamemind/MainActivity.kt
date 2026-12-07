@@ -67,7 +67,10 @@ class MainActivity : ComponentActivity() {
     private var selectedGameLabel: String? = null
     private var pendingGameLaunch = false
     private var agentStartPending = false
-    private val mainHandler = android.os.Handler(mainLooper)
+    // Activity context is not attached during property initialization. Resolve the main looper lazily.
+    private val mainHandler by lazy(LazyThreadSafetyMode.NONE) {
+        android.os.Handler(android.os.Looper.getMainLooper())
+    }
     private var agentStartRunnable: Runnable? = null
 
     private val selectModel = registerForActivityResult(
