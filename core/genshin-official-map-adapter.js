@@ -41,6 +41,7 @@
   }
   function classify(label){
     const joined=label.path.join(' ');
+    if(joined.includes('七天神像'))return 'statue';
     if(label.rootId===1||joined.includes('传送点'))return 'waypoint';
     if(label.rootId===13||joined.includes('宝箱'))return 'chest';
     if(label.rootId===186||joined.includes('解谜'))return 'puzzle';
