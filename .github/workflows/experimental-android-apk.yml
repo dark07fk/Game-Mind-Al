@@ -1,7 +1,5 @@
 name: Experimental Android APK
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 concurrency:
   group: experimental-apk-${{ github.ref }}
