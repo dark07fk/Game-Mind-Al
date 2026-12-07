@@ -54,13 +54,16 @@
     const map=input.map||{};
     const slug=requiredString(map.slug,'معرّف الخريطة');
     const mapName=requiredString(map.name,'اسم الخريطة');
-    const points=parseRecords(input.points,'ملف المواقع');
+    const allPoints=parseRecords(input.points,'ملف المواقع');
     const labels=parseRecords(input.labels,'ملف التصنيفات');
     const areas=parseRecords(input.areas,'ملف المناطق');
     const floors=input.floors===undefined?[]:parseRecords(input.floors,'ملف الطوابق');
-    if(points.length>200000)throw new Error('عدد المواقع يتجاوز الحد الآمن 200000');
+    if(input.areaId!==undefined&&(!Number.isInteger(Number(input.areaId))))throw new Error('معرّف المنطقة غير صالح');
     const labelIndex=indexLabels(labels);
     const areaIndex=new Map(areas.filter(a=>a&&Number.isFinite(Number(a.id))).map(a=>[Number(a.id),a]));
+    if(input.areaId!==undefined&&!areaIndex.has(Number(input.areaId)))throw new Error('المنطقة المطلوبة غير موجودة في ملف المناطق');
+    const points=input.areaId===undefined?allPoints:allPoints.filter(point=>Number(point.areaId)===Number(input.areaId));
+    if(points.length>50000)throw new Error('هذه الدفعة تتجاوز 50000 موقع؛ اختر منطقة واحدة للاستيراد');
     const floorIndex=new Map();
     floors.forEach(group=>{
       if(group&&Array.isArray(group.floors))group.floors.forEach(f=>floorIndex.set(String(f.id),f.name||f.short||String(f.id)));
@@ -93,7 +96,7 @@
     return {
       version:1,
       source:{
-        name:'Official Genshin map snapshot via genshin-map-data',
+        name:'Official Genshin map snapshot via genshin-map-data'+(input.areaId===undefined?'':' · area '+input.areaId),
         url:SOURCE_URL,
         license:'بيانات الخريطة ليست مشمولة برخصة MIT للمستودع؛ راجع شروط المصدر قبل إعادة التوزيع',
         retrievedAt:typeof input.retrievedAt==='string'?input.retrievedAt:''
