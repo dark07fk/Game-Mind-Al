@@ -11,7 +11,9 @@
   async function render(){
     if(!store)return;
     const all=await store.list();
-    summary.textContent='المواقع المحفوظة: '+all.length+' · المناطق التي تحتوي مواقع: '+new Set(all.map(x=>x.region)).size;
+    const progress=await store.statsByRegionType();
+    const totals=progress.reduce((sum,row)=>({total:sum.total+row.total,done:sum.done+row.done,pending:sum.pending+row.pending,skipped:sum.skipped+row.skipped}),{total:0,done:0,pending:0,skipped:0});
+    summary.textContent='المواقع المحفوظة: '+all.length+' · المناطق: '+new Set(all.map(x=>x.region)).size+' · المكتمل: '+totals.done+' · غير المكتمل: '+totals.pending+' · المتروك: '+totals.skipped;
     const counts=new Map();
     all.forEach(item=>counts.set(item.region,(counts.get(item.region)||0)+1));
     regions.textContent=counts.size?[...counts.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([name,count])=>name+': '+count).join(' · '):'لم يُستورد فهرس مواقع بعد.';
