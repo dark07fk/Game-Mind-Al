@@ -220,7 +220,14 @@
         <p class="manager-status" id="genshinQuestStatus" role="status">الفهرس محلي على هذا الجهاز.</p>
       </div>
       <div class="info-card">
-        <div class="section-head"><h2>المهام المسجلة</h2><select class="manager-input" id="genshinQuestTypeFilter" style="width:auto;max-width:55%;margin:0"><option value="">كل الأنواع</option><option value="archon">رئيسية</option><option value="world">عالمية</option><option value="story">قصص</option><option value="hangout">لقاءات</option><option value="commission">تكليف يومي</option></select></div>
+      <div class="info-card">
+        <b>استيراد فهرس عناوين المهام</b>
+        <p class="notice">يمكن استيراد ملف JSON من مصدر البيانات الخارجي. سيُحفظ المعرّف والعنوان فقط؛ لا تُنسخ الحوارات، ولا يُخمن نوع المهمة أو فصلها أو متطلباتها. ستظهر المهام الجديدة كـ«غير مصنفة» حتى تراجعها.</p>
+        <a class="small-btn" href="https://raw.githubusercontent.com/hbprotoss/genshin-story-data/master/export/mission_filtered.json" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">فتح ملف عناوين المصدر JSON</a>
+        <label class="manager-field" for="genshinQuestDatasetFile">اختيار ملف JSON بعد تنزيله</label>
+        <input class="manager-input" id="genshinQuestDatasetFile" type="file" accept="application/json,.json" onchange="importGenshinQuestDataset(this)">
+      </div>
+        <div class="section-head"><h2>المهام المسجلة</h2><select class="manager-input" id="genshinQuestTypeFilter" style="width:auto;max-width:55%;margin:0"><option value="">كل الأنواع</option><option value="archon">رئيسية</option><option value="world">عالمية</option><option value="story">قصص</option><option value="hangout">لقاءات</option><option value="commission">تكليف يومي</option><option value="unclassified">غير مصنفة</option></select></div>
         <p class="notice" id="genshinQuestSummary">لا توجد مهام مسجلة بعد.</p>
         <div class="manager-list" id="genshinQuestList"><div class="empty">جارٍ تحميل فهرس المهام…</div></div>
       </div>
