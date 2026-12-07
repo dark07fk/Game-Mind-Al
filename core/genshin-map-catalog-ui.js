@@ -29,7 +29,7 @@
     try{return JSON.parse(raw);}catch(_){throw new Error('ملف '+label+' ليس JSON صالحاً');}
   }
   function populateMaps(){
-    const maps=parseJson(sourceFiles.maps,'الخرائط');
+    const maps=sourceFiles.maps;
     const select=$('genshinSourceMap');
     select.replaceChildren();
     maps.forEach(map=>{
@@ -40,8 +40,8 @@
     populateAreas();
   }
   function populateAreas(){
-    const maps=parseJson(sourceFiles.maps,'الخرائط');
-    const areas=parseJson(sourceFiles.areas,'المناطق');
+    const maps=sourceFiles.maps;
+    const areas=sourceFiles.areas;
     const map=maps.find(item=>String(item.id)===$('genshinSourceMap').value);
     const select=$('genshinSourceArea');
     select.replaceChildren();
