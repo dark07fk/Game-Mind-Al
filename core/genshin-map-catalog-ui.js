@@ -59,7 +59,7 @@
       status.textContent='جارٍ قراءة ملفات المصدر…';
       const keys=['points','labels','areas','maps','floors'];
       const values=await Promise.all(keys.map(key=>readFile($(fileIds[key]).files[0])));
-      keys.forEach((key,index)=>sourceFiles[key]=parseJson(values[index],key));
+      keys.forEach((key,index)=>sourceFiles[key]=window.GenshinOfficialMapAdapter.parseRecords(values[index],key));
       const metaFile=$(fileIds.meta).files[0];
       sourceFiles.meta=metaFile?parseJson(await readFile(metaFile),'meta'):null;
       populateMaps();
