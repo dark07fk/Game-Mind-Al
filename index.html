@@ -178,6 +178,15 @@
       <p class="sub">سجّل ما اكتشفته بنفسك، وتابع المتبقي لكل منطقة. لا يقرأ التطبيق تقدم حسابك تلقائياً بعد؛ هذا السجل يدوي ومحفوظ على هاتفك.</p>
       <div class="info-card"><b>خريطة Teyvat التفاعلية الرسمية</b><p class="notice">افتح خريطة HoYoverse لمراجعة مواقع الصناديق والتماثيل ونقاط الانتقال والعناصر، ثم سجّل ما أنجزته هنا.</p><a class="small-btn" href="https://genshin.hoyoverse.com/en/map" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">فتح خريطة Genshin الرسمية</a></div>
       <div class="info-card">
+        <b>استيراد فهرس مواقع الاستكشاف</b>
+        <p class="notice">يمكن استيراد فهرس JSON موحّد يحتوي على مواقع موثقة وإحداثيات اختيارية. يجب أن يتضمن الملف اسم المصدر وترخيصه. لا يتم تنزيل بيانات خارجية أو اعتمادها تلقائياً.</p>
+        <label class="manager-field" for="genshinMapCatalogFile">اختيار ملف فهرس المواقع JSON</label>
+        <input class="manager-input" id="genshinMapCatalogFile" type="file" accept="application/json,.json" onchange="importGenshinMapCatalogFile(this)">
+        <p class="notice" id="genshinMapCatalogSummary" aria-live="polite">جارٍ تحميل فهرس المواقع…</p>
+        <p class="notice" id="genshinMapCatalogRegions">—</p>
+        <p class="manager-status" id="genshinMapCatalogStatus" role="status">الفهرس منفصل عن سجل تقدمك، والاستيراد لا يستبدل المواقع الموجودة.</p>
+      </div>
+      <div class="info-card">
         <div class="section-head"><h2>التقدم المسجل</h2><strong id="genshinTrackerPercent">0%</strong></div>
         <div class="genshin-progress-track"><span id="genshinTrackerProgress"></span></div>
         <p class="notice" id="genshinTrackerSummary">لم تُضف عناصر بعد.</p>
@@ -393,6 +402,8 @@
   <script src="core/genshin-quests.js"></script>
   <script src="core/genshin-quests-ui.js"></script>
   <script src="core/genshin-regions.js"></script>
+  <script src="core/genshin-map-catalog.js"></script>
+  <script src="core/genshin-map-catalog-ui.js"></script>
   <script src="core/genshin-progress-ui.js"></script>
   <script src="core/voice-session.js"></script>
   <script>
