@@ -5,6 +5,7 @@
     oculus:'Oculus', puzzle:'لغز', world_quest:'مهمة عالمية',
     archon_quest:'مهمة رئيسية', hidden_area:'منطقة مخفية', other:'أخرى'
   };
+  const catalog = window.GenshinRegions ? window.GenshinRegions.all() : [];
   const store = window.GenshinProgress.createGenshinProgressStore({storage:window.localStorage});
   const $ = id => document.getElementById(id);
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,9 +14,11 @@
   function render(){
     const region=$('genshinRegionFilter').value.trim();
     const entries=store.list(region?{region}:{});
-    const regions=[...new Set(store.list().map(x=>x.region))].sort((a,b)=>a.localeCompare(b,'ar'));
+    const customRegions=store.list().map(x=>x.region);
+    const regions=[...new Set([...catalog.map(item=>item.id),...customRegions])];
+    const labels=new Map(catalog.map(item=>[item.id,item.label+' · '+item.name]));
     const select=$('genshinRegionFilter'), old=select.value;
-    select.innerHTML='<option value="">كل المناطق</option>'+regions.map(r=>'<option value="'+esc(r)+'">'+esc(r)+'</option>').join('');
+    select.innerHTML='<option value="">كل المناطق والخرائط</option>'+regions.map(r=>'<option value="'+esc(r)+'">'+esc(labels.get(r)||r)+'</option>').join('');
     select.value=regions.includes(old)?old:'';
     const summary=store.stats(region||undefined);
     $('genshinTrackerSummary').textContent=statsText(summary);
@@ -63,5 +66,7 @@
     reader.onerror=()=>persistStatus('تعذرت قراءة الملف.');
     reader.readAsText(file);
   };
+  const datalist=$('genshinRegions');
+  if(datalist)datalist.innerHTML=catalog.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.label)+'</option>').join('');
   try{store.load();render();}catch(error){persistStatus('تعذر تحميل سجل التقدم: '+error.message);}
 })();
