@@ -5,6 +5,7 @@
     oculus:'Oculus', puzzle:'لغز', world_quest:'مهمة عالمية',
     archon_quest:'مهمة رئيسية', hidden_area:'منطقة مخفية', other:'أخرى'
   };
+  const TYPE_ORDER = ['waypoint','statue','chest','oculus','puzzle','world_quest','archon_quest','hidden_area','other'];
   const catalog = window.GenshinRegions ? window.GenshinRegions.all() : [];
   const store = window.GenshinProgress.createGenshinProgressStore({storage:window.localStorage});
   const $ = id => document.getElementById(id);
@@ -22,6 +23,10 @@
     select.value=regions.includes(old)?old:'';
     const summary=store.stats(region||undefined);
     $('genshinTrackerSummary').textContent=statsText(summary);
+    const byType=store.statsByType(region||undefined);
+    $('genshinTypeSummary').innerHTML=byType.length
+      ? '<b>التقدم حسب التصنيف</b><div class="manager-actions">'+byType.sort((a,b)=>TYPE_ORDER.indexOf(a.type)-TYPE_ORDER.indexOf(b.type)).map(item=>'<span class="small-btn">'+esc(TYPE_LABELS[item.type]||item.type)+': '+item.done+'/'+item.total+'</span>').join('')+'</div>'
+      : 'سيظهر تفصيل التصنيفات بعد تسجيل العناصر.';
     $('genshinTrackerProgress').style.width=summary.percent+'%';
     $('genshinTrackerPercent').textContent=summary.percent+'%';
     const list=$('genshinTrackerList');
