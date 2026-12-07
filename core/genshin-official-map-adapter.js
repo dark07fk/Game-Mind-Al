@@ -6,6 +6,32 @@
   if(root)root.GenshinOfficialMapAdapter=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   const SOURCE_URL='https://github.com/kxxoling/genshin-map-data';
+  const LABELS_AR=Object.freeze({
+    1:'نقاط الانتقال',2:'تمثال السبعة',3:'نقطة انتقال',154:'نطاق',
+    4:'مقتنيات نادرة',5:'عين الريح',6:'عين الأرض',194:'عين البرق',403:'عين الطبيعة',
+    508:'عين الماء',626:'عين اللهب',694:'عين القمر',833:'عين الجليد',
+    13:'صناديق العالم',17:'صندوق عادي',44:'صندوق متقن',45:'صندوق ثمين',46:'صندوق فاخر',269:'صندوق استثنائي',
+    186:'ألغاز وصناديق الألغاز',8:'ضريح أعماق موندشتات',9:'ضريح أعماق ليويه',
+    212:'ضريح أعماق إينازوما',411:'ضريح أعماق سوميرو',509:'ضريح أعماق فونتين',
+    577:'ضريح أعماق ناتلان',703:'ضريح أعماق المنطقة الحدودية',835:'ضريح أعماق نيفا',
+    18:'روح حارسة',70:'نصب العناصر',64:'تحدٍ زمني',71:'آلية المشاعل',77:'لغز صغير',
+    79:'هزيمة الأعداء',69:'صندوق مدفون',520:'منطاد',499:'آلية بوسيا',547:'أسطورة محلية',
+    67:'آلية ضغط',72:'صخرة ضخمة قابلة للكسر',73:'كومة صخور',155:'جليد قديم',
+    65:'آلية طاحونة الهواء',74:'نبات قابل للجمع',68:'فاكهة منتفخة',76:'بذرة صخرية',
+    205:'روح البرق',258:'مسبار العاصفة الرعدية',230:'توصيل كهربائي',259:'مقبض سيف',
+    83:'حاجز الرياح',66:'سلايم رياح عائم',216:'مكعب آلي',148:'روح دافئة',
+    75:'صندوق مقيد',231:'لوح حجري متصل',51:'الاستكشاف',52:'مهمة عالم',
+    10:'موارد المناطق',11:'خامات معدنية',50:'الأعداء',60:'مواد الحقيبة',
+    113:'أماكن التحقيق',143:'الإرشادات',173:'الأخشاب',232:'الصيد',
+    273:'الحيوانات',426:'المعالم'
+  });
+  function translateLabelPath(label){
+    if(!label||!Array.isArray(label.path))return [];
+    return label.path.map((name,index)=>{
+      const id=label.pathIds&&label.pathIds[index];
+      return Object.prototype.hasOwnProperty.call(LABELS_AR,id)?LABELS_AR[id]:name;
+    });
+  }
   function parseRecords(value,label){
     if(Array.isArray(value))return value;
     if(value&&typeof value==='object')return [value];
@@ -32,7 +58,9 @@
         if(!node||!Number.isInteger(Number(node.id)))continue;
         const next=[...path,String(node.name||('تصنيف '+node.id))];
         const id=Number(node.id);
-        index.set(id,{path:next,rootId:rootId===null?id:rootId,name:next[next.length-1]});
+        const pathIds=path.map((_,index)=>index===0?rootId:id);
+        pathIds.push(id);
+        index.set(id,{path:next,pathIds,rootId:rootId===null?id:rootId,name:next[next.length-1]});
         visit(node.children,next,rootId===null?id:rootId);
       }
     }
@@ -82,7 +110,7 @@
       if(!Number.isFinite(point.x)||!Number.isFinite(point.y))throw new Error('إحداثيات غير صالحة للموقع '+id);
       const label=labelIndex.get(Number(point.labelId));
       const area=areaIndex.get(Number(point.areaId));
-      const title=label?label.path.join(' / '):'موقع غير مصنف #'+point.labelId;
+      const title=label?translateLabelPath(label).join(' / '):'موقع غير مصنف #'+point.labelId;
       const marker={
         id,
         type:label?classify(label):'other',
@@ -108,5 +136,5 @@
       markers
     };
   }
-  return Object.freeze({SOURCE_URL,parseRecords,indexLabels,classify,convertOfficialMap});
+  return Object.freeze({SOURCE_URL,LABELS_AR,translateLabelPath,parseRecords,indexLabels,classify,convertOfficialMap});
 });
