@@ -23,6 +23,11 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+
+        // This project currently targets the user's ARM64 Android phone.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     compileOptions {
