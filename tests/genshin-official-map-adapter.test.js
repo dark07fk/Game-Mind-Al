@@ -29,11 +29,13 @@ test('converts official points and preserves map coordinates',()=>{
   assert.equal(result.markers.length,5);
   assert.deepEqual(result.markers[0],{
     id:'teyvat:10',type:'statue',region:'Mondstadt',
-    title:'传送点 / 七天神像',x:12.5,y:-4
+    title:'نقاط الانتقال / تمثال السبعة',x:12.5,y:-4
   });
+  assert.equal(result.markers[1].title,'مقتنيات نادرة / عين الريح');
   assert.equal(result.markers[1].type,'oculus');
   assert.equal(result.markers[2].type,'chest');
   assert.equal(result.markers[3].type,'puzzle');
+  assert.equal(result.markers[4].title,'الاستكشاف / مهمة عالم');
   assert.equal(result.markers[4].type,'world_quest');
   assert.equal(result.markers[3].floor,'Underground');
 });
@@ -64,4 +66,9 @@ test('records that the data files are not covered by repository MIT license',()=
   const result=adapter.convertOfficialMap(input);
   assert.match(result.source.license,/ليست مشمولة/);
   assert.match(result.source.url,/genshin-map-data/);
+});
+
+test('translates known category IDs and preserves unknown source names',()=>{
+  const labels=adapter.indexLabels([{id:1,name:'传送点',children:[{id:2,name:'七天神像',children:[{id:9001,name:'未知地点'}]}]}]);
+  assert.deepEqual(adapter.translateLabelPath(labels.get(9001)),['نقاط الانتقال','تمثال السبعة','未知地点']);
 });
