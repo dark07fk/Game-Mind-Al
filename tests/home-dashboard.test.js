@@ -7,10 +7,10 @@ const path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const home=(html.match(/<section id="homePage"[\s\S]*?<\/section>/)||[])[0]||'';
 
-test('لوحة الرئيسية موجودة كصفحة البداية وتحتوي ست بطاقات أقسام',()=>{
+test('لوحة الرئيسية موجودة كصفحة البداية وتحتوي سبع بطاقات أقسام',()=>{
   assert.match(html,/<section id="homePage" class="page active">/);
-  assert.equal((home.match(/class="home-tile(?:\s[^"]*)?"/g)||[]).length,6);
-  for(const label of ['التحكم بالهاتف','الرؤية والتحليل','محولات الألعاب','إدارة الأدوات','مختبر التحديثات','الصوت العربي']){
+  assert.equal((home.match(/class="home-tile(?:\s[^"]*)?"/g)||[]).length,7);
+  for(const label of ['التحكم بالهاتف','الرؤية والتحليل','محولات الألعاب','إدارة الأدوات','مختبر التحديثات','الصوت العربي','استكشاف Genshin']){
     assert.ok(home.includes(label),`missing dashboard tile: ${label}`);
   }
 });
@@ -26,7 +26,7 @@ test('كل اختصارات لوحة الرئيسية تشير إلى صفحات
 test('شريط التنقل يحتوي الرئيسية والألعاب والإحصائيات والمزيد',()=>{
   const nav=(html.match(/<nav class="bottom"[\s\S]*?<\/nav>/)||[])[0]||'';
   for(const page of ['home','games','progress','settings'])assert.match(nav,new RegExp(`data-page="${page}"`));
-  assert.equal((nav.match(/class="nav(?: active)?"/g)||[]).length,4);
+  assert.equal((nav.match(/class="nav(?: active)?"/g)||[]).length,5);
 });
 
 test('لوحة الرئيسية تستخدم أيقونات نصية ولا تتضمن صورة شخصية مضمّنة',()=>{
