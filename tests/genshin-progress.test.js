@@ -56,3 +56,21 @@ test('يرجع حالة التخزين السابقة إذا فشل حفظ ال�
   assert.throws(()=>store.importData({version:1,entries:[{id:'new',region:'Liyue',title:'جديد'}]}),/تعذر حفظ/);
   assert.equal(store.list()[0].id,'old');
 });
+
+test('لا يغير الذاكرة إذا فشل حفظ الإضافة أو التحديث أو الحذف',()=>{
+  let fail=false;
+  const storage={
+    data:null,
+    getItem(){return this.data;},
+    setItem(key,value){if(fail)throw new Error('full');this.data=value;}
+  };
+  const store=createGenshinProgressStore({storage});
+  store.add({id:'stable',region:'Mondstadt',title:'عنصر ثابت'});
+  fail=true;
+  assert.throws(()=>store.add({id:'new',region:'Liyue',title:'عنصر جديد'}),/تعذر حفظ/);
+  assert.throws(()=>store.update('stable',{status:'done'}),/تعذر حفظ/);
+  assert.throws(()=>store.remove('stable'),/تعذر حفظ/);
+  assert.equal(store.stats().total,1);
+  assert.equal(store.list()[0].id,'stable');
+  assert.equal(store.list()[0].status,'pending');
+});
