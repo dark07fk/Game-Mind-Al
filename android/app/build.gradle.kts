@@ -3,11 +3,9 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.android)
 }
 
-import org.gradle.api.tasks.Copy
-
 val withSherpaRuntime = providers.gradleProperty("withSherpaRuntime").orNull == "true"
 
-val prepareWebAssets by tasks.registering(Copy::class) {
+val prepareWebAssets by tasks.registering(org.gradle.api.tasks.Copy::class) {
     from(rootProject.projectDir.parentFile) {
         include("index.html")
         include("core/**")
