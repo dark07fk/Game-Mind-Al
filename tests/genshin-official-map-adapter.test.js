@@ -86,7 +86,7 @@ test('translates known official region names and preserves unknown names',()=>{
 
 
 test('قاموس تصنيفات الخريطة الحالي يقدم تسميات عربية',()=>{
-  const arabic=/[\\u0600-\\u06FF]/;
+  const arabic=/[؀-ۿ]/;
   const entries=Object.entries(adapter.LABELS_AR);
   assert.ok(entries.length>=40,'القاموس العربي تقلص بصورة غير متوقعة');
   for(const [id,label] of entries){
