@@ -7,6 +7,7 @@
   const fileIds={points:'genshinSourcePoints',labels:'genshinSourceLabels',areas:'genshinSourceAreas',maps:'genshinSourceMaps',floors:'genshinSourceFloors',meta:'genshinSourceMeta'};
   let mapViewer=null;
   let store=null;
+  let selectedMarker=null;
   async function render(){
     if(!store)return;
     const all=await store.list();
@@ -65,6 +66,19 @@
       populateMaps();
     }catch(error){status.textContent='تعذر تجهيز المصدر: '+error.message;}
   };
+  window.setSelectedGenshinMarkerStatus=async function(nextStatus){
+    try{
+      if(!selectedMarker)throw new Error('حدد علامة على الخريطة أولاً');
+      const result=await store.setMarkerStatus(selectedMarker.id,nextStatus);
+      await render();
+      const labels={done:'تم العثور عليه',pending:'لم يُسجل بعد',skipped:'متروك'};
+      $('genshinMapSelected').textContent='الموقع المحدد: '+selectedMarker.title+' · '+selectedMarker.region+' · '+selectedMarker.id+' · الحالة: '+labels[result.status];
+      $('genshinMarkerStatusDone').textContent=nextStatus==='done'?'✓ تم العثور عليه':'تسجيل: تم العثور عليه';
+      $('genshinMarkerStatusPending').textContent=nextStatus==='pending'?'الحالة: لم يُسجل':'إعادة إلى غير مكتمل';
+      $('genshinMarkerStatusSkipped').textContent=nextStatus==='skipped'?'الحالة: متروك':'تخطي هذا الموقع';
+      status.textContent='تم تحديث تقدم الموقع المحدد وحفظه محلياً.';
+    }catch(error){status.textContent='تعذر تحديث التقدم: '+error.message;}
+  };
   window.openGenshinMapViewer=async function(){
     try{
       if(!sourceFiles.meta)throw new Error('حمّل ملف meta.json أولاً');
@@ -72,7 +86,18 @@
       const map=parseJson(JSON.stringify(sourceFiles.maps),'الخرائط').find(item=>String(item.id)===$('genshinSourceMap').value);
       if(!map)throw new Error('اختر خريطة صحيحة');
       if(Number(sourceFiles.meta.mapId)!==Number(map.id))throw new Error('ملف meta.json لا يخص الخريطة المحددة؛ اختر ملف meta من مجلد '+map.slug+'.');
-      if(!mapViewer)mapViewer=window.GenshinMapViewer.createGenshinMapViewer({canvas:$('genshinMapCanvas'),onMarkerSelect:marker=>{ $('genshinMapSelected').textContent=marker?'الموقع المحدد: '+marker.title+' · '+marker.region+' · '+marker.id:'لم يتم تحديد موقع';},onStatus:message=>{status.textContent=message;}});
+      if(!mapViewer)mapViewer=window.GenshinMapViewer.createGenshinMapViewer({canvas:$('genshinMapCanvas'),onMarkerSelect:async marker=>{
+        selectedMarker=marker||null;
+        const controls=$('genshinMarkerStatusControls');
+        if(!marker){$('genshinMapSelected').textContent='لم يتم تحديد موقع';controls.style.display='none';return;}
+        controls.style.display='flex';
+        const statuses=await store.getMarkerStatuses([marker.id]);
+        const current=statuses[marker.id]||'pending';
+        $('genshinMapSelected').textContent='الموقع المحدد: '+marker.title+' · '+marker.region+' · '+marker.id+' · الحالة: '+({done:'تم العثور عليه',pending:'لم يُسجل بعد',skipped:'متروك'}[current]||current);
+        $('genshinMarkerStatusDone').textContent=current==='done'?'✓ تم العثور عليه':'تسجيل: تم العثور عليه';
+        $('genshinMarkerStatusPending').textContent=current==='pending'?'الحالة: لم يُسجل':'إعادة إلى غير مكتمل';
+        $('genshinMarkerStatusSkipped').textContent=current==='skipped'?'الحالة: متروك':'تخطي هذا الموقع';
+      },onStatus:message=>{status.textContent=message;}});
       mapViewer.setMeta(sourceFiles.meta,map.slug);
       window.genshinMapViewerZoomIn=()=>mapViewer&&mapViewer.zoomIn();
       window.genshinMapViewerZoomOut=()=>mapViewer&&mapViewer.zoomOut();
