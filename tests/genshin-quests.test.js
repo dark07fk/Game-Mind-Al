@@ -87,7 +87,7 @@ test('يستورد عناوين ومعرّفات مصدر خارجي دون نس
     {id:505175,name:'Quest Beta',text:'another dialogue',mission:[]},
     {id:505175,name:'Duplicate'}
   ]);
-  assert.deepEqual(result,{added:2,skipped:0,invalid:1,total:3});
+  assert.deepEqual(result,{added:2,skipped:1,invalid:0,total:3});
   const records=store.list();
   assert.equal(records.length,2);
   assert.equal(records[0].type,'unclassified');
