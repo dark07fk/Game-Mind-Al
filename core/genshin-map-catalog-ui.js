@@ -72,6 +72,7 @@
     try{
       if(!selectedMarker)throw new Error('حدد علامة على الخريطة أولاً');
       const result=await store.setMarkerStatus(selectedMarker.id,nextStatus);
+      if(mapViewer)mapViewer.setMarkerStatus(selectedMarker.id,nextStatus);
       await render();
       const labels={done:'تم العثور عليه',pending:'لم يُسجل بعد',skipped:'متروك'};
       $('genshinMapSelected').textContent='الموقع المحدد: '+selectedMarker.title+' · '+selectedMarker.region+' · '+selectedMarker.id+' · الحالة: '+labels[result.status];
@@ -105,6 +106,7 @@
       window.genshinMapViewerZoomOut=()=>mapViewer&&mapViewer.zoomOut();
       window.genshinMapViewerReset=()=>mapViewer&&mapViewer.reset();
       const count=mapViewer.setMarkers(await store.list());
+      mapViewer.setMarkerStatuses(await store.getAllMarkerStatuses());
       $('genshinMapViewerCard').style.display='block';
       $('genshinMapViewerCard').scrollIntoView({behavior:'smooth',block:'start'});
       status.textContent='تم فتح الخريطة '+map.name+'؛ العلامات المستوردة لهذه الخريطة: '+count+'.';
