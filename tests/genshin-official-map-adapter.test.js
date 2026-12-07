@@ -72,3 +72,14 @@ test('translates known category IDs and preserves unknown source names',()=>{
   const labels=adapter.indexLabels([{id:1,name:'传送点',children:[{id:2,name:'七天神像',children:[{id:9001,name:'未知地点'}]}]}]);
   assert.deepEqual(adapter.translateLabelPath(labels.get(9001)),['نقاط الانتقال','تمثال السبعة','未知地点']);
 });
+
+test('translates known official region names and preserves unknown names',()=>{
+  assert.equal(adapter.translateRegionName('蒙德'),'موندشتات');
+  assert.equal(adapter.translateRegionName('Unmapped Region'),'Unmapped Region');
+  const result=adapter.convertOfficialMap({
+    ...input,
+    areas:[{id:1,name:'蒙德',mapId:2}],
+    points:[{id:99,labelId:2,x:1,y:2,areaId:1}]
+  });
+  assert.equal(result.markers[0].region,'موندشتات');
+});
