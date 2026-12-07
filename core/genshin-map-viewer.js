@@ -20,7 +20,7 @@
     if(!canvas||!canvas.getContext)throw new Error('عنصر لوحة الخريطة غير متاح');
     const ctx=canvas.getContext('2d');
     if(!ctx)throw new Error('تعذر إنشاء سياق رسم الخريطة');
-    let meta=null,slug='',markers=[],zoom=-3,cx=0,cy=0,raf=0,destroyed=false;
+    let meta=null,slug='',markers=[],markerStatuses={},zoom=-3,cx=0,cy=0,raf=0,destroyed=false;
     const images=new Map(),pointers=new Map(),pointerStarts=new Map(),buckets=new Map();
     let lastPinch=0,lastMid=null;
     function key(x,y){return Math.floor(x/BUCKET)+','+Math.floor(y/BUCKET);}
@@ -77,7 +77,14 @@
         if(p.x<left||p.x>right||p.y<top||p.y>bottom)continue;
         const q=screen(p.x,p.y),radius=Math.max(2.5,Math.min(7,3.5+zoom));
         ctx.beginPath();ctx.arc(q.x,q.y,radius,0,Math.PI*2);
-        ctx.fillStyle=COLORS[marker.type]||COLORS.other;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#17211b';ctx.stroke();
+        const state=markerStatuses[marker.id]||'pending';
+        ctx.fillStyle=state==='done'?'#55d68b':state==='skipped'?'#8b9290':(COLORS[marker.type]||COLORS.other);ctx.fill();
+        ctx.lineWidth=state==='done'?2.5:1;ctx.strokeStyle=state==='done'?'#f4fff7':'#17211b';ctx.stroke();
+        if(state==='skipped'){
+          ctx.beginPath();ctx.moveTo(q.x-radius*.65,q.y-radius*.65);ctx.lineTo(q.x+radius*.65,q.y+radius*.65);
+          ctx.moveTo(q.x+radius*.65,q.y-radius*.65);ctx.lineTo(q.x-radius*.65,q.y+radius*.65);
+          ctx.strokeStyle='#26302b';ctx.lineWidth=1.5;ctx.stroke();
+        }
       }
     }
     function draw(){
@@ -95,6 +102,8 @@
       meta=next;slug=selectedSlug||'';zoom=meta.minZoom;cx=meta.totalSize[0]/2;cy=meta.totalSize[1]/2;
       images.clear();clamp();queue();
     }
+    function setMarkerStatuses(statuses){markerStatuses={...markerStatuses,...(statuses||{})};queue();return Object.keys(markerStatuses).length;}
+    function setMarkerStatus(markerId,status){if(!['pending','done','skipped'].includes(status))throw new TypeError('حالة العلامة غير صالحة');markerStatuses[markerId]=status;queue();return status;}
     function setMarkers(rows){
       const prefix=slug+':';markers=(rows||[]).filter(m=>m&&typeof m.id==='string'&&m.id.startsWith(prefix)&&Number.isFinite(m.x)&&Number.isFinite(m.y));
       buckets.clear();
@@ -147,7 +156,7 @@
     canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',pointerUp);
     canvas.addEventListener('wheel',wheel,{passive:false});
     const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(resize):null;observer?.observe(canvas);resize();
-    return Object.freeze({setMeta,setMarkers,zoomIn:()=>zoomBy(.5),zoomOut:()=>zoomBy(-.5),reset,draw,destroy(){
+    return Object.freeze({setMeta,setMarkers,setMarkerStatuses,setMarkerStatus,zoomIn:()=>zoomBy(.5),zoomOut:()=>zoomBy(-.5),reset,draw,destroy(){
       destroyed=true;if(raf)cancelAnimationFrame(raf);observer?.disconnect();
       canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);
       canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',wheel);
