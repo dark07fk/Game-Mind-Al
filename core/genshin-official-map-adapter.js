@@ -32,6 +32,16 @@
       return Object.prototype.hasOwnProperty.call(LABELS_AR,id)?LABELS_AR[id]:name;
     });
   }
+  const REGIONS_AR=Object.freeze({
+    '蒙德':'موندشتات','璃月':'ليويه','稻妻':'إينازوما','须弥':'سوميرو',
+    '枫丹':'فونتين','纳塔':'ناتلان','挪德卡莱':'نود-كراي','至冬':'سنيجنيا',
+    '渊下宫':'إنكانوميا','层岩巨渊·地下矿区':'مناجم الصدع السحيق',
+    '旧日之海':'بحر العصور الغابرة','远古圣山':'الجبل المقدس القديم',
+    '空之神殿':'معبد السماء','霜月':'قمر الصقيع'
+  });
+  function translateRegionName(name){
+    return Object.prototype.hasOwnProperty.call(REGIONS_AR,name)?REGIONS_AR[name]:name;
+  }
   function parseRecords(value,label){
     if(Array.isArray(value))return value;
     if(value&&typeof value==='object')return [value];
@@ -112,7 +122,7 @@
       const marker={
         id,
         type:label?classify(label):'other',
-        region:area&&area.name?String(area.name):mapName,
+        region:area&&area.name?translateRegionName(String(area.name)):translateRegionName(mapName),
         title,
         x:point.x,
         y:point.y
@@ -134,5 +144,5 @@
       markers
     };
   }
-  return Object.freeze({SOURCE_URL,LABELS_AR,translateLabelPath,parseRecords,indexLabels,classify,convertOfficialMap});
+  return Object.freeze({SOURCE_URL,LABELS_AR,REGIONS_AR,translateLabelPath,translateRegionName,parseRecords,indexLabels,classify,convertOfficialMap});
 });
