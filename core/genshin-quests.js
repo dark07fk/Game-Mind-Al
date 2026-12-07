@@ -5,7 +5,7 @@
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.GenshinQuests=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
-  const TYPES=Object.freeze(['archon','world','story','hangout','commission']);
+  const TYPES=Object.freeze(['archon','world','story','hangout','commission','unclassified']);
   const STATUSES=Object.freeze(['pending','done','skipped']);
   const DEFAULT_KEY='game-mind-al.genshin-quests.v1';
 
@@ -102,6 +102,35 @@
       if(!parsed||parsed.version!==1||!Array.isArray(parsed.records))throw new Error('صيغة فهرس المهام غير مدعومة');
       const next=parsed.records.map(normalize);validateGraph(next);commit(next);return list();
     }
+    function importSourceDataset(raw){
+      let parsed;
+      try{parsed=typeof raw==='string'?JSON.parse(raw):raw;}
+      catch(_){throw new Error('ملف مصدر المهام ليس JSON صالحاً');}
+      if(!Array.isArray(parsed)||parsed.length>5000)throw new Error('صيغة المصدر غير مدعومة أو تحتوي عدداً كبيراً من السجلات');
+      const known=new Set(records.map(item=>item.id));
+      const additions=[];let skipped=0,invalid=0;
+      for(const row of parsed){
+        if(!row||typeof row!=='object'||Array.isArray(row)||
+          (typeof row.id!=='string'&&typeof row.id!=='number')||
+          typeof row.name!=='string'||!String(row.id).trim()||!row.name.trim()||row.name.trim().length>180){
+          invalid++;continue;
+        }
+        const id='story-data-'+String(row.id).trim();
+        if(known.has(id)){skipped++;continue;}
+        try{
+          const item=normalize({
+            id,type:'unclassified',title:row.name.trim(),source:'genshin-story-data · mission_filtered.json',
+            sourceUrl:'https://github.com/hbprotoss/genshin-story-data/blob/master/export/mission_filtered.json',
+            prerequisiteIds:[],status:'pending'
+          });
+          additions.push(item);known.add(id);
+        }catch(_){invalid++;}
+      }
+      if(additions.length){
+        const next=[...records,...additions];validateGraph(next);commit(next);
+      }
+      return {added:additions.length,skipped,invalid,total:parsed.length};
+    }
     function load(){
       if(!storage)return list();
       const raw=storage.getItem(storageKey);if(raw===null)return list();
@@ -109,7 +138,7 @@
       if(!parsed||parsed.version!==1||!Array.isArray(parsed.records))throw new Error('إصدار فهرس المهام غير مدعوم');
       const next=parsed.records.map(normalize);validateGraph(next);records=next;return list();
     }
-    return Object.freeze({add,update,remove,list,stats,exportData,importData,load});
+    return Object.freeze({add,update,remove,list,stats,exportData,importData,importSourceDataset,load});
   }
   return Object.freeze({createGenshinQuestStore,TYPES,STATUSES,DEFAULT_KEY});
 });
