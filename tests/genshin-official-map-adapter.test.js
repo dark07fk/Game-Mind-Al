@@ -1,0 +1,56 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const adapter=require('../core/genshin-official-map-adapter');
+
+const input={
+  map:{id:2,slug:'teyvat',name:'Teyvat'},
+  labels:[
+    {id:1,name:'传送点',children:[{id:2,name:'七天神像'},{id:3,name:'传送锚点'}]},
+    {id:4,name:'贵重收集物',children:[{id:5,name:'风神瞳'}]},
+    {id:13,name:'露天宝箱',children:[{id:17,name:'普通的宝箱'}]},
+    {id:186,name:'解谜宝箱',children:[{id:18,name:'指引仙灵'}]}
+  ],
+  areas:[{id:1,name:'Mondstadt'}],
+  points:[
+    {id:10,labelId:2,x:12.5,y:-4,areaId:1},
+    {id:11,labelId:5,x:13,y:7,areaId:1},
+    {id:12,labelId:17,x:20,y:30,areaId:1},
+    {id:13,labelId:18,x:22,y:31,areaId:1,floorId:4}
+  ],
+  floors:[{id:4,name:'Underground',floors:[]}]
+};
+
+test('converts official points and preserves map coordinates',()=>{
+  const result=adapter.convertOfficialMap(input);
+  assert.equal(result.version,1);
+  assert.equal(result.markers.length,4);
+  assert.deepEqual(result.markers[0],{
+    id:'teyvat:10',type:'waypoint',region:'Mondstadt',
+    title:'传送点 / 七天神像',x:12.5,y:-4
+  });
+  assert.equal(result.markers[1].type,'oculus');
+  assert.equal(result.markers[2].type,'chest');
+  assert.equal(result.markers[3].type,'puzzle');
+  assert.equal(result.markers[3].floor,'Underground');
+});
+
+test('supports JSONL source files',()=>{
+  const rows=adapter.parseRecords('{"id":1}\n{"id":2}','points');
+  assert.deepEqual(rows,[{id:1},{id:2}]);
+});
+
+test('rejects missing map identity and invalid coordinates',()=>{
+  assert.throws(()=>adapter.convertOfficialMap({...input,map:{name:'Teyvat'}}),/معرّف الخريطة/);
+  assert.throws(()=>adapter.convertOfficialMap({...input,points:[{id:1,labelId:2,x:'bad',y:1}]}),/إحداثيات/);
+});
+
+test('rejects duplicate source point ids',()=>{
+  assert.throws(()=>adapter.convertOfficialMap({...input,points:[input.points[0],input.points[0]]}),/مكرر/);
+});
+
+test('records that the data files are not covered by repository MIT license',()=>{
+  const result=adapter.convertOfficialMap(input);
+  assert.match(result.source.license,/ليست مشمولة/);
+  assert.match(result.source.url,/genshin-map-data/);
+});
