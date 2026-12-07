@@ -1,0 +1,94 @@
+'use strict';
+
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.GenshinMapCatalog=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  const VERSION=1;
+  const TYPES=Object.freeze(['waypoint','statue','chest','oculus','puzzle','world_quest','archon_quest','hidden_area','other']);
+  const DEFAULT_KEY='game-mind-al.genshin-map-catalog.v1';
+
+  function text(value,label,max=180){
+    if(typeof value!=='string'||!value.trim()||value.trim().length>max)throw new TypeError(label+' غير صالح');
+    return value.trim();
+  }
+  function normalizeMarker(raw){
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new TypeError('سجل الموقع غير صالح');
+    const marker={
+      id:text(raw.id,'معرّف الموقع',120),
+      type:TYPES.includes(raw.type)?raw.type:'other',
+      region:text(raw.region,'المنطقة',100),
+      title:text(raw.title,'اسم الموقع',180)
+    };
+    if(raw.x!==undefined||raw.y!==undefined){
+      if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y)||Math.abs(raw.x)>1e7||Math.abs(raw.y)>1e7)
+        throw new TypeError('إحداثيات الموقع غير صالحة');
+      marker.x=raw.x;marker.y=raw.y;
+    }
+    if(raw.floor!==undefined&&raw.floor!==null)marker.floor=text(String(raw.floor),'الطابق',60);
+    if(raw.note!==undefined){
+      if(typeof raw.note!=='string'||raw.note.length>600)throw new TypeError('ملاحظة الموقع غير صالحة');
+      marker.note=raw.note;
+    }
+    return Object.freeze(marker);
+  }
+  function normalizeDocument(raw){
+    let data=raw;
+    if(typeof raw==='string'){try{data=JSON.parse(raw);}catch(_){throw new Error('ملف المواقع ليس JSON صالحاً');}}
+    if(!data||data.version!==VERSION||!Array.isArray(data.markers))throw new Error('صيغة فهرس المواقع غير مدعومة');
+    if(data.markers.length>50000)throw new Error('عدد المواقع يتجاوز الحد المسموح');
+    const markers=data.markers.map(normalizeMarker);
+    if(new Set(markers.map(x=>x.id)).size!==markers.length)throw new Error('فهرس المواقع يحتوي على معرّفات مكررة');
+    const source=data.source&&typeof data.source==='object'&&!Array.isArray(data.source)?{
+      name:text(data.source.name,'اسم مصدر البيانات',120),
+      url:typeof data.source.url==='string'?data.source.url.slice(0,500):'',
+      license:typeof data.source.license==='string'?data.source.license.slice(0,120):'',
+      retrievedAt:typeof data.source.retrievedAt==='string'?data.source.retrievedAt.slice(0,40):''
+    }:null;
+    if(!source)throw new Error('يجب إرفاق بيانات مصدر المواقع وترخيصها');
+    return {version:VERSION,source,markers};
+  }
+  function createGenshinMapCatalogStore({storage=null,key=DEFAULT_KEY}={}){
+    const storageKey=text(key,'مفتاح التخزين',180);
+    let markers=[],sources=[];
+    function persist(nextMarkers,nextSources){
+      if(!storage)return;
+      try{storage.setItem(storageKey,JSON.stringify({version:VERSION,markers:nextMarkers,sources:nextSources}));}
+      catch(error){throw new Error('تعذر حفظ فهرس المواقع: '+(error&&error.message||'خطأ تخزين'));}
+    }
+    function commit(nextMarkers,nextSources){
+      const oldMarkers=markers,oldSources=sources;
+      markers=nextMarkers;sources=nextSources;
+      try{persist(markers,sources);}catch(error){markers=oldMarkers;sources=oldSources;throw error;}
+    }
+    function load(){
+      if(!storage)return list();
+      const raw=storage.getItem(storageKey);if(raw===null)return list();
+      let parsed;try{parsed=JSON.parse(raw);}catch(_){throw new Error('بيانات فهرس المواقع تالفة؛ لم يتم استبدالها');}
+      if(!parsed||parsed.version!==VERSION||!Array.isArray(parsed.markers)||!Array.isArray(parsed.sources))throw new Error('إصدار فهرس المواقع غير مدعوم');
+      const next=parsed.markers.map(normalizeMarker);
+      if(new Set(next.map(x=>x.id)).size!==next.length)throw new Error('فهرس المواقع المحفوظ يحتوي على معرّفات مكررة');
+      markers=next;sources=parsed.sources;return list();
+    }
+    function list(filters={}){
+      return markers.filter(m=>(!filters.region||m.region===filters.region)&&(!filters.type||m.type===filters.type)).map(m=>({...m}));
+    }
+    function importData(raw){
+      const doc=normalizeDocument(raw),known=new Set(markers.map(m=>m.id));
+      const additions=doc.markers.filter(m=>!known.has(m.id));
+      const nextSources=sources.some(s=>s.name===doc.source.name&&s.url===doc.source.url)?sources:[...sources,doc.source];
+      commit([...markers,...additions],nextSources);
+      return {added:additions.length,duplicates:doc.markers.length-additions.length,total:markers.length,source:doc.source.name};
+    }
+    function stats(region){
+      const selected=markers.filter(m=>!region||m.region===region);
+      return {region:region||null,total:selected.length,byType:TYPES.map(type=>({type,count:selected.filter(m=>m.type===type).length})).filter(x=>x.count)};
+    }
+    function exportData(){
+      return JSON.stringify({version:VERSION,source:{name:'Game-Mind-Al local catalog',url:'',license:'user-managed'},markers},null,2);
+    }
+    return Object.freeze({load,list,importData,stats,exportData});
+  }
+  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,createGenshinMapCatalogStore});
+});
