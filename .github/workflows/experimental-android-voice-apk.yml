@@ -1,10 +1,6 @@
 name: Experimental Android Voice ARM64 APK
 
 on:
-  workflow_run:
-    workflows: ["Sherpa static arm64 AAR experiment"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       sherpa_run_id:
