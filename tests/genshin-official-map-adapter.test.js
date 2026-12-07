@@ -83,3 +83,13 @@ test('translates known official region names and preserves unknown names',()=>{
   });
   assert.equal(result.markers[0].region,'موندشتات');
 });
+
+
+test('قاموس تصنيفات الخريطة الحالي يقدم تسميات عربية',()=>{
+  const arabic=/[\\u0600-\\u06FF]/;
+  const entries=Object.entries(adapter.LABELS_AR);
+  assert.ok(entries.length>=40,'القاموس العربي تقلص بصورة غير متوقعة');
+  for(const [id,label] of entries){
+    assert.match(label,arabic,'التصنيف '+id+' لا يحتوي تسمية عربية');
+  }
+});
