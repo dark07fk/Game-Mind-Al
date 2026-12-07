@@ -89,3 +89,26 @@ test('يعرض إحصاءات منفصلة لكل تصنيف مع احترام �
     type:'chest',total:2,done:1,pending:1,skipped:0,percent:50
   });
 });
+
+test('يدمج ملف تقدم دون استبدال السجلات الحالية ويتجاوز المعرفات الموجودة',()=>{
+  const store=createGenshinProgressStore();
+  store.add({id:'existing',type:'chest',region:'Mondstadt',title:'الحالة الحالية'});
+  const result=store.mergeData({version:1,entries:[
+    {id:'existing',type:'chest',region:'Mondstadt',title:'نسخة قديمة',status:'done'},
+    {id:'imported',type:'oculus',region:'Liyue',title:'عنصر مستورد',status:'done'}
+  ]});
+  assert.deepEqual(result,{added:1,skipped:1,total:2});
+  assert.equal(store.list().find(item=>item.id==='existing').status,'pending');
+  assert.equal(store.list().find(item=>item.id==='existing').title,'الحالة الحالية');
+  assert.equal(store.list().find(item=>item.id==='imported').status,'done');
+});
+
+test('يرفض الدمج غير الصالح دون تغيير سجل الاستكشاف',()=>{
+  const store=createGenshinProgressStore();
+  store.add({id:'safe',region:'Inazuma',title:'عنصر محفوظ'});
+  assert.throws(()=>store.mergeData({version:1,entries:[
+    {id:'new',region:'Liyue',title:'جديد'},
+    {id:'new',region:'Liyue',title:'مكرر'}
+  ]}),/معرّفات مكررة/);
+  assert.deepEqual(store.list().map(item=>item.id),['safe']);
+});
