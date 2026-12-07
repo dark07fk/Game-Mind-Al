@@ -179,7 +179,7 @@
       <div class="info-card"><b>خريطة Teyvat التفاعلية الرسمية</b><p class="notice">افتح خريطة HoYoverse لمراجعة مواقع الصناديق والتماثيل ونقاط الانتقال والعناصر، ثم سجّل ما أنجزته هنا.</p><a class="small-btn" href="https://genshin.hoyoverse.com/en/map" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">فتح خريطة Genshin الرسمية</a></div>
       <div class="info-card">
         <b>استيراد مواقع الخريطة الرسمية</b>
-        <p class="notice">حمّل ملفات المصدر من مستودع البيانات ثم اخترها هنا: points.json وlabels.json وareas.json وmaps.json وfloors.json، وmeta.json الخاص بالخريطة المختارة. يعالج التطبيق منطقة واحدة في كل مرة ويحفظها محلياً.</p>
+        <p class="notice">حمّل ملفات المصدر من مستودع البيانات ثم اخترها هنا: points.json وlabels.json وareas.json وmaps.json وfloors.json، وmeta.json الخاص بالخريطة المختارة. يعالج التطبيق منطقة واحدة في كل مرة ويحفظها محلياً. ملف meta.json اختياري للاستيراد، ومطلوب لعرض الخريطة.</p>
         <p class="notice"><a href="https://github.com/kxxoling/genshin-map-data/tree/main/data" target="_blank" rel="noopener noreferrer">فتح ملفات بيانات الخرائط</a></p>
         <label class="manager-field" for="genshinSourcePoints">ملف النقاط points.json</label>
         <input class="manager-input" id="genshinSourcePoints" type="file" accept="application/json,.json">
@@ -193,7 +193,7 @@
         <input class="manager-input" id="genshinSourceFloors" type="file" accept="application/json,.json">
         <label class="manager-field" for="genshinSourceMeta">بيانات الخريطة meta.json (من مجلد الخريطة المختارة)</label>
         <input class="manager-input" id="genshinSourceMeta" type="file" accept="application/json,.json">
-        <button class="small-btn" type="button" onclick="loadGenshinOfficialSource()">تحميل ملفات المصدر الستة</button>
+        <button class="small-btn" type="button" onclick="loadGenshinOfficialSource()">تحميل ملفات المصدر الأساسية</button>
         <label class="manager-field" for="genshinSourceMap">الخريطة</label>
         <select class="manager-input" id="genshinSourceMap" onchange="populateGenshinSourceAreas()"></select>
         <label class="manager-field" for="genshinSourceArea">المنطقة</label>
