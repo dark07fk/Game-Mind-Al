@@ -115,6 +115,8 @@
     @media(min-width:520px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-tile{min-height:145px}}
     @media(max-width:360px){.wrap{padding-inline:10px}.home-tile{min-height:118px}.home-tile strong{font-size:12px}.home-status-card span{font-size:10px}}
 
+    .genshin-progress-track{height:10px;border-radius:20px;background:#16352c;overflow:hidden;margin:8px 0}.genshin-progress-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#00c99a,#00e6d0);transition:width .2s}
+    #genshinTrackerPercent{color:#00e6b3;font-size:20px}
   </style>
 </head>
 <body>
@@ -141,6 +143,7 @@
         <button class="home-tile green" onclick="showPage('settings');document.getElementById('updateLabSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">⟳</span><strong>مختبر التحديثات</strong><small>فحص التحديثات ومراجعتها</small></button>
         <button class="home-tile pink" onclick="showPage('settings');document.getElementById('nativeRuntimeSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">♫</span><strong>الصوت العربي</strong><small>قسم فحص جاهزية الصوت المحلي</small></button>
       </div>
+<button class="home-tile green" onclick="showPage('genshin')"><span class="tile-icon">🧭</span><strong>استكشاف Genshin</strong><small>تتبع المناطق والصناديق والمهام</small></button>
       <div class="home-status-grid">
         <div class="home-status-card"><b>حالة النظام</b><span>الواجهة جاهزة · الوظائف حسب حالة الربط</span></div>
         <div class="home-status-card"><b>معلومات الجهاز</b><span>RAM 12 GB · Storage 256 GB</span></div>
@@ -167,6 +170,43 @@
       <p class="eyebrow">متابعة الأداء</p><h1>التطور</h1>
       <p class="sub">ستظهر هنا مؤشرات كل لعبة بعد إضافتها وتسجيل نتائجها.</p>
       <div id="progressList" class="game-list" style="margin-top:22px"><div class="empty">لم تبدأ جلسة لعب مستقلة بعد.<br>اختر لعبة لإعداد وكيل اللعب.</div></div>
+    </section>
+
+    <section id="genshinPage" class="page">
+      <p class="eyebrow">Genshin Impact · سجل محلي</p>
+      <h1>متابعة الاستكشاف</h1>
+      <p class="sub">سجّل ما اكتشفته بنفسك، وتابع المتبقي لكل منطقة. لا يقرأ التطبيق تقدم حسابك تلقائياً بعد؛ هذا السجل يدوي ومحفوظ على هاتفك.</p>
+      <div class="info-card">
+        <div class="section-head"><h2>التقدم المسجل</h2><strong id="genshinTrackerPercent">0%</strong></div>
+        <div class="genshin-progress-track"><span id="genshinTrackerProgress"></span></div>
+        <p class="notice" id="genshinTrackerSummary">لم تُضف عناصر بعد.</p>
+      </div>
+      <div class="info-card">
+        <b>إضافة عنصر استكشاف</b>
+        <label class="manager-field" for="genshinRegionInput">اسم المنطقة</label>
+        <input class="manager-input" id="genshinRegionInput" maxlength="100" placeholder="مثال: Mondstadt">
+        <label class="manager-field" for="genshinTitleInput">العنصر أو المهمة</label>
+        <input class="manager-input" id="genshinTitleInput" maxlength="160" placeholder="مثال: نقطة انتقال قرب المدينة">
+        <label class="manager-field" for="genshinTypeInput">التصنيف</label>
+        <select class="manager-input" id="genshinTypeInput">
+          <option value="waypoint">نقطة انتقال</option><option value="statue">تمثال السبعة</option>
+          <option value="chest">صندوق</option><option value="oculus">Oculus</option>
+          <option value="puzzle">لغز</option><option value="hidden_area">منطقة مخفية</option>
+          <option value="world_quest">مهمة عالمية</option><option value="archon_quest">مهمة رئيسية</option>
+          <option value="other">أخرى</option>
+        </select>
+        <label class="manager-field" for="genshinNoteInput">ملاحظة اختيارية</label>
+        <input class="manager-input" id="genshinNoteInput" maxlength="1000" placeholder="وصف أو موقع تقريبي">
+        <button class="primary" type="button" onclick="addGenshinTrackerEntry()">إضافة إلى السجل</button>
+      </div>
+      <div class="section-head"><h2>العناصر المسجلة</h2><select class="manager-input" id="genshinRegionFilter" style="width:auto;max-width:55%;margin:0"><option value="">كل المناطق</option></select></div>
+      <div class="manager-list" id="genshinTrackerList"><div class="empty">جارٍ تحميل السجل المحلي…</div></div>
+      <div class="info-card">
+        <b>نسخ بياناتك واستعادتها</b>
+        <p class="notice">يمكنك تصدير السجل أو استيراد نسخة سابقة. الاستيراد يستبدل السجل الحالي بعد التحقق من الملف.</p>
+        <div class="manager-actions"><button class="small-btn" type="button" onclick="exportGenshinProgress()">تصدير السجل</button><label class="small-btn" for="genshinImportFile" style="text-align:center">اختيار ملف للاستيراد</label><input id="genshinImportFile" type="file" accept="application/json,.json" style="display:none" onchange="importGenshinProgress()"></div>
+        <p class="manager-status" id="genshinTrackerStatus" role="status">البيانات محفوظة محلياً على هذا الجهاز.</p>
+      </div>
     </section>
 
     <section id="settingsPage" class="page">
@@ -280,6 +320,7 @@
 
   <nav class="bottom" aria-label="التنقل الرئيسي">
     <button class="nav active" data-page="home" onclick="showPage('home')"><span class="sym">⌂</span><span>الرئيسية</span></button>
+    <button class="nav" data-page="genshin" onclick="showPage('genshin')"><span class="sym">🧭</span><span>الاستكشاف</span></button>
     <button class="nav" data-page="games" onclick="showPage('games')"><span class="sym">▦</span><span>الألعاب</span></button>
     <button class="nav" data-page="progress" onclick="showPage('progress')"><span class="sym">▥</span><span>الإحصائيات</span></button>
     <button class="nav" data-page="settings" onclick="showPage('settings')"><span class="sym">⚙</span><span>المزيد</span></button>
@@ -319,6 +360,7 @@
   <script src="core/game-adapters.js"></script>
   <script src="core/agent-manager.js"></script>
   <script src="core/genshin-progress.js"></script>
+  <script src="core/genshin-progress-ui.js"></script>
   <script src="core/voice-session.js"></script>
   <script>
     let lumineTransport=null;
