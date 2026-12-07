@@ -34,6 +34,11 @@
       try{storage.setItem(storageKey,JSON.stringify({version:1,entries}));}
       catch(error){throw new Error('تعذر حفظ تقدم الاستكشاف محلياً: '+(error&&error.message||'خطأ تخزين'));}
     }
+    function commit(next){
+      const previous=entries;
+      entries=next;
+      try{persist();}catch(error){entries=previous;throw error;}
+    }
     function load(){
       if(!storage)return list();
       const raw=storage.getItem(storageKey);
@@ -52,19 +57,19 @@
     function add(input){
       const item=normalizeEntry({...input,status:input.status||'pending',updatedAt:now()});
       if(entries.some(existing=>existing.id===item.id))throw new Error('هذا العنصر مسجل بالفعل');
-      entries=[...entries,item];persist();return {...item};
+      commit([...entries,item]);return {...item};
     }
     function update(id,patch={}){
       const index=entries.findIndex(item=>item.id===id);
       if(index<0)throw new Error('عنصر التقدم غير موجود');
       const current=entries[index];
       const next=normalizeEntry({...current,...patch,id:current.id,updatedAt:now()});
-      entries=entries.map((item,i)=>i===index?next:item);persist();return {...next};
+      commit(entries.map((item,i)=>i===index?next:item));return {...next};
     }
     function remove(id){
       const next=entries.filter(item=>item.id!==id);
       if(next.length===entries.length)return false;
-      entries=next;persist();return true;
+      commit(next);return true;
     }
     function stats(region){
       const selected=entries.filter(item=>!region||item.region===region);
@@ -80,8 +85,7 @@
       if(!parsed||parsed.version!==1||!Array.isArray(parsed.entries))throw new Error('صيغة ملف التقدم غير مدعومة');
       const next=parsed.entries.map(normalizeEntry);
       if(new Set(next.map(item=>item.id)).size!==next.length)throw new Error('ملف التقدم يحتوي على معرّفات مكررة');
-      const previous=entries;entries=next;
-      try{persist();}catch(error){entries=previous;throw error;}
+      commit(next);
       return list();
     }
     return Object.freeze({load,list,add,update,remove,stats,exportData,importData});
