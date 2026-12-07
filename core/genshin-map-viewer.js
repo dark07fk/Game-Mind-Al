@@ -70,8 +70,8 @@
     function drawMarkers(s){
       const scale=2**zoom,halfW=s.w/2/scale,halfH=s.h/2/scale;
       const left=cx-halfW-30/scale,right=cx+halfW+30/scale,top=cy-halfH-30/scale,bottom=cy+halfH+30/scale;
-      const x0=Math.floor((left+meta.origin[0])/BUCKET),x1=Math.floor((right+meta.origin[0])/BUCKET);
-      const y0=Math.floor((top+meta.origin[1])/BUCKET),y1=Math.floor((bottom+meta.origin[1])/BUCKET);
+      const x0=Math.floor(left/BUCKET),x1=Math.floor(right/BUCKET);
+      const y0=Math.floor(top/BUCKET),y1=Math.floor(bottom/BUCKET);
       for(let by=y0;by<=y1;by++)for(let bx=x0;bx<=x1;bx++)for(const marker of (buckets.get(bx+','+by)||[])){
         const p=gameToWorld(meta,marker.x,marker.y);
         if(p.x<left||p.x>right||p.y<top||p.y>bottom)continue;
