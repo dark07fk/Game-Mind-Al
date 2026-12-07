@@ -57,9 +57,11 @@
   window.loadGenshinOfficialSource=async function(){
     try{
       status.textContent='جارٍ قراءة ملفات المصدر…';
-      const keys=Object.keys(fileIds);
+      const keys=['points','labels','areas','maps','floors'];
       const values=await Promise.all(keys.map(key=>readFile($(fileIds[key]).files[0])));
       keys.forEach((key,index)=>sourceFiles[key]=parseJson(values[index],key));
+      const metaFile=$(fileIds.meta).files[0];
+      sourceFiles.meta=metaFile?parseJson(await readFile(metaFile),'meta'):null;
       populateMaps();
     }catch(error){status.textContent='تعذر تجهيز المصدر: '+error.message;}
   };
@@ -84,7 +86,7 @@
   window.importGenshinOfficialArea=async function(){
     try{
       if(!store)throw new Error('قاعدة بيانات الخرائط لم تجهز بعد');
-      if(!sourceFiles.points||!sourceFiles.labels||!sourceFiles.areas||!sourceFiles.maps||!sourceFiles.floors||!sourceFiles.meta)throw new Error('حمّل ملفات المصدر الستة أولاً');
+      if(!sourceFiles.points||!sourceFiles.labels||!sourceFiles.areas||!sourceFiles.maps||!sourceFiles.floors)throw new Error('حمّل ملفات المصدر الخمسة الأساسية أولاً');
       const map=sourceFiles.maps.find(item=>String(item.id)===$('genshinSourceMap').value);
       const areaId=Number($('genshinSourceArea').value);
       if(!map||!Number.isInteger(areaId))throw new Error('اختر خريطة ومنطقة صحيحتين');
@@ -95,6 +97,7 @@
       });
       const result=await store.importData(doc);
       await render();
+      if(mapViewer&&sourceFiles.meta&&Number(sourceFiles.meta.mapId)===Number(map.id)){mapViewer.setMeta(sourceFiles.meta,map.slug);mapViewer.setMarkers(await store.list());}
       status.textContent='اكتمل استيراد '+map.name+' / '+(sourceFiles.areas.find(x=>Number(x.id)===areaId)?.name||areaId)+': أضيف '+result.added+' موقع، وتُرك '+result.duplicates+' مكرر. الإجمالي '+result.total+'.';
     }catch(error){status.textContent='لم يكتمل الاستيراد: '+(error.message||'خطأ غير معروف');}
   };
