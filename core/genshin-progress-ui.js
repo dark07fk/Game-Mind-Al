@@ -67,7 +67,7 @@
     const input=$('genshinImportFile'),file=input.files&&input.files[0];
     if(!file){persistStatus('اختر ملف JSON أولاً.');return;}
     const reader=new FileReader();
-    reader.onload=()=>{try{store.importData(String(reader.result));render();persistStatus('تم استيراد البيانات وحفظها محلياً.');}catch(error){persistStatus('فشل الاستيراد: '+error.message);}input.value='';};
+    reader.onload=()=>{try{const result=store.mergeData(String(reader.result));render();persistStatus('تم دمج البيانات محلياً: '+result.added+' عناصر جديدة، '+result.skipped+' معرّفات موجودة مسبقاً تم الاحتفاظ بحالتها الحالية.');}catch(error){persistStatus('فشل الاستيراد: '+error.message);}input.value='';};
     reader.onerror=()=>persistStatus('تعذرت قراءة الملف.');
     reader.readAsText(file);
   };
