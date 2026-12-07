@@ -4,7 +4,7 @@
   const $=id=>document.getElementById(id);
   const status=$('genshinMapCatalogStatus'),summary=$('genshinMapCatalogSummary'),regions=$('genshinMapCatalogRegions');
   const sourceFiles={};
-  const fileIds={points:'genshinSourcePoints',labels:'genshinSourceLabels',areas:'genshinSourceAreas',maps:'genshinSourceMaps',floors:'genshinSourceFloors'};
+  const fileIds={points:'genshinSourcePoints',labels:'genshinSourceLabels',areas:'genshinSourceAreas',maps:'genshinSourceMaps',floors:'genshinSourceFloors',meta:'genshinSourceMeta'};\n  let mapViewer=null;
   let store=null;
   async function render(){
     if(!store)return;
@@ -62,10 +62,10 @@
       populateMaps();
     }catch(error){status.textContent='تعذر تجهيز المصدر: '+error.message;}
   };
-  window.importGenshinOfficialArea=async function(){
+  window.openGenshinMapViewer=async function(){\n    try{\n      if(!sourceFiles.meta)throw new Error('حمّل ملف meta.json أولاً');\n      if(!store)throw new Error('قاعدة بيانات المواقع لم تجهز بعد');\n      const map=parseJson(JSON.stringify(sourceFiles.maps),'الخرائط').find(item=>String(item.id)===$('genshinSourceMap').value);\n      if(!map)throw new Error('اختر خريطة صحيحة');\n      if(!mapViewer)mapViewer=window.GenshinMapViewer.createGenshinMapViewer({canvas:$('genshinMapCanvas'),onMarkerSelect:marker=>{ $('genshinMapSelected').textContent=marker?'الموقع المحدد: '+marker.title+' · '+marker.region+' · '+marker.id:'لم يتم تحديد موقع';},onStatus:message=>{status.textContent=message;}});\n      mapViewer.setMeta(sourceFiles.meta,map.slug);\n      const count=mapViewer.setMarkers(await store.list());\n      $('genshinMapViewerCard').style.display='block';\n      $('genshinMapViewerCard').scrollIntoView({behavior:'smooth',block:'start'});\n      status.textContent='تم فتح الخريطة '+map.name+'؛ العلامات المستوردة لهذه الخريطة: '+count+'.';\n    }catch(error){status.textContent='تعذر فتح الخريطة: '+error.message;}\n  };\n  window.importGenshinOfficialArea=async function(){
     try{
       if(!store)throw new Error('قاعدة بيانات الخرائط لم تجهز بعد');
-      if(!sourceFiles.points||!sourceFiles.labels||!sourceFiles.areas||!sourceFiles.maps||!sourceFiles.floors)throw new Error('حمّل ملفات المصدر الخمسة أولاً');
+      if(!sourceFiles.points||!sourceFiles.labels||!sourceFiles.areas||!sourceFiles.maps||!sourceFiles.floors||!sourceFiles.meta)throw new Error('حمّل ملفات المصدر الستة أولاً');
       const map=sourceFiles.maps.find(item=>String(item.id)===$('genshinSourceMap').value);
       const areaId=Number($('genshinSourceArea').value);
       if(!map||!Number.isInteger(areaId))throw new Error('اختر خريطة ومنطقة صحيحتين');
@@ -81,7 +81,7 @@
   };
   (async()=>{
     try{
-      store=window.GenshinMapCatalogIndexedDB.createGenshinMapCatalogIndexedDBStore();
+      if(!window.GenshinMapViewer)throw new Error('عارض الخريطة غير محمّل');\n      store=window.GenshinMapCatalogIndexedDB.createGenshinMapCatalogIndexedDBStore();
       const state=await store.load();
       await render();
       status.textContent='قاعدة IndexedDB جاهزة · '+state.total+' موقع محفوظ.';
