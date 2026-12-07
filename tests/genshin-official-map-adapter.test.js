@@ -49,6 +49,14 @@ test('rejects duplicate source point ids',()=>{
   assert.throws(()=>adapter.convertOfficialMap({...input,points:[input.points[0],input.points[0]]}),/مكرر/);
 });
 
+test('supports region-sized batches and rejects oversized all-region imports',()=>{
+  const multi={...input,points:[...input.points,{id:14,labelId:2,x:1,y:2,areaId:2}],areas:[...input.areas,{id:2,name:'Liyue'}]};
+  const batch=adapter.convertOfficialMap({...multi,areaId:1});
+  assert.equal(batch.markers.length,4);
+  assert.ok(batch.markers.every(marker=>marker.region==='Mondstadt'));
+  assert.throws(()=>adapter.convertOfficialMap({...input,points:Array.from({length:50001},(_,i)=>({id:i+1,labelId:2,x:i,y:i,areaId:1}))}),/اختر منطقة واحدة/);
+});
+
 test('records that the data files are not covered by repository MIT license',()=>{
   const result=adapter.convertOfficialMap(input);
   assert.match(result.source.license,/ليست مشمولة/);
