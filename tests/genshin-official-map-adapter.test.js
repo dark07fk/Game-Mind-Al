@@ -12,7 +12,7 @@ const input={
     {id:13,name:'露天宝箱',children:[{id:17,name:'普通的宝箱'}]},
     {id:186,name:'解谜宝箱',children:[{id:18,name:'指引仙灵'}]}
   ],
-  areas:[{id:1,name:'Mondstadt'}],
+  areas:[{id:1,name:'Mondstadt',mapId:2}],
   points:[
     {id:10,labelId:2,x:12.5,y:-4,areaId:1},
     {id:11,labelId:5,x:13,y:7,areaId:1},
@@ -53,7 +53,7 @@ test('rejects duplicate source point ids',()=>{
 });
 
 test('supports region-sized batches and rejects oversized all-region imports',()=>{
-  const multi={...input,points:[...input.points,{id:14,labelId:2,x:1,y:2,areaId:2}],areas:[...input.areas,{id:2,name:'Liyue'}]};
+  const multi={...input,points:[...input.points,{id:14,labelId:2,x:1,y:2,areaId:2}],areas:[...input.areas,{id:2,name:'Liyue',mapId:2}]};
   const batch=adapter.convertOfficialMap({...multi,areaId:1});
   assert.equal(batch.markers.length,5);
   assert.ok(batch.markers.every(marker=>marker.region==='Mondstadt'));
