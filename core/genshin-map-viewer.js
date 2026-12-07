@@ -24,7 +24,7 @@
     if(!ctx)throw new Error('تعذر إنشاء سياق رسم الخريطة');
     let meta=null,slug='',markers=[],zoom=-3,cx=0,cy=0,dpr=1,raf=0,destroyed=false;
     const images=new Map(),pointers=new Map();
-    let lastPinch=0,lastMid=null;
+    let lastPinch=0,lastMid=null;\n    const markerBuckets=new Map(),pointerStarts=new Map();\n    const bucketSize=512;\n    function bucketKey(x,y){return Math.floor(x/bucketSize)+','+Math.floor(y/bucketSize);}\n    function nearbyMarkers(wx,wy,radius){const found=[];const x0=Math.floor((wx-radius)/bucketSize),x1=Math.floor((wx+radius)/bucketSize),y0=Math.floor((wy-radius)/bucketSize),y1=Math.floor((wy+radius)/bucketSize);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const rows=markerBuckets.get(x+','+y);if(rows)found.push(...rows);}return found;}
     function size(){const r=canvas.getBoundingClientRect();return {w:Math.max(1,r.width),h:Math.max(1,r.height)};}
     function resize(){
       const s=size();dpr=Math.min(2,window.devicePixelRatio||1);
@@ -45,7 +45,7 @@
     function queue(){if(raf||destroyed)return;raf=requestAnimationFrame(()=>{raf=0;draw();});}
     function imageFor(url){
       if(images.has(url))return images.get(url);
-      const img=new Image();img.crossOrigin='anonymous';img.decoding='async';
+      const img=new Image();img.decoding='async';
       const entry={img,ready:false,failed:false};
       img.onload=()=>{entry.ready=true;queue();};
       img.onerror=()=>{entry.failed=true;onStatus('بعض مربعات الخريطة لم تُحمّل؛ تحقق من اتصال الإنترنت أو توفر المربعات.');};
@@ -109,7 +109,7 @@
       const next=2**zoom;cx=wx-(px-s.w/2)/next;cy=wy-(py-s.h/2)/next;clamp();queue();
     }
     function reset(){if(!meta)return;zoom=meta.minZoom;cx=meta.totalSize[0]/2;cy=meta.totalSize[1]/2;clamp();queue();}
-    function pointerDown(e){canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const a=[...pointers.values()];lastPinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);lastMid={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};}}
+    function pointerDown(e){canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerStarts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const a=[...pointers.values()];lastPinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);lastMid={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};}}
     function pointerMove(e){
       if(!pointers.has(e.pointerId))return;
       const previous=pointers.get(e.pointerId),next={x:e.clientX,y:e.clientY};pointers.set(e.pointerId,next);
@@ -126,7 +126,7 @@
       const wasTap=pointers.size===1;
       pointers.delete(e.pointerId);
       if(pointers.size<2){lastPinch=0;lastMid=null;}
-      if(wasTap&&meta){
+      if(wasTap&&!moved&&meta){
         const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top,s=size(),scale=2**zoom;
         const wx=cx+(sx-s.w/2)/scale,wy=cy+(sy-s.h/2)/scale;
         let best=null,bestD=13**2;
