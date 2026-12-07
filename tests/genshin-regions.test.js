@@ -19,7 +19,7 @@ test('يفصل الخرائط المستقلة عن قائمة الأمم ويم
 
 
 test('تتوفر تسمية عربية لكل منطقة ولا تتكرر معرّفات الخرائط',()=>{
-  const arabic=/[\\u0600-\\u06FF]/;
+  const arabic=/[؀-ۿ]/;
   for(const item of regions.all()){
     assert.ok(typeof item.label==='string'&&item.label.trim(), 'تسمية مفقودة: '+item.id);
     assert.match(item.label,arabic,'التسمية ليست عربية: '+item.id);
