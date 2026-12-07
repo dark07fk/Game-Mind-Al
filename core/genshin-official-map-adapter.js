@@ -61,7 +61,10 @@
     const floors=input.floors===undefined?[]:parseRecords(input.floors,'ملف الطوابق');
     if(input.areaId!==undefined&&(!Number.isInteger(Number(input.areaId))))throw new Error('معرّف المنطقة غير صالح');
     const labelIndex=indexLabels(labels);
-    const areaIndex=new Map(areas.filter(a=>a&&Number.isFinite(Number(a.id))).map(a=>[Number(a.id),a]));
+    const mapId=Number(map.id);
+    if(!Number.isInteger(mapId))throw new Error('معرّف الخريطة غير صالح');
+    const mapAreas=areas.filter(a=>a&&Number(a.mapId)===mapId&&Number.isFinite(Number(a.id)));
+    const areaIndex=new Map(mapAreas.map(a=>[Number(a.id),a]));
     if(input.areaId!==undefined&&!areaIndex.has(Number(input.areaId)))throw new Error('المنطقة المطلوبة غير موجودة في ملف المناطق');
     const points=input.areaId===undefined?allPoints:allPoints.filter(point=>Number(point.areaId)===Number(input.areaId));
     if(points.length>50000)throw new Error('هذه الدفعة تتجاوز 50000 موقع؛ اختر منطقة واحدة للاستيراد');
