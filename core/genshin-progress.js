@@ -79,6 +79,16 @@
       const total=selected.length;
       return {region:region||null,total,done,pending,skipped,percent:total?Math.round(done/total*100):0};
     }
+    function statsByType(region){
+      const selected=entries.filter(item=>!region||item.region===region);
+      return TYPES.map(type=>{
+        const items=selected.filter(item=>item.type===type);
+        const done=items.filter(item=>item.status==='done').length;
+        const pending=items.filter(item=>item.status==='pending').length;
+        const skipped=items.filter(item=>item.status==='skipped').length;
+        return {type,total:items.length,done,pending,skipped,percent:items.length?Math.round(done/items.length*100):0};
+      }).filter(item=>item.total>0);
+    }
     function exportData(){return JSON.stringify({version:1,entries},null,2);}
     function importData(raw){
       let parsed;try{parsed=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){throw new Error('ملف الاستيراد ليس JSON صالحاً');}
@@ -88,7 +98,7 @@
       commit(next);
       return list();
     }
-    return Object.freeze({load,list,add,update,remove,stats,exportData,importData});
+    return Object.freeze({load,list,add,update,remove,stats,statsByType,exportData,importData});
   }
   return {createGenshinProgressStore,STATUSES,TYPES,DEFAULT_KEY};
 });
