@@ -111,6 +111,10 @@
       if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
     };
     const validateAction = async (action, context) => {
+      // Waiting has no device side effect and remains safe while input is disarmed.
+      if (action && action.type === 'wait') {
+        return Number.isInteger(action.durationMs) && action.durationMs >= 0 && action.durationMs <= 1000;
+      }
       if (!isInputArmed()) return false;
       if (action.type === 'tap_button') {
         if (action.button !== 'interact') return false;
