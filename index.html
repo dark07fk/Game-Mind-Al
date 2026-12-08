@@ -178,7 +178,7 @@
         <p class="notice">استورد ملف JSON تملك حق استخدامه ويحتوي على ترجمات الشخصيات والأسلحة والآثار والحوارات. يجب أن يتضمن اسم المصدر ورابط HTTPS والترخيص، وتُحفظ الترجمات محلياً مع مصدرها.</p>
         <label class="manager-field" for="genshinGlossaryFile">ملف القاموس العربي JSON</label>
         <input class="manager-input" id="genshinGlossaryFile" type="file" accept="application/json,.json">
-        <button class="primary" type="button" onclick="importGenshinArabicGlossary()">فحص واستيراد القاموس</button>
+        <div class="manager-actions"><button class="primary" type="button" onclick="importGenshinArabicGlossary()">فحص واستيراد القاموس</button><button class="small-btn" type="button" onclick="exportGenshinArabicGlossaryBackup()">تصدير نسخة احتياطية</button></div>
         <p class="manager-status" id="genshinGlossaryStatus" role="status" aria-live="polite">لم يتم استيراد قاموس خارجي بعد.</p>
         <p class="notice" id="genshinGlossarySources">—</p>
         <p class="notice">لا يستورد هذا القسم ملفات اللعبة أو الحزم المحمية. المفاتيح الأصلية تبقى ثابتة، والتعارضات تُرفض بدلاً من استبدال ترجمة سابقة.</p>
