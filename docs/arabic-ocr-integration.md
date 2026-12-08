@@ -161,3 +161,13 @@ This section supersedes the earlier statement above that the dictionary bridge w
 - Added a wiring regression test checking script load order and both OCR call paths.
 
 The code is now connected to the OCR result path, but this is not a rendered floating overlay: no on-screen translated subtitle panel has been implemented or device-tested. The dictionary still needs real authorized Arabic dialogue entries. CI has not reported a run for the latest commit, so these new tests are not yet confirmed passing. No APK has been built.
+
+
+## In-app dialogue translation panel (2026-12-08)
+
+- Added `core/genshin-live-ocr-overlay.js` and a manual "read screen and translate" panel to the Genshin page.
+- The panel calls the existing `recognizeGameMindScreen()` path, which already applies exact dictionary lookups, then displays each recognized source line beside its Arabic dictionary match when available.
+- Unmatched lines remain visible in their source language and are explicitly marked as untranslated. OCR text is inserted with `textContent`, not interpreted as HTML.
+- The panel can be hidden and does not alter screen capture, OCR backend selection, voice/TTS, or calibrated game controls.
+- Scope limitation: this is an in-app panel in the Game-Mind-Al interface. It is not an Android system-level overlay over the separate Genshin app; that requires a separately permissioned Android overlay implementation and device validation.
+- Automated wiring checks were added. Android runtime, live capture and actual game dialogue display remain untested on a device.
