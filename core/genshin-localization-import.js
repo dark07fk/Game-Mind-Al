@@ -6,7 +6,7 @@
   if(root)root.GenshinLocalizationImport=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(localization){
   const VERSION=1;
-  const ALLOWED=Object.freeze(['character','weapon','artifact','dialogue']);
+  const ALLOWED=Object.freeze(['character','weapon','artifact','dialogue','region','questType','questStatus','mapType','mapLabel','mapRegion']);
   const DEFAULT_KEY='game-mind-al.genshin-localization-import.v1';
   const FORBIDDEN=new Set(['__proto__','prototype','constructor']);
 
