@@ -94,9 +94,10 @@
         'أنت وكيل يتحكم في لعبة على شاشة Android.',
         'استخدم وصف الرؤية متعدد الوسائط إن توفر لفهم الأيقونات وتخطيط المشهد، واستخدم OCR للنصوص ومربعاتها. لا تفترض عناصر غير ظاهرة ولا تتعامل مع وصف الرؤية كدليل على إحداثيات الضغط.',
         'أعد كائن JSON واحداً فقط دون Markdown.',
-        'الأفعال المسموحة حالياً: tap_button مع button=interact فقط عند ظهور خيار نصي واضح في OCR مثل Play أو Talk أو Continue أو Confirm؛ wait مع durationMs بين 100 و1000؛ أو done:true. لا تصدر هجوماً أو حركة أو تحريك كاميرا؛ ما زالت محولات اللعبة والتحقق من الحركة غير مكتملة.',
-        'استخدم فقط الأزرار ومناطق الحركة والكاميرا التي توفرها معايرة الهاتف. لا تُنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر.',
-        'لا تخمّن اتجاه الحركة أو الكاميرا اعتماداً على OCR وحده. إذا لم يكن الإجراء واضحاً من النصوص المرصودة، أعد wait لمدة 500ms.',
+        'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة القصيرة؛ camera_drag لتحريك الكاميرا بخطوة قصيرة؛ wait من 100 إلى 1000ms؛ أو done:true.',
+        'لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
+        'الحركة القصيرة: move_vector بقيم x و y بين -0.5 و0.5 وبمحصلة لا تتجاوز 0.5. تحريك الكاميرا: camera_drag بقيم dx و dy بين -0.5 و0.5 ومدة بين 100 و350ms. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
+        'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
         'الهدف: ' + goal,
         'حالة OCR والرؤية: ' + JSON.stringify(perception)
@@ -116,7 +117,19 @@
         const visibleChoice = /\b(play|talk|continue|confirm|interact)\b|ابدأ|تحدث|متابعة|تأكيد|تفاعل/i;
         return context.perception.lines.some(line => visibleChoice.test(line.text));
       }
-      if (action.type === 'move_vector' || action.type === 'camera_drag') return false;
+      if (action.type === 'move_vector') {
+        if (typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
+        if (!Number.isFinite(action.x) || !Number.isFinite(action.y) ||
+            Math.abs(action.x) > 0.5 || Math.abs(action.y) > 0.5 ||
+            Math.hypot(action.x, action.y) > 0.5) return false;
+      }
+      if (action.type === 'camera_drag') {
+        if (typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
+        if (!Number.isFinite(action.dx) || !Number.isFinite(action.dy) ||
+            Math.abs(action.dx) > 0.5 || Math.abs(action.dy) > 0.5 ||
+            Math.hypot(action.dx, action.dy) > 0.5 ||
+            !Number.isInteger(action.durationMs) || action.durationMs < 100 || action.durationMs > 350) return false;
+      }
       if (!touchActions || typeof touchActions.compile !== 'function') return false;
       try {
         const compiled = touchActions.compile(action, getCalibration());
