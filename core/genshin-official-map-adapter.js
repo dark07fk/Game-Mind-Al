@@ -6,12 +6,11 @@
     :root.GenshinLocalization;
   if(!localization)throw new Error('طبقة التعريب المركزية غير محملة');
   const api=factory(localization);
-  if(typeof module==='objec  const LABELS_AR=localization.dictionary('mapLabel');
-'لوح حجري متصل',51:'الاستكشاف',52:'مهمة عالم',
-    10:'موارد المناطق',11:'خامات معدنية',50:'الأعداء',60:'مواد الحقيبة',
-    113:'أماكن التحقيق',143:'الإرشادات',173:'الأخشاب',232:'الصيد',
-    273:'الحيوانات',426:'المعالم'
-  });
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.GenshinOfficialMapAdapter=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(localization){
+  const SOURCE_URL='https://github.com/kxxoling/genshin-map-data';
+  const LABELS_AR=localization.dictionary('mapLabel');
   function translateLabelPath(label){
     if(!label||!Array.isArray(label.path))return [];
     return label.path.map((name,index)=>{
