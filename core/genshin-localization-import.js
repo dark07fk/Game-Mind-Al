@@ -86,6 +86,7 @@
         if(FORBIDDEN.has(safeKey))throw new Error('مفتاح ترجمة محظور');
         const value=cleanText(entries[key],'النص العربي',180);
         if(!/[\\u0600-\\u06FF]/.test(value))throw new TypeError('يجب أن يحتوي النص على أحرف عربية: '+safeKey);
+        if(!/[\u0600-\u06FF]/.test(value))throw new TypeError('يجب أن يحتوي النص على أحرف عربية: '+safeKey);
         normalized[safeKey]=value;if(++count>20000)throw new Error('النسخة الاحتياطية تتجاوز الحد المسموح (20000 ترجمة)');
       }
       translations[ns]=normalized;
