@@ -119,6 +119,14 @@
       const result = touchActions.dispatch(action, getCalibration(), provider);
       if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
     };
+    const verifyAction = async action => {
+      // Confirm the Android interaction channel remains armed and screen capture
+      // is still available after each action. The next loop then re-reads OCR/vision
+      // before planning again; this does not claim the in-game objective succeeded.
+      if (action.type !== 'wait' && !isInputArmed()) return false;
+      const frame = provider.getLatestFrameDataUrl();
+      return typeof frame === 'string' && frame.startsWith('data:image/') && frame.length > 32;
+    };
     const validateAction = async (action, context) => {
       // Waiting has no device side effect and remains safe while input is disarmed.
       if (action && action.type === 'wait') {
@@ -153,7 +161,7 @@
     };
 
     const agent = agentCore.createGameAgent({
-      observe, perceive, plan, execute, validateAction,
+      observe, perceive, plan, execute, validateAction, verifyAction,
       onStateChange, maxActionsPerSession, maxActionDurationMs: 1000
     });
 
@@ -163,7 +171,7 @@
       resume: () => agent.resume(),
       stop: () => agent.stop(),
       getStatus: () => agent.getStatus(),
-      getAdapter: () => Object.freeze({ observe, perceive, plan, validateAction, execute })
+      getAdapter: () => Object.freeze({ observe, perceive, plan, validateAction, verifyAction, execute })
     };
   }
 
