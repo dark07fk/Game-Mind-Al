@@ -1,0 +1,45 @@
+'use strict';
+
+(function(root){
+  if(!root||!root.document)return;
+  const byId=id=>root.document.getElementById(id);
+  function getStore(){
+    if(!root.GenshinLocalizationImport)throw new Error('محرك استيراد قاموس التعريب غير محمّل');
+    if(!root.genshinArabicGlossaryStore){
+      root.genshinArabicGlossaryStore=root.GenshinLocalizationImport.createImportStore({storage:root.localStorage});
+      root.genshinArabicGlossaryStore.load();
+    }
+    return root.genshinArabicGlossaryStore;
+  }
+  function status(message,isError=false){
+    const el=byId('genshinGlossaryStatus');
+    if(el){el.textContent=message;el.dataset.state=isError?'error':'ok';}
+  }
+  function refresh(){
+    try{
+      const store=getStore(),sources=store.listSources();
+      const summary=byId('genshinGlossarySources');
+      if(summary)summary.textContent=sources.length
+        ?'مصادر القاموس المحفوظة: '+sources.map(s=>s.name+' ('+s.license+')').join('، ')
+        :'لم يُستورد قاموس خارجي بعد.';
+    }catch(error){status(error.message,true);}
+  }
+  root.importGenshinArabicGlossary=async function(){
+    const input=byId('genshinGlossaryFile');
+    const file=input&&input.files&&input.files[0];
+    if(!file){status('اختر ملف قاموس JSON أولاً.',true);return;}
+    if(file.size>5*1024*1024){status('حجم الملف يتجاوز الحد المسموح (5 MB).',true);return;}
+    try{
+      const raw=await file.text();
+      const result=getStore().importData(raw);
+      status('تم استيراد '+result.imported+' ترجمة بعد التحقق من المصدر والترخيص. لم تُستبدل أي ترجمة متعارضة.');
+      refresh();
+      input.value='';
+    }catch(error){status(error&&error.message||'تعذر استيراد القاموس.',true);}
+  };
+  root.getGenshinArabicGlossaryTranslator=function(){
+    return getStore();
+  };
+  root.document.addEventListener('DOMContentLoaded',refresh);
+  if(root.document.readyState!=='loading')refresh();
+})(typeof globalThis!=='undefined'?globalThis:this);
