@@ -437,6 +437,7 @@
   <script src="core/genshin-quests.js"></script>
   <script src="core/genshin-quests-ui.js"></script>
   <script src="core/genshin-localization.js"></script>
+  <script src="core/genshin-arabic-patch.js"></script>
   <script src="core/genshin-regions.js"></script>
   <script src="core/genshin-map-catalog.js"></script>
   <script src="core/genshin-official-map-adapter.js"></script>
@@ -1065,6 +1066,26 @@
       box.classList.add('open');box.innerHTML='';
       const title=document.createElement('h3');title.textContent=game.name;box.append(title);
       const intro=document.createElement('p');intro.className='sub';intro.textContent='ملف اللعبة مستقل عن بقية الألعاب.';box.append(intro);
+      if(/genshin/i.test(game.name)&&window.GenshinArabicPatch){
+        const patch=window.GenshinArabicPatch.getPatch();
+        const card=document.createElement('section');card.className='info-card';
+        const top=document.createElement('div');top.className='info-top';
+        const heading=document.createElement('b');heading.textContent='تعريب عربي موجود للعبة';
+        top.append(heading);card.append(top);
+        const details=document.createElement('p');
+        details.textContent=patch.team+' · '+patch.language+' · أندرويد · '+patch.version+' · آخر تحديث '+patch.updatedAt;
+        card.append(details);
+        const note=document.createElement('p');note.style.marginTop='8px';
+        note.textContent='هذا تعريب خارجي مستقل، وليس مدمجاً في Game-Mind-Al. لا تتوفر ملفات الترجمة الخام أو صلاحية إعادة توزيعها ضمن المشروع؛ لذلك نعرض صفحة المصدر فقط ولا ننسخ الحزمة أو نثبتها تلقائياً.';
+        card.append(note);
+        const link=document.createElement('a');link.href=patch.pageUrl;link.target='_blank';link.rel='noopener noreferrer';
+        link.textContent='عرض صفحة التعريب لدى فريق أسمر';
+        link.style.display='inline-block';link.style.marginTop='12px';link.style.color='var(--accent)';
+        card.append(link);
+        const caution=document.createElement('p');caution.className='notice';
+        caution.textContent='التعريب غير رسمي؛ أي تعديل لملفات اللعبة يظل خاضعاً لسياسات HoYoverse وتحديثاتها، ولا يوجد ضمان مطلق لعدم التعارض أو الحظر.';
+        card.append(caution);box.append(card);
+      }
       const metrics={};game.sessions.forEach(s=>Object.keys(s.metrics).forEach(k=>metrics[k]=true));
       const keys=Object.keys(metrics);
       if(!keys.length){const empty=document.createElement('p');empty.className='notice';empty.textContent='لا توجد جلسات بعد. سجل أول جلسة لبدء قياس الأداء.';box.append(empty)}
