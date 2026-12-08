@@ -314,3 +314,17 @@ test('keeps combat actions disabled until dedicated combat validation exists', a
   assert.equal(await validate({type:'tap_button',button:'attack'},{perception:{lines:[],visual:'مشهد لعبة'}}),false);
   assert.equal(await validate({type:'tap_button',button:'skill'},{perception:{lines:[],visual:'مشهد لعبة'}}),false);
 });
+
+
+test('يتحقق من بقاء إطار الشاشة والتحكم بعد الإجراء قبل التخطيط التالي', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>true, maxActionsPerSession:1
+  });
+  const adapter = runtime.getAdapter();
+  assert.equal(await adapter.verifyAction({type:'tap_button',button:'interact'}), true);
+  provider.getLatestFrameDataUrl = () => null;
+  assert.equal(await adapter.verifyAction({type:'tap_button',button:'interact'}), false);
+  assert.equal(await adapter.verifyAction({type:'wait',durationMs:200}), false);
+});
