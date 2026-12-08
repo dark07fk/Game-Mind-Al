@@ -78,3 +78,12 @@ test('rejects invalid source metadata in a restored backup',()=>{
   const backup={version:1,backup:true,entries:{character:{x:'اسم عربي'}},sources:[{name:'Bad',url:'http://unsafe.example',license:'Unknown'}]};
   assert.throws(()=>importer.normalizeBackup(backup),/HTTPS/);
 });
+
+
+test('validates saved source provenance before restoring stored translations',()=>{
+  const raw={version:1,entries:{character:{x:'اسم عربي'}},sources:[{name:'Bad source',url:'http://unsafe.example',license:'Unknown'}]};
+  const storage={getItem:()=>JSON.stringify(raw),setItem:()=>{}};
+  const store=importer.createImportStore({storage});
+  assert.throws(()=>store.load(),/HTTPS/);
+  assert.equal(store.translate('character','x'),'x');
+});
