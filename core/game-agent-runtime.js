@@ -134,7 +134,7 @@
             Math.hypot(action.x, action.y) > 0.5) return false;
       }
       if (action.type === 'camera_drag') {
-        if (typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
+        if (context.perception.visionReady !== true || typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
         if (!Number.isFinite(action.dx) || !Number.isFinite(action.dy) ||
             Math.abs(action.dx) > 0.5 || Math.abs(action.dy) > 0.5 ||
             Math.hypot(action.dx, action.dy) > 0.5 ||
