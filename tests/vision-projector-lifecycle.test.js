@@ -93,3 +93,13 @@ test('the shared engine lock covers native model replacement and projector activ
   assert.ok(projectorLock > clearOldProjector);
   assert.ok(nativeProjectorLoad > projectorLock && activateProjector > nativeProjectorLoad);
 });
+
+test('vision readiness is checked against the exact engine instance used by the bridge', () => {
+  const providerStart = activity.indexOf('visionReadyProvider = {');
+  const providerEnd = activity.indexOf('},', providerStart);
+  const provider = activity.slice(providerStart, providerEnd);
+
+  assert.ok(provider.includes('modelManager.currentEngine() === engine'));
+  assert.ok(provider.includes('engine.state.value is InferenceEngine.State.ModelReady'));
+  assert.ok(provider.includes('modelManager.currentVisionProjector() != null'));
+});
