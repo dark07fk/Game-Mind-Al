@@ -139,3 +139,12 @@ The source implementation has progressed since the earlier status text in this d
 - The user must explicitly request installation and select the Arabic backend. No model download starts automatically.
 
 This is source-level integration, not completed device validation. Actual inference accuracy, image orientation, RAM/thermal use, and complete screen-to-agent behavior remain unverified on the target phone. Do not mark Arabic OCR as device-tested or fully operational yet.
+
+## Live OCR dialogue dictionary bridge (2026-12-08)
+
+- Added `core/genshin-live-ocr-translation.js` as a pure adapter between normalized OCR output and the existing local `dialogue` translation namespace.
+- Each recognized line is looked up by its exact visible source text through the existing translation-store `translate(namespace, key, fallback)` contract.
+- Unknown lines remain unchanged; this component does not fabricate translations or call a network translation service.
+- OCR geometry, provider name, script and text-order metadata are preserved, while the result reports translated and untranslated line counts.
+- Regression tests cover exact matches, unknown-text preservation, malformed inputs, empty lines and preservation of normalized boxes.
+- This is a tested-source candidate for the next UI wiring step, not yet connected to a live overlay in the app. It requires real imported dialogue entries to show translated game text. No APK or device test has been performed.
