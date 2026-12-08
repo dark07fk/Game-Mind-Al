@@ -328,3 +328,36 @@ test('يتحقق من بقاء إطار الشاشة والتحكم بعد ال�
   assert.equal(await adapter.verifyAction({type:'tap_button',button:'interact'}), false);
   assert.equal(await adapter.verifyAction({type:'wait',durationMs:200}), false);
 });
+
+
+test('classifies post-action OCR feedback without treating text change as objective success', async () => {
+  const provider = makeProvider();
+  let ocrText = 'PLAY';
+  provider.recognizeLatestFrame = async () => ({ text: ocrText, script: 'latin', lines: [] });
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
+  });
+  const adapter = runtime.getAdapter();
+  await adapter.observe();
+  assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), true);
+  assert.deepEqual(adapter.getLastActionFeedback(), {
+    status:'inconclusive',
+    detail:'لم يُرصد تغير في نص OCR؛ قد يكون الإجراء بلا أثر نصي أو لم يظهر أثره بعد'
+  });
+  ocrText = 'CONTINUE';
+  assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), true);
+  assert.equal(adapter.getLastActionFeedback().status, 'text_changed');
+  assert.match(adapter.getLastActionFeedback().detail, /لا تعتبر ذلك نجاحاً مؤكداً/);
+});
+
+test('fails post-action feedback closed when OCR and captured frame do not match', async () => {
+  const provider = makeProvider();
+  let frameReads = 0;
+  provider.getLatestFrameDataUrl = () => `data:image/jpeg;base64,frame-${++frameReads}`;
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
+  });
+  const adapter = runtime.getAdapter();
+  await adapter.observe();
+  assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), false);
+});
