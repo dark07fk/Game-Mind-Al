@@ -56,6 +56,12 @@
   root.getGenshinArabicGlossaryTranslator=function(){
     return getStore();
   };
+  root.translateGenshinContent=function(namespace,key,fallback){
+    try{return getStore().translate(namespace,key,fallback);}
+    catch(_){return root.GenshinLocalization
+      ?root.GenshinLocalization.translate(namespace,key,fallback)
+      :(fallback==null?String(key):String(fallback));}
+  };
   root.document.addEventListener('DOMContentLoaded',refresh);
   if(root.document.readyState!=='loading')refresh();
 })(typeof globalThis!=='undefined'?globalThis:this);
