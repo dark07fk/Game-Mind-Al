@@ -144,6 +144,13 @@
         percent:unique.length?Math.round(translated/unique.length*100):100,missingKeys:missing};
     }
     function listSources(){return sources.map(source=>({...source}));}
+    function translationCounts(){
+      return ALLOWED.map(namespace=>({
+        namespace,
+        imported:Object.keys(entries[namespace]||{}).length,
+        builtIn:Object.keys(localization.dictionary(namespace)).length
+      }));
+    }
     function exportData(){
       return JSON.stringify({version:VERSION,backup:true,entries,sources},null,2);
     }
@@ -173,7 +180,7 @@
       entries=next;sources=nextSources;
       return {namespaces:Object.keys(entries),sources:listSources()};
     }
-    return Object.freeze({importData,translate,coverage,listSources,exportData,load});
+    return Object.freeze({importData,translate,coverage,listSources,translationCounts,exportData,load});
   }
 
   return Object.freeze({VERSION,ALLOWED,normalizeDocument,normalizeBackup,createImportStore});
