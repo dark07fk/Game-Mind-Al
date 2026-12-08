@@ -10,6 +10,10 @@ test('registers the verified external Android Arabic patch without bundling it',
   assert.equal(info.platform,'Android');
   assert.equal(info.version,'v2026.12.05.1');
   assert.equal(info.updatedAt,'2026-12-05');
+  assert.equal(info.catalogUrl,'https://muarrab.com/patches/genshin-impact/');
+  assert.equal(info.catalogReportedTextCount,763000);
+  assert.deepEqual(info.catalogReportedScope,['الحوارات','المهام','القوائم','ملفات الشخصيات']);
+  assert.equal(info.catalogReportedMethod,'آلية');
   assert.match(info.pageUrl,/asmar-ar\.com\/games\/genshin-impact-mobile/);
   assert.equal(info.includesTranslationFiles,false);
   assert.equal(info.bundledInGameMind,false);
