@@ -36,17 +36,7 @@
     }
     if(!data||typeof data!=='object'||Array.isArray(data)||data.version!==VERSION)
       throw new Error('إصدار ملف قاموس التعريب غير مدعوم');
-    const source=data.source;
-    if(!source||typeof source!=='object'||Array.isArray(source))
-      throw new Error('يجب إرفاق بيانات مصدر القاموس');
-    const normalizedSource={
-      name:cleanText(source.name,'اسم المصدر',120),
-      url:cleanText(source.url,'رابط المصدر',500),
-      license:cleanText(source.license,'ترخيص الاستخدام',160),
-      retrievedAt:source.retrievedAt==null?'':cleanText(source.retrievedAt,'تاريخ الحصول',40)
-    };
-    if(!/^https:\/\//i.test(normalizedSource.url))
-      throw new TypeError('يجب أن يكون رابط المصدر آمناً (HTTPS)');
+    const normalizedSource=normalizeSource(data.source);
     const input=data.translations;
     if(!input||typeof input!=='object'||Array.isArray(input))
       throw new Error('قاموس الترجمات غير صالح');
