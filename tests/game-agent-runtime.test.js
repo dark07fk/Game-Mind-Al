@@ -122,6 +122,24 @@ test('reads the explicit vision toggle for each new observation', async () => {
   assert.equal(visionCalls, 1);
 });
 
+test('fails closed if projector readiness is lost during vision inference', async () => {
+  const provider = makeProvider();
+  let checks = 0;
+  provider.isVisionReady = () => {
+    checks += 1;
+    return checks === 1;
+  };
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>true, useVision:true
+  });
+  await assert.rejects(
+    runtime.getAdapter().observe(),
+    /فُقدت جاهزية نموذج الرؤية/
+  );
+  assert.equal(checks, 2);
+});
+
 test('fails closed when the native projector is not loaded even if the vision API exists', async () => {
   const provider = makeProvider();
   provider.isVisionReady = () => false;
