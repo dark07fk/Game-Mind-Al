@@ -125,4 +125,7 @@ test('reports imported translation counts separately for each namespace',()=>{
   assert.equal(counts.dialogue,1);
   assert.equal(counts.artifact,0);
   assert.equal(counts.mapLabel,0);
+  const character=store.translationCounts().find(item=>item.namespace==='character');
+  assert.equal(character.builtIn,0);
+  assert.equal(character.total,2);
 });
