@@ -38,10 +38,10 @@ class GameMindJsBridge(
         { _, _, _, _, _ -> false },
     private val accessibilitySnapshot: () -> String = { JSONObject().put("available", false).toString() },
     private val accessibilityClick: (String) -> String = { JSONObject().put("success", false).toString() },
-    private val ocrBackend: GameMindOcrBackend = MlKitLatinOcrBackend()
+    private val ocrBackend: GameMindOcrBackend = MlKitLatinOcrBackend(),
+    private val inferenceMutex: Mutex = Mutex()
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val inferenceMutex = Mutex()
     private val ocrInstallMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
     private val closed = AtomicBoolean(false)
