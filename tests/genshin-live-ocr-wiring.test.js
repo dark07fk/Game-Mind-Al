@@ -15,16 +15,19 @@ test('loads the exact-dictionary OCR translator before the application bootstrap
   assert.ok(bootstrap > liveTranslator, 'OCR translation bridge loads before app bootstrap');
 });
 
-test('routes both agent OCR and the public screen OCR API through dictionary translation', () => {
+test('routes gameplay OCR directly from the original frame without translation', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.match(html, /recognizeGenshinScreen=async\(\)=>/);
-  assert.match(html, /GenshinLiveOcrTranslation\.translateOcrResult\(result,translate\)/);
+  assert.match(html, /const recognizeGenshinScreen=\(\)=>ocrProvider\.recognizeLatestFrame\(\)/);
+  assert.doesNotMatch(html, /GenshinLiveOcrTranslation\.translateOcrResult\(result,translate\)/);
   assert.match(html, /recognizeLatestFrame:recognizeGenshinScreen/);
   assert.match(html, /window\.recognizeGameMindScreen=\(\)=>ocrProvider\?recognizeGenshinScreen\(\)/);
 });
 
-test('OCR dictionary bridge uses the dialogue namespace and preserves untranslated fallback', () => {
+test('gameplay control decisions do not call the localization dictionary bridge', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.match(html, /window\.translateGenshinContent\(namespace,key,fallback\)/);
-  assert.match(html, /GenshinLiveOcrTranslation\.translateOcrResult/);
+  const start = html.indexOf('const recognizeGenshinScreen=');
+  const end = html.indexOf('};', start);
+  assert.ok(start >= 0 && end > start);
+  const recognizer = html.slice(start, end + 2);
+  assert.doesNotMatch(recognizer, /translateGenshinContent|GenshinLiveOcrTranslation/);
 });
