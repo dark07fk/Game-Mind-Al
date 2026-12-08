@@ -766,6 +766,10 @@ class MainActivity : ComponentActivity() {
             webView,
             engine,
             frameProvider = { captureService?.latestFrameBase64() },
+            visionReadyProvider = {
+                modelManager.currentEngine()?.state?.value is InferenceEngine.State.ModelReady &&
+                    modelManager.currentVisionProjector() != null
+            },
             tapDispatcher = { x, y ->
                 val metrics = android.util.DisplayMetrics()
                 @Suppress("DEPRECATION")
