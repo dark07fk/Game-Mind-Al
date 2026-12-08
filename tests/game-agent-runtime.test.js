@@ -21,6 +21,7 @@ function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', acce
     }),
     generateText: async () => plan,
     analyzeLatestFrame: async () => 'تظهر واجهة اللعبة وأيقوناتها بوضوح',
+    isVisionReady: () => true,
     executeGameAction: action => {
       actions.push(action);
       return accepted;
@@ -119,6 +120,19 @@ test('reads the explicit vision toggle for each new observation', async () => {
   const second = await runtime.getAdapter().observe();
   assert.equal(second.vision, 'وصف مرئي محلي');
   assert.equal(visionCalls, 1);
+});
+
+test('fails closed when the native projector is not loaded even if the vision API exists', async () => {
+  const provider = makeProvider();
+  provider.isVisionReady = () => false;
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>true, useVision:true
+  });
+  await assert.rejects(
+    runtime.getAdapter().observe(),
+    /الرؤية غير جاهزة/
+  );
 });
 
 test('fails closed when multimodal vision is requested but unavailable', async () => {
@@ -250,10 +264,11 @@ test('allows only short calibrated movement when visual scene analysis is availa
     isInputArmed:()=>true, useVision:true
   });
   const validate = runtime.getAdapter().validateAction;
-  const context = { perception:{ visual:'الشخصية أمام طريق مفتوح' } };
+  const context = { perception:{ visual:'الشخصية أمام طريق مفتوح', visionReady:true } };
   assert.equal(await validate({type:'move_vector',x:0.4,y:0.1},context),true);
   assert.equal(await validate({type:'move_vector',x:0.8,y:0},context),false);
-  assert.equal(await validate({type:'move_vector',x:0.4,y:0}, {perception:{visual:''}}),false);
+  assert.equal(await validate({type:'move_vector',x:0.4,y:0}, {perception:{visual:'مشهد',visionReady:false}}),false);
+  assert.equal(await validate({type:'move_vector',x:0.4,y:0}, {perception:{visual:'' ,visionReady:true}}),false);
 });
 
 test('allows only bounded short camera drags with visual scene analysis', async () => {
@@ -263,11 +278,12 @@ test('allows only bounded short camera drags with visual scene analysis', async 
     isInputArmed:()=>true, useVision:true
   });
   const validate = runtime.getAdapter().validateAction;
-  const context = { perception:{ visual:'المشهد يظهر ممراً أمام الشخصية' } };
+  const context = { perception:{ visual:'المشهد يظهر ممراً أمام الشخصية', visionReady:true } };
   assert.equal(await validate({type:'camera_drag',dx:0.3,dy:0.1,durationMs:250},context),true);
   assert.equal(await validate({type:'camera_drag',dx:0.8,dy:0,durationMs:250},context),false);
   assert.equal(await validate({type:'camera_drag',dx:0.2,dy:0,durationMs:700},context),false);
-  assert.equal(await validate({type:'camera_drag',dx:0.2,dy:0,durationMs:250},{perception:{visual:''}}),false);
+  assert.equal(await validate({type:'camera_drag',dx:0.2,dy:0,durationMs:250},{perception:{visual:'مشهد',visionReady:false}}),false);
+  assert.equal(await validate({type:'camera_drag',dx:0.2,dy:0,durationMs:250},{perception:{visual:'',visionReady:true}}),false);
 });
 
 test('keeps combat actions disabled until dedicated combat validation exists', async () => {
