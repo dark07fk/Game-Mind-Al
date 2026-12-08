@@ -767,7 +767,9 @@ class MainActivity : ComponentActivity() {
             engine,
             frameProvider = { captureService?.latestFrameBase64() },
             visionReadyProvider = {
-                modelManager.currentEngine()?.state?.value is InferenceEngine.State.ModelReady &&
+                // The bridge must validate the exact engine instance it invokes.
+                modelManager.currentEngine() === engine &&
+                    engine.state.value is InferenceEngine.State.ModelReady &&
                     modelManager.currentVisionProjector() != null
             },
             tapDispatcher = { x, y ->
