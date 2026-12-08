@@ -1,0 +1,28 @@
+'use strict';
+
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const patch=require('../core/genshin-arabic-patch');
+
+test('registers the verified external Android Arabic patch without bundling it',()=>{
+  const info=patch.getPatch();
+  assert.equal(info.id,'asmar-genshin-arabic-android');
+  assert.equal(info.platform,'Android');
+  assert.equal(info.version,'v2026.12.05.1');
+  assert.equal(info.updatedAt,'2026-12-05');
+  assert.match(info.pageUrl,/asmar-ar\.com\/games\/genshin-impact-mobile/);
+  assert.equal(info.includesTranslationFiles,false);
+  assert.equal(info.bundledInGameMind,false);
+  assert.equal(patch.hasBundledTranslation(),false);
+});
+
+test('reports Android as the supported platform only',()=>{
+  assert.equal(patch.isAvailableOn('Android'),true);
+  assert.equal(patch.isAvailableOn('android'),true);
+  assert.equal(patch.isAvailableOn('Windows'),false);
+});
+
+test('patch metadata is immutable',()=>{
+  assert.equal(Object.isFrozen(patch.getPatch()),true);
+  assert.equal(Object.isFrozen(patch.getPatch().notes),true);
+});
