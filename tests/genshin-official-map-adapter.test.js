@@ -93,3 +93,19 @@ test('قاموس تصنيفات الخريطة الحالي يقدم تسميا�
     assert.match(label,arabic,'التصنيف '+id+' لا يحتوي تسمية عربية');
   }
 });
+
+test('uses imported Arabic map glossary entries when the shared translator is available',()=>{
+  const previous=global.translateGenshinContent;
+  global.translateGenshinContent=(namespace,key,fallback)=>{
+    if(namespace==='mapLabel'&&key==='2')return 'تمثال مستورد';
+    if(namespace==='region'&&key==='Mondstadt')return 'موندشتات محدثة';
+    return fallback;
+  };
+  try{
+    assert.deepEqual(adapter.translateLabelPath({path:['七天神像'],pathIds:[2]}),['تمثال مستورد']);
+    assert.equal(adapter.translateRegionName('Mondstadt'),'موندشتات محدثة');
+  }finally{
+    if(previous===undefined)delete global.translateGenshinContent;
+    else global.translateGenshinContent=previous;
+  }
+});
