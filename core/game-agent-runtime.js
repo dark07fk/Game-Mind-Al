@@ -51,8 +51,13 @@
         if (frameBefore !== frameAfterOcr) continue;
 
         let vision = '';
+        let visionReady = false;
         const visionEnabled = typeof useVision === 'function' ? useVision() === true : useVision === true;
         if (visionEnabled) {
+          if (typeof provider.isVisionReady !== 'function' || provider.isVisionReady() !== true) {
+            throw new Error('الرؤية غير جاهزة: حمّل نموذج الرؤية mmproj المتوافق أولاً');
+          }
+          visionReady = true;
           if (typeof provider.analyzeLatestFrame !== 'function') {
             throw new Error('تحليل الرؤية متعدد الوسائط غير متاح في الموفر');
           }
@@ -66,7 +71,7 @@
           if (!frameAfterVision) throw new Error('اختفت صورة الشاشة أثناء تحليل الرؤية؛ أعد المحاولة');
           if (frameAfterOcr !== frameAfterVision) continue;
         }
-        return { frame: frameAfterOcr, ocr, vision };
+        return { frame: frameAfterOcr, ocr, vision, visionReady };
       }
       throw new Error('تغيرت الشاشة أثناء تحليل OCR أو الرؤية؛ أعد المحاولة للحصول على قراءة متطابقة');
     };
@@ -86,7 +91,8 @@
         text: observation.ocr.text || '',
         lines,
         script: observation.ocr.script || 'unknown',
-        visual: typeof observation.vision === 'string' ? observation.vision : ''
+        visual: typeof observation.vision === 'string' ? observation.vision : '',
+        visionReady: observation.visionReady === true
       };
     };
     const plan = async perception => {
@@ -122,7 +128,7 @@
         return context.perception.lines.some(line => visibleChoice.test(line.text));
       }
       if (action.type === 'move_vector') {
-        if (typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
+        if (context.perception.visionReady !== true || typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
         if (!Number.isFinite(action.x) || !Number.isFinite(action.y) ||
             Math.abs(action.x) > 0.5 || Math.abs(action.y) > 0.5 ||
             Math.hypot(action.x, action.y) > 0.5) return false;
