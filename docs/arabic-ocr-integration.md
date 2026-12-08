@@ -148,3 +148,16 @@ This is source-level integration, not completed device validation. Actual infere
 - OCR geometry, provider name, script and text-order metadata are preserved, while the result reports translated and untranslated line counts.
 - Regression tests cover exact matches, unknown-text preservation, malformed inputs, empty lines and preservation of normalized boxes.
 - This is a tested-source candidate for the next UI wiring step, not yet connected to a live overlay in the app. It requires real imported dialogue entries to show translated game text. No APK or device test has been performed.
+
+
+## Live OCR dictionary wiring update (2026-12-08)
+
+This section supersedes the earlier statement above that the dictionary bridge was not yet connected to the application OCR path.
+
+- `index.html` now loads `core/genshin-live-ocr-translation.js` after the localization import UI.
+- The Genshin screen OCR callback now applies exact `dialogue` namespace lookups before returning OCR results to both the gameplay agent and `window.recognizeGameMindScreen()`.
+- The adapter preserves normalized text boxes and provider metadata, so this change does not replace the OCR provider or change the existing calibrated interaction geometry.
+- Unknown lines remain in their original language until a matching, authorized dialogue dictionary entry is imported. No machine-generated guess or network translation is introduced.
+- Added a wiring regression test checking script load order and both OCR call paths.
+
+The code is now connected to the OCR result path, but this is not a rendered floating overlay: no on-screen translated subtitle panel has been implemented or device-tested. The dictionary still needs real authorized Arabic dialogue entries. CI has not reported a run for the latest commit, so these new tests are not yet confirmed passing. No APK has been built.
