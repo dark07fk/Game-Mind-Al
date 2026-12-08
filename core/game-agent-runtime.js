@@ -38,6 +38,9 @@
       throw new TypeError('موفر Android لا يدعم متطلبات وكيل اللعب');
     }
 
+    let lastActionFeedback = { status: 'none', detail: 'لم ينفذ الوكيل إجراءً بعد' };
+    let lastObservedOcrText = '';
+
     const observe = async () => {
       // OCR and optional multimodal vision must describe one unchanged frame.
       // Native bridge calls capture the latest frame independently, so check
@@ -74,6 +77,7 @@
           if (!frameAfterVision) throw new Error('اختفت صورة الشاشة أثناء تحليل الرؤية؛ أعد المحاولة');
           if (frameAfterOcr !== frameAfterVision) continue;
         }
+        lastObservedOcrText = typeof ocr.text === 'string' ? ocr.text.trim() : '';
         return { frame: frameAfterOcr, ocr, vision, visionReady };
       }
       throw new Error('تغيرت الشاشة أثناء تحليل OCR أو الرؤية؛ أعد المحاولة للحصول على قراءة متطابقة');
@@ -109,6 +113,7 @@
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
         'الهدف: ' + goal,
+        'ملاحظات ما بعد الإجراء السابق (تغير نصي لا يثبت نجاح هدف اللعبة): ' + JSON.stringify(lastActionFeedback),
         'حالة OCR والرؤية: ' + JSON.stringify(perception)
       ].join('\n');
       return parsePlan(await provider.generateText(prompt));
@@ -120,12 +125,33 @@
       if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
     };
     const verifyAction = async action => {
-      // Confirm the Android interaction channel remains armed and screen capture
-      // is still available after each action. The next loop then re-reads OCR/vision
-      // before planning again; this does not claim the in-game objective succeeded.
+      // Re-read OCR after the action and ensure it belongs to a stable captured frame.
+      // Text change is only a feedback signal, never proof that the game objective succeeded.
       if (action.type !== 'wait' && !isInputArmed()) return false;
-      const frame = provider.getLatestFrameDataUrl();
-      return typeof frame === 'string' && frame.startsWith('data:image/') && frame.length > 20;
+      const frameBeforeOcr = provider.getLatestFrameDataUrl();
+      if (typeof frameBeforeOcr !== 'string' || !frameBeforeOcr.startsWith('data:image/') || frameBeforeOcr.length <= 20) return false;
+      let afterOcr;
+      try {
+        afterOcr = await provider.recognizeLatestFrame();
+      } catch (_) {
+        lastActionFeedback = { status: 'inconclusive', detail: 'تعذر إعادة قراءة OCR بعد الإجراء' };
+        return false;
+      }
+      const frameAfterOcr = provider.getLatestFrameDataUrl();
+      if (typeof frameAfterOcr !== 'string' || !frameAfterOcr.startsWith('data:image/') ||
+          frameAfterOcr.length <= 20 || frameBeforeOcr !== frameAfterOcr) return false;
+      if (!afterOcr || typeof afterOcr.text !== 'string' || !Array.isArray(afterOcr.lines)) return false;
+      const beforeText = typeof lastObservedOcrText === 'string' ? lastObservedOcrText : '';
+      const afterText = afterOcr.text.trim();
+      const changed = beforeText !== afterText;
+      lastActionFeedback = {
+        status: changed ? 'text_changed' : 'inconclusive',
+        detail: changed
+          ? 'تغير نص OCR بعد الإجراء؛ أعد تقييم المشهد ولا تعتبر ذلك نجاحاً مؤكداً'
+          : 'لم يُرصد تغير في نص OCR؛ قد يكون الإجراء بلا أثر نصي أو لم يظهر أثره بعد'
+      };
+      lastObservedOcrText = afterText;
+      return true;
     };
     const validateAction = async (action, context) => {
       // Waiting has no device side effect and remains safe while input is disarmed.
@@ -171,7 +197,8 @@
       resume: () => agent.resume(),
       stop: () => agent.stop(),
       getStatus: () => agent.getStatus(),
-      getAdapter: () => Object.freeze({ observe, perceive, plan, validateAction, verifyAction, execute })
+      getAdapter: () => Object.freeze({ observe, perceive, plan, validateAction, verifyAction, execute,
+        getLastActionFeedback: () => ({ ...lastActionFeedback }) })
     };
   }
 
