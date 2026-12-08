@@ -171,3 +171,17 @@ The code is now connected to the OCR result path, but this is not a rendered flo
 - The panel can be hidden and does not alter screen capture, OCR backend selection, voice/TTS, or calibrated game controls.
 - Scope limitation: this is an in-app panel in the Game-Mind-Al interface. It is not an Android system-level overlay over the separate Genshin app; that requires a separately permissioned Android overlay implementation and device validation.
 - Automated wiring checks were added. Android runtime, live capture and actual game dialogue display remain untested on a device.
+
+## نافذة ترجمة Android العائمة
+
+أضيفت خدمة Android أصلية `GenshinTranslationOverlayService` لعرض النص الأصلي والترجمة التي استخرجها OCR داخل نافذة فوق التطبيقات. لا تبدأ الخدمة تلقائياً: يضغط المستخدم زر «عرض الترجمة فوق اللعبة» داخل لوحة OCR، ثم يمنح إذن «الظهور فوق التطبيقات» من إعدادات Android عند الحاجة، ويضغط الزر مرة أخرى. يمكن إغلاق النافذة من زر الإغلاق داخلها.
+
+ضوابط التنفيذ:
+- الخدمة غير مُصدّرة للتطبيقات الأخرى، وتتحقق من `Settings.canDrawOverlays` قبل العرض.
+- لا تلتقط الشاشة ولا تقرأ محتوى التطبيقات بنفسها؛ تستقبل فقط النص الذي مرّره المستخدم من لوحة OCR داخل Game-Mind-Al.
+- لا تُعرض الترجمة إلا عند ضغط المستخدم على الزر، ولا يتم تشغيلها عند بدء OCR تلقائياً.
+- النص محدود الطول ويُعرض عبر عناصر Android النصية، لا عبر HTML.
+- الأسطر التي لا تطابق قاموس الترجمة تُوسم «غير مترجم» ولا تُقدّم على أنها ترجمة عربية.
+- إذن الظهور فوق التطبيقات منفصل عن إذن التقاط الشاشة؛ يظل التقاط الشاشة خاضعاً لموافقة Android المستقلة.
+
+لم يُجر اختبار فعلي على هاتف Android بعد، ولم يُبنَ APK. يلزم نجاح فحص Kotlin/Android CI وتجربة الإذن والظهور والإغلاق على الجهاز قبل اعتبار الميزة مكتملة.
