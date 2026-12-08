@@ -168,6 +168,11 @@ function createNativeModelProvider({
     }
     return false;
   }
+  function isVisionReady() {
+    if (typeof nativeApi.isVisionProjectorReady !== 'function') return false;
+    try { return nativeApi.isVisionProjectorReady() === true; } catch { return false; }
+  }
+
   function getLatestFrameDataUrl() {
     if (typeof nativeApi.latestFrameBase64 !== 'function') return null;
     const encoded = nativeApi.latestFrameBase64();
@@ -189,7 +194,7 @@ function createNativeModelProvider({
   }
 
   return { generateText, recognizeLatestFrame, analyzeLatestFrame, installArabicOcrModels,
-    listOcrBackends, selectOcrBackend, executeGameAction, getLatestFrameDataUrl, dispose };
+    listOcrBackends, selectOcrBackend, executeGameAction, getLatestFrameDataUrl, isVisionReady, dispose };
 }
 return { createNativeModelProvider };
 });
