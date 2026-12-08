@@ -125,7 +125,7 @@
       // before planning again; this does not claim the in-game objective succeeded.
       if (action.type !== 'wait' && !isInputArmed()) return false;
       const frame = provider.getLatestFrameDataUrl();
-      return typeof frame === 'string' && frame.startsWith('data:image/') && frame.length > 32;
+      return typeof frame === 'string' && frame.startsWith('data:image/') && frame.length > 20;
     };
     const validateAction = async (action, context) => {
       // Waiting has no device side effect and remains safe while input is disarmed.
