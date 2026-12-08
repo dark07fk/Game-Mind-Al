@@ -601,14 +601,10 @@
       window.GameMindNativeBridge=window.GameMindNativeBridge||{};
       nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
       ocrProvider=GameMindOcrProvider.createOcrProvider({providers:{latin:nativeProvider,arabic:nativeProvider},preferred:'latin'});
-      const recognizeGenshinScreen=async()=>{
-        const result=await ocrProvider.recognizeLatestFrame();
-        if(!window.GenshinLiveOcrTranslation)return result;
-        const translate=typeof window.translateGenshinContent==='function'
-          ?(namespace,key,fallback)=>window.translateGenshinContent(namespace,key,fallback)
-          :(namespace,key,fallback)=>fallback==null?key:fallback;
-        return window.GenshinLiveOcrTranslation.translateOcrResult(result,translate);
-      };
+      // Gameplay perception consumes the original OCR output. Translation/localization
+      // is deliberately excluded from the control loop so visible game labels stay
+      // faithful to the actual frame and cannot be rewritten before action validation.
+      const recognizeGenshinScreen=()=>ocrProvider.recognizeLatestFrame();
       aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
       gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({
         provider:{
@@ -627,8 +623,8 @@
       });
       const genshinAdapter=gameplayAgent.getAdapter();
       if(!gameAdapterRegistry.has("genshin.ocr"))gameAdapterRegistry.register({
-        id:"genshin.ocr",name:"Genshin Impact · OCR",
-        version:"1",capabilities:["screen-observation","arabic-ocr","calibrated-interact"],
+        id:"genshin.gameplay",name:"Genshin Impact · Gameplay Agent",
+        version:"2",capabilities:["screen-observation","local-vision","calibrated-movement","camera-control","calibrated-interact"],
         requiresCalibration:true,...genshinAdapter
       });
       renderGameAdapters();
