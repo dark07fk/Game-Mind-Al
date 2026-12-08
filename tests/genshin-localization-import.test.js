@@ -58,3 +58,23 @@ test('rolls back memory when persistent storage fails',()=>{
   assert.throws(()=>store.importData(doc({weapon:{x:'سلاح عربي'}})),/تعذر حفظ/);
   assert.equal(store.translate('weapon','x'),'x');
 });
+
+
+test('exports a restorable backup and preserves multiple validated sources',()=>{
+  const first=importer.createImportStore();
+  first.importData(doc({character:{'char-a':'شخصية ألف'}}));
+  first.importData({...doc({weapon:{'weapon-a':'سلاح ألف'}}),source:{name:'Second source',url:'https://second.example/glossary',license:'Apache-2.0'}});
+  const backup=first.exportData();
+  const second=importer.createImportStore();
+  const result=second.importData(backup);
+  assert.equal(result.imported,2);
+  assert.equal(second.translate('character','char-a'),'شخصية ألف');
+  assert.equal(second.translate('weapon','weapon-a'),'سلاح ألف');
+  assert.equal(second.listSources().length,2);
+  assert.equal(second.exportData().includes('"backup": true'),true);
+});
+
+test('rejects invalid source metadata in a restored backup',()=>{
+  const backup={version:1,backup:true,entries:{character:{x:'اسم عربي'}},sources:[{name:'Bad',url:'http://unsafe.example',license:'Unknown'}]};
+  assert.throws(()=>importer.normalizeBackup(backup),/HTTPS/);
+});
