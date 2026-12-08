@@ -301,6 +301,11 @@ class GameMindJsBridge(
             rejectVision(requestId.take(80), "معرف طلب الرؤية غير صالح")
             return
         }
+        // Enforce projector readiness at the native boundary, not only in JavaScript.
+        if (!isVisionProjectorReady()) {
+            rejectVision(requestId, "الرؤية غير جاهزة: حمّل نموذج الرؤية mmproj المتوافق أولاً")
+            return
+        }
         if (prompt.isBlank() || prompt.length > MAX_VISION_PROMPT_CHARS) {
             rejectVision(requestId, "تعليمات تحليل الصورة فارغة أو طويلة أكثر من الحد المسموح")
             return
@@ -351,6 +356,11 @@ class GameMindJsBridge(
             try {
                 val output = StringBuilder()
                 inferenceMutex.withLock {
+                    // A model/projector reload may happen after the request was queued.
+                    // Recheck immediately before touching the native vision engine.
+                    check(isVisionProjectorReady()) {
+                        "Vision projector is no longer ready"
+                    }
                     engine.sendImagePrompt(prompt, image).collect { token ->
                         output.append(token)
                         if (output.length > MAX_VISION_OUTPUT_CHARS) {
