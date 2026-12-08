@@ -20,12 +20,12 @@
     sourceUrl:'https://asmar-ar.com/?g=genshin-impact-mobile',
     includesTranslationFiles:false,
     bundledInGameMind:false,
-    notes:[
+    notes:Object.freeze([
       'التعريب حزمة خارجية مستقلة للعبة، وليس قاعدة نصوص قابلة للاستيراد إلى Game-Mind-Al.',
       'لم ينشر المصدر العام الذي فُحص ملفات الترجمة الخام أو ترخيصاً يجيز إعادة توزيعها داخل هذا المشروع.',
       'صفحة الفريق تذكر دعماً لأندرويد وخيار استعادة ملفات اللعبة الأصلية.',
       'أي تعديل غير رسمي للعبة يبقى خاضعاً لسياسات HoYoverse وتحديثاتها؛ لا يوجد ضمان بعدم حدوث تعارض أو حظر.'
-    ]
+    ])
   });
 
   function getPatch(){return PATCH;}
