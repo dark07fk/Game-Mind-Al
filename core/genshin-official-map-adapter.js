@@ -5,22 +5,27 @@
     ?require('./genshin-localization')
     :root.GenshinLocalization;
   if(!localization)throw new Error('طبقة التعريب المركزية غير محملة');
-  const api=factory(localization);
+  const api=factory(localization,root);
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.GenshinOfficialMapAdapter=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(localization){
+})(typeof globalThis!=='undefined'?globalThis:this,function(localization,root){
   const SOURCE_URL='https://github.com/kxxoling/genshin-map-data';
   const LABELS_AR=localization.dictionary('mapLabel');
   function translateLabelPath(label){
     if(!label||!Array.isArray(label.path))return [];
     return label.path.map((name,index)=>{
       const id=label.pathIds&&label.pathIds[index];
-      return Object.prototype.hasOwnProperty.call(LABELS_AR,id)?LABELS_AR[id]:name;
+      const fallback=Object.prototype.hasOwnProperty.call(LABELS_AR,id)?LABELS_AR[id]:name;
+      return root&&typeof root.translateGenshinContent==='function'
+        ?root.translateGenshinContent('mapLabel',String(id),fallback):fallback;
     });
   }
   const REGIONS_AR=localization.dictionary('mapRegion');
   function translateRegionName(name){
-    return Object.prototype.hasOwnProperty.call(REGIONS_AR,name)?REGIONS_AR[name]:name;
+    const fallback=Object.prototype.hasOwnProperty.call(REGIONS_AR,name)?REGIONS_AR[name]:name;
+    const namespace=Object.prototype.hasOwnProperty.call(REGIONS_AR,name)?'mapRegion':'region';
+    return root&&typeof root.translateGenshinContent==='function'
+      ?root.translateGenshinContent(namespace,String(name),fallback):fallback;
   }
   function parseRecords(value,label){
     if(Array.isArray(value))return value;
