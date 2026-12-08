@@ -352,8 +352,13 @@ test('classifies post-action OCR feedback without treating text change as object
 
 test('fails post-action feedback closed when OCR and captured frame do not match', async () => {
   const provider = makeProvider();
+  const frames = [
+    'data:image/jpeg;base64,stable-before',
+    'data:image/jpeg;base64,stable-before',
+    'data:image/jpeg;base64,changed-during-ocr'
+  ];
   let frameReads = 0;
-  provider.getLatestFrameDataUrl = () => `data:image/jpeg;base64,frame-${++frameReads}`;
+  provider.getLatestFrameDataUrl = () => frames[frameReads++] || frames[frames.length - 1];
   const runtime = createGameMindAgentRuntime({
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
   });
