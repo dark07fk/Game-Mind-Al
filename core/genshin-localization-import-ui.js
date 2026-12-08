@@ -37,6 +37,22 @@
       input.value='';
     }catch(error){status(error&&error.message||'تعذر استيراد القاموس.',true);}
   };
+  root.exportGenshinArabicGlossaryBackup=function(){
+    try{
+      const content=getStore().exportData();
+      const blob=new Blob([content],{type:'application/json;charset=utf-8'});
+      const url=root.URL.createObjectURL(blob);
+      const link=root.document.createElement('a');
+      link.href=url;
+      link.download='genshin-arabic-glossary-backup.json';
+      root.document.body.appendChild(link);
+      link.click();
+      link.remove();
+      root.setTimeout(()=>root.URL.revokeObjectURL(url),1000);
+      status('تم تجهيز نسخة احتياطية قابلة للاستيراد من القواميس ومصادرها.');
+      return true;
+    }catch(error){status(error&&error.message||'تعذر تصدير النسخة الاحتياطية.',true);return false;}
+  };
   root.getGenshinArabicGlossaryTranslator=function(){
     return getStore();
   };
