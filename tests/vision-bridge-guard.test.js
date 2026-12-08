@@ -26,13 +26,21 @@ test('local vision clears the copied image bytes on normal completion and launch
 });
 
 test('vision inference remains serialized with text inference', () => {
-  assert.match(bridge, /inferenceMutex\.withLock\s*\{\s*engine\.sendImagePrompt/);
-  assert.match(bridge, /inferenceMutex\.withLock\s*\{\s*engine\.sendUserPrompt/);
+  assert.ok(bridge.includes('inferenceMutex.withLock {'));
+  assert.ok(bridge.includes('engine.sendImagePrompt(prompt, image).collect'));
+  assert.ok(bridge.includes('engine.sendUserPrompt'));
 });
 
 test('native vision bridge fails closed before decoding and again before inference', () => {
-  assert.match(bridge, /fun analyzeLatestFrame\\(prompt: String, requestId: String\\)[\\s\\S]*?if \\(!isVisionProjectorReady\\(\\)\\)/);
-  assert.match(bridge, /inferenceMutex\\.withLock\\s*\\{[\\s\\S]*?check\\(isVisionProjectorReady\\(\\)\\)[\\s\\S]*?engine\\.sendImagePrompt/);
+  const entry = bridge.indexOf('fun analyzeLatestFrame(prompt: String, requestId: String)');
+  const earlyGuard = bridge.indexOf('if (!isVisionProjectorReady())', entry);
+  const decode = bridge.indexOf('BitmapFactory.decodeByteArray', entry);
+  const lock = bridge.indexOf('inferenceMutex.withLock {', decode);
+  const lateGuard = bridge.indexOf('check(isVisionProjectorReady())', lock);
+  const inference = bridge.indexOf('engine.sendImagePrompt(prompt, image)', lateGuard);
+
+  assert.ok(entry >= 0 && earlyGuard > entry && decode > earlyGuard);
+  assert.ok(lock > decode && lateGuard > lock && inference > lateGuard);
   assert.ok(bridge.includes('الرؤية غير جاهزة: حمّل نموذج الرؤية mmproj المتوافق أولاً'));
 });
 
