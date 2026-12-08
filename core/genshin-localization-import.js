@@ -22,7 +22,7 @@
       name:cleanText(source.name,'اسم المصدر',120),
       url:cleanText(source.url,'رابط المصدر',500),
       license:cleanText(source.license,'ترخيص الاستخدام',160),
-      retrievedAt:source.retrievedAt==null?'':cleanText(source.retrievedAt,'تاريخ الحصول',40)
+      retrievedAt:source.retrievedAt==null||source.retrievedAt===''?'':cleanText(source.retrievedAt,'تاريخ الحصول',40)
     };
     if(!/^https:\/\//i.test(normalized.url))
       throw new TypeError('يجب أن يكون رابط المصدر آمناً (HTTPS)');
