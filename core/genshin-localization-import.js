@@ -24,7 +24,7 @@
       license:cleanText(source.license,'ترخيص الاستخدام',160),
       retrievedAt:source.retrievedAt==null?'':cleanText(source.retrievedAt,'تاريخ الحصول',40)
     };
-    if(!/^https:\\/\\//i.test(normalized.url))
+    if(!/^https:\/\//i.test(normalized.url))
       throw new TypeError('يجب أن يكون رابط المصدر آمناً (HTTPS)');
     return normalized;
   }
