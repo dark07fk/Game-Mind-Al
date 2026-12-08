@@ -95,3 +95,18 @@ test('restored backups accept Arabic Unicode range and reject non-Arabic strings
   const invalid={...valid,entries:{dialogue:{line:'English only'}}};
   assert.throws(()=>importer.normalizeBackup(invalid),/أحرف عربية/);
 });
+
+test('imports attributed Arabic map and region dictionaries alongside game glossaries',()=>{
+  const store=importer.createImportStore();
+  const result=store.importData(doc({
+    mapLabel:{'17':'صندوق عادي'},
+    mapRegion:{'蒙德':'موندشتات'},
+    region:{'Mondstadt':'موندشتات'},
+    mapType:{chest:'صندوق'}
+  }));
+  assert.equal(result.imported,4);
+  assert.equal(store.translate('mapLabel','17'),'صندوق عادي');
+  assert.equal(store.translate('mapRegion','蒙德'),'موندشتات');
+  assert.equal(store.translate('region','Mondstadt'),'موندشتات');
+  assert.equal(store.translate('mapType','chest'),'صندوق');
+});
