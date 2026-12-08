@@ -229,3 +229,42 @@ test('exposes the active Genshin pipeline through the generic adapter contract',
   }
   assert.equal(Object.isFrozen(adapter), true);
 });
+
+
+test('allows only short calibrated movement when visual scene analysis is available', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>true, useVision:true
+  });
+  const validate = runtime.getAdapter().validateAction;
+  const context = { perception:{ visual:'الشخصية أمام طريق مفتوح' } };
+  assert.equal(await validate({type:'move_vector',x:0.4,y:0.1},context),true);
+  assert.equal(await validate({type:'move_vector',x:0.8,y:0},context),false);
+  assert.equal(await validate({type:'move_vector',x:0.4,y:0}, {perception:{visual:''}}),false);
+});
+
+test('allows only bounded short camera drags with visual scene analysis', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>true, useVision:true
+  });
+  const validate = runtime.getAdapter().validateAction;
+  const context = { perception:{ visual:'المشهد يظهر ممراً أمام الشخصية' } };
+  assert.equal(await validate({type:'camera_drag',dx:0.3,dy:0.1,durationMs:250},context),true);
+  assert.equal(await validate({type:'camera_drag',dx:0.8,dy:0,durationMs:250},context),false);
+  assert.equal(await validate({type:'camera_drag',dx:0.2,dy:0,durationMs:700},context),false);
+  assert.equal(await validate({type:'camera_drag',dx:0.2,dy:0,durationMs:250},{perception:{visual:''}}),false);
+});
+
+test('keeps combat actions disabled until dedicated combat validation exists', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>true, useVision:true
+  });
+  const validate = runtime.getAdapter().validateAction;
+  assert.equal(await validate({type:'tap_button',button:'attack'},{perception:{lines:[],visual:'مشهد لعبة'}}),false);
+  assert.equal(await validate({type:'tap_button',button:'skill'},{perception:{lines:[],visual:'مشهد لعبة'}}),false);
+});
