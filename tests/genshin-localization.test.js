@@ -29,3 +29,13 @@ test('unknown namespaces and invalid coverage input are rejected',()=>{
   assert.throws(()=>localization.translate('unknown','x'),/غير معروفة/);
   assert.throws(()=>localization.coverage('region','not-an-array'),/مصفوفة/);
 });
+
+test('map adapter consumes the shared immutable category and region dictionaries',()=>{
+  const adapter=require('../core/genshin-official-map-adapter');
+  assert.equal(adapter.LABELS_AR,localization.dictionary('mapLabel'));
+  assert.equal(adapter.REGIONS_AR,localization.dictionary('mapRegion'));
+  assert.equal(adapter.translateRegionName('蒙德'),'موندشتات');
+  assert.equal(adapter.translateLabelPath({path:['传送点','七天神像'],pathIds:[1,2]}).join(' / '),'نقاط الانتقال / تمثال السبعة');
+  assert.equal(Object.isFrozen(localization.dictionary('mapLabel')),true);
+  assert.equal(Object.isFrozen(localization.dictionary('mapRegion')),true);
+});
