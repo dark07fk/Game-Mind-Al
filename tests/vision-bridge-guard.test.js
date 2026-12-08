@@ -30,6 +30,12 @@ test('vision inference remains serialized with text inference', () => {
   assert.match(bridge, /inferenceMutex\.withLock\s*\{\s*engine\.sendUserPrompt/);
 });
 
+test('native vision bridge fails closed before decoding and again before inference', () => {
+  assert.match(bridge, /fun analyzeLatestFrame\\(prompt: String, requestId: String\\)[\\s\\S]*?if \\(!isVisionProjectorReady\\(\\)\\)/);
+  assert.match(bridge, /inferenceMutex\\.withLock\\s*\\{[\\s\\S]*?check\\(isVisionProjectorReady\\(\\)\\)[\\s\\S]*?engine\\.sendImagePrompt/);
+  assert.ok(bridge.includes('الرؤية غير جاهزة: حمّل نموذج الرؤية mmproj المتوافق أولاً'));
+});
+
 const mtmdPatch = fs.readFileSync(
   path.join(root, 'scripts/apply-llama-mtmd-patch.sh'),
   'utf8'
