@@ -317,6 +317,52 @@ class MainActivity : ComponentActivity() {
                 mainHandler.post { cancelVoiceCapture(requestId) }
             }
         }, "GameMindVoiceCapture")
+        // The overlay is shown only after an explicit tap in the OCR panel and Android permission.
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun hasPermission(): Boolean =
+                android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
+                    Settings.canDrawOverlays(this@MainActivity)
+
+            @JavascriptInterface
+            fun openPermissionSettings(): Boolean {
+                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
+                    Settings.canDrawOverlays(this@MainActivity)) return true
+                return try {
+                    startActivity(Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:$packageName")
+                    ))
+                    true
+                } catch (_: Exception) { false }
+            }
+
+            @JavascriptInterface
+            fun showTranslation(source: String, translation: String): Boolean {
+                if (isFinishing || isDestroyed ||
+                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
+                    !Settings.canDrawOverlays(this@MainActivity)) return false
+                if (source.length > 6000 || translation.length > 6000 ||
+                    source.isBlank() && translation.isBlank()) return false
+                return try {
+                    startService(Intent(this@MainActivity,
+                        ai.gamemind.overlay.GenshinTranslationOverlayService::class.java).apply {
+                        action = ai.gamemind.overlay.GenshinTranslationOverlayService.ACTION_SHOW
+                        putExtra(ai.gamemind.overlay.GenshinTranslationOverlayService.EXTRA_SOURCE, source)
+                        putExtra(ai.gamemind.overlay.GenshinTranslationOverlayService.EXTRA_TRANSLATION, translation)
+                    })
+                    true
+                } catch (_: Exception) { false }
+            }
+
+            @JavascriptInterface
+            fun hideTranslation(): Boolean = try {
+                stopService(Intent(this@MainActivity,
+                    ai.gamemind.overlay.GenshinTranslationOverlayService::class.java).apply {
+                    action = ai.gamemind.overlay.GenshinTranslationOverlayService.ACTION_HIDE
+                })
+            } catch (_: Exception) { false }
+        }, "GameMindOverlay")
         // Read-only device facts are available before a GGUF model is loaded.
         // Keep this bridge limited to runtime metadata; no device actions are exposed.
         webView.addJavascriptInterface(object {
