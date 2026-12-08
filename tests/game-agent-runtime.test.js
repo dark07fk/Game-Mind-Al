@@ -141,6 +141,18 @@ test('parses JSON plans including fenced model output', () => {
   });
 });
 
+test('allows a harmless wait while device input is disarmed', async () => {
+  const provider = makeProvider({ plan: '{"type":"wait","durationMs":300}' });
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false,
+    maxActionsPerSession:1
+  });
+  const result = await runtime.start();
+  assert.equal(result.state, 'stopped');
+  assert.equal(result.reason, 'action_limit');
+  assert.equal(provider.actions.length, 0);
+});
+
 test('allows a calibrated interact tap only when OCR finds a visible choice', async () => {
   const provider = makeProvider();
   const runtime = createGameMindAgentRuntime({ provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true, maxActionsPerSession: 1 });
