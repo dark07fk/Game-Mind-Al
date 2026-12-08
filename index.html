@@ -449,6 +449,7 @@
   <script src="core/genshin-localization.js"></script>
   <script src="core/genshin-localization-import.js"></script>
   <script src="core/genshin-localization-import-ui.js"></script>
+  <script src="core/genshin-live-ocr-translation.js"></script>
   <script src="core/genshin-quests-ui.js"></script>
   <script src="core/genshin-arabic-patch.js"></script>
   <script src="core/genshin-regions.js"></script>
@@ -570,11 +571,19 @@
       window.GameMindNativeBridge=window.GameMindNativeBridge||{};
       nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
       ocrProvider=GameMindOcrProvider.createOcrProvider({providers:{latin:nativeProvider,arabic:nativeProvider},preferred:'latin'});
+      const recognizeGenshinScreen=async()=>{
+        const result=await ocrProvider.recognizeLatestFrame();
+        if(!window.GenshinLiveOcrTranslation)return result;
+        const translate=typeof window.translateGenshinContent==='function'
+          ?(namespace,key,fallback)=>window.translateGenshinContent(namespace,key,fallback)
+          :(namespace,key,fallback)=>fallback==null?key:fallback;
+        return window.GenshinLiveOcrTranslation.translateOcrResult(result,translate);
+      };
       aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
       gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({
         provider:{
           generateText:nativeProvider.generateText,
-          recognizeLatestFrame:()=>ocrProvider.recognizeLatestFrame(),
+          recognizeLatestFrame:recognizeGenshinScreen,
           analyzeLatestFrame:nativeProvider.analyzeLatestFrame,
           getLatestFrameDataUrl:nativeProvider.getLatestFrameDataUrl,
           executeGameAction:nativeProvider.executeGameAction
@@ -613,7 +622,7 @@
         if(!result.success)throw new Error('لم يتم النقر: '+result.reason);
         return result;
       };
-      window.recognizeGameMindScreen=()=>ocrProvider?ocrProvider.recognizeLatestFrame():Promise.reject(new Error('موفر OCR غير متصل'));
+      window.recognizeGameMindScreen=()=>ocrProvider?recognizeGenshinScreen():Promise.reject(new Error('موفر OCR غير متصل'));
       window.setGameMindOcrProvider=name=>ocrProvider?ocrProvider.setPreferred(name):false;
       window.getGameMindOcrProviders=()=>ocrProvider?ocrProvider.listProviders():[];
       window.getGameMindNativeOcrBackends=()=>nativeProvider?nativeProvider.listOcrBackends():[];
