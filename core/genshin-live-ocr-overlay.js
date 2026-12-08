@@ -32,6 +32,32 @@
       list.appendChild(item);
     }
     summary.textContent='المترجم: '+(result.translatedLines||0)+' · غير المترجم: '+(result.untranslatedLines||0);
+    let overlayButton=byId('genshinLiveOcrNativeOverlayButton');
+    if(!overlayButton){
+      overlayButton=root.document.createElement('button');
+      overlayButton.id='genshinLiveOcrNativeOverlayButton';
+      overlayButton.type='button';
+      overlayButton.className='secondary-button';
+      overlayButton.textContent='عرض الترجمة فوق اللعبة';
+      summary.insertAdjacentElement('afterend',overlayButton);
+    }
+    overlayButton.onclick=function(){
+      const bridge=root.GameMindOverlay;
+      if(!bridge||typeof bridge.showTranslation!=='function'){
+        setStatus('النافذة العائمة غير متاحة في هذا البناء.');
+        return;
+      }
+      if(typeof bridge.hasPermission==='function'&&!bridge.hasPermission()){
+        if(typeof bridge.openPermissionSettings==='function')bridge.openPermissionSettings();
+        setStatus('امنح إذن الظهور فوق التطبيقات من إعدادات Android، ثم اضغط الزر مجدداً.');
+        return;
+      }
+      const sourceLines=lines.filter(line=>line&&line.sourceText).map(line=>line.sourceText);
+      const arabicLines=lines.filter(line=>line&&line.sourceText).map(line=>
+        line.translated===true?line.text:'[غير مترجم] '+line.sourceText);
+      const ok=bridge.showTranslation(sourceLines.join('\\n'),arabicLines.join('\\n'));
+      setStatus(ok?'عُرضت الترجمة في نافذة Android العائمة.':'تعذر عرض النافذة؛ تحقق من الإذن ثم أعد المحاولة.');
+    };
     if(!list.childElementCount){
       const empty=root.document.createElement('p');
       empty.className='notice';
