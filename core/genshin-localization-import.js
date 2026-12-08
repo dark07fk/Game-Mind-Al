@@ -176,11 +176,11 @@
           next[ns][keyName]=value;
         }
       }
-      entries=next;sources=parsed.sources.map(s=>({
-        name:cleanText(s.name,'اسم المصدر',120),url:cleanText(s.url,'رابط المصدر',500),
-        license:cleanText(s.license,'ترخيص الاستخدام',160),
-        retrievedAt:s.retrievedAt==null?'':String(s.retrievedAt)
-      }));
+      const nextSources=parsed.sources.map(normalizeSource);
+      const entryCount=Object.values(next).reduce((sum,group)=>sum+Object.keys(group).length,0);
+      if(entryCount&&!nextSources.length)throw new Error('الترجمات المحفوظة تفتقد بيانات المصدر');
+      if(entryCount>20000)throw new Error('البيانات المحفوظة تتجاوز الحد المسموح');
+      entries=next;sources=nextSources;
       return {namespaces:Object.keys(entries),sources:listSources()};
     }
     return Object.freeze({importData,translate,coverage,listSources,exportData,load});
