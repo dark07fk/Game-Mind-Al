@@ -15,6 +15,20 @@
       throw new TypeError(label+' غير صالح');
     return value.trim();
   }
+  function normalizeSource(source){
+    if(!source||typeof source!=='object'||Array.isArray(source))
+      throw new Error('يجب إرفاق بيانات مصدر القاموس');
+    const normalized={
+      name:cleanText(source.name,'اسم المصدر',120),
+      url:cleanText(source.url,'رابط المصدر',500),
+      license:cleanText(source.license,'ترخيص الاستخدام',160),
+      retrievedAt:source.retrievedAt==null?'':cleanText(source.retrievedAt,'تاريخ الحصول',40)
+    };
+    if(!/^https:\\/\\//i.test(normalized.url))
+      throw new TypeError('يجب أن يكون رابط المصدر آمناً (HTTPS)');
+    return normalized;
+  }
+
   function normalizeDocument(raw){
     let data=raw;
     if(typeof raw==='string'){
@@ -60,6 +74,36 @@
     return {version:VERSION,source:normalizedSource,translations,count};
   }
 
+  function normalizeBackup(raw){
+    let data=raw;
+    if(typeof raw==='string'){
+      try{data=JSON.parse(raw);}catch(_){throw new Error('نسخة قاموس التعريب ليست JSON صالحة');}
+    }
+    if(!data||typeof data!=='object'||Array.isArray(data)||data.version!==VERSION||data.backup!==true)
+      throw new Error('صيغة النسخة الاحتياطية غير مدعومة');
+    if(!Array.isArray(data.sources))throw new Error('قائمة مصادر النسخة الاحتياطية غير صالحة');
+    const sources=data.sources.map(normalizeSource);
+    const input=data.entries;
+    if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('مدخلات النسخة الاحتياطية غير صالحة');
+    const translations=Object.create(null);let count=0;
+    for(const ns of Object.keys(input)){
+      if(!ALLOWED.includes(ns))throw new Error('مساحة تعريب محفوظة غير مسموح بها: '+ns);
+      const entries=input[ns];
+      if(!entries||typeof entries!=='object'||Array.isArray(entries))throw new TypeError('جدول الترجمات غير صالح: '+ns);
+      const normalized=Object.create(null);
+      for(const key of Object.keys(entries)){
+        const safeKey=cleanText(key,'مفتاح الترجمة',160);
+        if(FORBIDDEN.has(safeKey))throw new Error('مفتاح ترجمة محظور');
+        const value=cleanText(entries[key],'النص العربي',180);
+        if(!/[\\u0600-\\u06FF]/.test(value))throw new TypeError('يجب أن يحتوي النص على أحرف عربية: '+safeKey);
+        normalized[safeKey]=value;if(++count>20000)throw new Error('النسخة الاحتياطية تتجاوز الحد المسموح (20000 ترجمة)');
+      }
+      translations[ns]=normalized;
+    }
+    if(count&&!sources.length)throw new Error('النسخة الاحتياطية لا تحتوي على مصدر موثق');
+    return {translations,sources,count};
+  }
+
   function createImportStore({storage=null,key=DEFAULT_KEY}={}){
     const storageKey=cleanText(key,'مفتاح التخزين',180);
     let entries=Object.create(null),sources=[];
@@ -69,7 +113,12 @@
       catch(error){throw new Error('تعذر حفظ قاموس التعريب محلياً: '+(error&&error.message||'خطأ تخزين'));}
     }
     function importData(raw){
-      const doc=normalizeDocument(raw),next=Object.create(null);
+      let doc,importedSources;
+      let parsed=raw;
+      if(typeof raw==='string'){try{parsed=JSON.parse(raw);}catch(_){throw new Error('ملف قاموس التعريب ليس JSON صالحاً');}}
+      if(parsed&&parsed.backup===true){doc=normalizeBackup(parsed);importedSources=doc.sources;}
+      else{doc=normalizeDocument(parsed);importedSources=[doc.source];}
+      const next=Object.create(null);
       for(const ns of Object.keys(entries))next[ns]=Object.assign(Object.create(null),entries[ns]);
       for(const ns of Object.keys(doc.translations)){
         if(!next[ns])next[ns]=Object.create(null);
@@ -80,8 +129,11 @@
           next[ns][key]=value;
         }
       }
-      const sourceKey=doc.source.name+'|'+doc.source.url;
-      const nextSources=sources.some(s=>s.name+'|'+s.url===sourceKey)?sources:[...sources,doc.source];
+      const nextSources=sources.slice();
+      for(const source of importedSources){
+        const sourceKey=source.name+'|'+source.url;
+        if(!nextSources.some(s=>s.name+'|'+s.url===sourceKey))nextSources.push(source);
+      }
       persist(next,nextSources);
       entries=next;sources=nextSources;
       return {imported:doc.count,namespaces:Object.keys(doc.translations),sources:sources.length};
@@ -103,7 +155,7 @@
     }
     function listSources(){return sources.map(source=>({...source}));}
     function exportData(){
-      return JSON.stringify({version:VERSION,entries,sources},null,2);
+      return JSON.stringify({version:VERSION,backup:true,entries,sources},null,2);
     }
     function load(){
       if(!storage)return {namespaces:Object.keys(entries),sources:listSources()};
@@ -134,5 +186,5 @@
     return Object.freeze({importData,translate,coverage,listSources,exportData,load});
   }
 
-  return Object.freeze({VERSION,ALLOWED,normalizeDocument,createImportStore});
+  return Object.freeze({VERSION,ALLOWED,normalizeDocument,normalizeBackup,createImportStore});
 });
