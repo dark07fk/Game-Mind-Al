@@ -26,6 +26,8 @@ import java.util.UUID
 class GameMindModelManager private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val loadMutex = Mutex()
+    // Shared by model/projector loading and all inference calls through the native bridge.
+    internal val engineOperationMutex = Mutex()
 
     @Volatile
     private var engine: InferenceEngine? = null
@@ -80,29 +82,31 @@ class GameMindModelManager private constructor(context: Context) {
                     AiChat.getInferenceEngine(appContext)
                 }.also { engine = it }
 
-                // Recover from a prior loaded model or a failed native load.
-                when (activeEngine.state.value) {
-                    is InferenceEngine.State.ModelReady,
-                    is InferenceEngine.State.Error -> activeEngine.cleanUp()
-                    else -> Unit
-                }
-
-                // The native library initializes asynchronously.
-                val readyState = withTimeout(120_000) {
-                    activeEngine.state.first { state ->
-                        state is InferenceEngine.State.Initialized ||
-                            state is InferenceEngine.State.Error
+                engineOperationMutex.withLock {
+                    // Recover from a prior loaded model or a failed native load.
+                    when (activeEngine.state.value) {
+                        is InferenceEngine.State.ModelReady,
+                        is InferenceEngine.State.Error -> activeEngine.cleanUp()
+                        else -> Unit
                     }
-                }
-                if (readyState is InferenceEngine.State.Error) throw readyState.exception
 
-                activeEngine.loadModel(modelFile.absolutePath)
-                activeModelFile?.takeIf { it != modelFile }?.delete()
-                activeModelFile = modelFile
-                // Loading a different text model invalidates the previous mmproj context.
-                activeProjectorFile?.delete()
-                activeProjectorFile = null
-                activeEngine
+                    // The native library initializes asynchronously.
+                    val readyState = withTimeout(120_000) {
+                        activeEngine.state.first { state ->
+                            state is InferenceEngine.State.Initialized ||
+                                state is InferenceEngine.State.Error
+                        }
+                    }
+                    if (readyState is InferenceEngine.State.Error) throw readyState.exception
+
+                    activeEngine.loadModel(modelFile.absolutePath)
+                    activeModelFile?.takeIf { it != modelFile }?.delete()
+                    activeModelFile = modelFile
+                    // Loading a different text model invalidates the previous mmproj context.
+                    activeProjectorFile?.delete()
+                    activeProjectorFile = null
+                    activeEngine
+                }
             } catch (error: Exception) {
                 modelFile.delete()
                 throw error
@@ -150,10 +154,16 @@ class GameMindModelManager private constructor(context: Context) {
                         "الملف المحدد ليس ملف GGUF صالحاً"
                     }
                 }
-                activeEngine.loadVisionProjector(candidate.absolutePath)
-                activeProjectorFile?.takeIf { it != candidate }?.delete()
-                activeProjectorFile = candidate
-                candidate
+                engineOperationMutex.withLock {
+                    // The text model may have changed while the projector file was being copied.
+                    check(activeEngine.state.value is InferenceEngine.State.ModelReady) {
+                        "يجب أن يكون النموذج النصي جاهزاً قبل تحميل mmproj"
+                    }
+                    activeEngine.loadVisionProjector(candidate.absolutePath)
+                    activeProjectorFile?.takeIf { it != candidate }?.delete()
+                    activeProjectorFile = candidate
+                    candidate
+                }
             } catch (error: Exception) {
                 candidate.delete()
                 throw error
