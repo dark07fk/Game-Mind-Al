@@ -179,3 +179,23 @@ test('الإيقاف المؤقت أثناء التحقق ينتظر استئن�
   assert.equal(result.state, STATES.STOPPED);
   assert.equal(result.actionCount, 1);
 });
+
+
+test('يتحقق من بقاء قناة التحكم والشاشة بعد الإجراء ويتوقف عند فشل التحقق', async () => {
+  let checks = 0;
+  let executions = 0;
+  const agent = createGameAgent({
+    observe: async () => ({}),
+    perceive: async () => ({}),
+    plan: async () => ({ type: 'tap', x: 0.5, y: 0.5 }),
+    execute: async () => { executions += 1; },
+    verifyAction: async () => { checks += 1; return false; },
+    postActionDelayMs: 0
+  });
+  const result = await agent.start();
+  assert.equal(executions, 1);
+  assert.equal(checks, 1);
+  assert.equal(result.state, STATES.ERROR);
+  assert.match(result.reason, /تعذر التحقق/);
+  assert.equal(result.actionCount, 1);
+});
