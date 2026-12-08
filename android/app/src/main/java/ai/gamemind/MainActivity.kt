@@ -721,6 +721,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadSelectedModel(uri: android.net.Uri) {
+        // Replacing the native model invalidates pending plans; stop and disarm first.
+        webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
+        cancelPendingAgentStart()
+        GameMindInputAccessibilityService.disarmActiveService()
         statusView.text = "جارٍ فحص النموذج وتحميله..."
         lifecycleScope.launch {
             try {
