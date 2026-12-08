@@ -61,3 +61,27 @@ test('rejects malformed vision responses and settles pending vision work on disp
   assert.equal(pendingTarget._resolveVision, undefined);
   assert.equal(pendingTarget._rejectVision, undefined);
 });
+
+test('reports vision readiness only when Android confirms a loaded projector', () => {
+  const ready = createNativeModelProvider({
+    nativeApi: { generate: () => {}, isVisionProjectorReady: () => true },
+    callbackTarget: {}
+  });
+  assert.equal(ready.isVisionReady(), true);
+  ready.dispose();
+
+  const notReady = createNativeModelProvider({
+    nativeApi: { generate: () => {}, isVisionProjectorReady: () => false },
+    callbackTarget: {}
+  });
+  assert.equal(notReady.isVisionReady(), false);
+  notReady.dispose();
+
+  const unavailable = createNativeModelProvider({
+    nativeApi: { generate: () => {} },
+    callbackTarget: {}
+  });
+  assert.equal(unavailable.isVisionReady(), false);
+  unavailable.dispose();
+});
+
