@@ -32,7 +32,7 @@ test('rejects missing provenance, unsafe URLs, non-Arabic values and unsupported
   assert.throws(()=>importer.normalizeDocument({version:1,translations:{character:{x:'اسم'}}}),/مصدر/);
   assert.throws(()=>importer.normalizeDocument({...doc({character:{x:'اسم'}}),source:{...doc({}).source,url:'http://example.org'}}),/HTTPS/);
   assert.throws(()=>importer.normalizeDocument(doc({character:{x:'Name'}})),/أحرف عربية/);
-  assert.throws(()=>importer.normalizeDocument(doc({region:{Mondstadt:'موندشتات'}})),/غير مسموح/);
+  assert.throws(()=>importer.normalizeDocument(doc({unknown:{Mondstadt:'موندشتات'}})),/غير مسموح/);
 });
 
 test('rejects conflicting translations and leaves previous data unchanged',()=>{
