@@ -355,6 +355,7 @@ test('fails post-action feedback closed when OCR and captured frame do not match
   const frames = [
     'data:image/jpeg;base64,stable-before',
     'data:image/jpeg;base64,stable-before',
+    'data:image/jpeg;base64,stable-before',
     'data:image/jpeg;base64,changed-during-ocr'
   ];
   let frameReads = 0;
