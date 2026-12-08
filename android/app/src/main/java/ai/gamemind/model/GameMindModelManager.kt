@@ -29,7 +29,11 @@ class GameMindModelManager private constructor(context: Context) {
 
     @Volatile
     private var engine: InferenceEngine? = null
+    @Volatile
     private var activeModelFile: File? = null
+
+    // Read by the WebView bridge thread while imports run on Dispatchers.IO.
+    @Volatile
     private var activeProjectorFile: File? = null
 
     suspend fun loadFromUri(uri: Uri): InferenceEngine = loadMutex.withLock {
