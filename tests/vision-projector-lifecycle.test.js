@@ -1,0 +1,61 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const manager = fs.readFileSync(
+  path.join(root, 'android/app/src/main/java/ai/gamemind/model/GameMindModelManager.kt'),
+  'utf8'
+);
+const activity = fs.readFileSync(
+  path.join(root, 'android/app/src/main/java/ai/gamemind/MainActivity.kt'),
+  'utf8'
+);
+const mtmdPatch = fs.readFileSync(
+  path.join(root, 'scripts/apply-llama-mtmd-patch.sh'),
+  'utf8'
+);
+
+test('loading a new text model invalidates the previously loaded projector', () => {
+  const loadModel = manager.indexOf('activeEngine.loadModel(modelFile.absolutePath)');
+  const deleteProjector = manager.indexOf('activeProjectorFile?.delete()', loadModel);
+  const clearProjector = manager.indexOf('activeProjectorFile = null', deleteProjector);
+
+  assert.ok(loadModel >= 0 && deleteProjector > loadModel && clearProjector > deleteProjector);
+});
+
+test('projector is marked active only after native loading succeeds', () => {
+  const loadFunction = manager.indexOf('suspend fun loadVisionProjectorFromUri');
+  const readyGuard = manager.indexOf('activeEngine.state.value is InferenceEngine.State.ModelReady', loadFunction);
+  const ggufCheck = manager.indexOf('magic.contentEquals(GGUF_MAGIC)', readyGuard);
+  const nativeLoad = manager.indexOf('activeEngine.loadVisionProjector(candidate.absolutePath)', ggufCheck);
+  const activateFile = manager.indexOf('activeProjectorFile = candidate', nativeLoad);
+  const failureCleanup = manager.indexOf('candidate.delete()', activateFile);
+
+  assert.ok(loadFunction >= 0 && readyGuard > loadFunction);
+  assert.ok(ggufCheck > readyGuard && nativeLoad > ggufCheck);
+  assert.ok(activateFile > nativeLoad && failureCleanup > activateFile);
+  assert.ok(manager.includes('fun currentVisionProjector(): File? = activeProjectorFile?.takeIf { it.exists() }'));
+});
+
+test('the JavaScript bridge requires both a ready text model and an existing projector', () => {
+  const providerStart = activity.indexOf('visionReadyProvider = {');
+  const providerEnd = activity.indexOf('},', providerStart);
+
+  assert.ok(providerStart >= 0 && providerEnd > providerStart);
+  const provider = activity.slice(providerStart, providerEnd);
+  assert.ok(provider.includes('InferenceEngine.State.ModelReady'));
+  assert.ok(provider.includes('modelManager.currentVisionProjector() != null'));
+});
+
+test('native cleanup releases the mtmd context before releasing the model', () => {
+  const cleanup = mtmdPatch.indexOf('if (g_mtmd_ctx) { mtmd_free(g_mtmd_ctx); g_mtmd_ctx = nullptr; }');
+  const modelFree = mtmdPatch.indexOf('if (g_model) { llama_model_free(g_model); g_model = nullptr; }', cleanup);
+
+  assert.ok(cleanup >= 0 && modelFree > cleanup);
+  assert.ok(mtmdPatch.includes('if (!candidate || !mtmd_support_vision(candidate))'));
+  assert.ok(mtmdPatch.includes('if (g_mtmd_ctx) mtmd_free(g_mtmd_ctx);'));
+});
