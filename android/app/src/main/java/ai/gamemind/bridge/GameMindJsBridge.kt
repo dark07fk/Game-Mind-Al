@@ -32,6 +32,7 @@ class GameMindJsBridge(
     private val webView: WebView,
     private val engine: InferenceEngine,
     private val frameProvider: () -> String? = { null },
+    private val visionReadyProvider: () -> Boolean = { false },
     private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
         { _, _, _, _, _ -> false },
@@ -84,6 +85,13 @@ class GameMindJsBridge(
             .put("supported32BitAbis", org.json.JSONArray(Build.SUPPORTED_32_BIT_ABIS.toList()))
             .put("appProcess64Bit", Process.is64Bit())
             .toString()
+    }
+
+    /** True only while a loaded text model and its successfully loaded vision projector are both active. */
+    @JavascriptInterface
+    fun isVisionProjectorReady(): Boolean {
+        if (closed.get()) return false
+        return try { visionReadyProvider() } catch (_: Exception) { false }
     }
 
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
