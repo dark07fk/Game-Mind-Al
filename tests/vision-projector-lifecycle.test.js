@@ -59,3 +59,37 @@ test('native cleanup releases the mtmd context before releasing the model', () =
   assert.ok(mtmdPatch.includes('if (!candidate || !mtmd_support_vision(candidate))'));
   assert.ok(mtmdPatch.includes('if (g_mtmd_ctx) mtmd_free(g_mtmd_ctx);'));
 });
+
+test('model and projector loading share the native inference mutex', () => {
+  const bridge = fs.readFileSync(
+    path.join(root, 'android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt'),
+    'utf8'
+  );
+  const managerMutex = manager.indexOf('internal val engineOperationMutex = Mutex()');
+  const modelLoadLock = manager.indexOf('engineOperationMutex.withLock {');
+  const projectorLoadLock = manager.indexOf('engineOperationMutex.withLock {', modelLoadLock + 1);
+  const bridgeMutexParameter = bridge.indexOf('private val inferenceMutex: Mutex = Mutex()');
+  const activityBridge = activity.indexOf('inferenceMutex = modelManager.engineOperationMutex');
+
+  assert.ok(managerMutex >= 0);
+  assert.ok(modelLoadLock > managerMutex && projectorLoadLock > modelLoadLock);
+  assert.ok(bridgeMutexParameter >= 0);
+  assert.ok(activityBridge >= 0);
+  assert.ok(bridge.includes('inferenceMutex.withLock {'));
+});
+
+test('the shared engine lock covers native model replacement and projector activation', () => {
+  const modelLock = manager.indexOf('engineOperationMutex.withLock {');
+  const nativeModelLoad = manager.indexOf('activeEngine.loadModel(modelFile.absolutePath)', modelLock);
+  const clearOldProjector = manager.indexOf('activeProjectorFile = null', nativeModelLoad);
+  const projectorLock = manager.indexOf('engineOperationMutex.withLock {', modelLock + 1);
+  const nativeProjectorLoad = manager.indexOf(
+    'activeEngine.loadVisionProjector(candidate.absolutePath)',
+    projectorLock
+  );
+  const activateProjector = manager.indexOf('activeProjectorFile = candidate', nativeProjectorLoad);
+
+  assert.ok(modelLock >= 0 && nativeModelLoad > modelLock && clearOldProjector > nativeModelLoad);
+  assert.ok(projectorLock > clearOldProjector);
+  assert.ok(nativeProjectorLoad > projectorLock && activateProjector > nativeProjectorLoad);
+});
