@@ -145,11 +145,16 @@
     }
     function listSources(){return sources.map(source=>({...source}));}
     function translationCounts(){
-      return ALLOWED.map(namespace=>({
-        namespace,
-        imported:Object.keys(entries[namespace]||{}).length,
-        builtIn:Object.keys(localization.dictionary(namespace)).length
-      }));
+      return ALLOWED.map(namespace=>{
+        const importedCount=Object.keys(entries[namespace]||{}).length;
+        const builtInCount=Object.keys(localization.dictionary(namespace)).length;
+        return {
+          namespace,
+          imported:importedCount,
+          builtIn:builtInCount,
+          total:importedCount+builtInCount
+        };
+      });
     }
     function exportData(){
       return JSON.stringify({version:VERSION,backup:true,entries,sources},null,2);
