@@ -5,7 +5,10 @@
   const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const localization=window.GenshinLocalization||null;
   const labels={archon:'مهمة رئيسية',world:'مهمة عالمية',story:'قصة شخصية',hangout:'لقاء',commission:'تكليف يومي',unclassified:'غير مصنفة — تحتاج مراجعة'};
-  function translate(space,key,fallback){return localization?localization.translate(space,key,fallback):fallback;}
+  function translate(space,key,fallback){
+    if(typeof window.translateGenshinContent==='function')return window.translateGenshinContent(space,key,fallback);
+    return localization?localization.translate(space,key,fallback):fallback;
+  }
   function statusText(status){return translate('questStatus',status,status==='done'?'مكتملة':status==='skipped'?'متخطاة':'قيد الانتظار');}
   function regionText(region){return region?translate('region',region,region):'منطقة غير محددة';}
   function typeText(type){return translate('questType',type,labels[type]||type);}
