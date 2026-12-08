@@ -67,6 +67,9 @@
           if (typeof vision !== 'string' || !vision.trim() || vision.length > 20000) {
             throw new Error('نتيجة تحليل الرؤية غير صالحة');
           }
+          if (provider.isVisionReady() !== true) {
+            throw new Error('فُقدت جاهزية نموذج الرؤية أثناء التحليل؛ أوقف الوكيل وأعد تحميل mmproj');
+          }
           const frameAfterVision = provider.getLatestFrameDataUrl();
           if (!frameAfterVision) throw new Error('اختفت صورة الشاشة أثناء تحليل الرؤية؛ أعد المحاولة');
           if (frameAfterOcr !== frameAfterVision) continue;
