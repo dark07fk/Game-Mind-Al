@@ -173,6 +173,16 @@
     </section>
 
     <section id="genshinPage" class="page">
+      <div class="info-card" id="genshinArabicGlossaryCard">
+        <b>استيراد قاموس تعريب عربي موثوق</b>
+        <p class="notice">استورد ملف JSON تملك حق استخدامه ويحتوي على ترجمات الشخصيات والأسلحة والآثار والحوارات. يجب أن يتضمن اسم المصدر ورابط HTTPS والترخيص، وتُحفظ الترجمات محلياً مع مصدرها.</p>
+        <label class="manager-field" for="genshinGlossaryFile">ملف القاموس العربي JSON</label>
+        <input class="manager-input" id="genshinGlossaryFile" type="file" accept="application/json,.json">
+        <button class="primary" type="button" onclick="importGenshinArabicGlossary()">فحص واستيراد القاموس</button>
+        <p class="manager-status" id="genshinGlossaryStatus" role="status" aria-live="polite">لم يتم استيراد قاموس خارجي بعد.</p>
+        <p class="notice" id="genshinGlossarySources">—</p>
+        <p class="notice">لا يستورد هذا القسم ملفات اللعبة أو الحزم المحمية. المفاتيح الأصلية تبقى ثابتة، والتعارضات تُرفض بدلاً من استبدال ترجمة سابقة.</p>
+      </div>
       <p class="eyebrow">Genshin Impact · سجل محلي</p>
       <h1>متابعة الاستكشاف</h1>
       <p class="sub">سجّل ما اكتشفته بنفسك، وتابع المتبقي لكل منطقة. لا يقرأ التطبيق تقدم حسابك تلقائياً بعد؛ هذا السجل يدوي ومحفوظ على هاتفك.</p>
@@ -436,6 +446,8 @@
   <script src="core/genshin-progress.js"></script>
   <script src="core/genshin-quests.js"></script>
   <script src="core/genshin-localization.js"></script>
+  <script src="core/genshin-localization-import.js"></script>
+  <script src="core/genshin-localization-import-ui.js"></script>
   <script src="core/genshin-quests-ui.js"></script>
   <script src="core/genshin-arabic-patch.js"></script>
   <script src="core/genshin-regions.js"></script>
