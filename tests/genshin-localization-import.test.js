@@ -87,3 +87,11 @@ test('validates saved source provenance before restoring stored translations',()
   assert.throws(()=>store.load(),/HTTPS/);
   assert.equal(store.translate('character','x'),'x');
 });
+
+
+test('restored backups accept Arabic Unicode range and reject non-Arabic strings',()=>{
+  const valid={version:1,backup:true,entries:{dialogue:{line:'حوار عربي'}},sources:[{name:'Source',url:'https://example.org',license:'CC BY 4.0'}]};
+  assert.equal(importer.normalizeBackup(valid).count,1);
+  const invalid={...valid,entries:{dialogue:{line:'English only'}}};
+  assert.throws(()=>importer.normalizeBackup(invalid),/أحرف عربية/);
+});
