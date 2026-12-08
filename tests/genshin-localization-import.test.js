@@ -110,3 +110,19 @@ test('imports attributed Arabic map and region dictionaries alongside game gloss
   assert.equal(store.translate('region','Mondstadt'),'موندشتات');
   assert.equal(store.translate('mapType','chest'),'صندوق');
 });
+
+
+test('reports imported translation counts separately for each namespace',()=>{
+  const store=importer.createImportStore();
+  store.importData(doc({
+    character:{'char-a':'شخصية ألف','char-b':'شخصية باء'},
+    weapon:{'weapon-a':'سيف ألف'},
+    dialogue:{'line-a':'حوار ألف'}
+  }));
+  const counts=Object.fromEntries(store.translationCounts().map(item=>[item.namespace,item.imported]));
+  assert.equal(counts.character,2);
+  assert.equal(counts.weapon,1);
+  assert.equal(counts.dialogue,1);
+  assert.equal(counts.artifact,0);
+  assert.equal(counts.mapLabel,0);
+});
