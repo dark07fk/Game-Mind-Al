@@ -117,6 +117,17 @@
 
     .genshin-progress-track{height:10px;border-radius:20px;background:#16352c;overflow:hidden;margin:8px 0}.genshin-progress-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#00c99a,#00e6d0);transition:width .2s}
     #genshinTrackerPercent{color:#00e6b3;font-size:20px}
+
+    .genshin-live-ocr-card{margin:14px 0;padding:14px;border:1px solid #286052;border-radius:16px;background:#102b24}
+    .genshin-live-ocr-panel{position:fixed;z-index:1200;inset:auto 12px 86px 12px;max-height:48vh;overflow:auto;padding:14px;border:1px solid #25b99a;border-radius:16px;background:#071b17;color:#f2fffb;box-shadow:0 12px 36px #0009}
+    .genshin-live-ocr-panel[hidden]{display:none}
+    .genshin-live-ocr-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .genshin-ocr-line{padding:9px 0;border-bottom:1px solid #285047}
+    .genshin-ocr-line p{margin:4px 0;line-height:1.6;overflow-wrap:anywhere}
+    .genshin-ocr-original{color:#b8c9c3;font-size:12px}
+    .genshin-ocr-translated{color:#64e6c0;font-weight:700}
+    .genshin-ocr-untranslated{color:#f1d18b}
+    #genshinLiveOcrStatus,#genshinLiveOcrSummary{font-size:12px;color:#b8d4ca}
   </style>
 </head>
 <body>
@@ -173,6 +184,24 @@
     </section>
 
     <section id="genshinPage" class="page">
+      <div class="genshin-live-ocr-card" id="genshinLiveOcrCard">
+        <b>ترجمة حوارات اللعبة عبر OCR</b>
+        <p class="notice">اقرأ النص الظاهر في آخر إطار شاشة، واعرض الترجمة العربية عند وجود تطابق في قاموس الحوارات المستورد. هذه لوحة داخل التطبيق وليست نافذة Android عائمة فوق لعبة خارج التطبيق.</p>
+        <div class="actions">
+          <button class="primary" id="genshinLiveOcrRunButton" type="button" onclick="runGenshinLiveOcrTranslation()">قراءة الشاشة وترجمتها</button>
+          <button class="secondary" type="button" onclick="hideGenshinLiveOcrPanel()">إخفاء لوحة الترجمة</button>
+        </div>
+        <p id="genshinLiveOcrStatus" role="status" aria-live="polite">يتطلب اتصال Android وبدء التقاط الشاشة.</p>
+      </div>
+      <aside class="genshin-live-ocr-panel" id="genshinLiveOcrPanel" aria-live="polite" hidden>
+        <div class="genshin-live-ocr-panel-head">
+          <b>ترجمة حوار Genshin</b>
+          <button class="secondary" type="button" onclick="hideGenshinLiveOcrPanel()" aria-label="إغلاق لوحة الترجمة">إغلاق</button>
+        </div>
+        <p id="genshinLiveOcrSummary"></p>
+        <div id="genshinLiveOcrLines"></div>
+      </aside>
+
       <div class="info-card" id="genshinArabicGlossaryCard">
         <b>استيراد قاموس تعريب عربي موثوق</b>
         <p class="notice">استورد ملف JSON تملك حق استخدامه ويحتوي على ترجمات الشخصيات والأسلحة والآثار والحوارات. يجب أن يتضمن اسم المصدر ورابط HTTPS والترخيص، وتُحفظ الترجمات محلياً مع مصدرها.</p>
@@ -450,6 +479,7 @@
   <script src="core/genshin-localization-import.js"></script>
   <script src="core/genshin-localization-import-ui.js"></script>
   <script src="core/genshin-live-ocr-translation.js"></script>
+  <script src="core/genshin-live-ocr-overlay.js"></script>
   <script src="core/genshin-quests-ui.js"></script>
   <script src="core/genshin-arabic-patch.js"></script>
   <script src="core/genshin-regions.js"></script>
