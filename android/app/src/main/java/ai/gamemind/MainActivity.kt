@@ -795,7 +795,8 @@ class MainActivity : ComponentActivity() {
             },
             accessibilityClick = { label ->
                 GameMindInputAccessibilityService.clickUniqueActiveGameElement(label)
-            }
+            },
+            inferenceMutex = modelManager.engineOperationMutex
         )
         webView.addJavascriptInterface(jsBridge!!, "GameMindAndroid")
         webView.evaluateJavascript(
