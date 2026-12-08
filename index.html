@@ -1088,6 +1088,12 @@
         const details=document.createElement('p');
         details.textContent=patch.team+' · '+patch.language+' · أندرويد · '+patch.version+' · آخر تحديث '+patch.updatedAt;
         card.append(details);
+        const scope=document.createElement('p');scope.style.marginTop='6px';
+        scope.textContent='النطاق المعلن: '+patch.catalogReportedScope.join('، ')+' · أكثر من '+patch.catalogReportedTextCount.toLocaleString('en-US')+' نص بحسب دليل معرّب (رقم معلن، غير مدقق داخل الحزمة).';
+        card.append(scope);
+        const scopeDetails=document.createElement('p');scopeDetails.style.marginTop='6px';
+        scopeDetails.textContent='يشمل وصف الفريق للشخصيات المواهب والكوكبات والقصص والسطور الصوتية، إضافة إلى الأسلحة والآثار والأطقم والقوائم.';
+        card.append(scopeDetails);
         const note=document.createElement('p');note.style.marginTop='8px';
         note.textContent='هذا تعريب خارجي مستقل، وليس مدمجاً في Game-Mind-Al. لا تتوفر ملفات الترجمة الخام أو صلاحية إعادة توزيعها ضمن المشروع؛ لذلك نعرض صفحة المصدر فقط ولا ننسخ الحزمة أو نثبتها تلقائياً.';
         card.append(note);
