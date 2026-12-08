@@ -22,6 +22,11 @@
       if(summary)summary.textContent=sources.length
         ?'مصادر القاموس المحفوظة: '+sources.map(s=>s.name+' ('+s.license+')').join('، ')
         :'لم يُستورد قاموس خارجي بعد.';
+      const coverage=byId('genshinGlossaryCoverage');
+      if(coverage){
+        const labels={character:'الشخصيات',weapon:'الأسلحة',artifact:'الآثار',dialogue:'الحوارات',region:'المناطق',questType:'أنواع المهام',questStatus:'حالات المهام',mapType:'أنواع علامات الخريطة',mapLabel:'تسميات الخريطة',mapRegion:'أسماء المناطق على الخريطة'};
+        coverage.textContent='الترجمات المستوردة: '+store.translationCounts().map(item=>(labels[item.namespace]||item.namespace)+': '+item.imported).join(' · ');
+      }
     }catch(error){status(error.message,true);}
   }
   root.importGenshinArabicGlossary=async function(){
