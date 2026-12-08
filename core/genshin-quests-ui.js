@@ -3,15 +3,19 @@
   const store=window.GenshinQuests.createGenshinQuestStore({storage:window.localStorage});
   const $=id=>document.getElementById(id);
   const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const localization=window.GenshinLocalization||null;
   const labels={archon:'مهمة رئيسية',world:'مهمة عالمية',story:'قصة شخصية',hangout:'لقاء',commission:'تكليف يومي',unclassified:'غير مصنفة — تحتاج مراجعة'};
-  function statusText(status){return status==='done'?'مكتملة':status==='skipped'?'متخطاة':'قيد الانتظار';}
+  function translate(space,key,fallback){return localization?localization.translate(space,key,fallback):fallback;}
+  function statusText(status){return translate('questStatus',status,status==='done'?'مكتملة':status==='skipped'?'متخطاة':'قيد الانتظار');}
+  function regionText(region){return region?translate('region',region,region):'منطقة غير محددة';}
+  function typeText(type){return translate('questType',type,labels[type]||type);}
   function render(){
     const filters={type:$('genshinQuestTypeFilter').value};
     const records=store.list(filters.type?filters:{});
     const stats=store.stats(filters.type?filters:{});
     $('genshinQuestSummary').textContent=stats.total+' مهمة · '+stats.done+' مكتملة · '+stats.pending+' متبقية · '+stats.percent+'%';
     $('genshinQuestList').innerHTML=records.length?records.map(item=>
-      '<article class="manager-card"><b>'+esc(item.title)+'</b><p>'+esc(labels[item.type])+' · '+esc(item.chapter||'بلا فصل محدد')+' · '+esc(item.region||'منطقة غير محددة')+' · '+statusText(item.status)+'</p>'+
+      '<article class="manager-card"><b>'+esc(item.title)+'</b><p>'+esc(typeText(item.type))+' · '+esc(item.chapter||'بلا فصل محدد')+' · '+esc(regionText(item.region))+' · '+statusText(item.status)+'</p>'+
       (item.series?'<p>السلسلة: '+esc(item.series)+'</p>':'')+
       (item.prerequisiteIds.length?'<p>المتطلبات: '+esc(item.prerequisiteIds.join('، '))+'</p>':'')+
       '<p>المصدر: '+esc(item.source)+'</p>'+
