@@ -66,16 +66,22 @@ function createGameAgent({
   plan,
   execute,
   validateAction = () => true,
+  verifyAction = () => true,
   onStateChange = () => {},
   maxActionsPerSession = 500,
   maxActionDurationMs = 1000,
+  postActionDelayMs = 200,
   delay = abortableDelay
 } = {}) {
   for (const [name, fn] of Object.entries({ observe, perceive, plan, execute })) {
     if (typeof fn !== 'function') throw new TypeError(name + ' must be a function');
   }
-  if (typeof validateAction !== 'function' || typeof onStateChange !== 'function') {
+  if (typeof validateAction !== 'function' || typeof verifyAction !== 'function' ||
+      typeof onStateChange !== 'function') {
     throw new TypeError('callbacks must be functions');
+  }
+  if (!Number.isInteger(postActionDelayMs) || postActionDelayMs < 0 || postActionDelayMs > 2000) {
+    throw new RangeError('postActionDelayMs is invalid');
   }
   if (!Number.isInteger(maxActionsPerSession) || maxActionsPerSession < 1) {
     throw new RangeError('maxActionsPerSession is invalid');
@@ -144,12 +150,24 @@ function createGameAgent({
 
         await execute(action, { observation, perception, signal, actionCount });
         actionCount += 1;
+        if (signal.aborted) break;
+        if (action.type === 'wait' && action.durationMs > 0) {
+          await delay(action.durationMs, signal);
+        } else if (postActionDelayMs > 0) {
+          // Let the game UI settle before checking the input/screen channel again.
+          await delay(postActionDelayMs, signal);
+        }
+        if (signal.aborted) break;
+        const actionVerified = await verifyAction(action, {
+          observation, perception, signal, actionCount: actionCount - 1
+        });
+        if (signal.aborted) break;
+        if (actionVerified !== true) {
+          throw new Error('تعذر التحقق من استمرار استجابة اللعبة بعد الإجراء؛ أوقف الوكيل للمراجعة');
+        }
         if (actionCount >= maxActionsPerSession) {
           setState(STATES.STOPPED, 'action_limit');
           break;
-        }
-        if (action.type === 'wait' && action.durationMs > 0) {
-          await delay(action.durationMs, signal);
         }
       }
       if (state !== STATES.ERROR && state !== STATES.STOPPED) {
