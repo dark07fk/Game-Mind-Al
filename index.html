@@ -437,10 +437,14 @@
           <label class="manager-field" for="genshinTaskStepsInput">خطوات الهدف الفرعية (كل خطوة في سطر مستقل)</label>
           <textarea class="manager-input" id="genshinTaskStepsInput" rows="3" maxlength="2200" placeholder="الوصول إلى المدخل&#10;إنجاز التحدي&#10;استلام المكافأة"></textarea>
           <div class="manager-actions">
-            <button class="small-btn" type="button" onclick="setGenshinTaskSteps()">اعتماد الخطوات</button>
+            <button class="small-btn" type="button" onclick="suggestGenshinTaskSteps()">اقترح خطوات بالذكاء الاصطناعي</button>
+            <button class="small-btn" type="button" onclick="approveGenshinTaskStepSuggestions()">مراجعة واعتماد الاقتراح</button>
+            <button class="small-btn" type="button" onclick="setGenshinTaskSteps()">اعتماد الخطوات المكتوبة</button>
             <button class="small-btn" type="button" onclick="confirmNextGenshinTaskStep()">تأكيد الخطوة الحالية</button>
             <button class="small-btn" type="button" onclick="verifyNextGenshinTaskStep()">طلب تحقق مستقل</button>
           </div>
+          <p class="notice" id="genshinTaskSuggestionSummary">اقتراحات الذكاء الاصطناعي غير معتمدة ولا تُستخدم قبل موافقتك.</p>
+          <div class="manager-list" id="genshinTaskSuggestionsList"><div class="empty">لم تُنشأ اقتراحات بعد.</div></div>
           <p class="notice" id="genshinTaskStepsSummary">الخطوات التي تؤكدها يدوياً لا تُحسب موثقة حتى يجتاز كل منها مدققاً مستقلاً.</p>
           <div class="manager-list" id="genshinTaskStepsList"><div class="empty">لم تُحدد خطوات بعد.</div></div>
           <label class="manager-field" for="genshinSessionCheckpoint">نسخة جلسة احتياطية (اختيارية)</label>
@@ -715,6 +719,40 @@
       refreshGameMindAgents();
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
       window.getGenshinTaskProgress=()=>gameplayAgent?gameplayAgent.getTaskProgress():null;
+      window.suggestGenshinTaskSteps=async()=>{
+        if(!gameplayAgent)return false;
+        const status=document.getElementById('genshinTaskSuggestionSummary');
+        if(status)status.textContent='جارٍ إعداد اقتراحات للهدف الحالي؛ لم يتم اعتماد أي خطوة.';
+        const result=await gameplayAgent.suggestTaskSteps();
+        if(status)status.textContent=result.available
+          ?'هذه اقتراحات أولية فقط. راجعها ثم اضغط «مراجعة واعتماد الاقتراح» إذا وافقت.'
+          :'تعذر إنشاء الاقتراح: '+result.reason;
+        const list=document.getElementById('genshinTaskSuggestionsList');
+        if(list){
+          list.innerHTML='';
+          (result.steps||[]).forEach((step,index)=>{
+            const row=document.createElement('div');row.className='notice';
+            const label=document.createElement('b');label.textContent=(index+1)+'. '+step;
+            row.append(label);list.append(row);
+          });
+          if(!result.steps?.length)list.innerHTML='<div class="empty">لا توجد اقتراحات صالحة.</div>';
+        }
+        return result.available;
+      };
+      window.approveGenshinTaskStepSuggestions=()=>{
+        if(!gameplayAgent)return false;
+        const result=gameplayAgent.approveSuggestedTaskSteps({userConfirmed:true});
+        const status=document.getElementById('genshinTaskSuggestionSummary');
+        if(status)status.textContent=result.available
+          ?'وافقت على الاقتراح؛ أُضيفت الخطوات إلى قائمة المهمة، وما زالت جميعها غير منجزة.'
+          :'لم يتم اعتماد الاقتراح: '+result.reason;
+        if(result.available){
+          const list=document.getElementById('genshinTaskSuggestionsList');
+          if(list)list.innerHTML='<div class="empty">تم اعتماد الاقتراح. راجع الخطوات في قائمة تقدم المهمة.</div>';
+          window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:gameplayAgent.getTaskProgress()}));
+        }
+        return result.available;
+      };
       window.setGenshinTaskSteps=()=>{
         if(!gameplayAgent)return false;
         const field=document.getElementById('genshinTaskStepsInput');
