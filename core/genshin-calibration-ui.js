@@ -394,9 +394,11 @@
           if (!catalog || !catalog.available) throw new Error(catalog?.reason || 'تعذر قراءة فهرس العلامات.');
           if (!catalog.candidates || !catalog.candidates.length)
             throw new Error(catalog.reason || 'لا توجد علامات مطابقة في الفهرس.');
+          if(!Array.isArray(catalog.allMarkers))
+            throw new Error('لم يصل فهرس الخرائط الكامل؛ أُوقفت المقارنة لمنع استخدام معايرة قديمة.');
           const comparison = window.compareLatestMinimapCatalogMarkers({
             temporalTracks:stableTracks,
-            markers:catalog.candidates.map(item=>item.marker),
+            markers:catalog.allMarkers,
             confirmedType:catalogType.value,maxDistance:2
           });
           const rows = (comparison.matches || []).map(match => {
