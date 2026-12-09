@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -1485,6 +1485,32 @@ test('enemy combat assessment keeps OCR counts and calibrated enemy bars unverif
 });
 
 
+
+
+test('combat completion evidence remains unverified and requires user review', () => {
+  const result = assessCombatCompletionEvidence(
+    'Challenge Completed\\nClaim Reward',
+    {status:'count_signal_stable_across_frames',zeroCountSignal:true,
+      waveAssessment:{status:'wave_signal_stable',readings:[
+        {wave:3,totalWaves:3},{wave:3,totalWaves:3},{wave:3,totalWaves:3}
+      ]}}
+  );
+  assert.equal(result.status,'result_screen_candidate_needs_user_review');
+  assert.equal(result.evidence.explicitResultText,true);
+  assert.equal(result.evidence.resultChoiceVisible,true);
+  assert.equal(result.challengeCompleted,false);
+  assert.equal(result.canAutoSelectResult,false);
+  assert.equal(result.requiresUserReview,true);
+
+  const zeroOnly = assessCombatCompletionEvidence('',{
+    status:'count_signal_stable_across_frames',zeroCountSignal:true
+  });
+  assert.equal(zeroOnly.status,'combat_end_indicators_unconfirmed');
+  assert.equal(zeroOnly.challengeCompleted,false);
+
+  const choiceOnly = assessCombatCompletionEvidence('Claim Reward',null);
+  assert.equal(choiceOnly.status,'result_choice_only_unconfirmed');
+});
 
 test('combat wave signals require explicit bounded OCR labels', () => {
   const visible = classifyCombatWaveSignal('Wave 2/3');
