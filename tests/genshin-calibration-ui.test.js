@@ -552,3 +552,16 @@ test('shows same-frame detector corroboration as supporting evidence without ver
  assert.match(source,/هذا التوافق لا يثبت أن العلامة هي مؤشر اللاعب/);
  assert.match(source,/detectorCorroboration\.filter\(item => item\?\.available === true && item\.corroborated === true\)/);
 });
+
+
+test('passes only the latest same-frame detector corroboration from calibration into the projection provider',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ assert.ok(ui.includes('latestTrackingResult.detectorCorroboration'));
+ assert.ok(ui.includes('latestDetectorCorroboration.frameCapturedAtMs===latestTrackingResult.latestCapturedAtMs'));
+ assert.ok(ui.includes('detectorCorroboration,'));
+ assert.ok(html.includes('const markerCorroboration=orientationDiagnostics?.detectorCorroboration'));
+ assert.ok(html.includes('markerCorroboration.frameCapturedAtMs===frameCapturedAtMs'));
+ assert.ok(html.includes('markerCorroboration:sameFrameCorroboration'));
+});
