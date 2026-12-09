@@ -1513,3 +1513,39 @@ test('marks shape and size drift beyond configured bounds as inconsistent',()=>{
  assert.match(result.reason,/حدود/);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('exposes a single-frame visual occlusion as explicit recovery metadata',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=(x,meanColor={r:210,g:80,b:50},aspectRatio=1,pixelArea=100)=>
+  ({center:{x,y:0.5},meanColor,aspectRatio,pixelArea});
+ const frames=[
+  {capturedAtMs:100,candidates:[candidate(0.40)]},
+  {capturedAtMs:200,candidates:[]},
+  {capturedAtMs:300,candidates:[candidate(0.405,{r:168,g:64,b:40},1.02,105)]}
+ ];
+ const result=analyzeChromaticCandidateSetAcrossFrames(frames);
+ assert.equal(result.available,true);
+ assert.equal(result.counts.recovered,1);
+ assert.equal(result.tracks[0].status,'recovered');
+ assert.equal(result.tracks[0].missingFrameCount,1);
+ assert.equal(result.tracks[0].recoveredAfterGap,true);
+ assert.equal(result.tracks[0].playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('does not mark a marker as recovered when it disappears at the end of the sequence',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.5},meanColor:{r:210,g:80,b:50},aspectRatio:1,pixelArea:100});
+ const frames=[
+  {capturedAtMs:100,candidates:[candidate(0.40)]},
+  {capturedAtMs:200,candidates:[candidate(0.405)]},
+  {capturedAtMs:300,candidates:[]}
+ ];
+ const result=analyzeChromaticCandidateSetAcrossFrames(frames);
+ assert.equal(result.available,true);
+ assert.equal(result.counts.recovered,0);
+ assert.equal(result.tracks[0].recoveredAfterGap,false);
+ assert.equal(result.tracks[0].status,'intermittent');
+ assert.equal(result.canGuideMovement,false);
+});
