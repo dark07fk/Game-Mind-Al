@@ -388,6 +388,25 @@ test('does not infer a menu or dialogue from ambiguous words', () => {
 });
 
 
+test('does not accept Genshin goal completion without provider verification', async () => {
+  const provider = makeProvider({ plan: '{"done":true}' });
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
+  });
+  const rejected = await runtime.start();
+  assert.equal(rejected.state, 'error');
+  assert.match(rejected.reason, /لا توجد أدلة موثوقة/);
+
+  const verifiedProvider = makeProvider({ plan: '{"done":true}' });
+  verifiedProvider.verifyGoalCompletion = async ({ goal }) => goal.length > 0;
+  const verifiedRuntime = createGameMindAgentRuntime({
+    provider:verifiedProvider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
+  });
+  const accepted = await verifiedRuntime.start();
+  assert.equal(accepted.state, 'stopped');
+  assert.equal(accepted.reason, 'goal_reached');
+});
+
 test('exposes explicit OCR scene state to perception and blocks device input during loading', async () => {
   const provider = makeProvider();
   provider.recognizeLatestFrame = async () => ({
