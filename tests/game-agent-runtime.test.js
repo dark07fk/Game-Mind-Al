@@ -533,6 +533,9 @@ test('grounds gameplay planning and completion claims in current visible evidenc
 
 test('accepts completion only for an explicit visible marker matching the goal category', () => {
   assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest', 'Quest Completed'), true);
+  assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest The Outlander Who Caught the Wind', 'Quest Completed: The Outlander Who Caught the Wind'), true);
+  assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest The Outlander Who Caught the Wind', 'Quest Completed: A New Star Approaches'), false);
+  assert.equal(hasExplicitGoalCompletionEvidence('أكمل المهمة ساعي الريح', 'اكتملت المهمة: ساعي الريح'), true);
   assert.equal(hasExplicitGoalCompletionEvidence('أكمل المهمة', 'اكتملت المهمة'), true);
   assert.equal(hasExplicitGoalCompletionEvidence('Complete the challenge', 'Challenge Completed'), true);
   assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest', 'Challenge Completed'), false);
