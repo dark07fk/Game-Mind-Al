@@ -38,6 +38,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
 import com.arm.aichat.InferenceEngine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 private val VOICE_REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,80}$")
 
@@ -67,6 +72,8 @@ class MainActivity : ComponentActivity() {
     private var selectedGameLabel: String? = null
     private var pendingGameLaunch = false
     private var agentStartPending = false
+    // Serialize model and projector changes initiated from the Activity UI.
+    private val engineChangeMutex = Mutex()
     // Activity context is not attached during property initialization. Resolve the main looper lazily.
     private val mainHandler by lazy(LazyThreadSafetyMode.NONE) {
         android.os.Handler(android.os.Looper.getMainLooper())
@@ -720,44 +727,79 @@ class MainActivity : ComponentActivity() {
         statusView.text = "مراقبة الشاشة متوقفة"
     }
 
-    private fun loadSelectedModel(uri: android.net.Uri) {
-        // Replacing the native model invalidates pending plans; stop and disarm first.
-        webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
+    /**
+     * Stop the JS agent and wait for its loop to settle before mutating the
+     * process-wide inference engine. evaluateJavascript does not await Promises,
+     * so the page converts the stop result into a boolean callback explicitly.
+     */
+    private suspend fun stopAgentAndAwait(): Boolean {
         cancelPendingAgentStart()
         GameMindInputAccessibilityService.disarmActiveService()
-        statusView.text = "جارٍ فحص النموذج وتحميله..."
+        if (!pageReady || isFinishing || isDestroyed) return false
+        return withTimeout(8_000L) {
+            suspendCancellableCoroutine { continuation ->
+                webView.post {
+                    if (isFinishing || isDestroyed) {
+                        if (continuation.isActive) continuation.resume(false)
+                    } else {
+                        val script = "(function(){return Promise.resolve().then(function(){if(typeof window.stopGameMindAgent!=='function')return true;return window.stopGameMindAgent();}).then(function(result){return result&&result.state?result.state==='stopped':true;},function(){return false;});})()"
+                        webView.evaluateJavascript(script) { value ->
+                            if (continuation.isActive) continuation.resume(value == "true")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loadSelectedModel(uri: android.net.Uri) {
+        statusView.text = "جارٍ إيقاف الوكيل بأمان قبل تبديل النموذج..."
         lifecycleScope.launch {
-            try {
-                val loaded = modelManager.loadFromUri(uri)
-                modelEngine = loaded
-                statusView.text = "النموذج المحلي جاهز"
-                // A new text model invalidates the previously loaded projector.
-                visionStatusView.text = "لم يتم تحميل mmproj لهذا النموذج"
-                if (pageReady) connectJavascriptBridge()
-            } catch (error: Exception) {
-                statusView.text = "تعذر تحميل النموذج"
-                android.widget.Toast.makeText(
-                    this@MainActivity,
-                    error.message ?: "فشل تحميل النموذج",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
+            engineChangeMutex.withLock {
+                try {
+                    if (!stopAgentAndAwait()) {
+                        statusView.text = "أُلغي تبديل النموذج لأن إيقاف الوكيل لم يتأكد."
+                        return@withLock
+                    }
+                    statusView.text = "جارٍ فحص النموذج وتحميله..."
+                    val loaded = modelManager.loadFromUri(uri)
+                    modelEngine = loaded
+                    statusView.text = "النموذج المحلي جاهز"
+                    // A new text model invalidates the previously loaded projector.
+                    visionStatusView.text = "لم يتم تحميل mmproj لهذا النموذج"
+                    if (pageReady) connectJavascriptBridge()
+                } catch (error: Exception) {
+                    statusView.text = "تعذر تحميل النموذج"
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        error.message ?: "فشل تحميل النموذج",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
 
     private fun loadSelectedVisionProjector(uri: android.net.Uri) {
-        visionStatusView.text = "جارٍ فحص ملف mmproj وتحميله..."
+        visionStatusView.text = "جارٍ إيقاف الوكيل بأمان قبل تبديل ملف الرؤية..."
         lifecycleScope.launch {
-            try {
-                modelManager.loadVisionProjectorFromUri(uri)
-                visionStatusView.text = "ملف الرؤية محمّل وجاهز"
-            } catch (error: Exception) {
-                visionStatusView.text = "تعذر تحميل mmproj"
-                android.widget.Toast.makeText(
-                    this@MainActivity,
-                    error.message ?: "فشل تحميل ملف الرؤية",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
+            engineChangeMutex.withLock {
+                try {
+                    if (!stopAgentAndAwait()) {
+                        visionStatusView.text = "أُلغي تبديل ملف الرؤية لأن إيقاف الوكيل لم يتأكد."
+                        return@withLock
+                    }
+                    visionStatusView.text = "جارٍ فحص ملف mmproj وتحميله..."
+                    modelManager.loadVisionProjectorFromUri(uri)
+                    visionStatusView.text = "ملف الرؤية محمّل وجاهز"
+                } catch (error: Exception) {
+                    visionStatusView.text = "تعذر تحميل mmproj"
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        error.message ?: "فشل تحميل mmproj",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
