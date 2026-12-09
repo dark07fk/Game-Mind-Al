@@ -544,22 +544,25 @@
         }
       };
 
-      confirmButton.onclick = () => {
+      confirmButton.onclick = async () => {
         const api = window.GameMindGenshinMinimapObservation;
-        const confirmed = api.confirmTrackedPlayerMarker(trackedMarker,{userConfirmed:true});
-        if (!confirmed.available) { showMessage(confirmed.reason); return; }
-        const identity = {
-          mapId: overlay.querySelector('[data-map-id]').value,
-          region: overlay.querySelector('[data-map-region]').value,
-          floor: overlay.querySelector('[data-map-floor]').value
-        };
         try {
-          if (!latestTrackingResult || !minimapRect) throw new Error('أعد تحليل الخريطة قبل تأكيد المؤشر.');
-          const currentSnapshot = typeof getFrameSnapshot === 'function' ? getFrameSnapshot() : null;
+          if (!latestTrackingResult || !minimapRect || typeof getFrameSnapshot !== 'function')
+            throw new Error('أعد تحليل الخريطة قبل تأكيد المؤشر.');
+          const currentSnapshot = await getFrameSnapshot();
           const currentFrameTime = currentSnapshot && Number(currentSnapshot.capturedAtMs);
-          const markerFrameTime = Number(trackedMarker.latestFrameCapturedAtMs);
+          const markerFrameTime = Number(trackedMarker && trackedMarker.latestFrameCapturedAtMs);
           if (!Number.isFinite(currentFrameTime) || !Number.isFinite(markerFrameTime) ||
-              currentFrameTime < markerFrameTime) throw new Error('تعذر التحقق من حداثة إطار المؤشر.');
+              currentFrameTime !== markerFrameTime ||
+              currentSnapshot.dataUrl !== latestTrackingResult.previewDataUrl)
+            throw new Error('تغيّر إطار الشاشة منذ التحليل؛ أعد تحليل الخريطة قبل تأكيد المؤشر.');
+          const confirmed = api.confirmTrackedPlayerMarker(trackedMarker,{userConfirmed:true});
+          if (!confirmed.available) throw new Error(confirmed.reason);
+          const identity = {
+            mapId: overlay.querySelector('[data-map-id]').value,
+            region: overlay.querySelector('[data-map-region]').value,
+            floor: overlay.querySelector('[data-map-floor]').value
+          };
           const observation = api.buildObservation({
             rect:minimapRect,
             playerMarker:confirmed.center,
