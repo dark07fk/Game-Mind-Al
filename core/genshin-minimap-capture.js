@@ -89,7 +89,14 @@
         index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
         aspectRatio:candidate.aspectRatio,meanColor:Object.freeze({...candidate.meanColor})
       })): [];
-    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),diagnostics,chromaticDiagnostics,
+    const backgroundRotation=typeof observationApi.estimateBackgroundRotation==='function'
+      ?frames.slice(1).map((frame,index)=>Object.freeze({
+        fromFrame:index+1,toFrame:index+2,
+        fromCapturedAtMs:frames[index].capturedAtMs,toCapturedAtMs:frame.capturedAtMs,
+        ...observationApi.estimateBackgroundRotation(frames[index].imageData,frame.imageData,{rect})
+      }))
+      :[];
+    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
