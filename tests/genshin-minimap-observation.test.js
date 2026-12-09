@@ -145,8 +145,8 @@ test('rejects unstable or ambiguous candidate sequences',()=>{
   assert.equal(unstable.available,false);
   const ambiguous=trackMarkerAcrossFrames([
     {candidates:[{center:{x:0.2,y:0.5}},{center:{x:0.8,y:0.5}}]},
-    {candidates:[{center:{x:0.2,y:0.5}}]},
-    {candidates:[{center:{x:0.2,y:0.5}}]}
+    {candidates:[{center:{x:0.201,y:0.5}},{center:{x:0.801,y:0.5}}]},
+    {candidates:[{center:{x:0.202,y:0.5}},{center:{x:0.802,y:0.5}}]}
   ]);
   assert.equal(ambiguous.available,false);
   assert.equal(ambiguous.canGuideMovement,false);
@@ -265,5 +265,32 @@ test('reports shape and density rejection reasons for diagnostic tuning',()=>{
   assert.equal(result.diagnostics.rejected.density,1);
   assert.equal(result.diagnostics.thresholds.minDensity,0.5);
   assert.equal(result.diagnostics.truncated,false);
+  assert.equal(result.canGuideMovement,false);
+});
+
+
+test('tracks one persistent candidate while rejecting transient distractors',()=>{
+  const {trackMarkerAcrossFrames}=require('../core/genshin-minimap-observation');
+  const frames=[
+    {candidates:[{center:{x:0.3,y:0.5}},{center:{x:0.8,y:0.2}}]},
+    {candidates:[{center:{x:0.302,y:0.5}}]},
+    {candidates:[{center:{x:0.304,y:0.5}},{center:{x:0.1,y:0.8}}]}
+  ];
+  const result=trackMarkerAcrossFrames(frames);
+  assert.equal(result.available,true);
+  assert.equal(result.center.x,0.302);
+  assert.equal(result.playerIdentityVerified,false);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects multiple persistent spatial tracks even when one is visually steadier',()=>{
+  const {trackMarkerAcrossFrames}=require('../core/genshin-minimap-observation');
+  const frames=[
+    {candidates:[{center:{x:0.3,y:0.5}},{center:{x:0.8,y:0.2}}]},
+    {candidates:[{center:{x:0.301,y:0.5}},{center:{x:0.805,y:0.2}}]},
+    {candidates:[{center:{x:0.302,y:0.5}},{center:{x:0.81,y:0.2}}]}
+  ];
+  const result=trackMarkerAcrossFrames(frames);
+  assert.equal(result.available,false);
   assert.equal(result.canGuideMovement,false);
 });
