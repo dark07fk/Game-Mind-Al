@@ -172,3 +172,41 @@ test('capture service teardown disarms gameplay input before releasing resources
   assert.ok(destroy >= 0);
   assert.ok(capture.indexOf('GameMindInputAccessibilityService.disarmActiveService()', destroy) < cleanup);
 });
+
+
+test('screen resize invalidates the old reader and stops capture if replacement fails', () => {
+  const capture = fs.readFileSync(
+    path.join(root, 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+    'utf8'
+  );
+  const resize = capture.indexOf('private fun resizeCapture(');
+  const createReplacement = capture.indexOf('createImageReader(safeWidth, safeHeight)', resize);
+  const invalidateReader = capture.indexOf('imageReader = null', resize);
+  const createFailure = capture.indexOf('} catch (_: Exception) {', createReplacement);
+  const failureEnd = capture.indexOf('val replacement = try', resize);
+  const failureBlock = capture.slice(createFailure, failureEnd);
+  const replaceReader = capture.indexOf('imageReader = replacement', createReplacement);
+  const listener = capture.indexOf('reader.setOnImageAvailableListener({ source ->');
+  assert.ok(resize >= 0 && invalidateReader > resize && invalidateReader < createReplacement);
+  assert.ok(listener >= 0 && capture.indexOf('if (source !== imageReader)', listener) < capture.indexOf('source.acquireLatestImage()', listener));
+  assert.ok(createFailure > createReplacement && failureBlock.includes('disarmActiveService()'));
+  assert.ok(failureBlock.includes('previous?.close()') && failureBlock.includes('stopCapture()'));
+  assert.ok(replaceReader > createReplacement);
+});
+
+test('screen resize failure after surface retargeting disarms input and tears capture down', () => {
+  const capture = fs.readFileSync(
+    path.join(root, 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+    'utf8'
+  );
+  const resize = capture.indexOf('private fun resizeCapture(');
+  const surface = capture.indexOf('virtualDisplay?.setSurface(replacement.surface)', resize);
+  const catchAfterSurface = capture.indexOf('} catch (_: Exception) {', surface);
+  const catchEnd = capture.indexOf('\n        }', catchAfterSurface);
+  const failure = capture.slice(catchAfterSurface, catchEnd);
+  assert.ok(surface > resize && catchAfterSurface > surface);
+  assert.ok(failure.includes('disarmActiveService()'));
+  assert.ok(failure.includes('replacement.close()'));
+  assert.ok(failure.includes('previous?.close()'));
+  assert.ok(failure.includes('stopCapture()'));
+});
