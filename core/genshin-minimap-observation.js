@@ -639,6 +639,63 @@
   }
 
 
+  function compareMarkerAxisChangesWithBackgroundRotation(frameResults,backgroundRotation,{
+    minFrames=3,maxFrameGapMs=750,stableAngleToleranceDegrees=2
+  }={}){
+    const reject=reason=>Object.freeze({available:false,ambiguous:true,stable:false,
+      relation:'indeterminate',transitions:0,shapeAxisFacingAvailable:false,
+      cameraRotationVerified:false,canGuideMovement:false,requiresVisualReview:true,reason});
+    if(!Array.isArray(frameResults)||!Array.isArray(backgroundRotation)||
+      !Number.isInteger(minFrames)||minFrames<3||frameResults.length<minFrames||
+      backgroundRotation.length<minFrames-1||!Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||
+      !Number.isFinite(stableAngleToleranceDegrees)||stableAngleToleranceDegrees<=0||
+      stableAngleToleranceDegrees>15)
+      return reject('الإطارات أو تقديرات دوران الخلفية غير كافية أو إعداداتها غير صالحة.');
+    const frames=frameResults.slice(-minFrames);
+    for(let i=0;i<frames.length;i++){
+      const frame=frames[i],candidate=frame?.candidates?.length===1?frame.candidates[0]:null;
+      if(!Number.isFinite(frame?.capturedAtMs)||!candidate||
+        !Number.isFinite(candidate.orientationAxisDegrees)||
+        candidate.orientationAxisDegrees<0||candidate.orientationAxisDegrees>=180)
+        return reject('يلزم مرشح واحد ومحور شكلي وتوقيت صالح في كل إطار.');
+      if(i>0&&(frame.capturedAtMs<=frames[i-1].capturedAtMs||
+        frame.capturedAtMs-frames[i-1].capturedAtMs>maxFrameGapMs))
+        return reject('توقيت الإطارات غير متصل أو الفاصل بينها كبير.');
+    }
+    const transitions=[];
+    for(let i=0;i<minFrames-1;i++){
+      const rotation=backgroundRotation[backgroundRotation.length-(minFrames-1)+i];
+      const before=frames[i],after=frames[i+1];
+      if(!rotation||rotation.available!==true||!Number.isFinite(rotation.rotationDegrees)||
+        rotation.fromCapturedAtMs!==before.capturedAtMs||
+        rotation.toCapturedAtMs!==after.capturedAtMs)
+        return reject('تقدير دوران الخلفية مفقود أو لا يطابق توقيت الإطارين.');
+      const raw=after.candidates[0].orientationAxisDegrees-before.candidates[0].orientationAxisDegrees;
+      const axisDelta=((raw+90)%180+180)%180-90;
+      const cameraDelta=((rotation.rotationDegrees+90)%180+180)%180-90;
+      const residual=((axisDelta-cameraDelta+90)%180+180)%180-90;
+      transitions.push(Object.freeze({fromCapturedAtMs:before.capturedAtMs,
+        toCapturedAtMs:after.capturedAtMs,shapeAxisDeltaDegrees:Number(axisDelta.toFixed(2)),
+        backgroundRotationDegrees:Number(cameraDelta.toFixed(2)),
+        relativeAxisDeltaDegrees:Number(residual.toFixed(2))}));
+    }
+    const tol=stableAngleToleranceDegrees;
+    const followsBackground=transitions.every(item=>Math.abs(item.relativeAxisDeltaDegrees)<=tol);
+    const screenStable=transitions.every(item=>Math.abs(item.shapeAxisDeltaDegrees)<=tol)&&
+      transitions.some(item=>Math.abs(item.backgroundRotationDegrees)>tol);
+    const stable=transitions.every(item=>Math.abs(item.relativeAxisDeltaDegrees)<=tol||
+      Math.abs(item.shapeAxisDeltaDegrees)<=tol);
+    const relation=followsBackground?'co_rotates_with_background'
+      :screenStable?'screen_axis_stable_during_background_rotation'
+      :stable?'mixed_or_low_rotation':'divergent';
+    return Object.freeze({available:true,ambiguous:!followsBackground&&!screenStable,
+      stable,relation,transitions:Object.freeze(transitions),
+      transitionCount:transitions.length,shapeAxisFacingAvailable:false,
+      cameraRotationVerified:false,canGuideMovement:false,requiresVisualReview:true,
+      reason:'مقارنة تغير محور الشكل بتقدير دوران الخلفية وصفياً فقط؛ لا تثبت مواجهة الشخصية ولا تثبت دوران الكاميرا الحقيقي.'});
+  }
+
+
   function compareMarkerShapeAxisWithRelativeMotion(orientationSequence,relativeMotion,{
     alignedMaxDegrees=30,opposedMinDegrees=150
   }={}){
@@ -1341,5 +1398,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
