@@ -891,6 +891,77 @@
       reason:'التتبع ثابت وحديث زمنياً، لكنه يظل مرشحاً بصرياً لا هوية مؤكدة للاعب.'});
   }
 
+  function assessMarkerMotionRelativeToBackground(frameResults,backgroundMotion,{
+    minFrames=3,maxFrameGapMs=750,maxVectorDeviationPixels=2.5,minMotionPixels=1.5
+  }={}){
+    const reject=reason=>({available:false,ambiguous:true,stable:false,transitions:0,
+      relativeDisplacementPixels:null,cameraMotionSeparated:false,worldMotionVerified:false,
+      canGuideMovement:false,reason});
+    if(!Array.isArray(frameResults)||!Array.isArray(backgroundMotion)||
+      !Number.isInteger(minFrames)||minFrames<2||frameResults.length<minFrames||
+      backgroundMotion.length<minFrames-1||!Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||
+      !Number.isFinite(maxVectorDeviationPixels)||maxVectorDeviationPixels<=0||
+      !Number.isFinite(minMotionPixels)||minMotionPixels<0)
+      return reject('عدد الإطارات أو تقديرات حركة الخلفية غير كافٍ.');
+    const frames=frameResults.slice(-minFrames);
+    let previous=-Infinity;
+    for(const frame of frames){
+      if(!frame||!Number.isFinite(frame.capturedAtMs)||frame.capturedAtMs<=previous||
+        !Number.isFinite(frame.imageWidth)||frame.imageWidth<=0||
+        !Number.isFinite(frame.imageHeight)||frame.imageHeight<=0||
+        !Array.isArray(frame.candidates)||frame.candidates.length!==1||
+        !frame.candidates[0]?.center||
+        !Number.isFinite(frame.candidates[0].center.x)||!Number.isFinite(frame.candidates[0].center.y)||
+        frame.candidates[0].center.x<0||frame.candidates[0].center.x>1||
+        frame.candidates[0].center.y<0||frame.candidates[0].center.y>1)
+        return reject('يلزم مرشح واحد صالح وأبعاد وتوقيت صحيح في كل إطار.');
+      if(previous!==-Infinity&&frame.capturedAtMs-previous>maxFrameGapMs)
+        return reject('الفاصل الزمني بين الإطارات كبير؛ أُلغيت مقارنة الحركة.');
+      previous=frame.capturedAtMs;
+    }
+    const transitions=[];
+    for(let index=1;index<frames.length;index++){
+      const before=frames[index-1],after=frames[index],background=backgroundMotion[index-1];
+      if(before.imageWidth!==after.imageWidth||before.imageHeight!==after.imageHeight)
+        return reject('تغيرت أبعاد الإطارات؛ لا يمكن مقارنة الإزاحات.');
+      if(!background||background.available!==true||
+        !Number.isFinite(background.dx)||!Number.isFinite(background.dy)||
+        (Number.isFinite(background.fromCapturedAtMs)&&background.fromCapturedAtMs!==before.capturedAtMs)||
+        (Number.isFinite(background.toCapturedAtMs)&&background.toCapturedAtMs!==after.capturedAtMs))
+        return reject('تقدير حركة الخلفية لإحدى الفترات غير متاح أو لا يطابق توقيت الإطارات.');
+      const markerDx=(after.candidates[0].center.x-before.candidates[0].center.x)*before.imageWidth;
+      const markerDy=(after.candidates[0].center.y-before.candidates[0].center.y)*before.imageHeight;
+      const relativeDx=markerDx-background.dx,relativeDy=markerDy-background.dy;
+      transitions.push({fromFrame:index,toFrame:index+1,markerDx,markerDy,
+        backgroundDx:background.dx,backgroundDy:background.dy,
+        relativeDx,relativeDy,magnitude:Math.hypot(relativeDx,relativeDy)});
+    }
+    const meanDx=transitions.reduce((sum,item)=>sum+item.relativeDx,0)/transitions.length;
+    const meanDy=transitions.reduce((sum,item)=>sum+item.relativeDy,0)/transitions.length;
+    const deviations=transitions.map(item=>Math.hypot(item.relativeDx-meanDx,item.relativeDy-meanDy));
+    const maxDeviation=Math.max(...deviations);
+    const meanMagnitude=Math.hypot(meanDx,meanDy);
+    const stable=maxDeviation<=maxVectorDeviationPixels;
+    return Object.freeze({
+      available:true,ambiguous:false,stable,transitions:transitions.length,
+      relativeDisplacementPixels:Object.freeze({x:Number(meanDx.toFixed(2)),y:Number(meanDy.toFixed(2))}),
+      meanRelativeMagnitudePixels:Number(meanMagnitude.toFixed(2)),
+      maxVectorDeviationPixels:Number(maxDeviation.toFixed(2)),
+      relativeMotionObserved:meanMagnitude>=minMotionPixels,
+      transitionSamples:Object.freeze(transitions.map(item=>Object.freeze({
+        fromFrame:item.fromFrame,toFrame:item.toFrame,
+        markerDeltaPixels:Object.freeze({x:Number(item.markerDx.toFixed(2)),y:Number(item.markerDy.toFixed(2))}),
+        backgroundDeltaPixels:Object.freeze({x:Number(item.backgroundDx.toFixed(2)),y:Number(item.backgroundDy.toFixed(2))}),
+        relativeDeltaPixels:Object.freeze({x:Number(item.relativeDx.toFixed(2)),y:Number(item.relativeDy.toFixed(2))})
+      }))),
+      cameraMotionSeparated:false,worldMotionVerified:false,
+      playerIdentityVerified:false,canGuideMovement:false,requiresVisualReview:true,
+      reason:stable?'تم حساب إزاحة المرشح نسبةً إلى تقدير انتقال الخلفية؛ لا يثبت ذلك حركة الشخصية أو يفصل دوران الكاميرا بالكامل.'
+        :'إزاحة المرشح النسبية غير متسقة بين الفترات؛ لا يمكن تفسيرها كحركة للشخصية.'
+    });
+  }
+
+
   function confirmTrackedPlayerMarker(tracking,{userConfirmed=false}={}){
     if(!tracking?.available||!tracking.stable||tracking.ambiguous||userConfirmed!==true){
       return {available:false,playerIdentityVerified:false,canGuideMovement:false,
@@ -1165,5 +1236,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
