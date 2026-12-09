@@ -185,6 +185,14 @@
       let trackedMarker = null;
       let latestTrackingResult = null;
       let minimapRect = null;
+      let trackingIdentitySnapshot = null;
+      const readTrackingIdentity = () => ({
+        mapId:overlay.querySelector('[data-map-id]').value.trim(),
+        region:overlay.querySelector('[data-map-region]').value.trim(),
+        floor:overlay.querySelector('[data-map-floor]').value.trim()
+      });
+      const sameTrackingIdentity = (left,right) => Boolean(left && right &&
+        left.mapId===right.mapId && left.region===right.region && left.floor===right.floor);
       const compareCatalogButton = overlay.querySelector('[data-compare-catalog]');
       const catalogResults = overlay.querySelector('[data-catalog-results]');
       const catalogType = overlay.querySelector('[data-catalog-type]');
@@ -245,7 +253,10 @@
       };
       analyzeButton.onclick = async () => {
         trackedMarker = null;
+        latestTrackingResult = null;
+        trackingIdentitySnapshot = null;
         confirmButton.disabled = true;
+        const identityAtAnalysisStart = readTrackingIdentity();
         const first = points['minimap-top-left'];
         const last = points['minimap-bottom-right'];
         const api = window.GameMindGenshinMinimapObservation;
@@ -263,6 +274,8 @@
             observationApi:api,
             minFrames:3
           });
+          if (!sameTrackingIdentity(identityAtAnalysisStart,readTrackingIdentity()))
+            throw new Error('تغيّرت هوية الخريطة أو المنطقة أو الطابق أثناء التحليل؛ أعد التحليل بعد تثبيت الهوية.');
           const diagnosticsBox = overlay.querySelector('[data-marker-diagnostics]');
           const brightText = (result.diagnostics || []).map(item => {
             const counts = item.detector && item.detector.rejected ? item.detector.rejected : {};
@@ -338,6 +351,7 @@
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
+          trackingIdentitySnapshot = Object.freeze({...identityAtAnalysisStart});
           const stableTrackCount = result.multiCandidateTracking?.available
             ? result.multiCandidateTracking.tracks.filter(track =>
                 (track.status === 'persistent' || track.status === 'recovered') &&
@@ -556,13 +570,11 @@
               currentFrameTime !== markerFrameTime ||
               currentSnapshot.dataUrl !== latestTrackingResult.previewDataUrl)
             throw new Error('تغيّر إطار الشاشة منذ التحليل؛ أعد تحليل الخريطة قبل تأكيد المؤشر.');
+          const identity = readTrackingIdentity();
+          if (!sameTrackingIdentity(identity,trackingIdentitySnapshot))
+            throw new Error('تغيّرت هوية الخريطة أو المنطقة أو الطابق منذ التحليل؛ أعد التحليل قبل التأكيد.');
           const confirmed = api.confirmTrackedPlayerMarker(trackedMarker,{userConfirmed:true});
           if (!confirmed.available) throw new Error(confirmed.reason);
-          const identity = {
-            mapId: overlay.querySelector('[data-map-id]').value,
-            region: overlay.querySelector('[data-map-region]').value,
-            floor: overlay.querySelector('[data-map-floor]').value
-          };
           const observation = api.buildObservation({
             rect:minimapRect,
             playerMarker:confirmed.center,
