@@ -492,3 +492,20 @@ test('serializes region and floor OCR frame capture requests',()=>{
  assert.ok(source.includes("suggestIdentityButton.disabled=true;"));
  assert.ok(source.includes("suggestFloorButton.disabled=true;"));
 });
+
+
+test('captures user-entered manual movement reference endpoints without issuing game input',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(ui.includes('data-movement-start-x'));
+ assert.ok(ui.includes('data-movement-start-y'));
+ assert.ok(ui.includes('data-movement-end-x'));
+ assert.ok(ui.includes('data-movement-end-y'));
+ assert.ok(ui.includes("kind:'user_guided_manual_movement'"));
+ assert.ok(ui.includes("coordinateSource:'user_entered_from_world_map'"));
+ assert.ok(ui.includes('onMovementReference(reference)'));
+ assert.ok(ui.includes('movementReferenceStart=null;'));
+ assert.ok(ui.includes('movementEndButton.disabled=true;'));
+ assert.ok(ui.includes('لا تثبت اتجاه مواجهة الشخصية ولا تسمح بالحركة'));
+ assert.equal(ui.includes('executeGameAction('),false);
+});
