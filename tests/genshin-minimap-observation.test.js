@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {rectangle,buildObservation}=require('../core/genshin-minimap-observation');
+const {rectangle,buildObservation,assessUserGuidedHeadingReference}=require('../core/genshin-minimap-observation');
 
 test('builds a normalized minimap frame from two manually selected corners',()=>{
   assert.deepEqual(rectangle({x:0.7,y:0.05},{x:0.96,y:0.34}),{
@@ -1889,5 +1889,48 @@ test('rejects world-heading projection when the marker axis frame or map identit
   }))});
   assert.equal(assessWorldHeadingCandidate({...base,transform:unverified,
     orientationSequence:{...base.orientationSequence,frameCapturedAtMs:12000}
+  }).available,false);
+});
+
+
+test('compares a user-confirmed manual movement reference with a world heading candidate without verifying facing',()=>{
+  const result=assessUserGuidedHeadingReference({
+    worldHeadingCandidate:{available:true,verified:false,worldDirectionVector:{x:1,y:0},
+      mapId:'2',region:'Mondstadt',floor:'Ground',frameCapturedAtMs:12000},
+    movementReference:{kind:'user_guided_manual_movement',confirmedByUser:true,
+      startedAtMs:12000,endedAtMs:14000,
+      startWorldPosition:{x:10,y:20},endWorldPosition:{x:15,y:20},
+      mapId:'2',region:'Mondstadt',floor:'Ground'},
+    mapIdentity:{mapId:2,region:'Mondstadt',floor:'Ground'}
+  });
+  assert.equal(result.available,true);
+  assert.equal(result.status,'manual_movement_reference_diagnostic');
+  assert.equal(result.alignment,'aligned');
+  assert.equal(result.angleDifferenceDegrees,0);
+  assert.equal(result.verified,false);
+  assert.equal(result.facingDirectionAvailable,false);
+  assert.equal(result.canGuideMovement,false);
+  assert.equal(result.requiresIndependentFacingEvidence,true);
+});
+
+test('rejects unconfirmed, stale-order, mismatched-map, or zero-displacement manual heading references',()=>{
+  const candidate={available:true,verified:false,worldDirectionVector:{x:1,y:0},
+    mapId:'2',region:'Mondstadt',floor:'Ground',frameCapturedAtMs:12000};
+  const reference={kind:'user_guided_manual_movement',confirmedByUser:true,
+    startedAtMs:12000,endedAtMs:14000,
+    startWorldPosition:{x:10,y:20},endWorldPosition:{x:15,y:20},
+    mapId:'2',region:'Mondstadt',floor:'Ground'};
+  const identity={mapId:2,region:'Mondstadt',floor:'Ground'};
+  assert.equal(assessUserGuidedHeadingReference({
+    worldHeadingCandidate:candidate,movementReference:{...reference,confirmedByUser:false},mapIdentity:identity
+  }).available,false);
+  assert.equal(assessUserGuidedHeadingReference({
+    worldHeadingCandidate:candidate,movementReference:{...reference,endedAtMs:11000},mapIdentity:identity
+  }).available,false);
+  assert.equal(assessUserGuidedHeadingReference({
+    worldHeadingCandidate:candidate,movementReference:{...reference,region:'Liyue'},mapIdentity:identity
+  }).available,false);
+  assert.equal(assessUserGuidedHeadingReference({
+    worldHeadingCandidate:candidate,movementReference:{...reference,endWorldPosition:{x:10,y:20}},mapIdentity:identity
   }).available,false);
 });
