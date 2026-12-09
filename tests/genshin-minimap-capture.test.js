@@ -130,3 +130,28 @@ test('returns per-frame diagnostics even when no stable marker can be tracked',a
   assert.equal(result.diagnostics[1].detector.rejected.tooLarge,1);
   assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects a newer snapshot arriving after the analyzed frame group',async()=>{
+  const stamps=[100,200,300,400];
+  await assert.rejects(()=>analyzeRecentFrames({
+    getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+    decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:observationApi()
+  }),/وصل إطار أحدث أو تغيّر محتوى الإطار/);
+});
+
+test('rejects changed snapshot content when timestamp is unchanged',async()=>{
+  let call=0;
+  await assert.rejects(()=>analyzeRecentFrames({
+    getFrameSnapshot:async()=>{
+      call++;
+      return {dataUrl:call===4?'data:image/jpeg;base64,BB==':'data:image/jpeg;base64,AA==',
+        capturedAtMs:call===4?300:[100,200,300][call-1]};
+    },
+    decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:observationApi()
+  }),/وصل إطار أحدث أو تغيّر محتوى الإطار/);
+});
