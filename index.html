@@ -711,6 +711,7 @@
     };
     const nativeVoiceCaptureRequests=new Map();
     let activeNativeVoiceCaptureId=null;
+    let pendingNativeVoiceCaptureId=null;
     let voiceCaptureStartPending=false;
     let voiceCaptureStopPending=false;
     let voiceCaptureCancelPending=false;
@@ -723,6 +724,7 @@
       if(data.event==="limit"){if(status)status.textContent="وصل التسجيل إلى الحد الأقصى (20 ثانية)؛ جارٍ استخراج النص.";return;}
       if(data.event==="started"){
         voiceCaptureStartPending=false;
+        pendingNativeVoiceCaptureId=null;
         activeNativeVoiceCaptureId=data.requestId;
         if(status)status.textContent="التسجيل نشط — تحدث الآن، ثم اضغط إيقاف واستخراج النص.";
         document.getElementById("voiceCaptureStart").disabled=true;
@@ -736,6 +738,7 @@
         voiceCaptureCancelPending=false;
         voiceCaptureProcessing=false;
         if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
+        if(pendingNativeVoiceCaptureId===data.requestId)pendingNativeVoiceCaptureId=null;
         if(status)status.textContent="اكتمل التعرف المحلي. راجع النص قبل إرساله.";
         document.getElementById("voiceTranscriptReview").value=data.transcript||"";
         document.getElementById("voiceTranscriptConfirm").disabled=!(data.transcript||"").trim();
@@ -751,6 +754,7 @@
         voiceCaptureCancelPending=false;
         voiceCaptureProcessing=false;
         if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
+        if(pendingNativeVoiceCaptureId===data.requestId)pendingNativeVoiceCaptureId=null;
         if(status)status.textContent="تم إلغاء التسجيل ومسح الصوت المؤقت.";
         document.getElementById("voiceCaptureStart").disabled=false;
         document.getElementById("voiceCaptureStop").disabled=true;
@@ -764,6 +768,7 @@
         voiceCaptureCancelPending=false;
         voiceCaptureProcessing=false;
         if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
+        if(pendingNativeVoiceCaptureId===data.requestId)pendingNativeVoiceCaptureId=null;
         if(status)status.textContent=data.error||"تعذر تنفيذ عملية الصوت.";
         document.getElementById("voiceCaptureStart").disabled=false;
         document.getElementById("voiceCaptureStop").disabled=true;
@@ -788,7 +793,10 @@
       }
       voiceCaptureStartPending=true;
       startButton.disabled=true;
+      const cancelButton=document.getElementById("voiceCaptureCancel");
+      cancelButton.disabled=false;
       const requestId="vrec_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      pendingNativeVoiceCaptureId=requestId;
       status.textContent="جارٍ تجهيز التسجيل وطلب الإذن عند الحاجة...";
       try{
         const pending=createNativeVoiceCaptureRequest(requestId);
@@ -798,7 +806,9 @@
       }catch(error){status.textContent=error.message;return false;}
       finally{
         voiceCaptureStartPending=false;
+        if(pendingNativeVoiceCaptureId===requestId)pendingNativeVoiceCaptureId=null;
         if(!activeNativeVoiceCaptureId)startButton.disabled=false;
+        if(!activeNativeVoiceCaptureId)cancelButton.disabled=true;
       }
     };
     window.stopArabicVoiceCapture=async function(){
@@ -826,7 +836,7 @@
       const cancelButton=document.getElementById("voiceCaptureCancel");
       if(voiceCaptureCancelPending||(voiceCaptureStopPending&&!voiceCaptureProcessing))return false;
       if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.cancel!=="function")return false;
-      const requestId=activeNativeVoiceCaptureId;
+      const requestId=activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId;
       if(!requestId)return false;
       voiceCaptureCancelPending=true;
       cancelButton.disabled=true;
