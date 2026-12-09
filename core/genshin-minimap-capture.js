@@ -159,6 +159,12 @@
         reason:'تحليل ثبات قطبية المؤشر عبر الإطارات غير متاح.'
       };
 
+    const markerShapeMotionRelation=typeof observationApi.compareMarkerShapeAxisWithRelativeMotion==='function'
+      ?observationApi.compareMarkerShapeAxisWithRelativeMotion(brightOrientationSequence,markerBackgroundMotion)
+      :{available:false,ambiguous:true,relation:'indeterminate',facingDirectionAvailable:false,
+        canGuideMovement:false,requiresVisualReview:true,
+        reason:'مقارنة محور شكل المؤشر بالحركة النسبية غير متاحة.'};
+
     const backgroundStability=typeof observationApi.assessBackgroundTransformStability==='function'
       ?observationApi.assessBackgroundTransformStability(backgroundMotion,backgroundScale,backgroundRotation)
       :Object.freeze({available:false,stable:false,canInferPlayerPosition:false,canGuideMovement:false,
@@ -211,6 +217,7 @@
       brightFrameCandidates:Object.freeze(latestBrightCandidates),
       brightOrientationSequence:Object.freeze(brightOrientationSequence),
       markerBackgroundMotion:Object.freeze(markerBackgroundMotion),
+      markerShapeMotionRelation:Object.freeze(markerShapeMotionRelation),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:finalSnapshot.dataUrl,latestCapturedAtMs:finalSnapshot.capturedAtMs,
       frameCount:frames.length,captureRestartCount:restartCount,canGuideMovement:false});
