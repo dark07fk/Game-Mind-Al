@@ -1689,6 +1689,10 @@
       !Number.isFinite(movementReference.endedAtMs)||
       movementReference.startedAtMs<=0||movementReference.endedAtMs<=movementReference.startedAtMs)
       return reject('يلزم مرجع حركة يدوية أكده المستخدم مع توقيت بداية ونهاية صالحين.');
+    if(!Number.isFinite(worldHeadingCandidate.frameCapturedAtMs)||
+      worldHeadingCandidate.frameCapturedAtMs>movementReference.startedAtMs||
+      movementReference.startedAtMs-worldHeadingCandidate.frameCapturedAtMs>5000)
+      return reject('إطار الاتجاه المرشح ليس حديثاً بما يكفي قبل بداية مرجع الحركة اليدوي.');
     const identityMatches=(key)=>String(movementReference[key]??'').trim()===String(mapIdentity?.[key]??'').trim()&&
       String(movementReference[key]??'').trim()===String(worldHeadingCandidate[key]??'').trim();
     if(!mapIdentity||!['mapId','region','floor'].every(identityMatches))
