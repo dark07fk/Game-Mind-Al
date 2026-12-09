@@ -315,6 +315,12 @@
             (item.available ? 'زاوية تقريبية ' + item.rotationDegrees.toFixed(2) + '° · ' +
               item.matchedPatches + ' رقع · خطأ ' + item.meanError : 'غير متاح · ' + item.reason)
           );
+          const backgroundStability = result.backgroundStability;
+          const backgroundStabilityText = backgroundStability
+            ? 'استقرار الخلفية: ' + (backgroundStability.available
+              ? (backgroundStability.stable ? 'مستقرة ضمن الحدود التشخيصية' : 'غير مستقرة؛ تُمنع الاستنتاجات المكانية')
+              : 'غير قابل للتقييم؛ تُمنع الاستنتاجات المكانية') + ' · ' + backgroundStability.reason
+            : 'استقرار الخلفية غير متاح؛ لا تستنتج الموقع.';
           const chromaticTracking = result.chromaticTracking;
           const chromaticSummary = chromaticTracking
             ? 'استمرارية اللون والشكل: ' + (chromaticTracking.available
@@ -325,7 +331,7 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
-            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') +
+            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + backgroundStabilityText +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
