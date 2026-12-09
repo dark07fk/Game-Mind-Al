@@ -59,6 +59,22 @@ test('world transform is invalidated and removed from storage when map identity 
   assert.match(callback, /localStorage\.removeItem\('game-mind-genshin-world-anchors-v1'\)/);
 });
 
+test('game arming and disarming are serialized with native gesture dispatch', () => {
+  const service = fs.readFileSync(
+    path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/input/GameMindInputAccessibilityService.kt'),
+    'utf8'
+  );
+  const armStart = service.indexOf('fun armForPackage(packageName: String): Boolean');
+  const disarmStart = service.indexOf('fun disarmActiveService()');
+  assert.ok(armStart >= 0 && disarmStart > armStart);
+  const armBlock = service.slice(armStart, service.indexOf('fun isServiceConnected()', armStart));
+  const disarmBlock = service.slice(disarmStart, service.indexOf('fun snapshotActiveGameElements()', disarmStart));
+  assert.match(armBlock, /synchronized\(service\.gestureLock\)/);
+  assert.ok(armBlock.indexOf('activeService !== service') < armBlock.indexOf('targetGamePackage = packageName'));
+  assert.match(disarmBlock, /service\.disarm\(\)/);
+  assert.doesNotMatch(disarmBlock, /targetGamePackage = null[\s\S]*service\.disarm\(\)/);
+});
+
 test('Genshin gameplay loop uses original OCR output without localization rewriting', () => {
   const start = html.indexOf('const recognizeGenshinScreen=');
   assert.notEqual(start, -1);
