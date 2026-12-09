@@ -68,6 +68,9 @@ class MainActivity : ComponentActivity() {
     private var pageReady = false
     private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
+    private var captureBindingGeneration = 0L
+    @Volatile private var activityDestroyed = false
+    private var captureConnection: ServiceConnection? = null
     private var selectedGamePackage: String? = null
     private var selectedGameLabel: String? = null
     private var pendingGameLaunch = false
@@ -116,37 +119,82 @@ class MainActivity : ComponentActivity() {
                 putExtra(GameMindScreenCaptureService.EXTRA_RESULT_DATA, data)
             }
             ContextCompat.startForegroundService(this, serviceIntent)
-            captureBound = bindService(
-                Intent(this, GameMindScreenCaptureService::class.java),
-                captureConnection,
-                Context.BIND_AUTO_CREATE
-            )
-            if (captureBound) {
-                captureButton.text = "إيقاف رؤية الشاشة"
-                statusView.text = "مراقبة الشاشة نشطة بموافقتك"
-            } else {
-                stopService(serviceIntent)
-                captureButton.text = "بدء رؤية الشاشة"
-                statusView.text = "تعذر الاتصال بخدمة مراقبة الشاشة"
-            }
+            bindScreenCaptureService(serviceIntent)
         } else {
             statusView.text = "لم يتم منح إذن مراقبة الشاشة"
         }
     }
 
-    private val captureConnection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            captureService = (binder as? GameMindScreenCaptureService.LocalBinder)?.service()
-        }
+    private fun bindScreenCaptureService(serviceIntent: Intent) {
+        if (activityDestroyed || captureBound) return
+        val bindingGeneration = ++captureBindingGeneration
+        val connection = object : ServiceConnection {
+            private fun isCurrentBinding(): Boolean =
+                !activityDestroyed && bindingGeneration == captureBindingGeneration &&
+                    captureConnection === this
 
-        override fun onServiceDisconnected(name: ComponentName?) {
-            // Projection loss invalidates every pending visual decision.
-            GameMindInputAccessibilityService.disarmActiveService()
-            webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
-            captureService = null
-            captureBound = false
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                if (!isCurrentBinding()) return
+                val service = (binder as? GameMindScreenCaptureService.LocalBinder)?.service()
+                if (service == null) {
+                    invalidateCaptureBinding(this, "تعذر الوصول إلى خدمة التقاط الشاشة")
+                    return
+                }
+                captureService = service
+                statusView.text = if (service.latestFrameBase64() != null) {
+                    "مراقبة الشاشة نشطة؛ وصل أول إطار"
+                } else {
+                    "مراقبة الشاشة متصلة؛ بانتظار أول إطار"
+                }
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                if (!isCurrentBinding()) return
+                invalidateCaptureBinding(this, "انقطع التقاط الشاشة؛ أُوقف الوكيل")
+            }
+
+            override fun onBindingDied(name: ComponentName?) {
+                if (!isCurrentBinding()) return
+                invalidateCaptureBinding(this, "انتهى ارتباط خدمة التقاط الشاشة؛ أعد تشغيل المراقبة")
+            }
+
+            override fun onNullBinding(name: ComponentName?) {
+                if (!isCurrentBinding()) return
+                invalidateCaptureBinding(this, "لم توفر خدمة التقاط الشاشة اتصالاً صالحاً")
+            }
+        }
+        captureConnection = connection
+        captureBound = bindService(
+            Intent(this, GameMindScreenCaptureService::class.java),
+            connection,
+            Context.BIND_AUTO_CREATE
+        )
+        if (captureBound) {
+            captureButton.text = "إيقاف رؤية الشاشة"
+            statusView.text = "مراقبة الشاشة نشطة بموافقتك؛ بانتظار اتصال الخدمة"
+        } else {
+            captureConnection = null
+            captureBindingGeneration++
+            stopService(serviceIntent)
             captureButton.text = "بدء رؤية الشاشة"
-            statusView.text = "انقطع التقاط الشاشة؛ أُوقف الوكيل"
+            statusView.text = "تعذر الاتصال بخدمة مراقبة الشاشة"
+        }
+    }
+
+    private fun invalidateCaptureBinding(connection: ServiceConnection, message: String) {
+        if (captureConnection !== connection) return
+        GameMindInputAccessibilityService.disarmActiveService()
+        if (!activityDestroyed && !webView.isDestroyed) {
+            webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
+        }
+        captureService = null
+        captureBound = false
+        captureConnection = null
+        captureBindingGeneration++
+        runCatching { unbindService(connection) }
+        if (!activityDestroyed) {
+            captureButton.text = "بدء رؤية الشاشة"
+            statusView.text = message
         }
     }
 
@@ -741,12 +789,15 @@ class MainActivity : ComponentActivity() {
         // Revoke native input before the capture service can release its last frame.
         GameMindInputAccessibilityService.disarmActiveService()
         webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
+        captureBindingGeneration++
+        val connection = captureConnection
+        captureConnection = null
         captureService?.stopCapture()
         stopService(Intent(this, GameMindScreenCaptureService::class.java))
-        if (captureBound) {
-            unbindService(captureConnection)
-            captureBound = false
+        if (captureBound && connection != null) {
+            runCatching { unbindService(connection) }
         }
+        captureBound = false
         captureService = null
         captureButton.text = "بدء رؤية الشاشة"
         statusView.text = "مراقبة الشاشة متوقفة"
@@ -900,6 +951,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        activityDestroyed = true
+        captureBindingGeneration++
         cancelActiveVoiceCapture()
         cancelPendingAgentStart()
         if (captureBound || captureService != null) stopScreenCapture()
