@@ -626,12 +626,20 @@
             const frameBefore=nativeProvider.getLatestFrameDataUrl();
             const capturedAtBefore=Number(bridge.latestFrameCapturedAtMs());
             if(typeof frameBefore!=='string'||capturedAtBefore<=observation.frameCapturedAtMs)return false;
+            if(typeof bridge.getVisibleAccessibilityElements!=='function')return false;
+            let accessibilityBefore;
+            try{accessibilityBefore=bridge.getVisibleAccessibilityElements();}catch(_){return false;}
+            const visibleAccessibility=GameMindAgentRuntime.extractVisibleAccessibilityText(accessibilityBefore);
+            if(!visibleAccessibility)return false;
             let completionOcr;
             try{completionOcr=await recognizeGenshinScreen();}catch(_){return false;}
+            let accessibilityAfter;
+            try{accessibilityAfter=bridge.getVisibleAccessibilityElements();}catch(_){return false;}
             const frameAfter=nativeProvider.getLatestFrameDataUrl();
             const capturedAtAfter=Number(bridge.latestFrameCapturedAtMs());
-            if(frameBefore!==frameAfter||capturedAtBefore!==capturedAtAfter)return false;
-            return GameMindAgentRuntime.hasExplicitGoalCompletionEvidence(goal,completionOcr?.text||'');
+            if(frameBefore!==frameAfter||capturedAtBefore!==capturedAtAfter||accessibilityBefore!==accessibilityAfter)return false;
+            const combinedEvidence=(completionOcr?.text||'')+'\\n'+visibleAccessibility;
+            return GameMindAgentRuntime.hasExplicitGoalCompletionEvidence(goal,combinedEvidence);
           }
         },
         gameName:'Genshin Impact',
