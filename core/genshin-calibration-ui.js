@@ -152,12 +152,11 @@
         '<p>أضف referenceId يحدد مصدر إحداثيات العالم لكل نقطة. بعد ذلك راجع كل نقطة وحدد مربع التأكيد بنفسك؛ لا يُقبل مجرد وجود اسم مصدر داخل JSON.</p>' +
         '<button type="button" data-review-world-anchors>مراجعة مصادر النقاط</button>' +
         '<div data-world-anchor-review aria-live="polite"></div>' +
-        '<label>لقطات نقاط المعايرة المتتابعة (JSON) <textarea data-calibration-snapshots rows="8" spellcheck="false" placeholder=\'[{"capturedAtMs":1000,"anchors":[{"referenceId":"id-1","minimap":{"x":0.2,"y":0.3}}, ...]}, ...]\'></textarea></label>' +
         '<button type="button" data-assess-snapshot-stability disabled>فحص ثبات النقاط عبر اللقطات</button>' +
         '<pre data-snapshot-stability aria-live="polite"></pre>' +
         '<button type="button" data-capture-calibration-frame disabled>التقاط لقطة معايرة فعلية</button>' +
         '<p data-capture-calibration-status aria-live="polite">بعد مراجعة المصادر، التقط ثلاث لقطات وحدد موضع كل مرجع على كل لقطة.</p>' +
-        '<img data-capture-calibration-image alt="لقطة شاشة فعلية لمراجعة نقاط المعايرة" style="display:none;width:100%;max-height:260px;object-fit:contain">' +
+        '<img data-capture-calibration-image alt="لقطة شاشة فعلية لمراجعة نقاط المعايرة" style="display:none;width:auto;max-width:100%;max-height:260px;height:auto;object-fit:contain">' +
         '<button type="button" data-calibrate-world disabled>تحقق وحفظ تحويل العالم</button>' +
         '<p data-world-status aria-live="polite">لم تُعاير إحداثيات العالم بعد.</p></fieldset>' +
         '<strong data-step></strong><span data-progress></span>' +
@@ -684,7 +683,6 @@
         worldAnchorReview.replaceChildren();
       };
       overlay.querySelector('[data-world-anchors]').addEventListener('input',clearWorldAnchorReview);
-      overlay.querySelector('[data-calibration-snapshots]').addEventListener('input',clearStabilityReview);
       captureCalibrationButton.onclick=async()=>{
         try{
           if(!reviewedWorldAnchors)throw new Error('راجع مصادر النقاط أولاً.');
