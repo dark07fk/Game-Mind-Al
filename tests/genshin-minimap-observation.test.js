@@ -2215,3 +2215,29 @@ test('predicts chromatic marker recovery from elapsed frame time rather than fra
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects multiple independent cross-detector matches instead of selecting the nearest location',()=>{
+ const {corroborateMinimapMarkerDetectors}=require('../core/genshin-minimap-observation');
+ const result=corroborateMinimapMarkerDetectors({
+  brightResult:{available:true,candidates:[{center:{x:0.2,y:0.2}},{center:{x:0.8,y:0.8}}]},
+  chromaticResult:{available:true,candidates:[{center:{x:0.201,y:0.2}},{center:{x:0.801,y:0.8}}]},
+  brightFrameCapturedAtMs:1500,chromaticFrameCapturedAtMs:1500
+ });
+ assert.equal(result.available,false);
+ assert.equal(result.matchingPairCount,2);
+ assert.match(result.reason,/عدة أزواج متوافقة/);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects detector result timestamps that disagree with the requested corroboration frame',()=>{
+ const {corroborateMinimapMarkerDetectors}=require('../core/genshin-minimap-observation');
+ const result=corroborateMinimapMarkerDetectors({
+  brightResult:{available:true,frameCapturedAtMs:1499,candidates:[{center:{x:0.4,y:0.5}}]},
+  chromaticResult:{available:true,frameCapturedAtMs:1500,candidates:[{center:{x:0.401,y:0.5}}]},
+  brightFrameCapturedAtMs:1500,chromaticFrameCapturedAtMs:1500
+ });
+ assert.equal(result.available,false);
+ assert.match(result.reason,/توقيت الإطار المرفق/);
+});
