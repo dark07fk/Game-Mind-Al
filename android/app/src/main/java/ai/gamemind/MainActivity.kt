@@ -472,6 +472,7 @@ class MainActivity : ComponentActivity() {
             ): Boolean = request.url.host != "appassets.androidplatform.net"
 
             override fun onPageFinished(view: WebView, url: String) {
+                if (activityDestroyed || view !== webView) return
                 pageReady = url.startsWith("https://appassets.androidplatform.net/assets/")
                 if (pageReady && modelEngine != null) connectJavascriptBridge()
             }
@@ -905,7 +906,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun connectJavascriptBridge() {
+        if (activityDestroyed || isFinishing || isDestroyed || !pageReady) return
         val engine = modelEngine ?: return
+        // Never attach a bridge to an engine reference that is no longer the
+        // process manager's active, ready model after reload or Activity recreation.
+        if (modelManager.currentEngine() !== engine ||
+            engine.state.value !is InferenceEngine.State.ModelReady
+        ) {
+            jsBridge?.close()
+            jsBridge = null
+            webView.removeJavascriptInterface("GameMindAndroid")
+            modelEngine = null
+            return
+        }
         cancelPendingAgentStart()
         GameMindInputAccessibilityService.disarmActiveService()
         jsBridge?.close()
