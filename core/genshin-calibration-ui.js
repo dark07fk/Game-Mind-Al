@@ -284,8 +284,7 @@
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\n\n') +
             '\n\n' + candidateSummary + '\n' + chromaticSummary +
             '\n\nتنبيه: الدوائر الصفراء تعرض مكونات بكسلية من آخر إطار محلل فقط؛ لا تتعرف على نوع الأيقونة ولا تثبت هوية اللاعب أو موقع العلامة.';
-          if (!result.tracking.available) throw new Error(result.tracking.reason || 'لم يثبت وجود مرشح واحد ثابت.');
-          trackedMarker = result.tracking;
+          trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
           compareCatalogButton.disabled = !result.chromaticTracking?.available;
           catalogResults.textContent = result.chromaticTracking?.available
@@ -296,8 +295,13 @@
           const dot = overlay.querySelector('[data-marker-dot]');
           previewImage.src = result.previewDataUrl;
           preview.style.display = 'block';
-          dot.style.left = (trackedMarker.center.x*100)+'%';
-          dot.style.top = (trackedMarker.center.y*100)+'%';
+          if (trackedMarker) {
+            dot.style.left = (trackedMarker.center.x*100)+'%';
+            dot.style.top = (trackedMarker.center.y*100)+'%';
+            dot.style.display = 'block';
+          } else {
+            dot.style.display = 'none';
+          }
           const chromaticDot = overlay.querySelector('[data-chromatic-dot]');
           chromaticDot.style.display = 'none';
           const candidateDots = overlay.querySelector('[data-candidate-dots]');
@@ -311,8 +315,10 @@
             dot.style.top = (candidate.center.y*100)+'%';
             candidateDots.appendChild(dot);
           });
-          confirmButton.disabled = false;
-          showMessage('مرشح بصري ثابت عبر 3 إطارات. راجع الدائرة ثم أكّد يدوياً إذا كانت على مؤشر اللاعب.');
+          confirmButton.disabled = !trackedMarker;
+          showMessage(trackedMarker
+            ? 'مرشح ساطع ثابت عبر 3 إطارات. الدوائر المرقمة مرشحات ملونة منفصلة وغير مصنفة؛ راجعها يدوياً.'
+            : 'لم يثبت مرشح ساطع واحد؛ عُرضت المرشحات الملونة الخام للمراجعة فقط دون تأكيد مؤشر اللاعب.');
         } catch (error) {
           showMessage(error && error.message ? error.message : 'تعذر تحليل الخريطة المصغّرة.');
         } finally { analyzeButton.disabled = false; }
