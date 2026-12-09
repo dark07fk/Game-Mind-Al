@@ -190,8 +190,12 @@ test('does not surface stale orientation diagnostics from a different frame', as
   const provider=makeProvider();
   provider.getMinimapPositionProjection=async()=>({
     available:true,mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
+    markerCorroboration:{available:true,corroborated:true,playerIdentityVerified:false,
+      canGuideMovement:false,frameCapturedAtMs:99,reason:'stale detector result'},
     orientationDiagnostics:{
       frameCapturedAtMs:99,frameCount:3,
+      detectorCorroboration:{available:true,corroborated:true,playerIdentityVerified:false,
+        canGuideMovement:false,frameCapturedAtMs:99},
       brightOrientationSequence:{available:true,stable:true,axisMeanDegrees:42,dominantPolarity:'positive_axis'},
       markerAxisRotationRelation:{available:true,relation:'co_rotates_with_background'}
     }
@@ -206,6 +210,8 @@ test('does not surface stale orientation diagnostics from a different frame', as
   assert.equal(perception.orientationAssessment.status,'unavailable');
   assert.equal(perception.orientationAssessment.facingDirectionAvailable,false);
   assert.equal(perception.orientationAssessment.canGuideMovement,false);
+  assert.equal(perception.markerCorroboration.available,false);
+  assert.equal(perception.markerCorroboration.corroborated,false);
 });
 
 test('rejects a minimap projection when its frame timestamp differs from the observation', async () => {
