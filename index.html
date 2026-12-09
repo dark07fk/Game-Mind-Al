@@ -1652,9 +1652,23 @@
       const catalogSnapshot=await window.getGenshinMapCatalogSnapshot();
       if(!catalogSnapshot||catalogSnapshot.available!==true||!Array.isArray(catalogSnapshot.markers))
         return {available:false,reason:catalogSnapshot?.reason||'تعذرت قراءة فهرس الخرائط الحالي.'};
-      return api.projectPlayerPosition(observation,transform,{
+      const projected=api.projectPlayerPosition(observation,transform,{
         nowMs,maxAgeMs:1500,catalogMarkers:catalogSnapshot.markers
       });
+      if(!projected||projected.available!==true)return projected;
+      const diagnostics=observation.orientationDiagnostics;
+      let worldHeadingCandidate=null;
+      if(diagnostics&&diagnostics.frameCapturedAtMs===observation.frameCapturedAtMs&&
+        diagnostics.frameCount>=3&&typeof api.assessWorldHeadingCandidate==='function'){
+        const sequence=diagnostics.brightOrientationSequence;
+        worldHeadingCandidate=api.assessWorldHeadingCandidate({
+          orientationSequence:sequence?{...sequence,frameCapturedAtMs:diagnostics.frameCapturedAtMs}:null,
+          transform,
+          mapIdentity:calibration.mapIdentity,
+          frameCapturedAtMs:observation.frameCapturedAtMs
+        });
+      }
+      return {...projected,worldHeadingCandidate};
     };
     window.compareLatestMinimapCatalogMarkers=({visualCandidates,temporalTracks,markers,confirmedType,maxDistance}={})=>{
        const observation=window.latestGenshinMinimapObservation;
