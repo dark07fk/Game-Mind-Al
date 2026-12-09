@@ -29,3 +29,15 @@ test('Genshin gameplay requires and forwards an explicit session objective', () 
   assert.match(html, /if\(!goal\)throw new Error\('اكتب هدف جلسة Genshin Impact أولاً'\)/);
   assert.match(html, /لا يُعدّ ذلك دليلاً تلقائياً على اكتماله/);
 });
+
+
+test('switching the selected game stops the previous agent and disarms old input', () => {
+  const activity = fs.readFileSync(path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/MainActivity.kt'), 'utf8');
+  const picker = activity.indexOf('.setItems(labels) { _, index ->');
+  const next = activity.indexOf('.setNegativeButton', picker);
+  assert.ok(picker >= 0 && next > picker);
+  const selection = activity.slice(picker, next);
+  assert.ok(selection.includes('window.stopGameMindAgent && window.stopGameMindAgent()'));
+  assert.ok(selection.indexOf('window.stopGameMindAgent') < selection.indexOf('disarmActiveService()'));
+  assert.ok(selection.includes('cancelPendingAgentStart()'));
+});
