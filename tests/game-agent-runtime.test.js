@@ -582,6 +582,19 @@ test('analyzes calibrated player and enemy health-bar color regions conservative
   assert.equal(result.bars[0].colorCoverage,1);
   assert.equal(result.bars[1].role,'enemy');
   assert.equal(result.bars[1].colorCoverage,1);
+  assert.equal(result.bars[0].fillExtentEstimate,1);
+  const partialData=new Uint8ClampedArray(width*height*4);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=(y*width+x)*4;
+    if(x<5){partialData[i]=30;partialData[i+1]=210;partialData[i+2]=45;}
+    else {partialData[i]=35;partialData[i+1]=35;partialData[i+2]=35;}
+    partialData[i+3]=255;
+  }
+  const partial=analyzeCalibratedHealthBars({width,height,data:partialData},[
+    {role:'player',left:0,top:0,right:0.5,bottom:1}
+  ]);
+  assert.equal(partial.bars[0].fillExtentEstimate,0.5);
+  assert.equal(partial.bars[0].verified,false);
   assert.ok(result.bars.every(bar=>bar.verified===false));
   assert.equal(analyzeCalibratedHealthBars(null,[]).status,'unavailable');
 });
