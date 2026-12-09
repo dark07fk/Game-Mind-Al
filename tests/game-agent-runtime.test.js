@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -564,6 +564,20 @@ test('classifies combat UI only from explicit OCR objective and result labels', 
   assert.equal(classifyCombatUiState('Switch Character').status,'combat_controls_visible');
   assert.equal(classifyCombatUiState('Bright red health bar').status,'unknown');
   assert.equal(classifyCombatUiState('Attack Skill Burst').status,'unknown');
+});
+
+test('matches OCR combat labels only near their calibrated control points', () => {
+  const result = matchCombatControlLabels([
+    { text:'Elemental Skill', normalizedBox:{left:0.78,top:0.52,right:0.86,bottom:0.60} },
+    { text:'Attack', normalizedBox:{left:0.86,top:0.66,right:0.94,bottom:0.74} },
+    { text:'Elemental Burst', normalizedBox:{left:0.1,top:0.1,right:0.2,bottom:0.2} }
+  ], calibration);
+  assert.equal(result.status,'candidates_found');
+  assert.equal(result.matches.length,2);
+  assert.ok(result.matches.every(item=>item.verified===false&&item.canDispatch===false));
+  assert.equal(result.matches.some(item=>item.control==='skill'),true);
+  assert.equal(result.matches.some(item=>item.control==='attack'),true);
+  assert.equal(matchCombatControlLabels([], calibration).status,'no_matching_labels');
 });
 
 test('classifies only explicit OCR evidence for dialogue, menus, and loading', () => {
