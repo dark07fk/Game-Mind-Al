@@ -83,6 +83,37 @@ test('normalizes numeric-string map IDs for the numeric map catalog', async () =
   assert.equal(perception.minimapIdentityAssessment.mapId,7);
 });
 
+test('surfaces a same-frame world heading candidate as diagnostic-only evidence', async () => {
+  const provider=makeProvider();
+  provider.getMinimapPositionProjection=async()=>({
+    available:true,source:'manually_selected_marker_with_calibrated_transform',
+    mapId:2,region:'Mondstadt',floor:'surface',x:12,y:34,capturedAtMs:100,
+    worldHeadingCandidate:{
+      available:true,verified:false,worldHeadingCandidateAvailable:true,
+      worldHeadingCandidateDegrees:42.5,worldDirectionVector:{x:0.74,y:0.67},
+      frameCapturedAtMs:100,mapId:2,region:'Mondstadt',floor:'surface',
+      facingDirectionAvailable:false,playerIdentityVerified:false,
+      cameraRotationVerified:false,canGuideMovement:false,
+      reason:'محور مرشح فقط؛ لم تثبت مقدمة الشخصية.'
+    }
+  });
+  const runtime=createGameMindAgentRuntime({
+    goal:'استكشف المنطقة',provider,touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'}}),
+    isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  const perception=await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.headingAssessment.status,'world_heading_candidate_unverified');
+  assert.equal(perception.headingAssessment.worldHeadingCandidateAvailable,true);
+  assert.equal(perception.headingAssessment.worldHeadingCandidateDegrees,42.5);
+  assert.equal(perception.headingAssessment.verified,false);
+  assert.equal(perception.headingAssessment.facingDirectionAvailable,false);
+  assert.equal(perception.headingAssessment.cameraRotationVerified,false);
+  assert.equal(perception.headingAssessment.playerIdentityVerified,false);
+  assert.equal(perception.headingAssessment.canGuideMovement,false);
+});
+
 test('surfaces only a same-frame manual minimap projection as unverified position evidence', async () => {
   const provider=makeProvider();
   provider.getMinimapPositionProjection=async()=>({
