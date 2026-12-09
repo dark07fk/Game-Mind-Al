@@ -240,12 +240,25 @@
       if(!Number.isFinite(anchor.world?.x)||!Number.isFinite(anchor.world?.y))throw new TypeError('إحداثيات العالم للنقطة '+(index+1)+' غير صالحة.');
       return {mini,world:{x:anchor.world.x,y:anchor.world.y}};
     });
+    const fit=training=>{
+      const sums=training.reduce((acc,a)=>{
+        const u=a.mini.x,v=a.mini.y,wX=a.world.x,wY=a.world.y;
+        acc[0]+=u*u;acc[1]+=u*v;acc[2]+=u;
+        acc[3]+=v*v;acc[4]+=v;
+        acc[5]+=1;acc[6]+=u*wX;acc[7]+=v*wX;acc[8]+=wX;
+        acc[9]+=u*wY;acc[10]+=v*wY;acc[11]+=wY;
+        return acc;
+      },Array(12).fill(0));
+      const matrix=[[sums[0],sums[1],sums[2]],[sums[1],sums[3],sums[4]],[sums[2],sums[4],sums[5]]];
+      return {
+        x:solve3(matrix,[sums[6],sums[7],sums[8]]),
+        y:solve3(matrix,[sums[9],sums[10],sums[11]])
+      };
+    };
     const residuals=[];
     for(let omitted=0;omitted<clean.length;omitted++){
       const training=clean.filter((_,index)=>index!==omitted);
-      const matrix=training.slice(0,3).map(a=>[a.mini.x,a.mini.y,1]);
-      const x=solve3(matrix,training.slice(0,3).map(a=>a.world.x));
-      const y=solve3(matrix,training.slice(0,3).map(a=>a.world.y));
+      const {x,y}=fit(training);
       const anchor=clean[omitted];
       const px=x[0]*anchor.mini.x+x[1]*anchor.mini.y+x[2];
       const py=y[0]*anchor.mini.x+y[1]*anchor.mini.y+y[2];
@@ -254,9 +267,7 @@
     const maxResidual=Math.max(...residuals);
     const meanResidual=residuals.reduce((sum,value)=>sum+value,0)/residuals.length;
     if(maxResidual>tolerance)throw new RangeError('فشل تحقق المعايرة: اختلاف النقاط المرجعية أكبر من الحد المسموح.');
-    const matrix=clean.slice(0,3).map(a=>[a.mini.x,a.mini.y,1]);
-    const x=solve3(matrix,clean.slice(0,3).map(a=>a.world.x));
-    const y=solve3(matrix,clean.slice(0,3).map(a=>a.world.y));
+    const {x,y}=fit(clean);
     return Object.freeze({
       source:'user_calibrated_affine_map_leave_one_out',
       mapId:String(mapId),region:region.trim(),floor:String(floor),
