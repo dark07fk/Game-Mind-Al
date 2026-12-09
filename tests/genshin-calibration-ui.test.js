@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pointFromClient, normalizePointWithinRect, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
+const { pointFromClient, normalizePointWithinRect, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
 
 test('maps a screen tap to normalized image coordinates', () => {
   assert.deepEqual(
@@ -16,6 +16,31 @@ test('rejects calibration taps outside the image', () => {
     () => pointFromClient(301, 75, { left: 100, top: 25, width: 200, height: 100 }),
     /خارج الصورة/
   );
+});
+
+test('accepts calibration rotation only when both consecutive estimates are available and small',()=>{
+  const result=validateCalibrationRotationStability([
+    {available:true,rotationDegrees:0.2,fromCapturedAtMs:100,toCapturedAtMs:200},
+    {available:true,rotationDegrees:-0.3,fromCapturedAtMs:200,toCapturedAtMs:300}
+  ]);
+  assert.equal(result.available,true);
+  assert.equal(result.stable,true);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects missing or excessive minimap rotation estimates during calibration',()=>{
+  const missing=validateCalibrationRotationStability([
+    {available:true,rotationDegrees:0,fromCapturedAtMs:100,toCapturedAtMs:200},
+    {available:false,fromCapturedAtMs:200,toCapturedAtMs:300}
+  ]);
+  assert.equal(missing.available,false);
+  assert.equal(missing.stable,false);
+  const rotated=validateCalibrationRotationStability([
+    {available:true,rotationDegrees:1.2,fromCapturedAtMs:100,toCapturedAtMs:200},
+    {available:true,rotationDegrees:0,fromCapturedAtMs:200,toCapturedAtMs:300}
+  ]);
+  assert.equal(rotated.available,true);
+  assert.equal(rotated.stable,false);
 });
 
 test('converts full-screen taps into minimap-local normalized coordinates', () => {
