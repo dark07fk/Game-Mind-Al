@@ -31,6 +31,33 @@
     return {available:true,confirmed:false,candidate:unique[0],
       reason:'اقتراح مستخرج من نص OCR فقط؛ يجب أن يؤكده المستخدم، ولا يحدد الطابق.'};
   }
+  function suggestFloorFromOcr(ocrResult,floorRecords){
+    const text=normalize(typeof ocrResult==='string'?ocrResult:ocrResult&&ocrResult.text);
+    if(!text)return {available:false,ambiguous:false,reason:'لم يُستخرج نص OCR صالح للطابق.'};
+    if(!Array.isArray(floorRecords)||!floorRecords.length)
+      return {available:false,ambiguous:false,reason:'لا توجد بيانات طوابق مستوردة لهذه المنطقة.'};
+    const matches=[];
+    for(const record of floorRecords){
+      if(!record||typeof record.name!=='string'||!record.name.trim())continue;
+      const aliases=[record.name,...(Array.isArray(record.aliases)?record.aliases:[])]
+        .filter(value=>typeof value==='string'&&value.trim()).map(normalize).filter(Boolean);
+      const matchedAlias=aliases.find(alias=>(' '+text+' ').includes(' '+alias+' '));
+      if(matchedAlias)matches.push({floor:record.name,matchedAlias});
+    }
+    const unique=[...new Map(matches.map(item=>[item.floor,item])).values()];
+    if(unique.length!==1)return {available:false,ambiguous:unique.length>1,candidates:unique,
+      reason:unique.length?'ظهر أكثر من طابق في نص OCR؛ يلزم اختيار يدوي.':'لم يظهر اسم طابق مستورد بوضوح في نص OCR.'};
+    return {available:true,confirmed:false,candidate:unique[0],
+      reason:'اقتراح الطابق مستخرج من بيانات المواقع المستوردة وOCR؛ يحتاج تأكيد المستخدم.'};
+  }
+  function confirmFloorSuggestion(suggestion,{userConfirmed=false}={}){
+    if(!suggestion||suggestion.available!==true||!suggestion.candidate)
+      return {available:false,reason:'لا يوجد اقتراح طابق وحيد صالح.'};
+    if(userConfirmed!==true)return {available:false,reason:'يلزم تأكيد المستخدم الصريح للطابق.'};
+    return {available:true,confirmed:true,floor:suggestion.candidate.floor,
+      source:'user_confirmed_imported_catalog_ocr'};
+  }
+
   function compareRegionIdentity(currentIdentity,suggestion){
     if(!suggestion||suggestion.available!==true||!suggestion.candidate)
       return {available:false,changed:false,reason:'لا توجد هوية OCR مرشحة للمقارنة.'};
@@ -51,5 +78,5 @@
       region:suggestion.candidate.region,floor:null,
       source:'user_confirmed_ocr_region_suggestion'};
   }
-  return {normalize,suggestRegionFromOcr,compareRegionIdentity,confirmRegionSuggestion};
+  return {normalize,suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion};
 });
