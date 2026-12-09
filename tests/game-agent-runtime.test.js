@@ -518,3 +518,47 @@ test('passes the agent AbortSignal into an in-flight OCR request', async () => {
   assert.equal(result.state, 'stopped');
   await stopped;
 });
+
+
+test('cancels a planned input when screen calibration changes before dispatch', async () => {
+  const provider = makeProvider();
+  let activeCalibration = calibration;
+  const originalGenerate = provider.generateText;
+  provider.generateText = async (...args) => {
+    const plan = await originalGenerate(...args);
+    activeCalibration = { ...calibration, controls: { ...calibration.controls, attack: { x: 0.8, y: 0.6 } } };
+    return plan;
+  };
+  const runtime = createGameMindAgentRuntime({
+    goal: 'test objective',
+    provider,
+    touchActions,
+    getCalibration: () => activeCalibration,
+    isInputArmed: () => true,
+    maxActionsPerSession: 1
+  });
+  const result = await runtime.start();
+  assert.equal(result.state, 'error');
+  assert.match(result.reason, /تغيرت معايرة الشاشة بعد الملاحظة/);
+  assert.equal(provider.actions.length, 0);
+});
+
+test('rejects an observation if calibration changes while OCR is running', async () => {
+  const provider = makeProvider();
+  let activeCalibration = calibration;
+  provider.recognizeLatestFrame = async () => {
+    activeCalibration = { ...calibration, viewportAspectRatio: 1.6 };
+    return { text: 'Genshin Impact', lines: [] };
+  };
+  const runtime = createGameMindAgentRuntime({
+    goal: 'test objective',
+    provider,
+    touchActions,
+    getCalibration: () => activeCalibration,
+    isInputArmed: () => true
+  });
+  await assert.rejects(
+    runtime.getAdapter().observe(),
+    /تغيرت معايرة الشاشة أثناء الملاحظة/
+  );
+});
