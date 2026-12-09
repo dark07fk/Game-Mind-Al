@@ -155,6 +155,19 @@ test('accessibility input rejects overlapping gestures until Android completes o
 });
 
 
+test('disarming native input clears the selected game even when the service instance is detached', () => {
+  const service = fs.readFileSync(
+    path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/input/GameMindInputAccessibilityService.kt'),
+    'utf8'
+  );
+  const start = service.indexOf('fun disarmActiveService()');
+  const end = service.indexOf('}', start);
+  const block = service.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(block.indexOf('targetGamePackage = null') >= 0);
+  assert.ok(block.indexOf('targetGamePackage = null') < block.indexOf('activeService?.disarm()'));
+});
+
 test('normalized tap and swipe coordinates use the current real display dimensions', () => {
   const activity = fs.readFileSync(path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/MainActivity.kt'), 'utf8');
   const tapStart = activity.indexOf('tapDispatcher = { x, y ->');
