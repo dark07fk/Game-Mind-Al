@@ -70,3 +70,24 @@ test('native image path bounds JNI input and releases image-processing resources
   assert.ok(mtmdPatch.includes('if (bitmap_wrapper.video_ctx) mtmd_helper_video_free(bitmap_wrapper.video_ctx)'));
   assert.ok(mtmdPatch.includes('if (g_mtmd_ctx) { mtmd_free(g_mtmd_ctx); g_mtmd_ctx = nullptr; }'));
 });
+
+
+const capture = fs.readFileSync(
+  path.join(root, 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+  'utf8'
+);
+
+test('screen capture expires stalled frames instead of exposing stale gameplay observations', () => {
+  assert.ok(capture.includes('data class CapturedFrame(val jpeg: ByteArray, val capturedAtMs: Long)'));
+  assert.ok(capture.includes('SystemClock.elapsedRealtime()'));
+  assert.ok(capture.includes('MAX_FRAME_AGE_MS = 2_000L'));
+  assert.ok(capture.includes('SystemClock.elapsedRealtime() - frame.capturedAtMs > MAX_FRAME_AGE_MS'));
+});
+
+test('screen rotation invalidates the old frame before replacing the image reader', () => {
+  const resize = capture.indexOf('private fun resizeCapture(');
+  const invalidation = capture.indexOf('latestFrame = null', resize);
+  const replacement = capture.indexOf('createImageReader(safeWidth, safeHeight)', resize);
+  assert.ok(resize >= 0 && invalidation > resize && replacement > invalidation);
+  assert.ok(capture.includes('latestFrame = null\n        if (displayListenerRegistered)'));
+});
