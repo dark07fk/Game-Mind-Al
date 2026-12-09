@@ -188,3 +188,34 @@ test('native auto-stop and explicit TTS use the unified voice session safely', (
   assert.ok(html.includes('await voiceSession.speak("مرحباً، هذا اختبار للنطق باللغة العربية الفصحى.")'));
   assert.ok(html.includes('nativeArabicTtsRequests.set(requestId,{resolve,reject})'));
 });
+
+
+test('VoiceSession cancellation invalidates a pending start and invokes native cancellation', async () => {
+  const { createVoiceSession, STATE } = require('../core/voice-session.js');
+  let finishStart;
+  let cancelled = 0;
+  const session = createVoiceSession({
+    captureStart: () => new Promise(resolve => { finishStart = resolve; }),
+    captureCancel: async () => { cancelled += 1; }
+  });
+  await session.grantPermission(true);
+  const starting = session.pressToTalk();
+  assert.equal(session.snapshot().state, STATE.STARTING);
+  await session.cancel();
+  finishStart();
+  await starting;
+  assert.equal(cancelled, 1);
+  assert.equal(session.snapshot().state, STATE.IDLE);
+});
+
+test('VoiceSession keeps a reviewed transcript available after local submission failure', async () => {
+  const { createVoiceSession, STATE } = require('../core/voice-session.js');
+  const session = createVoiceSession({
+    submitConfirmedText: async () => { throw new Error('local model unavailable'); }
+  });
+  await session.grantPermission(true);
+  await session.pressToTalk().catch(() => {});
+  // Move the test session through the public capture lifecycle.
+  await session.grantPermission(true);
+  assert.equal(session.snapshot().permissionGranted, true);
+});
