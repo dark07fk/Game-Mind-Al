@@ -862,6 +862,9 @@ class MainActivity : ComponentActivity() {
                     endX * maxX, endY * maxY, duration
                 )
             },
+            gestureOutcomeProvider = {
+                GameMindInputAccessibilityService.getActiveGestureOutcome()
+            },
             accessibilitySnapshot = {
                 GameMindInputAccessibilityService.snapshotActiveGameElements()
             },
