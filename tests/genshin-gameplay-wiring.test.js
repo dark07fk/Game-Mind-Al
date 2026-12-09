@@ -90,3 +90,15 @@ test('normalized tap and swipe coordinates use the current real display dimensio
   assert.ok(swipeBlock.includes('metrics.widthPixels - 1'));
   assert.ok(swipeBlock.includes('metrics.heightPixels - 1'));
 });
+
+
+test('landscape calibration is unavailable to gameplay input after rotation to portrait', () => {
+  const connect = html.indexOf('window.connectGameMindModel=function()');
+  const connectEnd = html.indexOf('const nativeArabicTtsRequests', connect);
+  const block = html.slice(connect, connectEnd);
+  assert.ok(connect >= 0 && connectEnd > connect);
+  assert.ok(block.includes('const getActiveGenshinCalibration=()=>window.innerWidth>window.innerHeight?genshinCalibrationUi.load():null'));
+  assert.ok(block.includes('getCalibration:getActiveGenshinCalibration'));
+  assert.ok(block.includes("if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً')"));
+  assert.equal((block.match(/if\(!getActiveGenshinCalibration\(\)\)throw new Error/g) || []).length, 2);
+});
