@@ -148,6 +148,9 @@ test('accessibility input rejects overlapping gestures until Android completes o
   assert.ok(service.includes('override fun onCompleted(gestureDescription: GestureDescription?)'));
   assert.ok(service.includes('override fun onCancelled(gestureDescription: GestureDescription?)'));
   assert.ok(service.includes('if (!accepted) gestureInFlight.set(false)'));
+  assert.ok(service.includes('} catch (_: RuntimeException) {'));
+  assert.ok(service.includes('gestureInFlight.set(false)\n                false'));
+  assert.ok(!service.includes('gestureInFlight.set(false)\n                throw error'));
   assert.ok(service.includes('synchronized(gestureLock)'));
 });
 
