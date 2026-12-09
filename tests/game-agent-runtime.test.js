@@ -567,7 +567,7 @@ test('classifies combat UI only from explicit OCR objective and result labels', 
 });
 
 test('reports explicit combat HP and level OCR without estimating health bars', () => {
-  const hp = classifyCombatStatusSignals('HP: 85%\\nLv. 90\\nEnemy');
+  const hp = classifyCombatStatusSignals('HP: 85%\nLv. 90\nEnemy');
   assert.equal(hp.status,'explicit_hp_text_visible');
   assert.deepEqual(hp.hpReadings.map(item=>item.value),[85]);
   assert.deepEqual(hp.levelReadings.map(item=>item.level),[90]);
