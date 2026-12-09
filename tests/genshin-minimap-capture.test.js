@@ -155,3 +155,28 @@ test('rejects changed snapshot content when timestamp is unchanged',async()=>{
     observationApi:observationApi()
   }),/وصل إطار أحدث أو تغيّر محتوى الإطار/);
 });
+
+
+test('isolates concurrent analyses that share the same snapshot source',async()=>{
+  let releaseDecode;
+  let decodeStarted;
+  const started=new Promise(resolve=>{decodeStarted=resolve;});
+  const blockedDecode=new Promise(resolve=>{releaseDecode=resolve;});
+  const getFrameSnapshot=async()=>({dataUrl:'data:image/jpeg;base64,AA==',
+    capturedAtMs:Date.now()+1});
+  const first=analyzeRecentFrames({
+    getFrameSnapshot,
+    decodeImageData:async()=>{decodeStarted();await blockedDecode;return {width:1,height:1,data:new Uint8ClampedArray(4)};},
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:observationApi(),timeoutMs:100
+  });
+  await started;
+  await assert.rejects(()=>analyzeRecentFrames({
+    getFrameSnapshot,
+    decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:observationApi()
+  }),/يوجد تحليل آخر يستخدم مصدر الإطارات نفسه/);
+  releaseDecode();
+  await assert.rejects(()=>first,/إطار شاشة أحدث/);
+});
