@@ -685,7 +685,7 @@
     window._resolveGameMindArabicTts=function(payload){
       let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
       const pending=nativeArabicTtsRequests.get(data.requestId);if(!pending)return;
-      nativeArabicTtsRequests.delete(data.requestId);pending.resolve(data);
+      nativeArabicTtsRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));
     };
     window._rejectGameMindArabicTts=function(payload){
       let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
@@ -742,7 +742,7 @@
         document.getElementById("voiceCaptureStart").disabled=false;
         document.getElementById("voiceCaptureStop").disabled=true;
         document.getElementById("voiceCaptureCancel").disabled=true;
-        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.resolve(data);}
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));}
         return;
       }
       if(data.event==="cancelled"){
@@ -754,7 +754,7 @@
         document.getElementById("voiceCaptureStart").disabled=false;
         document.getElementById("voiceCaptureStop").disabled=true;
         document.getElementById("voiceCaptureCancel").disabled=true;
-        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.resolve(data);}
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));}
         return;
       }
       if(data.event==="error"){
@@ -866,7 +866,7 @@
     window._resolveGameMindVoiceInstall=function(payload){
       const data=typeof payload==="string"?JSON.parse(payload):payload;
       const pending=nativeVoiceInstalls.get(data.requestId);if(!pending)return;
-      nativeVoiceInstalls.delete(data.requestId);pending.resolve(data);
+      nativeVoiceInstalls.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));
     };
     window._rejectGameMindVoiceInstall=function(payload){
       const data=typeof payload==="string"?JSON.parse(payload):payload;
@@ -1006,7 +1006,7 @@
       const pending=nativeUpdateDownloads.get(data.requestId);if(!pending)return;
       nativeUpdateDownloads.delete(data.requestId);
       if(activeNativeUpdateRequest===data.requestId)activeNativeUpdateRequest=null;
-      pending.resolve(data);
+      pending.forEach(waiter=>waiter.resolve(data));
     };
     window._rejectGameMindUpdateDownload=function(payload){
       const data=typeof payload==="string"?JSON.parse(payload):payload;
