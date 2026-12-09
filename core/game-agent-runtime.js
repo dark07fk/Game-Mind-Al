@@ -191,23 +191,43 @@
       const requestId=++taskSuggestionRequestId;
       suggestedTaskSteps=[];
       emitTaskProgress();
-      const prompt=[
-        'أنت مخطط خطوات لمساعد Genshin Impact.',
-        'قسّم الهدف التالي إلى خطوات عملية قصيرة ومرتبة فقط.',
-        'لا تخترع أسماء أماكن أو متطلبات أو مكافآت غير مذكورة في الهدف.',
-        'إذا كان الهدف غامضاً أو لا يمكن تقسيمه بأمان، أعد خطوة واحدة تصف الحاجة إلى توضيح الهدف.',
-        'لا تقترح ضغطات أو إحداثيات أو حركات تلقائية، ولا تدّع أن أي خطوة أُنجزت.',
-        'أعد JSON فقط بالشكل: {"steps":["..."]}. الحد الأقصى 12 خطوة، وكل خطوة 160 حرفاً.',
-        'الهدف: '+requestedGoal
-      ].join('\n');
       try{
+        if(typeof provider.getLatestFrameDataUrl!=='function'||
+           typeof provider.getLatestFrameCapturedAtMs!=='function'||
+           typeof provider.recognizeLatestFrame!=='function')
+          throw new Error('لا يمكن اقتراح خطوات مرتبطة بالشاشة دون مزود إطار وOCR متاح.');
+        const frameBefore=provider.getLatestFrameDataUrl();
+        const capturedAtBefore=Number(provider.getLatestFrameCapturedAtMs());
+        if(!frameBefore||!Number.isFinite(capturedAtBefore)||capturedAtBefore<=0)
+          throw new Error('لا توجد لقطة شاشة حديثة ذات توقيت موثوق؛ افتح مراقبة الشاشة أولاً.');
+        const ocr=await provider.recognizeLatestFrame({signal});
+        const frameAfter=provider.getLatestFrameDataUrl();
+        const capturedAtAfter=Number(provider.getLatestFrameCapturedAtMs());
+        if(frameBefore!==frameAfter||capturedAtBefore!==capturedAtAfter)
+          throw new Error('تغيرت الشاشة أثناء قراءة السياق؛ أعد طلب الاقتراح بعد استقرار الإطار.');
+        const visibleText=typeof ocr?.text==='string'?ocr.text.trim().slice(0,6000):'';
+        if(!visibleText)throw new Error('لم يُستخرج نص واضح من الشاشة الحالية؛ لن أخمّن سياق المهمة.');
+        const sceneState=classifyOcrSceneState('',visibleText);
+        const prompt=[
+          'أنت مخطط خطوات لمساعد Genshin Impact.',
+          'استخدم الهدف ونص الشاشة الحالي فقط لصياغة خطوات مقترحة؛ OCR قد يخطئ وهو دليل غير مؤكد.',
+          'افصل ما يظهر حرفياً عن الاستنتاج، ولا تخترع أسماء أماكن أو متطلبات أو مكافآت.',
+          'إذا كان النص لا يكفي أو كانت الشاشة في تحميل أو قائمة أو حوار، أعد خطوة واحدة تطلب توضيحاً أو انتظار الحالة المناسبة.',
+          'لا تعتبر ظهور نص أو تغير المشهد دليلاً على إنجاز خطوة.',
+          'لا تقترح ضغطات أو إحداثيات أو حركات تلقائية، ولا تدّع أن أي خطوة أُنجزت.',
+          'أعد JSON فقط بالشكل: {"steps":["..."]}. الحد الأقصى 12 خطوة، وكل خطوة 160 حرفاً.',
+          'الهدف: '+requestedGoal,
+          'مصدر السياق: OCR من الإطار الحالي، timestamp='+capturedAtAfter+', sceneState='+sceneState,
+          'النص المرئي المستخرج (غير مؤكد): '+visibleText
+        ].join('\n');
         const raw=await provider.generateText(prompt,{signal});
         if(requestId!==taskSuggestionRequestId||requestedGoal!==currentGoal)
           return {available:false,reason:'تغير الهدف أثناء إنشاء الاقتراح؛ تم تجاهل النتيجة القديمة.'};
         const steps=parseTaskStepSuggestions(raw);
         suggestedTaskSteps=steps;
-        addTaskEvidence({type:'task_steps_suggested',source:'ai_planner_unapproved',
-          summary:'اقترح النموذج '+steps.length+' خطوات؛ تنتظر مراجعة المستخدم وموافقته.'});
+        addTaskEvidence({type:'task_steps_suggested',source:'ai_planner_with_current_frame_ocr',
+          capturedAtMs:capturedAtAfter,
+          summary:'اقترح النموذج '+steps.length+' خطوات اعتماداً على OCR للإطار الحالي ('+sceneState+')؛ النص المرئي غير مؤكد والاقتراح ينتظر مراجعة المستخدم.'});
         return {available:true,approved:false,steps:[...steps]};
       }catch(error){
         if(requestId===taskSuggestionRequestId){
