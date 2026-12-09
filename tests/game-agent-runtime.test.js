@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, classifyCombatStatusSignals, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -1403,4 +1403,39 @@ test('combat control sequence rejects missing, drifting, stale, and widely space
   const gap = base.map(frame=>({...frame}));
   gap[2].capturedAtMs = 1200;
   assert.equal(analyzeCombatControlSequence(gap, calibration, {nowCapturedAtMs:1200}).status, 'stale_or_invalid_sequence');
+});
+
+
+test('captures distinct stable OCR frames before reporting persistent combat controls', async () => {
+  let frameIndex = 0;
+  const frames = [100, 200, 300];
+  const provider = {
+    getLatestFrameCapturedAtMs: () => frames[frameIndex],
+    getLatestFrameDataUrl: () => 'frame-' + frameIndex,
+    recognizeLatestFrame: async () => {
+      const index = frameIndex;
+      const result = { lines:[{text:'Normal Attack',normalizedBox:{left:0.89,top:0.69,right:0.91,bottom:0.71}}] };
+      if(frameIndex<frames.length-1)frameIndex+=1;
+      return result;
+    }
+  };
+  const result = await captureCombatControlSequence(provider,calibration,{maxAttempts:5});
+  assert.equal(result.status,'persistent_candidates_unverified');
+  assert.equal(result.framesUsed,3);
+  assert.equal(result.matches[0].control,'attack');
+  assert.equal(result.canDispatch,false);
+});
+
+test('does not claim persistence when the OCR provider repeats the same captured frame', async () => {
+  const provider = {
+    getLatestFrameCapturedAtMs: () => 100,
+    getLatestFrameDataUrl: () => 'same-frame',
+    recognizeLatestFrame: async () => ({
+      lines:[{text:'Normal Attack',normalizedBox:{left:0.89,top:0.69,right:0.91,bottom:0.71}}]
+    })
+  };
+  const result = await captureCombatControlSequence(provider,calibration,{maxAttempts:4});
+  assert.equal(result.status,'insufficient_distinct_frames');
+  assert.equal(result.framesUsed,1);
+  assert.equal(result.canDispatch,false);
 });
