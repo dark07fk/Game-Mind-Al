@@ -83,6 +83,14 @@
         ...observationApi.estimateBackgroundTranslation(frames[index].imageData,frame.imageData,{rect})
       }))
       :[];
+    const markerBackgroundMotion=typeof observationApi.assessMarkerMotionRelativeToBackground==='function'
+      ?observationApi.assessMarkerMotionRelativeToBackground(frames.map(frame=>({
+        capturedAtMs:frame.capturedAtMs,imageWidth:frame.imageWidth,imageHeight:frame.imageHeight,
+        candidates:Array.isArray(frame.candidates)?frame.candidates:[]
+      })),backgroundMotion,{minFrames:Math.min(3,frames.length),maxFrameGapMs})
+      :{available:false,ambiguous:true,stable:false,cameraMotionSeparated:false,
+        worldMotionVerified:false,canGuideMovement:false,
+        reason:'تحليل حركة المؤشر نسبةً إلى الخلفية غير متاح.'};
     const backgroundScale=typeof observationApi.estimateBackgroundScale==='function'
       ?frames.slice(1).map((frame,index)=>Object.freeze({
         fromFrame:index+1,toFrame:index+2,
@@ -197,6 +205,7 @@
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       brightFrameCandidates:Object.freeze(latestBrightCandidates),
       brightOrientationSequence:Object.freeze(brightOrientationSequence),
+      markerBackgroundMotion:Object.freeze(markerBackgroundMotion),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:finalSnapshot.dataUrl,latestCapturedAtMs:finalSnapshot.capturedAtMs,
       frameCount:frames.length,captureRestartCount:restartCount,canGuideMovement:false});
