@@ -134,6 +134,21 @@
     try{
       if(!window.GenshinMapViewer)throw new Error('عارض الخريطة غير محمّل');
       store=window.GenshinMapCatalogIndexedDB.createGenshinMapCatalogIndexedDBStore();
+      window.getGenshinCatalogFloorCandidates=async(regionId)=>{
+        if(!store||!window.GenshinRegions||!window.GenshinMapIdentityObserver)return [];
+        const region=window.GenshinRegions.find(regionId);
+        if(!region)return [];
+        const aliases=[region.id,region.name,region.label].map(value=>window.GenshinMapIdentityObserver.normalize(value));
+        const markers=await store.list();
+        const floors=new Map();
+        for(const marker of markers){
+          if(typeof marker.floor!=='string'||!marker.floor.trim())continue;
+          const markerRegion=window.GenshinMapIdentityObserver.normalize(marker.region);
+          if(!aliases.includes(markerRegion))continue;
+          floors.set(marker.floor,{name:marker.floor,aliases:[]});
+        }
+        return [...floors.values()];
+      };
       window.findGenshinObjectiveMapCandidates=async({goal='',visibleText='',region='',limit=10}={})=>{
         if(!store||typeof store.findObjectiveCandidates!=='function')return [];
         return store.findObjectiveCandidates({goal,visibleText,region,limit});
