@@ -739,17 +739,18 @@
 
 
   function trackChromaticCandidatesAcrossFrames(frameResults,{
-    minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,maxFrameGapMs=750,minMatchScoreMargin=0.15
+    minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,maxFrameGapMs=750,minMatchScoreMargin=0.15,predictionWeight=0.5
   }={}){
-    const reject=reason=>({available:false,ambiguous:true,stable:false,matches:[],
-      iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason});
+    const reject=(reason,details={})=>({available:false,ambiguous:true,stable:false,matches:[],
+      iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason,...details});
     if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
       frameResults.length<minFrames||!Number.isFinite(maxDrift)||maxDrift<=0||
       !Number.isFinite(maxColorDistance)||maxColorDistance<=0||
       !Number.isFinite(maxAspectDelta)||maxAspectDelta<=0||
       !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1||
       !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||
-      !Number.isFinite(minMatchScoreMargin)||minMatchScoreMargin<0||minMatchScoreMargin>2)
+      !Number.isFinite(minMatchScoreMargin)||minMatchScoreMargin<0||minMatchScoreMargin>2||
+      !Number.isFinite(predictionWeight)||predictionWeight<0||predictionWeight>1)
       return reject('عدد الإطارات أو حدود مقارنة اللون والشكل والحجم غير صالحة.');
     const frames=frameResults.slice(-minFrames);
     const expectedCandidateCount=frames[0]?.candidates?.length;
@@ -786,12 +787,17 @@
     for(let fi=1;fi<frames.length;fi++){
       const costs=tracks.map(track=>frames[fi].candidates.map((candidate,index)=>{
         const distance=Math.hypot(candidate.center.x-track.last.center.x,candidate.center.y-track.last.center.y);
+        const previous=track.centers.length>1?track.centers[track.centers.length-2]:null;
+        const predicted=previous?{x:track.last.center.x+(track.last.center.x-previous.x),
+          y:track.last.center.y+(track.last.center.y-previous.y)}:track.last.center;
+        const predictionError=Math.hypot(candidate.center.x-predicted.x,candidate.center.y-predicted.y);
         const colorDelta=colorDistance(candidate.meanColor,track.last.meanColor);
         const aspectDelta=Math.abs(candidate.aspectRatio-track.last.aspectRatio);
         const areaRatioDelta=Math.abs(candidate.pixelArea-track.last.pixelArea)/Math.max(candidate.pixelArea,track.last.pixelArea);
         const valid=distance<=maxDrift&&colorDelta<=maxColorDistance&&
           aspectDelta<=maxAspectDelta&&areaRatioDelta<=maxAreaRatioDelta;
-        return {index,valid,score:distance/maxDrift+colorDelta/maxColorDistance+
+        return {index,valid,predictionError,score:distance/maxDrift+
+          predictionWeight*predictionError/maxDrift+colorDelta/maxColorDistance+
           aspectDelta/maxAspectDelta+areaRatioDelta/maxAreaRatioDelta};
       }));
       const assignments=[];
@@ -836,7 +842,8 @@
     return Object.freeze({
       available:true,ambiguous:false,stable:true,framesObserved:minFrames,
       candidatesTrackedPerFrame:expectedCandidateCount,allCandidatesTracked:true,
-      minMatchScoreMargin,minimumAssignmentMargin:Number.isFinite(minimumAssignmentMargin)?Number(minimumAssignmentMargin.toFixed(4)):null,
+      minMatchScoreMargin,predictionWeight,
+      minimumAssignmentMargin:Number.isFinite(minimumAssignmentMargin)?Number(minimumAssignmentMargin.toFixed(4)):null,
       center:Object.freeze({x:track.centers.reduce((s,p)=>s+p.x,0)/minFrames,
         y:track.centers.reduce((s,p)=>s+p.y,0)/minFrames}),
       maxObservedDrift,maxObservedColorDelta,maxObservedAspectDelta,maxObservedAreaRatioDelta,
