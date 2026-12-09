@@ -276,3 +276,26 @@ test('Android permission is treated as granted only after native started event',
   assert.ok(html.indexOf('if(!result||result.event!=="started")throw new Error') < html.indexOf('await voiceSession.grantPermission(true)'));
   assert.ok(activity.includes('if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)'));
 });
+
+
+test('PCM recorder stops capture, joins its reader, then releases AudioRecord exactly once', () => {
+  const recorder = read('android/app/src/main/java/ai/gamemind/voice/GameMindLocalPcmRecorder.kt');
+  const stopStart = recorder.indexOf('fun stop(): FloatArray');
+  const cancelStart = recorder.indexOf('fun cancel()', stopStart);
+  const joinStart = recorder.indexOf('joinWorker(thread)', stopStart);
+  const clearStart = recorder.indexOf('private fun releaseAndClear()', cancelStart);
+  const stopBody = recorder.slice(stopStart, cancelStart);
+  const cancelBody = recorder.slice(cancelStart, clearStart);
+  assert.ok(stopBody.includes('audio.stop()'));
+  assert.ok(cancelBody.includes('audio.stop()'));
+  assert.ok(!stopBody.includes('audio.release()'));
+  assert.ok(!cancelBody.includes('audio.release()'));
+  assert.ok(joinStart > stopStart);
+  assert.ok(recorder.slice(clearStart).includes('audio.release()'));
+});
+
+test('Nabra clears generated speech and temporary PCM chunks on every playback exit path', () => {
+  const tts = read('android/app/src/sherpa/java/ai/gamemind/voice/SherpaArabicNabraEngine.kt');
+  assert.match(tts, /try\s*\{\s*if \(stopRequested\) break[\s\S]*?playSamples\(audio\.samples, audio\.sampleRate\)\s*\}\s*finally\s*\{[\s\S]*?audio\.samples\.fill\(0f\)/);
+  assert.match(tts, /try\s*\{[\s\S]*?track\.write\(pcm, 0, pcm\.size, AudioTrack\.WRITE_BLOCKING\)[\s\S]*?\}\s*finally\s*\{\s*pcm\.fill\(0\)/);
+});
