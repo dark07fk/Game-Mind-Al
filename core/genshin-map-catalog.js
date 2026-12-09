@@ -156,13 +156,22 @@
       const dx=Math.abs(anchor.world.x-marker.x),dy=Math.abs(anchor.world.y-marker.y);
       if(dx>coordinateTolerance||dy>coordinateTolerance)
         return reject('إحداثيات النقطة '+(index+1)+' لا تطابق إحداثيات المرجع '+id+' في الفهرس.');
-      matches.push(Object.freeze({anchorIndex:index,markerId:marker.id,title:marker.title,
+      const coordinateConflict=matches.find(previous=>
+        previous.mapId===marker.mapId&&previous.region===marker.region&&previous.floor===(marker.floor||null)&&
+        Math.abs(previous.world.x-marker.x)<=coordinateTolerance&&
+        Math.abs(previous.world.y-marker.y)<=coordinateTolerance);
+      if(coordinateConflict)
+        return reject('تعارض في مصدر الإحداثيات: المرجع '+id+' يشارك المرجع '+coordinateConflict.markerId+
+          ' الإحداثيات نفسها أو إحداثيات ضمن هامش المطابقة؛ لا يمكن اعتماد نقطتين مستقلتين منهما.');
+      matches.push(Object.freeze({anchorIndex:index,markerId:marker.id,title:marker.title,type:marker.type,
         mapId:marker.mapId,region:marker.region,floor:marker.floor||null,
         world:Object.freeze({x:marker.x,y:marker.y}),sourceVerified:true}));
     }
     return Object.freeze({available:true,verified:false,canGuideMovement:false,
       source:'imported_genshin_map_catalog',mapId:numericMapId,region:region.trim(),floor:floor.trim(),
-      matches:Object.freeze(matches),reason:'تطابقت مراجع النقاط وإحداثياتها وهوية الخريطة مع فهرس المواقع المستورد؛ هذا تحقق من المصدر وليس إثباتاً لموقع اللاعب.'});
+      sourceConflictChecks:Object.freeze({duplicateIdsRejected:true,duplicateCoordinatesRejected:true,
+        coordinateTolerance,uniqueAnchorCoordinates:true}),
+      matches:Object.freeze(matches),reason:'تطابقت مراجع النقاط وإحداثياتها وهوية الخريطة، واجتازت فحوص تعارض المعرّفات والإحداثيات في الفهرس؛ هذا تحقق من المصدر وليس إثباتاً لموقع اللاعب.'});
   }
 
   function findMarkersByConfirmedType(markers,{confirmedType='',region='',mapId,floor,limit=20}={}){
