@@ -459,6 +459,34 @@ test('tracks one chromatic candidate using position color and shape across fresh
  assert.ok(result.maxObservedColorDelta<65);
 });
 
+test('classifies multiple chromatic candidates as persistent intermittent or transient',()=>{
+  const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+  const candidate=(x,color={r:220,g:90,b:40})=>({
+   center:{x,y:0.5},meanColor:color,aspectRatio:1,pixelArea:10,density:0.7
+  });
+  const frames=[
+   {capturedAtMs:100,candidates:[candidate(0.2),candidate(0.8,{r:40,g:180,b:220})]},
+   {capturedAtMs:200,candidates:[candidate(0.21),candidate(0.5,{r:80,g:180,b:210})]},
+   {capturedAtMs:300,candidates:[candidate(0.22),candidate(0.51,{r:82,g:182,b:212})]}
+  ];
+  const result=analyzeChromaticCandidateSetAcrossFrames(frames);
+  assert.equal(result.available,true);
+  assert.deepEqual(result.counts,{persistent:1,intermittent:1,transient:1});
+  assert.equal(result.tracks.find(track=>track.status==='persistent').framesObserved,3);
+  assert.equal(result.tracks.find(track=>track.status==='intermittent').framesObserved,2);
+  assert.equal(result.tracks.find(track=>track.status==='transient').framesObserved,1);
+  assert.equal(result.iconTypeRecognized,false);
+  assert.equal(result.playerIdentityVerified,false);
+  assert.equal(result.canGuideMovement,false);
+});
+test('rejects multiple-candidate tracking with duplicate frame timestamps',()=>{
+  const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+  const candidate={center:{x:0.4,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10};
+  const frames=[100,100,200].map(capturedAtMs=>({capturedAtMs,candidates:[candidate]}));
+  const result=analyzeChromaticCandidateSetAcrossFrames(frames);
+  assert.equal(result.available,false);
+  assert.match(result.reason,/توقيت/);
+});
 test('rejects ambiguous chromatic tracks and incomplete feature data',()=>{
  const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
  const make=(x)=>({center:{x,y:0.5},meanColor:{r:220,g:90,b:40},aspectRatio:1,pixelArea:10});
