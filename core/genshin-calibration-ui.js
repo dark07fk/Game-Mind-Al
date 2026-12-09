@@ -733,7 +733,8 @@
             analyzeButton.disabled=false;
         }
       };
-      const captureIdentityOcrFrames = async () => {
+      let identityOcrCaptureInFlight=false;
+      const captureIdentityOcrFramesUnlocked = async () => {
         const sessionGenerationAtCaptureStart=calibrationSessionGeneration;
         const ensureSession=()=>{if(!isCalibrationSessionCurrent(sessionGenerationAtCaptureStart))throw new Error('أُغلقت نافذة المعايرة أثناء التقاط OCR؛ أُهملت النتائج المتأخرة.');};
         const bridge = window.GameMindAndroid;
@@ -767,6 +768,23 @@
         }
         ensureSession();
         return {frames,nowCapturedAtMs:Number(bridge.latestFrameCapturedAtMs())};
+      };
+      const captureIdentityOcrFrames = async () => {
+        if(identityOcrCaptureInFlight)
+          throw new Error('هناك عملية OCR أخرى لاقتراح هوية الخريطة قيد التنفيذ؛ انتظر اكتمالها ثم أعد المحاولة.');
+        identityOcrCaptureInFlight=true;
+        const sessionGenerationAtLock=calibrationSessionGeneration;
+        try {
+          if(typeof suggestIdentityButton!=='undefined')suggestIdentityButton.disabled=true;
+          if(typeof suggestFloorButton!=='undefined')suggestFloorButton.disabled=true;
+          return await captureIdentityOcrFramesUnlocked();
+        } finally {
+          identityOcrCaptureInFlight=false;
+          if(isCalibrationSessionCurrent(sessionGenerationAtLock)){
+            if(typeof suggestIdentityButton!=='undefined')suggestIdentityButton.disabled=false;
+            if(typeof suggestFloorButton!=='undefined')suggestFloorButton.disabled=false;
+          }
+        }
       };
 
       const suggestIdentityButton = overlay.querySelector('[data-suggest-map-identity]');
