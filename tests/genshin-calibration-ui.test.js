@@ -415,6 +415,19 @@ test('binds each identity OCR result to its exact frame and requires per-frame m
 });
 
 
+test('times out stalled OCR and catalog requests so the shared capture lock can be released',async()=>{
+ const {awaitWithTimeout}=require('../core/genshin-calibration-ui');
+ await assert.rejects(
+  awaitWithTimeout(new Promise(()=>{}),10,'OCR timeout'),
+  /OCR timeout/
+ );
+ assert.equal(await awaitWithTimeout(Promise.resolve('ready'),100,'unexpected timeout'),'ready');
+ await assert.rejects(
+  awaitWithTimeout(Promise.resolve('late'),0,'invalid timeout'),
+  /مدة المهلة/
+ );
+});
+
 test('serializes region and floor OCR frame capture requests',()=>{
  const fs=require('node:fs');
  const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
