@@ -942,6 +942,7 @@
         overlay.querySelector(selector).addEventListener('change',clearWorldAnchorReview);
       });
       captureCalibrationButton.onclick=async()=>{
+        const sessionGenerationAtCaptureStart=calibrationSessionGeneration;
         const captureGeneration=calibrationCaptureGeneration;
         try{
           if(!reviewedWorldAnchors)throw new Error('راجع مصادر النقاط أولاً.');
@@ -987,7 +988,10 @@
           }
           if(activeCalibrationAnchorIndex>=reviewedWorldAnchors.length)
             throw new Error('اكتملت نقاط هذه اللقطة.');
-        }catch(error){captureCalibrationStatus.textContent=error?.message||'تعذر التقاط اللقطة.';}
+        }catch(error){
+          if(isCalibrationSessionCurrent(sessionGenerationAtCaptureStart)&&captureGeneration===calibrationCaptureGeneration)
+            captureCalibrationStatus.textContent=error?.message||'تعذر التقاط اللقطة.';
+        }
       };
       captureCalibrationImage.addEventListener('click',event=>{
         try{
@@ -1031,7 +1035,13 @@
           }
         }catch(error){captureCalibrationStatus.textContent=error?.message||'تعذر تسجيل موضع النقطة.';}
       });
-      stabilityButton.onclick=()=>{
+      stabilityButton.onclick=async()=>{
+        const sessionGenerationAtStabilityStart=calibrationSessionGeneration;
+        const captureGenerationAtStabilityStart=calibrationCaptureGeneration;
+        const ensureStabilitySession=()=>{
+          if(!isCalibrationSessionCurrent(sessionGenerationAtStabilityStart)||captureGenerationAtStabilityStart!==calibrationCaptureGeneration)
+            throw new Error('أُغلقت نافذة المعايرة أو أُبطلت لقطاتها أثناء الفحص؛ أُهملت النتيجة.');
+        };
         stableSnapshotReview=null;
         calibrateWorldButton.disabled=true;
         stabilityOutput.textContent='';
@@ -1074,6 +1084,7 @@
           }))throw new Error('بيانات أبعاد إحدى لقطات المعايرة مفقودة أو غير متطابقة؛ أعد التقاط الصور.');
           const decoded=await Promise.all(snapshots.map(snapshot=>
             captureApi.decodeDataUrlToImageData(snapshot.dataUrl)));
+          ensureStabilitySession();
           if(decoded.some(image=>!validateCalibrationFrameDimensions(image,expectedDimensions).stable))
             throw new Error('الأبعاد الفعلية للصور المفكوكة لا تطابق أبعاد المعايرة المسجلة.');
           const rotations=[];
@@ -1105,10 +1116,13 @@
             frameEvidence:liveCalibrationSnapshots.map(snapshot=>Object.freeze({
               capturedAtMs:snapshot.capturedAtMs,dataUrl:snapshot.dataUrl
             }))});
+          ensureStabilitySession();
           calibrateWorldButton.disabled=false;
         }catch(error){
-          stabilityOutput.textContent+=(stabilityOutput.textContent?'\n':'')+'لم تُعتمد المعايرة: '+(error?.message||'فشل فحص الاستقرار.');
-          calibrateWorldButton.disabled=true;
+          if(isCalibrationSessionCurrent(sessionGenerationAtStabilityStart)&&captureGenerationAtStabilityStart===calibrationCaptureGeneration){
+            stabilityOutput.textContent+=(stabilityOutput.textContent?'\n':'')+'لم تُعتمد المعايرة: '+(error?.message||'فشل فحص الاستقرار.');
+            calibrateWorldButton.disabled=true;
+          }
         }
       };
       reviewWorldAnchorsButton.onclick=async()=>{
