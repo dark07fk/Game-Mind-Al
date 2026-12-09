@@ -439,6 +439,43 @@ test('marks equally close or multiply claimed catalog markers as ambiguous',()=>
  assert.equal(tied.matches[0].status,'ambiguous');
 });
 
+test('extracts chromatic minimap blobs with geometry and color descriptors without naming icons',()=>{
+ const {findChromaticMarkerCandidates}=require('../core/genshin-minimap-observation');
+ const width=20,height=20,data=new Uint8ClampedArray(width*height*4);
+ for(let i=0;i<width*height;i++){data[i*4]=20;data[i*4+1]=20;data[i*4+2]=20;data[i*4+3]=255;}
+ for(let y=8;y<=10;y++)for(let x=8;x<=10;x++){
+  const i=(y*width+x)*4;data[i]=220;data[i+1]=80;data[i+2]=60;data[i+3]=255;
+ }
+ const result=findChromaticMarkerCandidates({width,height,data},{
+  rect:{left:0,top:0,right:1,bottom:1},minArea:4,maxArea:20,minColorSpread:40
+ });
+ assert.equal(result.available,true);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].pixelArea,9);
+ assert.deepEqual(result.candidates[0].meanColor,{r:220,g:80,b:60});
+ assert.equal(result.source,'chromatic_connected_components_not_icon_recognition');
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+ assert.equal(result.requiresUserConfirmation,true);
+});
+
+test('does not classify achromatic pixels as chromatic markers and reports multiple blobs as ambiguous',()=>{
+ const {findChromaticMarkerCandidates}=require('../core/genshin-minimap-observation');
+ const width=20,height=20,data=new Uint8ClampedArray(width*height*4);
+ for(let i=0;i<width*height;i++){data[i*4]=230;data[i*4+1]=230;data[i*4+2]=230;data[i*4+3]=255;}
+ const rect={left:0,top:0,right:1,bottom:1};
+ const none=findChromaticMarkerCandidates({width,height,data},{rect,minArea:3});
+ assert.equal(none.available,false);
+ for(let i=0;i<width*height;i++){data[i*4]=15;data[i*4+1]=15;data[i*4+2]=15;}
+ for(const [x0,y0] of [[3,3],[14,14]])for(let y=y0;y<y0+2;y++)for(let x=x0;x<x0+2;x++){
+  const i=(y*width+x)*4;data[i]=60;data[i+1]=190;data[i+2]=100;
+ }
+ const multiple=findChromaticMarkerCandidates({width,height,data},{rect,minArea:3,maxArea:20});
+ assert.equal(multiple.candidates.length,2);
+ assert.equal(multiple.ambiguous,true);
+ assert.equal(multiple.canGuideMovement,false);
+});
+
 test('requires an explicit type filter and never infers icon type from bright pixels',()=>{
  const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
  const args={
