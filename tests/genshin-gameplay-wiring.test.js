@@ -21,3 +21,11 @@ test('Genshin gameplay adapter advertises vision-gated movement and camera capab
   assert.match(html, /id:"genshin\.gameplay"/);
   assert.match(html, /"local-vision","calibrated-movement","camera-control","calibrated-interact"/);
 });
+
+
+test('Genshin gameplay requires and forwards an explicit session objective', () => {
+  assert.match(html, /id="genshinAgentGoal"/);
+  assert.match(html, /goal:document\.getElementById\('genshinAgentGoal'\)\?\.value\.trim\(\)\|\|''/);
+  assert.match(html, /if\(!goal\)throw new Error\('اكتب هدف جلسة Genshin Impact أولاً'\)/);
+  assert.match(html, /لا يُعدّ ذلك دليلاً تلقائياً على اكتماله/);
+});
