@@ -1928,6 +1928,14 @@ test('rejects unconfirmed, stale-order, mismatched-map, or zero-displacement man
     worldHeadingCandidate:candidate,movementReference:{...reference,endedAtMs:11000},mapIdentity:identity
   }).available,false);
   assert.equal(assessUserGuidedHeadingReference({
+    worldHeadingCandidate:{...candidate,frameCapturedAtMs:6000},
+    movementReference:reference,mapIdentity:identity
+  }).available,false);
+  assert.equal(assessUserGuidedHeadingReference({
+    worldHeadingCandidate:{...candidate,frameCapturedAtMs:13000},
+    movementReference:reference,mapIdentity:identity
+  }).available,false);
+  assert.equal(assessUserGuidedHeadingReference({
     worldHeadingCandidate:candidate,movementReference:{...reference,region:'Liyue'},mapIdentity:identity
   }).available,false);
   assert.equal(assessUserGuidedHeadingReference({
