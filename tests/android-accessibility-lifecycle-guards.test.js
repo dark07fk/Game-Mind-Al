@@ -202,3 +202,14 @@ test('Activity recreation only restores a model bridge for a live ModelReady eng
   assert.match(startup, /modelEngine = modelManager\.currentEngine\(\)\?\.takeIf \{[\s\S]*?it\.state\.value is InferenceEngine\.State\.ModelReady/);
   assert.doesNotMatch(startup, /modelEngine = modelManager\.currentEngine\(\)\s*$/m);
 });
+
+
+test('JavaScript bridge reconnect rejects destroyed Activities and stale model engines', () => {
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const connect = activity.slice(activity.indexOf('private fun connectJavascriptBridge()'), activity.indexOf('override fun onStop()'));
+  assert.match(connect, /activityDestroyed \|\| isFinishing \|\| isDestroyed \|\| !pageReady/);
+  assert.match(connect, /modelManager\.currentEngine\(\) !== engine/);
+  assert.match(connect, /engine\.state\.value !is InferenceEngine\.State\.ModelReady/);
+  assert.match(connect, /jsBridge\?\.close\(\)[\s\S]*?removeJavascriptInterface\("GameMindAndroid"\)[\s\S]*?modelEngine = null/);
+  assert.match(activity, /if \(activityDestroyed \|\| view !== webView\) return[\s\S]*?pageReady =/);
+});
