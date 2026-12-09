@@ -151,7 +151,8 @@
       status: taskCompletionVerified ? 'completion_verified' : 'in_progress',
       completionVerified: taskCompletionVerified,
       observationCount: taskEvidence.filter(item=>item.type==='observation').length,
-      candidateSuggestionCount: taskEvidence.filter(item=>item.type==='map_candidates').length,
+      candidateSuggestionCount: taskEvidence.filter(item=>item.type==='map_candidates')
+        .reduce((total,item)=>total+(Array.isArray(item.markerIds)?item.markerIds.length:0),0),
       confirmedVisitedCount: visitedMapCandidateIds.size,
       evidence: taskEvidence.map(item=>({...item,markerIds:item.markerIds?[...item.markerIds]:undefined}))
     });
@@ -410,7 +411,7 @@
         if(verified){
           taskCompletionVerified=true;
           addTaskEvidence({
-            type:'completion_verified',source:'independent_ocr_and_accessibility_check',
+            type:'completion_verified',source:'provider_completion_verifier',
             capturedAtMs:context.observation?.frameCapturedAtMs,
             summary:'اجتاز الهدف تحقق الإكمال المستقل؛ لا يُسجل الاكتمال من تغير المشهد وحده.'
           });
@@ -444,6 +445,7 @@
           taskCompletionVerified=false;
         }
         currentGoal = normalizedGoal;
+        emitTaskProgress();
         return true;
       },
       getGoal: () => currentGoal,
