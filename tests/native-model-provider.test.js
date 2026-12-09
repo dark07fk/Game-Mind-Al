@@ -141,6 +141,43 @@ test('aborts pending native generation and ignores its late callback', async () 
 });
 
 
+test('waits until Android confirms gesture completion', async () => {
+  let status = 'pending';
+  const provider = createNativeModelProvider({
+    nativeApi: {
+      getGestureOutcome: () => status
+    },
+    callbackTarget: {}
+  });
+  const pending = provider.waitForGestureCompletion({ timeoutMs: 1000, pollMs: 10 });
+  setTimeout(() => { status = 'completed'; }, 30);
+  const result = await pending;
+  assert.deepEqual(result, { completed: true, status: 'completed' });
+  provider.dispose();
+});
+
+test('fails closed when Android cancels a gesture or completion times out', async () => {
+  const cancelled = createNativeModelProvider({
+    nativeApi: { getGestureOutcome: () => 'cancelled' },
+    callbackTarget: {}
+  });
+  assert.deepEqual(
+    await cancelled.waitForGestureCompletion({ timeoutMs: 200, pollMs: 10 }),
+    { completed: false, status: 'cancelled' }
+  );
+  cancelled.dispose();
+
+  const pending = createNativeModelProvider({
+    nativeApi: { getGestureOutcome: () => 'pending' },
+    callbackTarget: {}
+  });
+  assert.deepEqual(
+    await pending.waitForGestureCompletion({ timeoutMs: 100, pollMs: 10 }),
+    { completed: false, status: 'timeout' }
+  );
+  pending.dispose();
+});
+
 test('returns the exact native source-frame timestamp with OCR results',async()=>{
   const callbackTarget={};
   let sentId;
