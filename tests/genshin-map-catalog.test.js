@@ -63,6 +63,30 @@ test('requires a confirmed known marker type and region before catalog filtering
  assert.equal(findMarkersByConfirmedType(markers,{confirmedType:'chest',region:'Mondstadt'}).candidates.length,1);
 });
 
+test('infers a unique explicit marker type from the session goal and filters conflicting catalog types',()=>{
+ const {inferObjectiveTypeFromGoal}=require('../core/genshin-map-catalog');
+ const store=createGenshinMapCatalogStore();
+ store.importData(doc([
+  {id:'chest',type:'chest',region:'Mondstadt',title:'Windrise'},
+  {id:'statue',type:'statue',region:'Mondstadt',title:'Windrise'},
+  {id:'waypoint',type:'waypoint',region:'Mondstadt',title:'Windrise'}
+ ]));
+ assert.equal(inferObjectiveTypeFromGoal('Find the chest at Windrise').type,'chest');
+ assert.deepEqual(store.findObjectiveCandidates({goal:'Find the chest at Windrise'}).map(x=>x.marker.id),['chest']);
+ assert.equal(inferObjectiveTypeFromGoal('Find a chest and statue').available,false);
+ assert.equal(inferObjectiveTypeFromGoal('Explore Windrise').available,false);
+});
+
+test('applies optional map and floor constraints to exact objective title matches',()=>{
+ const store=createGenshinMapCatalogStore();
+ store.importData(doc([
+  {id:'a',type:'chest',region:'Mondstadt',mapId:1,floor:'Surface',title:'Precious Chest'},
+  {id:'b',type:'chest',region:'Mondstadt',mapId:1,floor:'Basement',title:'Precious Chest'},
+  {id:'c',type:'chest',region:'Mondstadt',mapId:2,floor:'Surface',title:'Precious Chest'}
+ ]));
+ assert.deepEqual(store.findObjectiveCandidates({goal:'Find Precious Chest',mapId:1,floor:'Surface'}).map(x=>x.marker.id),['a']);
+});
+
 test('returns only exact title matches for objective and visible screen evidence',()=>{
   const store=createGenshinMapCatalogStore();
   store.importData(doc([
