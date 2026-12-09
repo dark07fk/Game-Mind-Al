@@ -210,6 +210,9 @@
     let stepIndex = 0;
 
     function isLandscape() { return window.innerWidth > window.innerHeight; }
+    function isCalibrationSessionCurrent(generation) {
+      return !calibrationSessionClosed && generation === calibrationSessionGeneration && !!overlay;
+    }
     function showMessage(message) {
       const status = overlay && overlay.querySelector('[data-status]');
       if (status) status.textContent = message;
@@ -725,6 +728,8 @@
         }
       };
       const captureIdentityOcrFrames = async () => {
+        const sessionGenerationAtCaptureStart=calibrationSessionGeneration;
+        const ensureSession=()=>{if(!isCalibrationSessionCurrent(sessionGenerationAtCaptureStart))throw new Error('أُغلقت نافذة المعايرة أثناء التقاط OCR؛ أُهملت النتائج المتأخرة.');};
         const bridge = window.GameMindAndroid;
         if (!bridge || typeof bridge.latestFrameCapturedAtMs !== 'function' ||
             typeof window.recognizeGameMindScreen !== 'function') {
@@ -738,11 +743,13 @@
           let current = previous;
           while (current <= previous && Date.now() < deadline) {
             await new Promise(resolve => setTimeout(resolve, 80));
+            ensureSession();
             current = Number(bridge.latestFrameCapturedAtMs());
           }
           if (!Number.isFinite(current) || current <= previous)
             throw new Error('لم يصل إطار شاشة جديد؛ تأكد من استمرار مشاركة الشاشة.');
           const ocr = await window.recognizeGameMindScreen();
+          ensureSession();
           const capturedAtMs = Number(ocr && ocr.capturedAtMs);
           const afterOcr = Number(bridge.latestFrameCapturedAtMs());
           if (!Number.isFinite(capturedAtMs) || capturedAtMs <= previous ||
@@ -751,6 +758,7 @@
           frames.push({ocr,capturedAtMs});
           previous = capturedAtMs;
         }
+        ensureSession();
         return {frames,nowCapturedAtMs:Number(bridge.latestFrameCapturedAtMs())};
       };
 
@@ -759,6 +767,7 @@
       const applyIdentityButton = overlay.querySelector('[data-apply-map-identity]');
       const identityStatus = overlay.querySelector('[data-map-identity-status]');
       suggestIdentityButton.onclick = async () => {
+        const sessionGenerationAtSuggestionStart=calibrationSessionGeneration;
         suggestIdentityButton.disabled = true;
         applyIdentityButton.disabled = true;
         pendingRegionSuggestion = null;
@@ -768,6 +777,7 @@
             throw new Error('محرك OCR أو قائمة المناطق غير متاح.');
           }
           const captured = await captureIdentityOcrFrames();
+          if(!isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart))return;
           const sequence = window.GenshinMapIdentityObserver.analyzeIdentitySequence(
             captured.frames,{regions:window.GenshinRegions.all(),floorRecords:[],
               currentIdentity:{mapId:overlay.querySelector('[data-map-id]').value,
@@ -776,6 +786,7 @@
           );
           if (!sequence.available) throw new Error(sequence.reason);
           const suggestion = sequence.regionSuggestion;
+          if(!isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart))return;
           pendingRegionSuggestion = suggestion;
           const change = window.GenshinMapIdentityObserver.compareRegionIdentity({
             mapId:overlay.querySelector('[data-map-id]').value,
@@ -786,8 +797,11 @@
             'اقتراح OCR ثابت عبر ' + sequence.frameCount + ' إطارات: ' + suggestion.candidate.region +
             ' (المعرّف: ' + suggestion.candidate.mapId + '). راجع النص ثم اضغط تأكيد الاقتراح. لم يُحدد الطابق.';
         } catch (error) {
-          identityStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح المنطقة.';
-        } finally { suggestIdentityButton.disabled = false; }
+          if(isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart))
+            identityStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح المنطقة.';
+        } finally {
+          if(isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart))suggestIdentityButton.disabled = false;
+        }
       };
       applyIdentityButton.onclick = () => {
         const confirmed = window.GenshinMapIdentityObserver.confirmRegionSuggestion(
@@ -807,6 +821,7 @@
       const applyFloorButton = overlay.querySelector('[data-apply-map-floor]');
       const floorStatus = overlay.querySelector('[data-map-floor-status]');
       suggestFloorButton.onclick = async () => {
+        const sessionGenerationAtFloorStart=calibrationSessionGeneration;
         suggestFloorButton.disabled = true;
         applyFloorButton.disabled = true;
         pendingFloorSuggestion = null;
@@ -819,8 +834,10 @@
             throw new Error('OCR أو فهرس الطوابق المستوردة غير متاح.');
           }
           const floorRecords = await window.getGenshinCatalogFloorCandidates(regionId);
+          if(!isCalibrationSessionCurrent(sessionGenerationAtFloorStart))return;
           if (!floorRecords.length) throw new Error('لا توجد طوابق مسجلة في فهرس المواقع لهذه المنطقة. استورد بيانات الخريطة أولاً.');
           const captured = await captureIdentityOcrFrames();
+          if(!isCalibrationSessionCurrent(sessionGenerationAtFloorStart))return;
           const sequence = window.GenshinMapIdentityObserver.analyzeIdentitySequence(
             captured.frames,{regions:window.GenshinRegions.all(),floorRecords,
               currentIdentity:{region:regionId,floor:overlay.querySelector('[data-map-floor]').value},
@@ -829,6 +846,7 @@
           if (!sequence.available) throw new Error(sequence.reason);
           const suggestion = sequence.floorSuggestion;
           if (!suggestion.available) throw new Error(suggestion.reason);
+          if(!isCalibrationSessionCurrent(sessionGenerationAtFloorStart))return;
           pendingFloorSuggestion = suggestion;
           const floorChange = window.GenshinMapIdentityObserver.compareFloorIdentity(
             overlay.querySelector('[data-map-floor]').value,suggestion
@@ -838,8 +856,11 @@
             'اقتراح الطابق ثابت عبر ' + sequence.frameCount + ' إطارات: ' +
             suggestion.candidate.floor + '. راجع النص ثم اضغط تأكيد الطابق.';
         } catch (error) {
-          floorStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح الطابق.';
-        } finally { suggestFloorButton.disabled = false; }
+          if(isCalibrationSessionCurrent(sessionGenerationAtFloorStart))
+            floorStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح الطابق.';
+        } finally {
+          if(isCalibrationSessionCurrent(sessionGenerationAtFloorStart))suggestFloorButton.disabled = false;
+        }
       };
       applyFloorButton.onclick = () => {
         const confirmed = window.GenshinMapIdentityObserver.confirmFloorSuggestion(
@@ -1091,6 +1112,7 @@
         }
       };
       reviewWorldAnchorsButton.onclick=async()=>{
+        const sessionGenerationAtReviewStart=calibrationSessionGeneration;
         clearWorldAnchorReview();
         reviewWorldAnchorsButton.disabled=true;
         try{
@@ -1101,6 +1123,7 @@
           if(typeof window.matchGenshinCalibrationAnchorsToCatalog!=='function')
             throw new Error('فهرس الخرائط المستورد غير متصل؛ لا يمكن التحقق من مصادر النقاط.');
           const sourceCheck=await window.matchGenshinCalibrationAnchorsToCatalog(anchors,readTrackingIdentity());
+          if(!isCalibrationSessionCurrent(sessionGenerationAtReviewStart))return;
           if(!sourceCheck||sourceCheck.available!==true||sourceCheck.matches?.length!==anchors.length)
             throw new Error(sourceCheck?.reason||'تعذر مطابقة كل النقاط مع فهرس الخرائط.');
           const panel=document.createElement('div');
@@ -1140,13 +1163,15 @@
             overlay.querySelector('[data-world-status]').textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. التقط ثلاث صور حديثة وحدد مواضع المراجع عليها قبل المعايرة.';
             confirm.disabled=true;
           };
+          if(!isCalibrationSessionCurrent(sessionGenerationAtReviewStart))return;
           panel.appendChild(confirm);
           worldAnchorReview.appendChild(panel);
           overlay.querySelector('[data-world-status]').textContent='راجع كل مصدر ثم أكد جميع النقاط.';
         }catch(error){
-          overlay.querySelector('[data-world-status]').textContent=error?.message||'تعذرت مراجعة مصادر النقاط.';
+          if(isCalibrationSessionCurrent(sessionGenerationAtReviewStart))
+            overlay.querySelector('[data-world-status]').textContent=error?.message||'تعذرت مراجعة مصادر النقاط.';
         }finally{
-          reviewWorldAnchorsButton.disabled=false;
+          if(isCalibrationSessionCurrent(sessionGenerationAtReviewStart))reviewWorldAnchorsButton.disabled=false;
         }
       };
       calibrateWorldButton.onclick = () => {
