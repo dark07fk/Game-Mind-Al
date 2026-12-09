@@ -6,6 +6,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const calibrationUi = fs.readFileSync(path.join(__dirname, '..', 'core/genshin-calibration-ui.js'), 'utf8');
+
+test('player marker confirmation requires the exact analyzed frame and image content', () => {
+  const start = calibrationUi.indexOf('confirmButton.onclick = async () =>');
+  const end = calibrationUi.indexOf("overlay.querySelector('[data-save]').onclick", start);
+  const block = calibrationUi.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /await getFrameSnapshot\(\)/);
+  assert.match(block, /currentFrameTime !== markerFrameTime/);
+  assert.match(block, /currentSnapshot\.dataUrl !== latestTrackingResult\.previewDataUrl/);
+  assert.ok(block.indexOf('confirmTrackedPlayerMarker') > block.indexOf('currentSnapshot.dataUrl !== latestTrackingResult.previewDataUrl'));
+  assert.match(block, /تغيّر إطار الشاشة منذ التحليل/);
+});
+
 
 test('Genshin gameplay loop uses original OCR output without localization rewriting', () => {
   const start = html.indexOf('const recognizeGenshinScreen=');
