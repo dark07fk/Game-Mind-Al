@@ -686,6 +686,7 @@ test('uses multimodal vision for task suggestions when explicitly enabled',async
   getCalibration:()=>calibration,isInputArmed:()=>false,useVision:true});
  const result=await runtime.suggestTaskSteps();
  assert.equal(result.available,true);
+ assert.equal(result.visionUsed,true);
  assert.equal(visionCalls,1);
  assert.match(prompt,/وصف العناصر المرئية/);
  assert.match(prompt,/بوابة تحدٍ وأيقونة تفاعل/);
