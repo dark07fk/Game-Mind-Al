@@ -642,6 +642,50 @@ test('rejects restoring a checkpoint after goal or map identity changes',()=>{
  assert.equal(wrongMap.restoreSessionCheckpoint(checkpoint).available,false);
 });
 
+test('sets ordered task steps and distinguishes user confirmation from verification',async()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ provider.verifyTaskStepCompletion=async()=>true;
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ assert.equal(runtime.setTaskSteps(['Reach the entrance','Clear the challenge']).available,true);
+ let progress=runtime.getTaskProgress();
+ assert.equal(progress.stepCounts.pending,2);
+ assert.equal(runtime.confirmTaskStep('step-2',{userConfirmed:true}).available,false);
+ assert.equal(runtime.confirmTaskStep('step-1',{userConfirmed:true}).available,true);
+ assert.equal(runtime.getTaskProgress().stepCounts.userConfirmed,1);
+ assert.equal(runtime.getTaskProgress().stepCounts.verified,0);
+ assert.equal((await runtime.verifyTaskStep('step-1',{userConfirmed:true})).available,true);
+ assert.equal(runtime.getTaskProgress().stepCounts.verified,1);
+ assert.equal(runtime.confirmTaskStep('step-2',{userConfirmed:true}).available,true);
+ assert.equal((await runtime.verifyTaskStep('step-2',{userConfirmed:true})).available,true);
+ assert.equal(runtime.getTaskProgress().stepCounts.verified,2);
+ assert.equal(runtime.getTaskProgress().completionVerified,false);
+});
+
+test('does not verify task steps without an independent verifier',async()=>{
+ const runtime=createGameMindAgentRuntime({goal:'Explore the domain',provider:makeProvider(),touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ runtime.setTaskSteps(['Find the entrance']);
+ runtime.confirmTaskStep('step-1',{userConfirmed:true});
+ const result=await runtime.verifyTaskStep('step-1',{userConfirmed:true});
+ assert.equal(result.available,false);
+ assert.equal(runtime.getTaskProgress().stepCounts.verified,0);
+});
+
+test('exports task steps as historical and resets them when goal changes',()=>{
+ const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider:makeProvider(),touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ runtime.setTaskSteps(['Reach the marker','Open the chest']);
+ const checkpoint=JSON.parse(runtime.exportSessionCheckpoint());
+ assert.equal(checkpoint.steps.length,2);
+ const restored=createGameMindAgentRuntime({goal:'Find a chest',provider:makeProvider(),touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ assert.equal(restored.restoreSessionCheckpoint(checkpoint).available,true);
+ assert.ok(restored.getTaskProgress().steps.every(step=>step.status==='pending'));
+ runtime.setGoal('Find a statue');
+ assert.equal(runtime.getTaskProgress().steps.length,0);
+});
+
 test('grounds gameplay planning and completion claims in current visible evidence', async () => {
   const provider = makeProvider({plan:'{"type":"wait","durationMs":500}'});
   let capturedPrompt = '';
