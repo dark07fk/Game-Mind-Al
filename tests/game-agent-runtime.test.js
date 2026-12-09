@@ -527,6 +527,41 @@ test('exposes explicit OCR scene state to perception and blocks device input dur
 });
 
 
+test('blocks movement, camera, and interaction inputs when OCR detects menu or dialogue', async () => {
+  for (const [sceneText, sceneState] of [
+    ['Settings','menu'],
+    ['Choose your response','dialogue']
+  ]) {
+    const provider = makeProvider();
+    provider.recognizeLatestFrame = async () => ({
+      text:sceneText, script:'latin', lines:[{
+        text:sceneText,
+        normalizedBox:{left:0.1,top:0.1,right:0.8,bottom:0.3}
+      }]
+    });
+    const runtime = createGameMindAgentRuntime({
+      goal:'test objective', provider, touchActions,
+      getCalibration:()=>calibration, isInputArmed:()=>true
+    });
+    const adapter = runtime.getAdapter();
+    const observation = await adapter.observe();
+    const perception = await adapter.perceive(observation);
+    assert.equal(perception.sceneState,sceneState);
+    assert.equal(await adapter.validateAction(
+      {type:'move_vector',x:0.2,y:0}, {perception}
+    ),false);
+    assert.equal(await adapter.validateAction(
+      {type:'camera_drag',dx:0.2,dy:0,durationMs:180}, {perception}
+    ),false);
+    assert.equal(await adapter.validateAction(
+      {type:'tap_button',button:'interact'}, {perception}
+    ),false);
+    assert.equal(await adapter.validateAction(
+      {type:'wait',durationMs:500}, {perception}
+    ),true);
+  }
+});
+
 test('accepts an explicit session goal before start and locks it while running', async () => {
   const provider = makeProvider({ plan: '{"type":"wait","durationMs":1000}' });
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
