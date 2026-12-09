@@ -316,7 +316,7 @@
         '</select></label>' +
         '<button type="button" data-compare-catalog disabled>قارن مع فهرس المنطقة والطابق الحاليين</button>' +
         '<pre data-catalog-results aria-live="polite" style="white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px"></pre></fieldset>' +
-        '<button type="button" data-analyze-marker>تحليل مؤشر الخريطة عبر 3 إطارات</button><button type="button" data-confirm-marker disabled>تأكيد أنه مؤشر اللاعب</button>' +
+        '<button type="button" data-analyze-marker>تحليل مؤشر الخريطة عبر 3 إطارات</button><button type="button" data-confirm-marker disabled>وضع علامة مرشح اللاعب (تأكيد يدوي)</button>' +
         '<fieldset><legend>مرجع حركة يدوي (للتشخيص فقط)</legend>' +
         '<p>أدخل إحداثيات نقطتين موثقتين من خريطة العالم، ثم سجّل بداية الحركة ونهايتها. لا تُنفذ الواجهة أي حركة.</p>' +
         '<label>إحداثي X للبداية <input data-movement-start-x type="number" step="any"></label>' +
@@ -1362,7 +1362,7 @@
           }:null;
           onObservation({...observation,orientationDiagnostics});
           confirmButton.disabled = true;
-          showMessage('تم إنشاء رصد مرتبط بهوية الخريطة والطابق. لم تُحسب إحداثيات العالم ولم يُفعّل توجيه الحركة.');
+          showMessage('تم وضع علامة يدوية على المرشح كمؤشر محتمل للاعب وربط الرصد بهوية الخريطة والطابق. لم يتم التحقق آلياً من الهوية أو الاتجاه، ولم يُفعّل توجيه الحركة.');
         } catch (error) { showMessage(error.message || 'تعذر إنشاء الرصد.'); }
       };
 
