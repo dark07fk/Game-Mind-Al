@@ -67,15 +67,49 @@ test('rejects duplicate timestamps instead of reusing a captured frame',async()=
 });
 
 
-test('rejects frame sequences when captured screen dimensions change',async()=>{
-  const stamps=[100,200,300];
-  const sizes=[{width:100,height:100},{width:100,height:100},{width:120,height:100}];
-  await assert.rejects(()=>analyzeRecentFrames({
+test('restarts with a fresh consistent frame group after screen dimensions change',async()=>{
+  const stamps=[100,200,300,400,500,600];
+  const sizes=[[100,100],[100,100],[120,100],[120,100],[120,100],[120,100]];
+  const observed={};
+  const api={
+    findBrightMarkerCandidates(){return {available:false,ambiguous:true,candidates:[],reason:'test'};},
+    analyzeMarkerFrameSequence(frames){
+      observed.timestamps=frames.map(frame=>frame.capturedAtMs);
+      observed.dimensions=frames.map(frame=>[frame.imageWidth,frame.imageHeight]);
+      return {available:false,ambiguous:true,stable:false,canGuideMovement:false,reason:'test'};
+    }
+  };
+  const result=await analyzeRecentFrames({
     getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
-    decodeImageData:async()=>({...sizes.shift(),data:new Uint8ClampedArray(4)}),
+    decodeImageData:async()=>{const [width,height]=sizes.shift();return {width,height,data:new Uint8ClampedArray(width*height*4)};},
     rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
-    observationApi:observationApi()
-  }),/تغيّر حجم إطارات الشاشة/);
+    observationApi:api
+  });
+  assert.equal(result.captureRestartCount,1);
+  assert.deepEqual(observed.timestamps,[300,400,500]);
+  assert.deepEqual(observed.dimensions,[[120,100],[120,100],[120,100]]);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('restarts with a fresh frame group after a dropped-frame gap',async()=>{
+  const stamps=[100,200,1200,1300,1400,1500];
+  const observed={};
+  const api={
+    findBrightMarkerCandidates(){return {available:false,ambiguous:true,candidates:[],reason:'test'};},
+    analyzeMarkerFrameSequence(frames){
+      observed.timestamps=frames.map(frame=>frame.capturedAtMs);
+      return {available:false,ambiguous:true,stable:false,canGuideMovement:false,reason:'test'};
+    }
+  };
+  const result=await analyzeRecentFrames({
+    getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+    decodeImageData:async()=>({width:100,height:100,data:new Uint8ClampedArray(40000)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:api,maxFrameGapMs:500
+  });
+  assert.equal(result.captureRestartCount,1);
+  assert.deepEqual(observed.timestamps,[1200,1300,1400]);
+  assert.equal(result.canGuideMovement,false);
 });
 
 test('returns per-frame diagnostics even when no stable marker can be tracked',async()=>{
