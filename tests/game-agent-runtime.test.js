@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -1437,4 +1437,28 @@ test('does not claim persistence when the OCR provider repeats the same captured
   assert.equal(result.status,'insufficient_distinct_frames');
   assert.equal(result.framesUsed,1);
   assert.equal(result.canDispatch,false);
+});
+
+
+test('combat UI states gate automatic input conservatively', () => {
+  const resultScreen = classifyCombatActionGate({status:'combat_result_screen'});
+  assert.equal(resultScreen.status,'hold_result_screen');
+  assert.equal(resultScreen.allowGameInput,false);
+  assert.equal(resultScreen.requiresUserReview,true);
+
+  const choiceScreen = classifyCombatActionGate({status:'combat_choice_visible'});
+  assert.equal(choiceScreen.status,'hold_choice_screen');
+  assert.equal(choiceScreen.allowGameInput,false);
+  assert.equal(choiceScreen.requiresUserReview,true);
+
+  const controls = classifyCombatActionGate({status:'combat_controls_visible'});
+  assert.equal(controls.status,'controls_visible_unverified');
+  assert.equal(controls.allowGameInput,false);
+
+  const objective = classifyCombatActionGate({status:'combat_objective_visible'});
+  assert.equal(objective.status,'objective_visible_unverified');
+  assert.equal(objective.allowGameInput,true);
+
+  const unknown = classifyCombatActionGate({status:'unknown'});
+  assert.equal(unknown.allowGameInput,false);
 });
