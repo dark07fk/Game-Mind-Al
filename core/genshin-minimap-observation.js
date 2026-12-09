@@ -1362,6 +1362,28 @@
         :'تغيّرت مواضع نقطة أو أكثر بين اللقطات؛ أعد الالتقاط ولا تعتمد المعايرة.'});
   }
 
+  function validateTransformCatalogSnapshot(transform,markers) {
+    const reject=reason=>({available:false,valid:false,canGuideMovement:false,reason});
+    if(!transform||transform.provenanceComplete!==true||
+      !Array.isArray(transform.catalogAnchorSnapshot)||transform.catalogAnchorSnapshot.length<4||
+      !Array.isArray(markers))
+      return reject('المعايرة لا تحتوي لقطة موثقة لمراجع الفهرس أو لم يُمرر الفهرس الحالي.');
+    const byId=new Map();
+    for(const marker of markers){
+      if(!marker||typeof marker.id!=='string'||byId.has(marker.id))return reject('الفهرس الحالي يحتوي مرجعاً غير صالح أو مكرراً.');
+      byId.set(marker.id,marker);
+    }
+    for(const saved of transform.catalogAnchorSnapshot){
+      const current=byId.get(saved.markerId);
+      if(!current)return reject('أحد مراجع المعايرة لم يعد موجوداً في فهرس الخرائط الحالي.');
+      if(current.mapId!==saved.mapId||current.region!==saved.region||
+        (current.floor||'')!==saved.floor||current.x!==saved.world.x||current.y!==saved.world.y)
+        return reject('تغيّرت هوية أحد مراجع المعايرة أو إحداثياته في فهرس الخرائط؛ أعد معايرة العالم.');
+    }
+    return {available:true,valid:true,canGuideMovement:false,
+      reason:'مراجع المعايرة وإحداثياتها ما زالت مطابقة للفهرس الحالي.'};
+  }
+
   function calibrateWorldTransform({mapId,region,floor='Ground',anchors,tolerance=3}={}){
     if(typeof mapId!=='string'||!mapId.trim()||
       typeof region!=='string'||!region.trim()||typeof floor!=='string'||!floor.trim()||!Array.isArray(anchors)||anchors.length<4||
@@ -1480,6 +1502,10 @@
       anchorCount:clean.length,validationAnchorCount:residuals.length,
       provenanceComplete,provenanceStatus:provenanceComplete?'user_attested_all_anchors':'unverified_missing_anchor_sources',
       provenanceReferences,
+      catalogAnchorSnapshot:Object.freeze(provenanceComplete?clean.map(anchor=>Object.freeze({
+        markerId:anchor.provenance.catalogMarkerId,mapId:Number(mapId),
+        region:region.trim(),floor:floor.trim(),world:Object.freeze({...anchor.world})
+      })):[]),
       validationResiduals:Object.freeze(residuals.map(item=>Object.freeze({
         ...item,withinTolerance:item.residual<=tolerance
       }))),
@@ -1644,13 +1670,17 @@
       reason:'تكرر التقارب الهندسي مع العلامة نفسها عبر الإطارات؛ يظل اقتراحاً غير مؤكد ولا يثبت نوع الأيقونة أو هوية الموقع.'});
   }
 
-  function projectPlayerPosition(observation,transform,{nowMs=Date.now(),maxAgeMs=1500}={}){
+  function projectPlayerPosition(observation,transform,{nowMs=Date.now(),maxAgeMs=1500,catalogMarkers}={}){
     const reject=reason=>({available:false,verified:false,canGuideMovement:false,reason});
     if(!observation?.available||observation.source!=='manually_calibrated_minimap_pixels'||
       !observation.minimapRelativePoint)return reject('لا يوجد رصد صالح لموضع المؤشر.');
     if(!transform?.coefficients||typeof transform.mapId!=='string'||!transform.mapId.trim()||
       typeof transform.region!=='string'||!transform.region.trim()||
       typeof transform.floor!=='string'||!transform.floor.trim())return reject('لا توجد معايرة عالمية مكتملة لهوية الخريطة والمنطقة والطابق.');
+    if(transform.provenanceComplete===true){
+      const catalogCheck=validateTransformCatalogSnapshot(transform,catalogMarkers);
+      if(!catalogCheck.valid)return reject(catalogCheck.reason);
+    }
     if(transform.provenanceComplete!==true||transform.provenanceStatus!=='user_attested_all_anchors'||
       !Array.isArray(transform.provenanceReferences)||transform.provenanceReferences.length!==transform.anchorCount||
       transform.provenanceReferences.some(reference=>reference.available!==true))
@@ -1678,5 +1708,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
