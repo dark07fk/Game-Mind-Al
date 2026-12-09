@@ -732,7 +732,11 @@
               diagnostics.frameCapturedAtMs===frameCapturedAtMs&&
               diagnostics.frameCount>=3
               ?diagnostics:null;
-            return result?{...result,orientationDiagnostics}:result;
+            const markerCorroboration=orientationDiagnostics?.detectorCorroboration;
+            const sameFrameCorroboration=markerCorroboration&&
+              markerCorroboration.frameCapturedAtMs===frameCapturedAtMs
+              ?markerCorroboration:null;
+            return result?{...result,orientationDiagnostics,markerCorroboration:sameFrameCorroboration}:result;
           },
           executeGameAction:nativeProvider.executeGameAction,
           getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs})=>{
