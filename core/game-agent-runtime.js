@@ -161,6 +161,10 @@
       /^(?:retry|leave domain|claim reward|continue challenge)$/,
       /^(?:إعادة المحاولة|مغادرة الدهليز|استلام المكافأة|متابعة التحدي)$/
     ])) return { status:'combat_choice_visible', confidence:'explicit_text', verified:false };
+    if (has([
+      /^(?:elemental skill|elemental burst|switch character|character switch)$/,
+      /^(?:المهارة العنصرية|الانفجار العنصري|تبديل الشخصية)$/
+    ])) return { status:'combat_controls_visible', confidence:'explicit_text', verified:false };
     return { status:'unknown', confidence:'insufficient_ocr', verified:false };
   }
 
