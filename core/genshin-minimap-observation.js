@@ -350,7 +350,8 @@
 
   function analyzeChromaticCandidateSetAcrossFrames(frameResults,{
     minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,
-    ambiguityScoreMargin=0.05,maxGapFrames=1
+    ambiguityScoreMargin=0.05,maxGapFrames=1,
+    maxRecoveryColorDistance=24,maxRecoveryAspectDelta=0.25,maxRecoveryAreaRatioDelta=0.3
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,tracks:[],
       iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason});
@@ -360,8 +361,11 @@
       !Number.isFinite(maxAspectDelta)||maxAspectDelta<=0||
       !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1||
       !Number.isFinite(ambiguityScoreMargin)||ambiguityScoreMargin<0||
-      !Number.isInteger(maxGapFrames)||maxGapFrames<0||maxGapFrames>1)
-      return reject('عدد الإطارات أو حدود مقارنة المرشحات المتعددة غير صالحة.');
+      !Number.isInteger(maxGapFrames)||maxGapFrames<0||maxGapFrames>1||
+      !Number.isFinite(maxRecoveryColorDistance)||maxRecoveryColorDistance<=0||
+      !Number.isFinite(maxRecoveryAspectDelta)||maxRecoveryAspectDelta<=0||
+      !Number.isFinite(maxRecoveryAreaRatioDelta)||maxRecoveryAreaRatioDelta<=0||maxRecoveryAreaRatioDelta>1)
+      return reject('عدد الإطارات أو حدود استعادة المرشحات غير صالحة.');
     const frames=frameResults.slice(-minFrames);
     const dimensions=frames.map(frame=>[frame?.imageWidth,frame?.imageHeight]);
     const hasDimensions=dimensions.some(([width,height])=>Number.isFinite(width)||Number.isFinite(height));
@@ -396,8 +400,17 @@
       const candidates=frames[fi].candidates,claimed=new Set(),next=[];
       for(const track of tracks.filter(t=>
         Number.isInteger(t.lastFrame)&&fi-t.lastFrame>=1&&fi-t.lastFrame<=maxGapFrames+1)){
-        const options=candidates.map((candidate,index)=>({candidate,index,score:score(track.last,candidate)}))
-          .filter(x=>Number.isFinite(x.score)).sort((a,b)=>a.score-b.score);
+        const isRecovery=fi-track.lastFrame>1;
+        const options=candidates.map((candidate,index)=>{
+          const colorDelta=colorDistance(track.last.meanColor,candidate.meanColor);
+          const aspectDelta=Math.abs(track.last.aspectRatio-candidate.aspectRatio);
+          const areaRatioDelta=Math.abs(track.last.pixelArea-candidate.pixelArea)/
+            Math.max(track.last.pixelArea,candidate.pixelArea);
+          const strictRecoveryMatch=!isRecovery||
+            (colorDelta<=maxRecoveryColorDistance&&aspectDelta<=maxRecoveryAspectDelta&&
+              areaRatioDelta<=maxRecoveryAreaRatioDelta);
+          return {candidate,index,score:strictRecoveryMatch?score(track.last,candidate):Infinity};
+        }).filter(x=>Number.isFinite(x.score)).sort((a,b)=>a.score-b.score);
         if(options.length>1&&Math.abs(options[0].score-options[1].score)<=ambiguityScoreMargin)
           return reject('توجد مطابقتان متقاربتان لمسار واحد؛ لا يمكن فصل المرشحات بثقة.');
         if(!options.length){
@@ -423,6 +436,9 @@
       const maxDriftObserved=Math.max(...track.observations.map(item=>
         Math.hypot(item.center.x-first.center.x,item.center.y-first.center.y)));
       const maxColorObserved=Math.max(...track.observations.map(item=>colorDistance(item.meanColor,first.meanColor)));
+      const maxAspectObserved=Math.max(...track.observations.map(item=>Math.abs(item.aspectRatio-first.aspectRatio)));
+      const maxAreaRatioObserved=Math.max(...track.observations.map(item=>
+        Math.abs(item.pixelArea-first.pixelArea)/Math.max(item.pixelArea,first.pixelArea)));
       const observedFrameIndexes=track.observations.map(candidate=>
         frames.findIndex(frame=>frame.candidates.includes(candidate)));
       const missingFrames=Math.max(0,minFrames-count);
@@ -439,7 +455,8 @@
       return Object.freeze({id:track.id,status,framesObserved:count,lastFrameIndex:track.lastFrameIndex??0,
         frameObservations,firstCenter:Object.freeze({...first.center}),
         lastCenter:Object.freeze({...last.center}),maxObservedDrift:maxDriftObserved,
-        maxObservedColorDelta:maxColorObserved,iconTypeRecognized:false,
+        maxObservedColorDelta:maxColorObserved,maxObservedAspectDelta:maxAspectObserved,
+        maxObservedAreaRatioDelta:maxAreaRatioObserved,iconTypeRecognized:false,
         requiresUserConfirmation:true,playerIdentityVerified:false,canGuideMovement:false});
     });
     const counts={persistent:summaries.filter(x=>x.status==='persistent').length,
