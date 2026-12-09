@@ -19,7 +19,7 @@ test('exposes asynchronous catalog operations when an IndexedDB provider exists'
 test('map UI exposes a guarded player-position assessment helper',()=>{
   const fs=require('node:fs');
   const source=fs.readFileSync(require('node:path').join(__dirname,'../core/genshin-map-catalog-ui.js'),'utf8');
-  assert.match(source,/window\\.assessGenshinWaypointFromPlayerPosition=/);
+  assert.match(source,/window\.assessGenshinWaypointFromPlayerPosition=/);
   assert.match(source,/assessPlayerRelativeWaypoint\\(candidate,playerPosition,options\\)/);
 });
 
