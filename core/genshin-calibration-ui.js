@@ -90,6 +90,8 @@
         '<strong data-step></strong><span data-progress></span>' +
         '<div class="gm-calibration-image-wrap"><img alt="إطار شاشة اللعبة للمعايرة"></div>' +
         '<p data-status aria-live="polite">اضغط النقطة المطلوبة على الصورة.</p>' +
+        '<div data-marker-preview style="position:relative;display:none"><img data-marker-image alt="معاينة إطار الخريطة" style="width:100%;display:block"><span data-marker-dot style="position:absolute;width:18px;height:18px;border:3px solid #00e6ce;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></span></div>' +
+        '<button type="button" data-analyze-marker>تحليل مؤشر الخريطة عبر 3 إطارات</button><button type="button" data-confirm-marker disabled>تأكيد أنه مؤشر اللاعب</button>' +
         '<div class="gm-calibration-actions"><button type="button" data-back>السابق</button>' +
         '<button type="button" data-next>التالي</button><button type="button" data-save>حفظ المعايرة</button>' +
         '<button type="button" data-close>إغلاق</button></div></div>';
@@ -112,6 +114,51 @@
         stepIndex = Math.min(STEPS.length - 1, stepIndex + 1); renderStep();
       };
       overlay.querySelector('[data-close]').onclick = close;
+
+      const analyzeButton = overlay.querySelector('[data-analyze-marker]');
+      const confirmButton = overlay.querySelector('[data-confirm-marker]');
+      let trackedMarker = null;
+      analyzeButton.onclick = async () => {
+        trackedMarker = null;
+        confirmButton.disabled = true;
+        const first = points['minimap-top-left'];
+        const last = points['minimap-bottom-right'];
+        const api = window.GameMindGenshinMinimapObservation;
+        const capture = window.GameMindGenshinMinimapCapture;
+        if (!first || !last) { showMessage('حدد زاويتي الخريطة المصغّرة أولاً.'); return; }
+        if (typeof getFrameSnapshot !== 'function' || !api || !capture) { showMessage('مصدر الإطارات أو محلل الخريطة غير متاح.'); return; }
+        analyzeButton.disabled = true;
+        try {
+          const rect = {left:first.x,top:first.y,right:last.x,bottom:last.y};
+          const result = await capture.analyzeRecentFrames({
+            getFrameSnapshot,
+            decodeImageData:capture.decodeDataUrlToImageData,
+            rect,
+            observationApi:api,
+            minFrames:3
+          });
+          if (!result.tracking.available) throw new Error(result.tracking.reason || 'لم يثبت وجود مرشح واحد ثابت.');
+          trackedMarker = result.tracking;
+          const preview = overlay.querySelector('[data-marker-preview]');
+          const previewImage = overlay.querySelector('[data-marker-image]');
+          const dot = overlay.querySelector('[data-marker-dot]');
+          previewImage.src = result.previewDataUrl;
+          preview.style.display = 'block';
+          dot.style.left = (trackedMarker.center.x*100)+'%';
+          dot.style.top = (trackedMarker.center.y*100)+'%';
+          confirmButton.disabled = false;
+          showMessage('مرشح بصري ثابت عبر 3 إطارات. راجع الدائرة ثم أكّد يدوياً إذا كانت على مؤشر اللاعب.');
+        } catch (error) {
+          showMessage(error && error.message ? error.message : 'تعذر تحليل الخريطة المصغّرة.');
+        } finally { analyzeButton.disabled = false; }
+      };
+      confirmButton.onclick = () => {
+        const result = window.GameMindGenshinMinimapObservation.confirmTrackedPlayerMarker(trackedMarker,{userConfirmed:true});
+        if (!result.available) { showMessage(result.reason); return; }
+        confirmButton.disabled = true;
+        showMessage('تم تأكيد هوية المؤشر يدوياً. هذا لا يثبت إحداثيات العالم ولا يفعّل توجيه الحركة.');
+      };
+
       overlay.querySelector('[data-save]').onclick = () => {
         try {
           if (Object.keys(points).length !== STEPS.length) throw new Error('أكمل تحديد النقاط الاثنتي عشرة، بما فيها حدود الخريطة المصغّرة.');
