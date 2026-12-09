@@ -1210,3 +1210,22 @@ test('rejects projected player position when map identity, floor, or frame fresh
     assert.equal(projected.canGuideMovement, false);
   }
 });
+
+test('rejects marker motion interpretation when background scale changes beyond neutral range',()=> {
+  const {assessMarkerMotionRelativeToBackground}=require('../core/genshin-minimap-observation');
+  const frames=[0,1,2].map(index=>({
+    capturedAtMs:5000+index*100,imageWidth:100,imageHeight:100,
+    candidates:[{center:{x:0.5,y:0.5}}]
+  }));
+  const translation=[0,1].map(index=>({
+    available:true,dx:0,dy:0,fromCapturedAtMs:5000+index*100,toCapturedAtMs:5100+index*100
+  }));
+  const scales=[0,1].map(index=>({
+    available:true,scale:1.04,fromCapturedAtMs:5000+index*100,toCapturedAtMs:5100+index*100
+  }));
+  const result=assessMarkerMotionRelativeToBackground(frames,translation,{backgroundScale:scales});
+  assert.equal(result.available,false);
+  assert.equal(result.ambiguous,true);
+  assert.equal(result.canGuideMovement,false);
+  assert.match(result.reason,/تغير مقياس الخلفية/);
+});
