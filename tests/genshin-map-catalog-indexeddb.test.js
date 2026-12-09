@@ -19,6 +19,6 @@ test('exposes asynchronous catalog operations when an IndexedDB provider exists'
 test('map UI exposes candidate lookup without treating suggestions as navigation commands',()=>{
   const fs=require('node:fs');
   const source=fs.readFileSync(require('node:path').join(__dirname,'../core/genshin-map-catalog-ui.js'),'utf8');
-  assert.match(source,/window\\.findGenshinObjectiveMapCandidates=async/);
-  assert.match(source,/store\\.findObjectiveCandidates\\(\\{goal,visibleText,region,limit\\}\\)/);
+  assert.match(source,/window\.findGenshinObjectiveMapCandidates=async/);
+  assert.match(source,/store\.findObjectiveCandidates\(\{goal,visibleText,region,limit\}\)/);
 });
