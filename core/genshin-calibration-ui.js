@@ -220,6 +220,35 @@
           showMessage(error && error.message ? error.message : 'تعذر تحليل الخريطة المصغّرة.');
         } finally { analyzeButton.disabled = false; }
       };
+      const captureIdentityOcrFrames = async () => {
+        const bridge = window.GameMindAndroid;
+        if (!bridge || typeof bridge.latestFrameCapturedAtMs !== 'function' ||
+            typeof window.recognizeGameMindScreen !== 'function') {
+          throw new Error('التقاط الشاشة أو OCR غير متاح.');
+        }
+        const frames = [];
+        let previous = Number(bridge.latestFrameCapturedAtMs());
+        if (!Number.isFinite(previous)) throw new Error('لا يوجد توقيت صالح لإطار الشاشة.');
+        while (frames.length < 3) {
+          const deadline = Date.now() + 4000;
+          let current = previous;
+          while (current <= previous && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 80));
+            current = Number(bridge.latestFrameCapturedAtMs());
+          }
+          if (!Number.isFinite(current) || current <= previous)
+            throw new Error('لم يصل إطار شاشة جديد؛ تأكد من استمرار مشاركة الشاشة.');
+          const beforeOcr = current;
+          const ocr = await window.recognizeGameMindScreen();
+          const afterOcr = Number(bridge.latestFrameCapturedAtMs());
+          if (afterOcr !== beforeOcr)
+            throw new Error('تغير إطار الشاشة أثناء OCR؛ أعد التحليل للحصول على قراءة متزامنة.');
+          frames.push({ocr,capturedAtMs:afterOcr});
+          previous = afterOcr;
+        }
+        return {frames,nowCapturedAtMs:Number(bridge.latestFrameCapturedAtMs())};
+      };
+
       let pendingRegionSuggestion = null;
       const suggestIdentityButton = overlay.querySelector('[data-suggest-map-identity]');
       const applyIdentityButton = overlay.querySelector('[data-apply-map-identity]');
@@ -233,11 +262,15 @@
               !window.GenshinMapIdentityObserver || !window.GenshinRegions) {
             throw new Error('محرك OCR أو قائمة المناطق غير متاح.');
           }
-          const ocr = await window.recognizeGameMindScreen();
-          const suggestion = window.GenshinMapIdentityObserver.suggestRegionFromOcr(
-            ocr, window.GenshinRegions.all()
+          const captured = await captureIdentityOcrFrames();
+          const sequence = window.GenshinMapIdentityObserver.analyzeIdentitySequence(
+            captured.frames,{regions:window.GenshinRegions.all(),floorRecords:[],
+              currentIdentity:{mapId:overlay.querySelector('[data-map-id]').value,
+                region:overlay.querySelector('[data-map-region]').value},
+              nowCapturedAtMs:captured.nowCapturedAtMs}
           );
-          if (!suggestion.available) throw new Error(suggestion.reason);
+          if (!sequence.available) throw new Error(sequence.reason);
+          const suggestion = sequence.regionSuggestion;
           pendingRegionSuggestion = suggestion;
           const change = window.GenshinMapIdentityObserver.compareRegionIdentity({
             mapId:overlay.querySelector('[data-map-id]').value,
@@ -245,7 +278,7 @@
           },suggestion);
           applyIdentityButton.disabled = false;
           identityStatus.textContent = (change.changed ? 'تنبيه: يبدو أن المنطقة تغيّرت. ' : '') +
-            'اقتراح OCR: ' + suggestion.candidate.region +
+            'اقتراح OCR ثابت عبر ' + sequence.frameCount + ' إطارات: ' + suggestion.candidate.region +
             ' (المعرّف: ' + suggestion.candidate.mapId + '). راجع النص ثم اضغط تأكيد الاقتراح. لم يُحدد الطابق.';
         } catch (error) {
           identityStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح المنطقة.';
@@ -281,8 +314,14 @@
           }
           const floorRecords = await window.getGenshinCatalogFloorCandidates(regionId);
           if (!floorRecords.length) throw new Error('لا توجد طوابق مسجلة في فهرس المواقع لهذه المنطقة. استورد بيانات الخريطة أولاً.');
-          const ocr = await window.recognizeGameMindScreen();
-          const suggestion = window.GenshinMapIdentityObserver.suggestFloorFromOcr(ocr,floorRecords);
+          const captured = await captureIdentityOcrFrames();
+          const sequence = window.GenshinMapIdentityObserver.analyzeIdentitySequence(
+            captured.frames,{regions:window.GenshinRegions.all(),floorRecords,
+              currentIdentity:{region:regionId,floor:overlay.querySelector('[data-map-floor]').value},
+              nowCapturedAtMs:captured.nowCapturedAtMs}
+          );
+          if (!sequence.available) throw new Error(sequence.reason);
+          const suggestion = sequence.floorSuggestion;
           if (!suggestion.available) throw new Error(suggestion.reason);
           pendingFloorSuggestion = suggestion;
           const floorChange = window.GenshinMapIdentityObserver.compareFloorIdentity(
@@ -290,7 +329,7 @@
           );
           applyFloorButton.disabled = false;
           floorStatus.textContent = (floorChange.changed ? 'تنبيه: يبدو أن الطابق تغيّر. ' : '') +
-            'اقتراح الطابق من فهرس الخريطة: ' +
+            'اقتراح الطابق ثابت عبر ' + sequence.frameCount + ' إطارات: ' +
             suggestion.candidate.floor + '. راجع النص ثم اضغط تأكيد الطابق.';
         } catch (error) {
           floorStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح الطابق.';
