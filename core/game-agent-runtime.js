@@ -388,6 +388,7 @@
       ids.forEach(id=>visitedMapCandidateIds.add(id));
       latestMapCandidateIds=new Set();
       taskEvidence.length=0;
+      recentSessionContext.length=0;
       checkpoint.evidence.slice(-50).forEach(item=>{
         if(!item||typeof item.type!=='string')return;
         taskEvidence.push({
@@ -504,10 +505,19 @@
       const suggestedIds=Array.from(latestMapCandidateIds);
       mapCandidates=mapCandidates.filter(candidate=>
         !candidate||!candidate.marker||!visitedMapCandidateIds.has(candidate.marker.id));
+      const contextEntry={
+        capturedAtMs:observation.frameCapturedAtMs,
+        sceneState:classifyOcrSceneState('',observation.ocr.text||''),
+        textSummary:(observation.ocr.text||'').trim().slice(0,240),
+        visualSummary:(observation.vision||'').trim().slice(0,240),
+        mapCandidateIds:suggestedIds.slice(0,10)
+      };
+      recentSessionContext.push(contextEntry);
+      if(recentSessionContext.length>12)recentSessionContext.shift();
       addTaskEvidence({
         type:'observation',source:'current_frame_ocr',
         capturedAtMs:observation.frameCapturedAtMs,
-        summary:(observation.ocr.text||'').trim().slice(0,240)
+        summary:contextEntry.textSummary
       });
       if(suggestedIds.length)addTaskEvidence({
         type:'map_candidates',source:'catalog_search_only',
@@ -691,6 +701,7 @@
           visitedMapCandidateIds.clear();
           latestMapCandidateIds=new Set();
           taskEvidence.length=0;
+          recentSessionContext.length=0;
           taskSteps=[];
           taskSuggestionRequestId++;
           suggestedTaskSteps=[];
