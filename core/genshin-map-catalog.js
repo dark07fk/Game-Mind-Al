@@ -188,6 +188,55 @@
     return results.slice(0,limit);
   }
 
+  // Ordinal ranking explains catalog relevance; it is not a probability or proof.
+  function rankObjectiveCandidates(candidates,{
+    region='',mapId,floor,frameCapturedAtMs,currentFrameCapturedAtMs,maxAgeMs=1500
+  }={}){
+    if(!Array.isArray(candidates))return [];
+    const identityComplete=typeof region==='string'&&!!region.trim()&&
+      Number.isInteger(mapId)&&mapId>=0&&typeof floor==='string'&&!!floor.trim();
+    const before=Number(frameCapturedAtMs),current=Number(currentFrameCapturedAtMs);
+    const frameFresh=Number.isFinite(before)&&Number.isFinite(current)&&
+      current>=before&&current-before<=maxAgeMs;
+    return candidates.map(candidate=>{
+      const marker=candidate&&candidate.marker||{};
+      const regionMatch=identityComplete&&marker.region===region.trim();
+      const mapMatch=identityComplete&&marker.mapId===mapId;
+      const floorMatch=identityComplete&&(marker.floor||'')===floor.trim();
+      const mapIdentityMatch=regionMatch&&mapMatch&&floorMatch;
+      const typeMatch=!candidate?.intentType||candidate.intentType===marker.type;
+      const screenMatch=candidate?.evidence?.screenTitleMatch===true;
+      const goalMatch=candidate?.evidence?.goalTitleMatch===true;
+      const score=(screenMatch?100:0)+(goalMatch?60:0);
+      const reasons=[];
+      if(screenMatch)reasons.push('عنوان العلامة ظاهر نصياً في OCR للإطار الحالي');
+      if(goalMatch)reasons.push('عنوان العلامة يطابق نص الهدف');
+      if(!identityComplete)reasons.push('هوية الخريطة غير مكتملة: يلزم mapId والمنطقة والطابق');
+      else if(!mapIdentityMatch)reasons.push('بيانات العلامة لا تطابق هوية الخريطة الحالية بالكامل');
+      if(!typeMatch)reasons.push('نوع العلامة لا يطابق نوع الهدف الصريح');
+      if(!frameFresh)reasons.push('إطار OCR قديم أو تغيّر منذ البحث');
+      if(!Number.isFinite(score)||score===0)reasons.push('لا يوجد تطابق عنوان صريح');
+      const eligibleForManualReview=identityComplete&&mapIdentityMatch&&typeMatch&&frameFresh&&score>0;
+      return {
+        ...candidate,
+        ranking:{
+          score,meaning:'ترتيب أولوية نصي وليس درجة ثقة احتمالية',
+          reasons,eligibleForManualReview,
+          status:eligibleForManualReview?'eligible_for_manual_review':
+            !frameFresh?'stale_frame':!identityComplete?'incomplete_map_identity':
+            !mapIdentityMatch?'map_identity_mismatch':!typeMatch?'objective_type_mismatch':'no_exact_title_match',
+          frameFresh,mapIdentityMatch,typeMatch
+        },
+        requiresWorldPositionConfirmation:true,
+        autoNavigationAllowed:false
+      };
+    }).sort((a,b)=>
+      Number(b.ranking.eligibleForManualReview)-Number(a.ranking.eligibleForManualReview)||
+      b.ranking.score-a.ranking.score||
+      String(a.marker?.title||'').localeCompare(String(b.marker?.title||''))
+    );
+  }
+
   function findObjectiveCandidatesForStore(options,markers){
     return findObjectiveCandidates(markers||[],options);
   }
@@ -236,5 +285,5 @@
     }
     return Object.freeze({load,list,importData,findObjectiveCandidates,stats,exportData});
   }
-  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,inferObjectiveTypeFromGoal,findObjectiveCandidates,findMarkersByConfirmedType,assessPlayerRelativeWaypoint,createGenshinMapCatalogStore});
+  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,inferObjectiveTypeFromGoal,findObjectiveCandidates,rankObjectiveCandidates,findMarkersByConfirmedType,assessPlayerRelativeWaypoint,createGenshinMapCatalogStore});
 });
