@@ -305,6 +305,36 @@
     };
   }
 
+  function classifyCombatWaveSignal(ocrText) {
+    const lines=(typeof ocrText==='string'?ocrText:'').split(/[\n\r]+/).map(line=>line.trim()).filter(Boolean);
+    const patterns=[
+      /^(?:wave|round)\s*(\d{1,2})\s*\/\s*(\d{1,2})$/i,
+      /^(?:الموجة|الجولة)\s*(\d{1,2})\s*\/\s*(\d{1,2})$/i
+    ];
+    const readings=[];
+    for(const line of lines){
+      for(const pattern of patterns){
+        const match=line.match(pattern);
+        if(match){
+          const current=Number(match[1]),total=Number(match[2]);
+          if(current>=1&&total>=1&&current<=total&&total<=30)
+            readings.push({text:line,current,total});
+          break;
+        }
+      }
+    }
+    const unique=[...new Set(readings.map(item=>item.current+'/'+item.total))];
+    return {
+      status:unique.length===1?'wave_signal_visible':
+        unique.length>1?'conflicting_wave_signals':'wave_signal_not_visible',
+      wave:unique.length===1?readings[0].current:null,
+      totalWaves:unique.length===1?readings[0].total:null,
+      readings:readings.slice(0,5),
+      verified:false,
+      canConfirmChallengeCompletion:false
+    };
+  }
+
   function summarizeEnemyCombatSequence(frameResults) {
     if(!Array.isArray(frameResults)||frameResults.length<3)
       return {status:'insufficient_frames',framesUsed:Array.isArray(frameResults)?frameResults.length:0,
@@ -313,10 +343,29 @@
       (index===0||frame.capturedAtMs>frameResults[index-1].capturedAtMs));
     if(!ordered)return {status:'invalid_frame_sequence',framesUsed:frameResults.length,
       opponentCount:null,stableAcrossFrames:false,verified:false,canGuideCombat:false};
-    const assessments=frameResults.map(frame=>{
-      const text=Array.isArray(frame.lines)?frame.lines.map(line=>line&&typeof line.text==='string'?line.text:'').join('\n'):'';
-      return assessEnemyCombatState(text,{bars:[]});
-    });
+    const frameTexts=frameResults.map(frame=>Array.isArray(frame.lines)
+      ?frame.lines.map(line=>line&&typeof line.text==='string'?line.text:'').join('\n'):'');
+    const assessments=frameTexts.map(text=>assessEnemyCombatState(text,{bars:[]}));
+    const waveAssessments=frameTexts.map(classifyCombatWaveSignal);
+    const waveValues=waveAssessments.map(item=>item.status==='wave_signal_visible'
+      ?{wave:item.wave,total:item.totalWaves}:null);
+    const visibleWaves=waveValues.filter(Boolean);
+    const distinctWaves=[...new Set(visibleWaves.map(item=>item.wave+'/'+item.total))];
+    const waveProgression=visibleWaves.length>=2&&visibleWaves.some((item,index)=>
+      index>0&&item.total===visibleWaves[index-1].total&&item.wave>visibleWaves[index-1].wave);
+    const waveAssessment={
+      status:waveProgression?'wave_progression_signal':
+        distinctWaves.length>1?'wave_signal_changed_or_conflicted':
+        visibleWaves.length===frameResults.length&&distinctWaves.length===1?'wave_signal_stable':
+        visibleWaves.length?'wave_signal_temporarily_missing':'wave_signal_absent',
+      readings:waveAssessments.map(item=>item.status==='wave_signal_visible'
+        ?{wave:item.wave,totalWaves:item.totalWaves}:null),
+      framesUsed:frameResults.length,
+      progressionObserved:waveProgression,
+      verified:false,
+      canConfirmChallengeCompletion:false,
+      reason:'تغير رقم الموجة مؤشر انتقال محتمل فقط؛ لا يثبت هزيمة الموجة السابقة أو اكتمال التحدي.'
+    };
     const counts=assessments.map(item=>item.opponentCount);
     const allVisible=counts.every(value=>Number.isInteger(value));
     const sameCount=allVisible&&counts.every(value=>value===counts[0]);
@@ -332,6 +381,7 @@
       status,
       opponentCount:sameCount?counts[0]:null,
       frameCounts:counts,
+      waveAssessment,
       framesUsed:frameResults.length,
       stableAcrossFrames:sameCount,
       possibleTemporaryOcclusion:anyVisible&&anyMissing,
@@ -1233,5 +1283,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, summarizeEnemyCombatSequence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
