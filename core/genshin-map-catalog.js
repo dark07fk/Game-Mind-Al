@@ -49,6 +49,41 @@
     if(!source)throw new Error('يجب إرفاق بيانات مصدر المواقع وترخيصها');
     return {version:VERSION,source,markers};
   }
+  function normalizeMatchText(value){
+    return typeof value==='string'
+      ? value.toLocaleLowerCase().replace(/[\\u200f\\u200e]/g,'')
+        .replace(/[ًٌٍَُِّْـ]/g,'').replace(/[\\s\\p{P}]+/gu,' ').trim()
+      : '';
+  }
+  function findObjectiveCandidates(markers,{goal='',visibleText='',region='',limit=10}={}){
+    if(!Array.isArray(markers))throw new TypeError('قائمة مواقع الخريطة غير صالحة');
+    if(!Number.isInteger(limit)||limit<1||limit>50)throw new TypeError('حد نتائج البحث غير صالح');
+    const objective=normalizeMatchText(goal),screen=normalizeMatchText(visibleText);
+    if(!objective&&!screen)return [];
+    const results=[];
+    for(const raw of markers){
+      let marker;
+      try{marker=normalizeMarker(raw);}catch(_){continue;}
+      if(region&&marker.region!==region)continue;
+      const title=normalizeMatchText(marker.title);
+      if(!title||title.length<3)continue;
+      const inGoal=objective.includes(title);
+      const inScreen=screen.includes(title);
+      if(!inGoal&&!inScreen)continue;
+      results.push({
+        marker:{...marker},
+        evidence:{goalTitleMatch:inGoal,screenTitleMatch:inScreen},
+        navigable:Number.isFinite(marker.x)&&Number.isFinite(marker.y)
+      });
+    }
+    results.sort((a,b)=>
+      Number(b.evidence.screenTitleMatch)-Number(a.evidence.screenTitleMatch)||
+      Number(b.evidence.goalTitleMatch)-Number(a.evidence.goalTitleMatch)||
+      a.marker.title.length-b.marker.title.length
+    );
+    return results.slice(0,limit);
+  }
+
   function createGenshinMapCatalogStore({storage=null,key=DEFAULT_KEY}={}){
     const storageKey=text(key,'مفتاح التخزين',180);
     let markers=[],sources=[];
@@ -90,5 +125,5 @@
     }
     return Object.freeze({load,list,importData,stats,exportData});
   }
-  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,createGenshinMapCatalogStore});
+  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,findObjectiveCandidates,createGenshinMapCatalogStore});
 });
