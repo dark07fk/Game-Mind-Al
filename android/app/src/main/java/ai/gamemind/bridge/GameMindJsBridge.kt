@@ -45,6 +45,9 @@ class GameMindJsBridge(
     private val ocrInstallMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
     private val closed = AtomicBoolean(false)
+    private val ocrLifecycleLock = Any()
+    private val activeOcrCalls = mutableMapOf<GameMindOcrBackend, Int>()
+    private val retiredOcrBackends = mutableSetOf<GameMindOcrBackend>()
     private val ocrBackends = linkedMapOf(ocrBackend.name to ocrBackend)
     @Volatile private var activeOcrBackend: GameMindOcrBackend = ocrBackend
 
@@ -137,46 +140,62 @@ class GameMindJsBridge(
             return
         }
 
-        val selectedBackend = activeOcrBackend
+        val selectedBackend = acquireActiveOcrBackend()
+        if (selectedBackend == null) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            return
+        }
+        val completion = AtomicBoolean(false)
+        fun finishOcr() {
+            if (completion.compareAndSet(false, true)) releaseOcrBackend(selectedBackend)
+        }
         try {
             selectedBackend.recognize(
                 bitmap,
                 onSuccess = { result ->
-                    val lines = org.json.JSONArray()
-                    result.lines.forEach { line ->
-                        val item = JSONObject()
-                            .put("text", line.text)
-                            .put("box", JSONObject()
-                                .put("left", line.box.left)
-                                .put("top", line.box.top)
-                                .put("right", line.box.right)
-                                .put("bottom", line.box.bottom))
-                            .put("normalizedBox", JSONObject()
-                                .put("left", line.normalizedBox.left)
-                                .put("top", line.normalizedBox.top)
-                                .put("right", line.normalizedBox.right)
-                                .put("bottom", line.normalizedBox.bottom))
-                        lines.put(item)
+                    try {
+                        if (!closed.get()) {
+                            val lines = org.json.JSONArray()
+                            result.lines.forEach { line ->
+                                val item = JSONObject()
+                                    .put("text", line.text)
+                                    .put("box", JSONObject()
+                                        .put("left", line.box.left)
+                                        .put("top", line.box.top)
+                                        .put("right", line.box.right)
+                                        .put("bottom", line.box.bottom))
+                                    .put("normalizedBox", JSONObject()
+                                        .put("left", line.normalizedBox.left)
+                                        .put("top", line.normalizedBox.top)
+                                        .put("right", line.normalizedBox.right)
+                                        .put("bottom", line.normalizedBox.bottom))
+                                lines.put(item)
+                            }
+                            val payload = JSONObject()
+                                .put("id", requestId)
+                                .put("text", result.text)
+                                .put("lines", lines)
+                                .put("script", result.script)
+                                .put("provider", selectedBackend.name)
+                                .put("textOrder", result.textOrder)
+                                .toString()
+                            dispatch("_resolveOCR", payload)
+                        }
+                    } finally {
+                        finishOcr()
                     }
-                    val payload = JSONObject()
-                        .put("id", requestId)
-                        .put("text", result.text)
-                        .put("lines", lines)
-                        .put("script", result.script)
-                        .put("provider", selectedBackend.name)
-                        .put("textOrder", result.textOrder)
-                        .toString()
-                    dispatch("_resolveOCR", payload)
                 },
                 onFailure = {
+                    finishOcr()
                     rejectOcr(requestId, "تعذر تحليل نصوص الشاشة")
                 }
             )
         } catch (_: Exception) {
+            finishOcr()
             rejectOcr(requestId, "تعذر بدء تحليل الشاشة")
-            bitmap.recycle()
+            if (!bitmap.isRecycled) bitmap.recycle()
         }
-        // OCR backends own the supplied bitmap and must recycle it on completion.
+        // The selected backend remains alive until its callback releases this OCR lease.
     }
 
     /** Downloads and verifies the official Arabic OCR model files after an explicit UI request. */
@@ -229,17 +248,52 @@ class GameMindJsBridge(
         dispatch("_rejectArabicOcrInstall", payload)
     }
 
+    /** Acquires a lifecycle lease so close/replacement cannot race an active OCR request. */
+    private fun acquireActiveOcrBackend(): GameMindOcrBackend? = synchronized(ocrLifecycleLock) {
+        if (closed.get()) return@synchronized null
+        val backend = activeOcrBackend
+        activeOcrCalls[backend] = (activeOcrCalls[backend] ?: 0) + 1
+        backend
+    }
+
+    private fun releaseOcrBackend(backend: GameMindOcrBackend) {
+        val shouldClose = synchronized(ocrLifecycleLock) {
+            val remaining = (activeOcrCalls[backend] ?: 1) - 1
+            if (remaining <= 0) activeOcrCalls.remove(backend)
+            else activeOcrCalls[backend] = remaining
+            if (remaining <= 0 && retiredOcrBackends.remove(backend)) true else false
+        }
+        if (shouldClose) backend.close()
+    }
+
+    private fun retireOcrBackend(backend: GameMindOcrBackend) {
+        val shouldClose = synchronized(ocrLifecycleLock) {
+            retiredOcrBackends.add(backend)
+            if ((activeOcrCalls[backend] ?: 0) == 0) {
+                retiredOcrBackends.remove(backend)
+                true
+            } else false
+        }
+        if (shouldClose) backend.close()
+    }
+
     /** Registers an additional native OCR backend before exposing it to the WebView. */
     fun registerOcrBackend(backend: GameMindOcrBackend): Boolean {
         if (closed.get() || backend.name.isBlank() || backend.name.length > 80) return false
-        synchronized(ocrBackends) {
+        var previousToRetire: GameMindOcrBackend? = null
+        synchronized(ocrLifecycleLock) {
             if (closed.get()) return false
-            val previous = ocrBackends[backend.name]
-            if (previous === backend) return true
-            ocrBackends[backend.name] = backend
-            if (activeOcrBackend === previous) activeOcrBackend = backend
-            previous?.close()
+            synchronized(ocrBackends) {
+                val previous = ocrBackends[backend.name]
+                if (previous === backend) return true
+                ocrBackends[backend.name] = backend
+                if (activeOcrBackend === previous) activeOcrBackend = backend
+                if (previous != null && ocrBackends.values.none { it === previous }) {
+                    previousToRetire = previous
+                }
+            }
         }
+        previousToRetire?.let { retireOcrBackend(it) }
         return true
     }
 
@@ -253,11 +307,13 @@ class GameMindJsBridge(
     @JavascriptInterface
     fun selectOcrBackend(name: String): Boolean {
         if (closed.get() || name.isBlank() || name.length > 80) return false
-        synchronized(ocrBackends) {
+        synchronized(ocrLifecycleLock) {
             if (closed.get()) return false
-            val backend = ocrBackends[name] ?: return false
-            activeOcrBackend = backend
-            return true
+            synchronized(ocrBackends) {
+                val backend = ocrBackends[name] ?: return false
+                activeOcrBackend = backend
+                return true
+            }
         }
     }
 
@@ -460,8 +516,15 @@ class GameMindJsBridge(
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
-        val backends = synchronized(ocrBackends) { ocrBackends.values.toSet() }
-        backends.forEach { it.close() }
+        val backendsToClose = synchronized(ocrLifecycleLock) {
+            val backends = synchronized(ocrBackends) { ocrBackends.values.toSet() }
+            retiredOcrBackends.addAll(backends)
+            backends.filter { (activeOcrCalls[it] ?: 0) == 0 }.also { ready ->
+                retiredOcrBackends.removeAll(ready.toSet())
+            }
+        }
+        // In-flight OCR leases close their backend after their completion callback.
+        backendsToClose.forEach { it.close() }
         synchronized(activeJobs) { activeJobs.toList().forEach { it.cancel() } }
         scope.cancel()
     }
