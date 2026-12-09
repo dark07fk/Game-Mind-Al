@@ -1316,7 +1316,10 @@
       const list=document.getElementById("genshinTaskEvidenceList");
       const signalLabels={unknown:"لا توجد إشارة بعد",initial_observation:"خط أساس أولي",same_scene:"المشهد النصي ثابت",text_changed_unconfirmed:"تغير نص OCR — غير مؤكد",objective_text_signal_unverified:"ظهرت كلمات من الهدف — غير متحقق"};
       const signal=progress.progressSignal||{status:"unknown"};
-      if(summary)summary.textContent="الهدف: "+(progress.goal||"غير محدد")+" · الحالة: "+(progress.completionVerified?"اكتمل بتحقق مستقل":"قيد التنفيذ / غير مؤكد")+" · تغير المشهد: "+(signalLabels[signal.status]||"غير معروف")+" · ملاحظات: "+progress.observationCount+" · زيارات أكدها المستخدم: "+progress.confirmedVisitedCount+" · اقتراحات فهرس: "+progress.candidateSuggestionCount;
+      const activeStep=(progress.steps||[]).find(step=>step.status!=="verified");
+      const latestStepCandidates=[...(progress.evidence||[])].reverse().find(item=>item.type==="step_map_candidates");
+      const stepMapSummary=latestStepCandidates?" · مرشحات مرتبطة بالخطوة "+(latestStepCandidates.stepLabel||"النشطة")+": "+(latestStepCandidates.markerIds||[]).length:" · لا توجد مرشحات مرتبطة بخطوة مؤكدة نصياً";
+      if(summary)summary.textContent="الهدف: "+(progress.goal||"غير محدد")+" · الحالة: "+(progress.completionVerified?"اكتمل بتحقق مستقل":"قيد التنفيذ / غير مؤكد")+" · الخطوة النشطة: "+(activeStep?.label||"لا توجد")+" "+stepMapSummary+" · تغير المشهد: "+(signalLabels[signal.status]||"غير معروف")+" · ملاحظات: "+progress.observationCount+" · زيارات أكدها المستخدم: "+progress.confirmedVisitedCount+" · اقتراحات فهرس: "+progress.candidateSuggestionCount;
       const suggestionsList=document.getElementById("genshinTaskSuggestionsList");
       if(suggestionsList){
         suggestionsList.innerHTML="";
@@ -1347,7 +1350,7 @@
         (progress.evidence||[]).slice(-8).reverse().forEach(item=>{
           const row=document.createElement("div");row.className="notice";
           const label=document.createElement("b");
-          label.textContent=({observation:"ملاحظة OCR",map_candidates:"مرشحات خريطة غير مؤكدة",confirmed_visit:"زيارة أكدها المستخدم",completion_verified:"إكمال تحقق منه مستقلاً",task_steps_suggested:"اقتراح خطوات من OCR/الرؤية — غير معتمد",task_steps_approved:"اعتماد المستخدم للخطوات",task_step_user_confirmed:"تأكيد المستخدم لخطوة",task_step_verified:"تحقق مستقل من خطوة"})[item.type]||"دليل";
+          label.textContent=({observation:"ملاحظة OCR",map_candidates:"مرشحات خريطة غير مؤكدة",confirmed_visit:"زيارة أكدها المستخدم",completion_verified:"إكمال تحقق منه مستقلاً",task_steps_suggested:"اقتراح خطوات من OCR/الرؤية — غير معتمد",task_steps_approved:"اعتماد المستخدم للخطوات",task_step_user_confirmed:"تأكيد المستخدم لخطوة",task_step_verified:"تحقق مستقل من خطوة",step_map_candidates:"مرشحات خريطة مرتبطة بعنوان خطوة — غير مؤكدة"})[item.type]||"دليل";
           const detail=document.createElement("p");detail.textContent=(item.summary||"")+(item.capturedAtMs?" · إطار "+item.capturedAtMs:"");
           row.append(label,detail);list.append(row);
         });
