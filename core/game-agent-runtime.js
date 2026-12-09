@@ -16,6 +16,34 @@
     return JSON.parse(text.slice(first, last + 1));
   }
 
+  function classifyOcrSceneState(beforeText, afterText) {
+    const normalize = value => typeof value === 'string'
+      ? value.toLocaleLowerCase().replace(/[\\s\\u200f\\u200e]+/g, ' ').trim()
+      : '';
+    const after = normalize(afterText);
+    const before = normalize(beforeText);
+    if (!after) return 'unknown';
+    const lines = after.split(/[\\n\\r]+/).map(line => line.trim()).filter(Boolean);
+    const exact = patterns => lines.some(line => patterns.some(pattern => pattern.test(line)));
+    if (exact([
+      /^loading(?:[ .…]*)$/,
+      /^please wait(?:[ .…]*)$/,
+      /^جار(?:ي)? التحميل(?:[ .…]*)$/,
+      /^يرجى الانتظار(?:[ .…]*)$/
+    ])) return 'loading';
+    if (exact([
+      /^(?:main menu|settings|select server|start game|resume game|exit game)$/,
+      /^(?:القائمة الرئيسية|الإعدادات|اختيار الخادم|بدء اللعبة|استئناف اللعبة|الخروج من اللعبة)$/
+    ])) return 'menu';
+    if (exact([
+      /^(?:choose your response|what will you do\\?|select a dialogue option)$/,
+      /^(?:اختر ردك|ماذا ستفعل\\؟|اختر خيار الحوار)$/
+    ])) return 'dialogue';
+    if (before && before === after) return 'same_scene';
+    if (before && before !== after) return 'text_changed';
+    return 'unknown';
+  }
+
   function createGameMindAgentRuntime({
     provider,
     gameName = 'اللعبة المحددة',
@@ -143,12 +171,17 @@
       if (!afterOcr || typeof afterOcr.text !== 'string' || !Array.isArray(afterOcr.lines)) return false;
       const beforeText = typeof lastObservedOcrText === 'string' ? lastObservedOcrText : '';
       const afterText = afterOcr.text.trim();
-      const changed = beforeText !== afterText;
+      const sceneState = classifyOcrSceneState(beforeText, afterText);
       lastActionFeedback = {
-        status: changed ? 'text_changed' : 'inconclusive',
-        detail: changed
-          ? 'تغير نص OCR بعد الإجراء؛ أعد تقييم المشهد ولا تعتبر ذلك نجاحاً مؤكداً'
-          : 'لم يُرصد تغير في نص OCR؛ قد يكون الإجراء بلا أثر نصي أو لم يظهر أثره بعد'
+        status: sceneState,
+        detail: ({
+          same_scene: 'نص OCR لم يتغير؛ المشهد النصي يبدو ثابتاً فقط',
+          text_changed: 'تغير نص OCR؛ أعد تقييم المشهد ولا تعتبر ذلك نجاحاً مؤكداً',
+          dialogue: 'ظهرت عبارة حوار صريحة؛ لا تعتبرها دليلاً على تقدم المهمة',
+          menu: 'ظهرت تسمية قائمة صريحة؛ لا تعتبرها دليلاً على نجاح الهدف',
+          loading: 'ظهرت حالة تحميل صريحة؛ انتظر ثم أعد الملاحظة',
+          unknown: 'لا توجد أدلة OCR كافية لتصنيف المشهد'
+        })[sceneState]
       };
       lastObservedOcrText = afterText;
       return true;
@@ -202,5 +235,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan };
+  return { createGameMindAgentRuntime, parsePlan, classifyOcrSceneState };
 });
