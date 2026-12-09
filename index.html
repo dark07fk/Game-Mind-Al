@@ -736,7 +736,8 @@
           if(controlSummary&&controlList){
             const detection=perception.combatControlSequence||{status:'unavailable',matches:[],canDispatch:false,framesUsed:0};
             const labels={unavailable:'المعايرة أو التقاط OCR المتتابع غير متاح.',insufficient_frames:'لم تتوفر إطارات متميزة كافية.',insufficient_distinct_frames:'لم تصل إطارات OCR جديدة خلال مهلة الالتقاط.',stale_sequence:'تغير الإطار بعد اكتمال التسلسل؛ أُهملت النتيجة.',persistent_candidates_unverified:'ظهرت تسميات مستقرة عبر عدة إطارات، لكنها غير مؤكدة.',no_persistent_candidates:'لم تثبت تسمية واحدة عبر الإطارات.',stale_or_invalid_sequence:'الإطارات قديمة أو غير متتابعة زمنياً.',invalid_frame_detection:'تعذر تحليل أحد الإطارات.'};
-            controlSummary.textContent=(labels[detection.status]||'حالة الرصد: '+detection.status)+' عدد الإطارات: '+(detection.framesUsed||0)+'؛ لا تنفيذ.';
+            const gate=perception.combatActionGate||{status:'combat_state_unknown',reason:'حالة القتال غير واضحة.'};
+            controlSummary.textContent=(labels[detection.status]||'حالة الرصد: '+detection.status)+' عدد الإطارات: '+(detection.framesUsed||0)+'؛ بوابة القرار: '+gate.status+'؛ '+gate.reason+' لا تنفيذ تلقائي لأزرار القتال.';
             controlList.replaceChildren();
             (detection.matches||[]).forEach(match=>{
               const row=document.createElement('div');row.className='notice';
