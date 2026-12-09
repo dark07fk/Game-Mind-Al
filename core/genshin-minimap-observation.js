@@ -969,7 +969,9 @@
       const candidates=frames[fi].candidates,claimed=new Set(),next=[];
       const eligibleTracks=tracks.filter(t=>
         Number.isInteger(t.lastFrame)&&fi-t.lastFrame>=1&&fi-t.lastFrame<=maxGapFrames+1);
-      // A returning candidate must not be silently assigned to one of two plausible tracks.
+      // Resolve each candidate to its strongest eligible track before updating any track.
+      // Otherwise an earlier, weaker track can claim a candidate that clearly belongs to a later track.
+      const candidateBestOwners=new Map();
       for(let ci=0;ci<candidates.length;ci++){
         const owners=eligibleTracks.map(track=>{
           const isRecovery=fi-track.lastFrame>1;
@@ -987,6 +989,7 @@
             candidateIndex:ci,competingTrackIds:owners.slice(0,2).map(item=>item.track.id),
             recoveryAmbiguityMargin:Number((owners[1].score-owners[0].score).toFixed(4))
           });
+        if(owners.length)candidateBestOwners.set(ci,owners[0].track.id);
       }
       for(const track of eligibleTracks){
         const isRecovery=fi-track.lastFrame>1;
@@ -999,7 +1002,7 @@
             (colorDelta<=maxRecoveryColorDistance&&aspectDelta<=maxRecoveryAspectDelta&&
               areaRatioDelta<=maxRecoveryAreaRatioDelta);
           return {candidate,index,score:strictRecoveryMatch?score(track.last,candidate):Infinity};
-        }).filter(x=>Number.isFinite(x.score)).sort((a,b)=>a.score-b.score);
+        }).filter(x=>Number.isFinite(x.score)&&candidateBestOwners.get(x.index)===track.id).sort((a,b)=>a.score-b.score);
         if(options.length>1&&Math.abs(options[0].score-options[1].score)<=ambiguityScoreMargin)
           return reject('توجد مطابقتان متقاربتان لمسار واحد؛ لا يمكن فصل المرشحات بثقة.');
         if(!options.length){
