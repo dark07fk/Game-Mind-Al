@@ -225,3 +225,24 @@ test('copies each decoded pixel buffer before the decoder can reuse or mutate it
   assert.notEqual(observed[1].buffer,observed[2].buffer);
   assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects overlapping analyses that share the same frame snapshot source',async()=>{
+  let releaseFirst;
+  let callCount=0;
+  const stamps=[200,300,300];
+  const getFrameSnapshot=()=>{
+    callCount++;
+    if(callCount===1)return new Promise(resolve=>{releaseFirst=()=>resolve({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:100});});
+    return Promise.resolve({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()});
+  };
+  const options={getFrameSnapshot,
+    decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:observationApi()};
+  const first=analyzeRecentFrames(options);
+  await assert.rejects(()=>analyzeRecentFrames(options),/يوجد تحليل آخر يستخدم مصدر الإطارات نفسه/);
+  releaseFirst();
+  const result=await first;
+  assert.equal(result.frameCount,3);
+  assert.equal(result.canGuideMovement,false);
+});
