@@ -304,8 +304,8 @@
           areaRatioDelta:Math.abs(candidate.pixelArea-track.last.pixelArea)/Math.max(candidate.pixelArea,track.last.pixelArea)
         })).filter(item=>item.distance<=maxDrift&&item.colorDistance<=maxColorDistance&&
             item.aspectDelta<=maxAspectDelta&&item.areaRatioDelta<=maxAreaRatioDelta)
-          .sort((a,b)=>(a.distance/maxDrift+a.colorDistance/maxColorDistance+a.aspectDelta/maxAspectDelta)-
-                       (b.distance/maxDrift+b.colorDistance/maxColorDistance+b.aspectDelta/maxAspectDelta));
+          .sort((a,b)=>(a.distance/maxDrift+a.colorDistance/maxColorDistance+a.aspectDelta/maxAspectDelta+a.areaRatioDelta/maxAreaRatioDelta)-
+                       (b.distance/maxDrift+b.colorDistance/maxColorDistance+b.aspectDelta/maxAspectDelta+b.areaRatioDelta/maxAreaRatioDelta));
         if(possible.length>1){
           const score=item=>item.distance/maxDrift+item.colorDistance/maxColorDistance+
             item.aspectDelta/maxAspectDelta+item.areaRatioDelta/maxAreaRatioDelta;
