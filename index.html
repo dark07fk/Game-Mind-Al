@@ -434,7 +434,8 @@
           <b>مراقبة أشرطة الصحة — Genshin</b>
           <p class="manager-status" id="genshinCombatHealthSummary">بانتظار ملاحظة إطار اللعبة. يلزم تحديد مناطق الأشرطة في المعايرة أولاً.</p>
           <div class="manager-card" id="genshinCombatControlPanel"><b>رصد تسميات أزرار القتال</b><p class="manager-status" id="genshinCombatControlSummary">بانتظار ملاحظة OCR ومعايرة أزرار التحكم.</p><div class="manager-list" id="genshinCombatControlList"><div class="empty">لا توجد مطابقات حالية.</div></div><p class="notice">هذه مطابقة مرئية تقريبية قرب نقاط المعايرة فقط؛ لا تثبت أن الزر قابل للتفعيل ولا تنفذ أي لمس.</p></div>
-          <div class="manager-card" id="genshinCombatOcrHealthPanel"><b>إشارات الصحة من OCR</b><p class="manager-status" id="genshinCombatOcrHealthSummary">بانتظار قراءة نصية من الشاشة.</p><div class="manager-list" id="genshinCombatOcrHealthList"><div class="empty">لا توجد إشارات نصية بعد.</div></div><p class="notice">هذه نصوص تعرّف عليها OCR وليست قياساً مؤكداً للصحة؛ قد تكون غير دقيقة أو تخص عنصراً آخر في الواجهة.</p></div>
+          <div class="manager-card" id="genshinCombatOcrHealthPanel"><b>إشارات الصحة من OCR</b><p class="manager-status" id="genshinCombatOcrHealthSummary">بانتظار قراءة نصية من الشاشة.</p><div class="manager-list" id="genshinCombatOcrHealthList"><div class="empty">لا توجد إشارات نصية بعد.</div></div>
+          <div class="manager-card" id="genshinEnemyCombatPanel"><b>تقييم حالة الخصوم</b><p class="manager-status" id="genshinEnemyCombatSummary">بانتظار مؤشرات OCR ومناطق أشرطة الخصوم.</p><div class="manager-list" id="genshinEnemyCombatList"><div class="empty">لا توجد إشارات عن الخصوم بعد.</div></div><p class="notice">عدد الخصوم المقروء وأشرطة الصحة المعايرة مؤشرات غير مؤكدة، ولا توجه الهجمات أو الحركة.</p></div><p class="notice">هذه نصوص تعرّف عليها OCR وليست قياساً مؤكداً للصحة؛ قد تكون غير دقيقة أو تخص عنصراً آخر في الواجهة.</p></div>
           <div class="manager-list" id="genshinCombatHealthList"><div class="empty">لا توجد قراءة حالية.</div></div>
           <p class="notice">النتائج تقديرات لامتداد اللون داخل مناطق حددتها يدوياً، وليست نسبة صحة مؤكدة ولا تُستخدم لاتخاذ إجراء تحكم تلقائي.</p>
         </section>
@@ -766,6 +767,28 @@
             });
             if(!(signals.hpReadings||[]).length&&!(signals.levelReadings||[]).length){
               const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد إشارات OCR قابلة للعرض في هذا الإطار.';ocrList.appendChild(empty);
+            }
+          }
+          const enemySummary=document.getElementById('genshinEnemyCombatSummary');
+          const enemyList=document.getElementById('genshinEnemyCombatList');
+          if(enemySummary&&enemyList){
+            const enemy=perception.enemyCombatAssessment||{status:'enemy_state_unknown',opponentCount:null,countReadings:[],enemyBarSignals:[],verified:false};
+            const enemyLabels={enemy_count_signal_visible:'ظهر نص يشير إلى عدد الخصوم، لكنه غير مؤكد.',ambiguous_enemy_count:'توجد قراءات متعارضة لعدد الخصوم.',enemy_bar_region_observed:'رُصدت منطقة شريط معايرة للخصم دون إثبات هويته.',enemy_state_unknown:'لا توجد مؤشرات كافية عن حالة الخصوم.'};
+            enemySummary.textContent=(enemyLabels[enemy.status]||'حالة الخصوم: '+enemy.status)+'؛ لا توجيه قتالي تلقائي.';
+            enemyList.replaceChildren();
+            (enemy.countReadings||[]).forEach(reading=>{
+              const row=document.createElement('div');row.className='notice';
+              row.textContent='OCR: '+reading.text+' — العدد المقروء '+reading.count+' (غير مؤكد)';
+              enemyList.appendChild(row);
+            });
+            (enemy.enemyBarSignals||[]).forEach((bar,index)=>{
+              const row=document.createElement('div');row.className='notice';
+              const extent=Number.isFinite(bar.fillExtentEstimate)?Math.round(bar.fillExtentEstimate*100)+'%':'غير متاح';
+              row.textContent='منطقة شريط خصم معايرة '+(index+1)+' — امتداد اللون التقريبي '+extent+'؛ ليس نسبة صحة مؤكدة.';
+              enemyList.appendChild(row);
+            });
+            if(!(enemy.countReadings||[]).length&&!(enemy.enemyBarSignals||[]).length){
+              const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد إشارات قابلة للعرض في الإطار الحالي.';enemyList.appendChild(empty);
             }
           }
           const summary=document.getElementById('genshinCombatHealthSummary');
