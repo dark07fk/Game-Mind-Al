@@ -570,3 +570,35 @@ test('reports calibration anchor spatial coverage when geometry is sufficient',(
   assert.ok(result.geometry.minorVariance>=1e-4);
   assert.equal(result.anchorCount,4);
 });
+
+test('rejects chromatic tracks when candidate size changes sharply across frames',()=>{
+ const {analyzeChromaticCandidateSequence}=require('../core/genshin-minimap-observation');
+ const candidate=(area)=>({center:{x:0.4,y:0.5},meanColor:{r:210,g:90,b:40},aspectRatio:1,pixelArea:area});
+ const frames=[10,10,40].map((area,i)=>({capturedAtMs:100+i*50,candidates:[candidate(area)]}));
+ const result=analyzeChromaticCandidateSequence(frames,{nowCapturedAtMs:200});
+ assert.equal(result.available,false);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects chromatic sequences with duplicate or future timestamps',()=>{
+ const {analyzeChromaticCandidateSequence}=require('../core/genshin-minimap-observation');
+ const candidate={center:{x:0.4,y:0.5},meanColor:{r:210,g:90,b:40},aspectRatio:1,pixelArea:10};
+ const duplicate=[100,100,200].map(capturedAtMs=>({capturedAtMs,candidates:[candidate]}));
+ const future=[100,200,300].map(capturedAtMs=>({capturedAtMs,candidates:[candidate]}));
+ assert.equal(analyzeChromaticCandidateSequence(duplicate,{nowCapturedAtMs:300}).available,false);
+ assert.equal(analyzeChromaticCandidateSequence(future,{nowCapturedAtMs:250}).available,false);
+});
+
+test('rejects a chromatic candidate that disappears before the final frame',()=>{
+ const {analyzeChromaticCandidateSequence}=require('../core/genshin-minimap-observation');
+ const candidate={center:{x:0.4,y:0.5},meanColor:{r:210,g:90,b:40},aspectRatio:1,pixelArea:10};
+ const frames=[
+  {capturedAtMs:100,candidates:[candidate]},
+  {capturedAtMs:150,candidates:[]},
+  {capturedAtMs:200,candidates:[candidate]}
+ ];
+ const result=analyzeChromaticCandidateSequence(frames,{nowCapturedAtMs:200});
+ assert.equal(result.available,false);
+ assert.equal(result.stable,false);
+ assert.equal(result.canGuideMovement,false);
+});
