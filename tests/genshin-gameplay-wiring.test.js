@@ -43,6 +43,22 @@ test('minimap tracking and confirmation remain bound to the map identity used at
   assert.ok(confirm.indexOf('sameTrackingIdentity(identity,trackingIdentitySnapshot)') < confirm.indexOf('confirmTrackedPlayerMarker'));
 });
 
+
+test('world transform is invalidated and removed from storage when map identity changes', () => {
+  assert.match(calibrationUi, /const invalidateWorldTransform = \(\) => \{/);
+  assert.match(calibrationUi, /onWorldTransform\(null,null\)/);
+  assert.match(calibrationUi, /\['\[data-map-id\]','\[data-map-region\]','\[data-map-floor\]'\]/);
+  assert.match(calibrationUi, /field\.addEventListener\('input',invalidateWorldTransform\)/);
+  assert.match(calibrationUi, /field\.addEventListener\('change',invalidateWorldTransform\)/);
+  assert.match(calibrationUi, /invalidateWorldTransform\(\);/);
+  const callbackStart = html.indexOf('onWorldTransform:(transform,anchors)=>');
+  const callbackEnd = html.indexOf('});', callbackStart);
+  const callback = html.slice(callbackStart, callbackEnd);
+  assert.ok(callbackStart >= 0 && callbackEnd > callbackStart);
+  assert.match(callback, /window\.latestGenshinWorldTransform=transform\|\|null/);
+  assert.match(callback, /localStorage\.removeItem\('game-mind-genshin-world-anchors-v1'\)/);
+});
+
 test('Genshin gameplay loop uses original OCR output without localization rewriting', () => {
   const start = html.indexOf('const recognizeGenshinScreen=');
   assert.notEqual(start, -1);
