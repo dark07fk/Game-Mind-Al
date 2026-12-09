@@ -226,13 +226,15 @@
             confirmedType:catalogType.value,maxDistance:2
           });
           const rows = (comparison.matches || []).map(match => {
+            const trackId = stableTracks[match.candidateIndex]?.candidateTrackId;
+            const label = 'المسار البصري #' + (Number.isInteger(trackId) ? trackId : match.candidateIndex+1);
             if (match.status === 'spatial_match_unverified')
-              return 'مرشح بصري #' + (match.candidateIndex + 1) + ' ↔ ' + match.markerId +
+              return label + ' ↔ ' + match.markerId +
                 ' · فرق هندسي ' + Number(match.distance).toFixed(2) + ' · غير مؤكد';
             if (match.status === 'ambiguous')
-              return 'مرشح بصري #' + (match.candidateIndex + 1) + ' · ملتبس بين ' +
+              return label + ' · ملتبس بين ' +
                 (match.nearestMarkerId || '؟') + ' و' + (match.alternativeMarkerId || '؟');
-            return 'مرشح بصري #' + (match.candidateIndex + 1) + ' · لا توجد مطابقة مكانية';
+            return label + ' · لا توجد مطابقة مكانية';
           });
           catalogResults.textContent = rows.join('\\n') +
             '\\n\\n' + (comparison.reason || catalog.reason) +
