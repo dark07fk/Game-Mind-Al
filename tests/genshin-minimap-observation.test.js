@@ -1270,3 +1270,23 @@ test('compares stable marker shape axis with rotation-compensated relative motio
   assert.equal(noRotation.available,false);
   assert.equal(noRotation.ambiguous,true);
 });
+
+test('rejects relative marker motion when any background rotation estimate is missing or unsynchronized',()=>{
+  const {assessMarkerMotionRelativeToBackground}=require('../core/genshin-minimap-observation');
+  const frames=[0,1,2].map((n)=>({capturedAtMs:1000+n*100,imageWidth:100,imageHeight:100,
+    candidates:[{center:{x:0.5+n*0.02,y:0.5}}]}));
+  const backgroundMotion=[0,1].map((n)=>({available:true,dx:0,dy:0,
+    fromCapturedAtMs:frames[n].capturedAtMs,toCapturedAtMs:frames[n+1].capturedAtMs}));
+  const validRotation=[0,1].map((n)=>({available:true,rotationDegrees:0,dx:0,dy:0,
+    fromCapturedAtMs:frames[n].capturedAtMs,toCapturedAtMs:frames[n+1].capturedAtMs}));
+  const missing=[validRotation[0],{...validRotation[1],available:false}];
+  const mismatched=[validRotation[0],{...validRotation[1],toCapturedAtMs:9999}];
+  assert.equal(assessMarkerMotionRelativeToBackground(frames,backgroundMotion,
+    {backgroundRotation:missing}).available,false);
+  assert.equal(assessMarkerMotionRelativeToBackground(frames,backgroundMotion,
+    {backgroundRotation:mismatched}).available,false);
+  const accepted=assessMarkerMotionRelativeToBackground(frames,backgroundMotion,
+    {backgroundRotation:validRotation});
+  assert.equal(accepted.available,true);
+  assert.equal(accepted.rotationCompensated,true);
+});
