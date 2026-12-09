@@ -216,18 +216,17 @@
           if (!catalog.candidates || !catalog.candidates.length)
             throw new Error(catalog.reason || 'لا توجد علامات مطابقة في الفهرس.');
           const comparison = window.compareLatestMinimapCatalogMarkers({
-            visualCandidates:stableTracks.map(track=>({
-              center:track.lastCenter,
-              candidateTrackId:track.id,
-              framesObserved:track.framesObserved,
-              temporalStatus:track.status
-            })),
+            temporalTracks:stableTracks,
             markers:catalog.candidates.map(item=>item.marker),
             confirmedType:catalogType.value,maxDistance:2
           });
           const rows = (comparison.matches || []).map(match => {
             const trackId = stableTracks[match.candidateIndex]?.candidateTrackId;
             const label = 'المسار البصري #' + (Number.isInteger(trackId) ? trackId : match.candidateIndex+1);
+            if (match.status === 'temporal_spatial_match_unverified')
+              return 'المسار البصري #' + match.candidateTrackId + ' ↔ ' + match.markerId +
+                ' · تطابق مكاني متكرر ' + match.framesMatched + ' إطارات · أقصى فرق ' +
+                Number(match.maxDistanceObserved).toFixed(2) + ' · غير مؤكد';
             if (match.status === 'spatial_match_unverified')
               return label + ' ↔ ' + match.markerId +
                 ' · فرق هندسي ' + Number(match.distance).toFixed(2) + ' · غير مؤكد';
@@ -238,6 +237,7 @@
           });
           catalogResults.textContent = rows.join('\\n') +
             '\\n\\n' + (comparison.reason || catalog.reason) +
+            '\\nالتحقق الزمني: ' + (comparison.temporalConsistencyVerified ? 'تكرر التقارب عبر الإطارات الثلاثة' : 'لم يثبت') +
             '\\nلا يثبت هذا التطابق نوع الأيقونة أو هوية الموقع، ولا يسمح بتوجيه الحركة.';
         } catch (error) {
           catalogResults.textContent = error && error.message ? error.message : 'تعذرت مقارنة الفهرس.';
