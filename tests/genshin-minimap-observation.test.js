@@ -79,6 +79,31 @@ test('rejects degenerate or inconsistent world calibration anchors',()=>{
   ]}),/فشل تحقق/);
 });
 
+test('leave-one-out validation detects an outlier even among the first three fitting anchors',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',tolerance:3,anchors:[
+    {minimap:{x:0,y:0},world:{x:30,y:0}},
+    {minimap:{x:1,y:0},world:{x:100,y:0}},
+    {minimap:{x:0,y:1},world:{x:0,y:100}},
+    {minimap:{x:1,y:1},world:{x:100,y:100}}
+  ]}),/فشل تحقق/);
+});
+
+test('reports validation statistics for all independent calibration anchors',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  const result=calibrateWorldTransform({mapId:'m',region:'A',anchors:[
+    {minimap:{x:0,y:0},world:{x:0,y:0}},
+    {minimap:{x:1,y:0},world:{x:100,y:0}},
+    {minimap:{x:0,y:1},world:{x:0,y:100}},
+    {minimap:{x:1,y:1},world:{x:100,y:100}},
+    {minimap:{x:0.5,y:0.5},world:{x:50,y:50}}
+  ]});
+  assert.equal(result.validationAnchorCount,5);
+  assert.ok(result.maxValidationResidual<1e-9);
+  assert.ok(result.meanValidationResidual<1e-9);
+  assert.equal(result.source,'user_calibrated_affine_map_leave_one_out');
+});
+
 test('rejects stale minimap observations during world projection',()=>{
   const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
   const transform=calibrateWorldTransform({mapId:'m',region:'A',anchors:[
