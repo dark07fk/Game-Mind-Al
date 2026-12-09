@@ -2068,3 +2068,19 @@ test('does not reconnect a chromatic track after two consecutive missing frames'
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('normalizes global assignment ambiguity margins across different candidate counts',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=x=>({center:{x,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const result=trackChromaticCandidatesAcrossFrames([
+  {candidates:[make(0.20),make(0.41),make(0.65),make(0.95)]},
+  {candidates:[make(0.28),make(0.32),make(0.65),make(0.95)]},
+  {candidates:[make(0.29),make(0.33),make(0.65),make(0.95)]}
+ ],{maxDrift:0.25,minMatchScoreMargin:0.15});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/توزيعات كاملة متقاربة/);
+ assert.ok(result.assignmentScoreMargin<0.15);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
