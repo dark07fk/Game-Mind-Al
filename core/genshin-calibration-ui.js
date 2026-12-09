@@ -695,9 +695,9 @@
           };
           panel.appendChild(confirm);
           worldAnchorReview.appendChild(panel);
-          status.textContent='راجع كل مصدر ثم أكد جميع النقاط.';
+          overlay.querySelector('[data-world-status]').textContent='راجع كل مصدر ثم أكد جميع النقاط.';
         }catch(error){
-          status.textContent=error?.message||'تعذرت مراجعة مصادر النقاط.';
+          overlay.querySelector('[data-world-status]').textContent=error?.message||'تعذرت مراجعة مصادر النقاط.';
         }
       };
       calibrateWorldButton.onclick = () => {
