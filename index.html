@@ -264,6 +264,12 @@
             <button class="small-btn" type="button" onclick="window.reviewSelectedGenshinWaypointProjection&&window.reviewSelectedGenshinWaypointProjection()">مراجعة البيانات الملصقة</button>
           </div>
           <p class="notice" id="genshinWaypointProjectionResult" role="status" aria-live="polite">لم تُجرَ مقارنة بعد.</p>
+          <div class="info-card" style="margin-top:8px">
+            <strong>أقرب العلامات المرشحة</strong>
+            <p class="notice" id="genshinWaypointCandidatesSummary" aria-live="polite">اجلب أحدث إسقاط لعرض أقرب العلامات المتوافقة.</p>
+            <ol id="genshinWaypointCandidates"></ol>
+            <p class="notice">المسافة والاتجاه تقديريان للمراجعة فقط؛ لا يتم اختيار هدف أو تنفيذ حركة تلقائياً.</p>
+          </div>
         </div>
         <div id="genshinMarkerStatusControls" style="display:none;gap:8px;flex-wrap:wrap;margin:8px 0">
           <button class="small-btn" id="genshinMarkerStatusDone" type="button" onclick="window.setSelectedGenshinMarkerStatus&&window.setSelectedGenshinMarkerStatus('done')">تسجيل: تم العثور عليه</button>
