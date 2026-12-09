@@ -746,6 +746,7 @@
       let calibrationCaptureIdentity=null;
       let calibrationCaptureDimensions=null;
       let calibrationViewportSignature=null;
+      let calibrationCaptureGeneration=0;
       let activeCalibrationFrame=null;
       let activeCalibrationFrameIndex=0;
       let activeCalibrationAnchorIndex=0;
@@ -768,6 +769,7 @@
         captureCalibrationStatus.textContent='تغيّر اتجاه الشاشة أو أبعاد نافذة العرض أثناء المعايرة؛ أُلغيت اللقطات والنقاط المرتبطة بها. أعد التقاط المجموعة.';
       };
       const clearStabilityReview=()=>{
+        calibrationCaptureGeneration++;
         stableSnapshotReview=null;
         liveCalibrationSnapshots=[];
         calibrationCaptureIdentity=null;
@@ -798,6 +800,7 @@
         overlay.querySelector(selector).addEventListener('change',clearWorldAnchorReview);
       });
       captureCalibrationButton.onclick=async()=>{
+        const captureGeneration=calibrationCaptureGeneration;
         try{
           if(!reviewedWorldAnchors)throw new Error('راجع مصادر النقاط أولاً.');
           if(!activeCalibrationFrame){
@@ -813,6 +816,9 @@
             const baseline=previous
               ?{capturedAtMs:previous.capturedAtMs}
               :await getFrameSnapshot();
+            if(captureGeneration!==calibrationCaptureGeneration||!reviewedWorldAnchors||
+              !sameTrackingIdentity(identityNow,readTrackingIdentity()))
+              throw new Error('تغيّرت هوية المعايرة أثناء انتظار إطار البداية؛ أُلغيت العملية القديمة.');
             if(!calibrationCaptureIdentity)calibrationCaptureIdentity={...identityNow};
             if(!calibrationViewportSignature)calibrationViewportSignature=readCalibrationViewportSignature();
             if(!sameCalibrationViewport(calibrationViewportSignature,readCalibrationViewportSignature()))
@@ -820,6 +826,9 @@
             if(!baseline||!Number.isFinite(baseline.capturedAtMs))
               throw new Error('تعذر تحديد توقيت إطار البداية.');
             const snapshot=await captureApi.waitForNewSnapshot(getFrameSnapshot,baseline.capturedAtMs,{timeoutMs:4000,pollMs:100});
+            if(captureGeneration!==calibrationCaptureGeneration||!reviewedWorldAnchors||
+              !sameTrackingIdentity(calibrationCaptureIdentity,readTrackingIdentity()))
+              throw new Error('تغيّرت هوية المعايرة أو اتجاه العرض أثناء انتظار الصورة؛ أُلغيت العملية القديمة.');
             if(!snapshot||typeof snapshot.dataUrl!=='string'||!snapshot.dataUrl.startsWith('data:image/')||
               !Number.isFinite(snapshot.capturedAtMs)||snapshot.capturedAtMs<=baseline.capturedAtMs)
               throw new Error('لم يصل إطار شاشة أحدث صالح؛ لم تُسجل لقطة.');
