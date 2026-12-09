@@ -348,6 +348,76 @@
     });
   }
 
+  function analyzeChromaticCandidateSetAcrossFrames(frameResults,{
+    minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,
+    ambiguityScoreMargin=0.05
+  }={}){
+    const reject=reason=>({available:false,ambiguous:true,stable:false,tracks:[],
+      iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason});
+    if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
+      frameResults.length<minFrames||!Number.isFinite(maxDrift)||maxDrift<=0||
+      !Number.isFinite(maxColorDistance)||maxColorDistance<=0||
+      !Number.isFinite(maxAspectDelta)||maxAspectDelta<=0||
+      !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1||
+      !Number.isFinite(ambiguityScoreMargin)||ambiguityScoreMargin<0)
+      return reject('عدد الإطارات أو حدود مقارنة المرشحات المتعددة غير صالحة.');
+    const frames=frameResults.slice(-minFrames);
+    const valid=c=>c&&c.center&&Number.isFinite(c.center.x)&&Number.isFinite(c.center.y)&&
+      c.center.x>=0&&c.center.x<=1&&c.center.y>=0&&c.center.y<=1&&
+      c.meanColor&&['r','g','b'].every(k=>Number.isFinite(c.meanColor[k])&&c.meanColor[k]>=0&&c.meanColor[k]<=255)&&
+      Number.isFinite(c.aspectRatio)&&c.aspectRatio>0&&Number.isFinite(c.pixelArea)&&c.pixelArea>0;
+    if(frames.some(frame=>!frame||!Array.isArray(frame.candidates)||frame.candidates.some(x=>!valid(x))))
+      return reject('بيانات أحد المرشحات ناقصة؛ يلزم الموقع واللون والشكل والحجم.');
+    const colorDistance=(a,b)=>Math.hypot(a.r-b.r,a.g-b.g,a.b-b.b);
+    const score=(a,b)=>{
+      const d=Math.hypot(a.center.x-b.center.x,a.center.y-b.center.y);
+      const color=colorDistance(a.meanColor,b.meanColor);
+      const aspect=Math.abs(a.aspectRatio-b.aspectRatio);
+      const area=Math.abs(a.pixelArea-b.pixelArea)/Math.max(a.pixelArea,b.pixelArea);
+      if(d>maxDrift||color>maxColorDistance||aspect>maxAspectDelta||area>maxAreaRatioDelta)return Infinity;
+      return d/maxDrift+color/maxColorDistance+aspect/maxAspectDelta+area/maxAreaRatioDelta;
+    };
+    let nextId=1;
+    let tracks=frames[0].candidates.map(candidate=>({id:nextId++,observations:[candidate],last:candidate,ambiguous:false}));
+    for(let fi=1;fi<frames.length;fi++){
+      const candidates=frames[fi].candidates,claimed=new Set(),next=[];
+      for(const track of tracks.filter(t=>t.lastFrame===undefined||t.lastFrame===fi-1)){
+        const options=candidates.map((candidate,index)=>({candidate,index,score:score(track.last,candidate)}))
+          .filter(x=>Number.isFinite(x.score)).sort((a,b)=>a.score-b.score);
+        if(options.length>1&&Math.abs(options[0].score-options[1].score)<=ambiguityScoreMargin)
+          return reject('توجد مطابقتان متقاربتان لمسار واحد؛ لا يمكن فصل المرشحات بثقة.');
+        if(!options.length)continue;
+        const chosen=options[0];
+        if(claimed.has(chosen.index))return reject('مرشح واحد يناسب أكثر من مسار؛ ظهرت مطابقة متداخلة.');
+        claimed.add(chosen.index);
+        next.push({...track,observations:[...track.observations,chosen.candidate],
+          last:chosen.candidate,lastFrame:fi});
+      }
+      for(let i=0;i<candidates.length;i++)if(!claimed.has(i))
+        next.push({id:nextId++,observations:[candidates[i]],last:candidates[i],lastFrame:fi});
+      tracks=next;
+    }
+    const summaries=tracks.map(track=>{
+      const count=track.observations.length,first=track.observations[0],last=track.observations[count-1];
+      const maxDriftObserved=Math.max(...track.observations.map(item=>
+        Math.hypot(item.center.x-first.center.x,item.center.y-first.center.y)));
+      const maxColorObserved=Math.max(...track.observations.map(item=>colorDistance(item.meanColor,first.meanColor)));
+      const status=count===minFrames?'persistent':count===1?'transient':'intermittent';
+      return Object.freeze({id:track.id,status,framesObserved:count,firstCenter:Object.freeze({...first.center}),
+        lastCenter:Object.freeze({...last.center}),maxObservedDrift:maxDriftObserved,
+        maxObservedColorDelta:maxColorObserved,iconTypeRecognized:false,
+        requiresUserConfirmation:true,playerIdentityVerified:false,canGuideMovement:false});
+    });
+    const counts={persistent:summaries.filter(x=>x.status==='persistent').length,
+      intermittent:summaries.filter(x=>x.status==='intermittent').length,
+      transient:summaries.filter(x=>x.status==='transient').length};
+    return Object.freeze({available:true,ambiguous:false,stable:counts.persistent>0,
+      framesObserved:minFrames,tracks:Object.freeze(summaries),counts:Object.freeze(counts),
+      iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,
+      source:'multi_candidate_cross_frame_spatial_color_shape_tracking',
+      reason:'صُنفت المسارات حسب عدد الإطارات التي ظهرت فيها فقط؛ لا يدل الاستمرار على نوع الأيقونة أو هوية اللاعب.'});
+  }
+
   function analyzeChromaticCandidateSequence(frameResults,{
     nowCapturedAtMs,maxAgeMs=1500,minFrames=3,maxDrift=0.025,
     maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75
@@ -597,5 +667,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,projectPlayerPosition};
 });
