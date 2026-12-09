@@ -325,6 +325,8 @@
       const currentIdentity=getCurrentMapIdentity();
       if(JSON.stringify(checkpoint.mapIdentity||null)!==JSON.stringify(currentIdentity))
         return {available:false,reason:'هوية الخريطة الحالية تختلف عن نقطة الاستعادة؛ لم تُستعد المواقع.'};
+      taskSuggestionRequestId++;
+      suggestedTaskSteps=[];
       const ids=checkpoint.visitedMapCandidateIds.filter(id=>
         typeof id==='string'&&id.trim()&&id.length<=120).slice(0,200);
       visitedMapCandidateIds.clear();
