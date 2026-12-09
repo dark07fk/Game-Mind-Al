@@ -1119,6 +1119,9 @@
         facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,
         frameCapturedAtMs:observation.frameCapturedAtMs,
         reason:'لا يوجد مرجع عالمي مستقل يثبت اتجاه مواجهة الشخصية.'};
+      let markerCorroboration={available:false,corroborated:false,playerIdentityVerified:false,
+        canGuideMovement:false,frameCapturedAtMs:observation.frameCapturedAtMs,
+        reason:'لا توجد مطابقة متقاطعة من الكاشفين مرتبطة بإطار الملاحظة الحالي.'};
       if(typeof provider.getMinimapPositionProjection==='function'){
         try{
           const projected=await provider.getMinimapPositionProjection({
@@ -1143,6 +1146,18 @@
               mapId:projected.mapId,region:projected.region,floor:projected.floor,
               source:projected.source||'manual_minimap_projection',
               reason:'إسقاط هندسي من مؤشر اختاره المستخدم؛ لم تثبت هوية اللاعب أو اتجاهه، ولا يسمح بالحركة.'};
+            const corroboration=projected.markerCorroboration;
+            if(corroboration&&corroboration.frameCapturedAtMs===observation.frameCapturedAtMs){
+              markerCorroboration={
+                available:corroboration.available===true,
+                corroborated:corroboration.corroborated===true,
+                playerIdentityVerified:false,
+                canGuideMovement:false,
+                frameCapturedAtMs:corroboration.frameCapturedAtMs,
+                reason:typeof corroboration.reason==='string'?corroboration.reason:
+                  'مطابقة الكاشفين تشخيصية فقط ولا تثبت هوية اللاعب.'
+              };
+            }
             const orientation=projected.orientationDiagnostics;
             if(orientation&&orientation.frameCapturedAtMs===observation.frameCapturedAtMs&&
               orientation.frameCount>=3){
@@ -1209,6 +1224,7 @@
         positionAssessment,
         orientationAssessment,
         headingAssessment,
+        markerCorroboration,
         combatUiState: classifyCombatUiState(observation.ocr.text),
         combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text)),
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
