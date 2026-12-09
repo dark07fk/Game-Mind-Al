@@ -1,6 +1,7 @@
 package ai.gamemind.input
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
@@ -26,7 +27,30 @@ class GameMindInputAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        activeService = this
+        // A newly connected service never inherits a package armed by an older
+        // service instance or accessibility session.
+        synchronized(gestureLock) {
+            targetGamePackage = null
+            activeService = this
+        }
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        synchronized(gestureLock) {
+            if (activeService === this) {
+                targetGamePackage = null
+                activeService = null
+            }
+        }
+        return super.onUnbind(intent)
+    }
+
+    override fun onRebind(intent: Intent?) {
+        super.onRebind(intent)
+        synchronized(gestureLock) {
+            targetGamePackage = null
+            activeService = this
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -36,8 +60,12 @@ class GameMindInputAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        disarm()
-        if (activeService === this) activeService = null
+        synchronized(gestureLock) {
+            if (activeService === this) {
+                targetGamePackage = null
+                activeService = null
+            }
+        }
         super.onDestroy()
     }
 
