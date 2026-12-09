@@ -1151,6 +1151,7 @@
               markerCorroboration={
                 available:corroboration.available===true,
                 corroborated:corroboration.corroborated===true,
+                selectedMarkerMatch:corroboration.selectedMarkerMatch===true,
                 playerIdentityVerified:false,
                 canGuideMovement:false,
                 frameCapturedAtMs:corroboration.frameCapturedAtMs,
@@ -1396,7 +1397,7 @@
         // It must belong to this exact frame; position and heading still require
         // their separate independent verification gates below.
         if (!corroboration || corroboration.available !== true || corroboration.corroborated !== true ||
-            corroboration.playerIdentityVerified !== false ||
+            corroboration.selectedMarkerMatch !== true || corroboration.playerIdentityVerified !== false ||
             corroboration.frameCapturedAtMs !== context.perception.frameCapturedAtMs) return false;
         if (!position || position.verified !== true || position.canGuideMovement !== true ||
             !Number.isFinite(position.confidence) || position.confidence < 0.9 ||
