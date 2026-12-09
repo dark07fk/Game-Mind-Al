@@ -1,7 +1,7 @@
 name: Android Kotlin compile check
 on:
   push:
-    branches: [main, feature/genshin-map-catalog-import]
+    branches: [main]
   pull_request:
     branches: [main]
 concurrency:
