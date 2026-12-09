@@ -123,6 +123,25 @@
     let lastActionFeedback = { status: 'none', detail: 'لم ينفذ الوكيل إجراءً بعد' };
     let lastObservedOcrText = '';
     let currentGoal = typeof goal === 'string' ? goal.trim() : '';
+    const visitedMapCandidateIds = new Set();
+    let latestMapCandidateIds = new Set();
+    const getSessionMemory = () => ({
+      goal: currentGoal,
+      visitedMapCandidateIds: Array.from(visitedMapCandidateIds),
+      visitedMapCandidateCount: visitedMapCandidateIds.size
+    });
+    const confirmMapCandidateVisited = (markerId,{userConfirmed=false}={}) => {
+      if(userConfirmed!==true)return {available:false,reason:'يلزم تأكيد المستخدم قبل تسجيل زيارة الموقع.'};
+      if(typeof markerId!=='string'||!markerId.trim()||markerId.length>120)
+        return {available:false,reason:'معرّف علامة الخريطة غير صالح.'};
+      const id=markerId.trim();
+      if(!latestMapCandidateIds.has(id))
+        return {available:false,reason:'العلامة ليست ضمن نتائج الملاحظة الأخيرة؛ لن تُسجل كزيارة.'};
+      if(visitedMapCandidateIds.size>=200&&!visitedMapCandidateIds.has(id))
+        return {available:false,reason:'وصلت ذاكرة المواقع لهذه الجلسة إلى حدها الأقصى.'};
+      visitedMapCandidateIds.add(id);
+      return {available:true,markerId:id,visitedMapCandidateCount:visitedMapCandidateIds.size};
+    };
 
     const observe = async ({ signal } = {}) => {
       // OCR and optional multimodal vision must describe one unchanged frame.
@@ -198,7 +217,13 @@
           if(Array.isArray(found))mapCandidates=found.slice(0,10);
         }catch(_){mapCandidates=[];}
       }
+      latestMapCandidateIds=new Set(mapCandidates
+        .map(candidate=>candidate&&candidate.marker&&candidate.marker.id)
+        .filter(id=>typeof id==='string'&&id.trim()&&id.length<=120));
+      mapCandidates=mapCandidates.filter(candidate=>
+        !candidate||!candidate.marker||!visitedMapCandidateIds.has(candidate.marker.id));
       return {
+        sessionMemory:getSessionMemory(),
         text: observation.ocr.text || '',
         lines,
         script: observation.ocr.script || 'unknown',
@@ -359,10 +384,17 @@
         if (typeof nextGoal !== 'string' || !nextGoal.trim() || nextGoal.trim().length > 240) {
           throw new TypeError('هدف الجلسة يجب أن يكون نصاً واضحاً لا يتجاوز 240 حرفاً');
         }
-        currentGoal = nextGoal.trim();
+        const normalizedGoal=nextGoal.trim();
+        if(normalizedGoal!==currentGoal){
+          visitedMapCandidateIds.clear();
+          latestMapCandidateIds=new Set();
+        }
+        currentGoal = normalizedGoal;
         return true;
       },
       getGoal: () => currentGoal,
+      getSessionMemory,
+      confirmMapCandidateVisited,
       getAdapter: () => Object.freeze({ observe, perceive, plan, validateAction, verifyAction, execute,
         getLastActionFeedback: () => ({ ...lastActionFeedback }), getGoal: () => currentGoal })
     };
