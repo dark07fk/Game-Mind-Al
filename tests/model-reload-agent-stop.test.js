@@ -27,3 +27,35 @@ test('replacing the text model awaits agent shutdown and disarms input before lo
   assert.ok(cancelPending >= 0 && disarm > cancelPending && stopAgent > disarm);
   assert.ok(awaitStop >= 0 && load > awaitStop);
 });
+
+test('replacing the vision projector also awaits agent shutdown before loading', () => {
+  const helperStart = activity.indexOf('private suspend fun stopAgentAndAwait()');
+  const visionStart = activity.indexOf('private fun loadSelectedVisionProjector(uri: android.net.Uri)');
+  const visionEnd = activity.indexOf('private fun connectJavascriptBridge()', visionStart);
+  const helper = activity.slice(helperStart, visionStart);
+  const body = activity.slice(visionStart, visionEnd);
+
+  const cancelPending = helper.indexOf('cancelPendingAgentStart()');
+  const disarm = helper.indexOf('GameMindInputAccessibilityService.disarmActiveService()');
+  const stopAgent = helper.indexOf('window.stopGameMindAgent');
+  const awaitStop = body.indexOf('stopAgentAndAwait()');
+  const load = body.indexOf('modelManager.loadVisionProjectorFromUri(uri)');
+
+  assert.ok(helperStart >= 0 && visionStart > helperStart && visionEnd > visionStart);
+  assert.ok(cancelPending >= 0 && disarm > cancelPending && stopAgent > disarm);
+  assert.ok(awaitStop >= 0 && load > awaitStop);
+});
+
+test('serializes text-model and vision-projector replacement through one engine mutex', () => {
+  const mutexDeclaration = activity.indexOf('private val engineChangeMutex = Mutex()');
+  const modelStart = activity.indexOf('private fun loadSelectedModel(uri: android.net.Uri)');
+  const visionStart = activity.indexOf('private fun loadSelectedVisionProjector(uri: android.net.Uri)');
+  const modelEnd = activity.indexOf('private fun loadSelectedVisionProjector', modelStart);
+  const visionEnd = activity.indexOf('private fun connectJavascriptBridge()', visionStart);
+  const modelBody = activity.slice(modelStart, modelEnd);
+  const visionBody = activity.slice(visionStart, visionEnd);
+
+  assert.ok(mutexDeclaration >= 0);
+  assert.match(modelBody, /engineChangeMutex\.withLock/);
+  assert.match(visionBody, /engineChangeMutex\.withLock/);
+});
