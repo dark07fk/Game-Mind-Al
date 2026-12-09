@@ -341,8 +341,8 @@ test('classifies post-action OCR feedback without treating text change as object
   await adapter.observe();
   assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), true);
   assert.deepEqual(adapter.getLastActionFeedback(), {
-    status:'inconclusive',
-    detail:'لم يُرصد تغير في نص OCR؛ قد يكون الإجراء بلا أثر نصي أو لم يظهر أثره بعد'
+    status:'same_scene',
+    detail:'نص OCR لم يتغير؛ المشهد النصي يبدو ثابتاً فقط'
   });
   ocrText = 'CONTINUE';
   assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), true);
@@ -366,4 +366,22 @@ test('fails post-action feedback closed when OCR and captured frame do not match
   const adapter = runtime.getAdapter();
   await adapter.observe();
   assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), false);
+});
+
+\ntest('classifies only explicit OCR evidence for dialogue, menus, and loading', () => {
+  const { classifyOcrSceneState } = require('../core/game-agent-runtime');
+  assert.equal(classifyOcrSceneState('PLAY', 'Loading...'), 'loading');
+  assert.equal(classifyOcrSceneState('PLAY', 'Settings'), 'menu');
+  assert.equal(classifyOcrSceneState('PLAY', 'Choose your response'), 'dialogue');
+  assert.equal(classifyOcrSceneState('PLAY', 'A new unrelated phrase'), 'text_changed');
+  assert.equal(classifyOcrSceneState('', '   '), 'unknown');
+  assert.equal(classifyOcrSceneState('', 'random text'), 'unknown');
+  assert.equal(classifyOcrSceneState('PLAY', 'PLAY'), 'same_scene');
+});
+
+test('does not infer a menu or dialogue from ambiguous words', () => {
+  const { classifyOcrSceneState } = require('../core/game-agent-runtime');
+  assert.equal(classifyOcrSceneState('PLAY', 'Continue'), 'text_changed');
+  assert.equal(classifyOcrSceneState('PLAY', 'Talk'), 'text_changed');
+  assert.equal(classifyOcrSceneState('PLAY', 'Loading screen background'), 'text_changed');
 });
