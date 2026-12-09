@@ -309,4 +309,23 @@ test('screen capture and normalized Android input share the same real-display co
   assert.match(tapBlock, /y \* \(metrics\.heightPixels - 1\)/);
   assert.match(swipeBlock, /startX \* maxX, startY \* maxY/);
   assert.match(swipeBlock, /endX \* maxX, endY \* maxY/);
+})
+
+test('Android gesture completion is exposed through the bridge and awaited by the provider', () => {
+  const service = fs.readFileSync(path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/input/GameMindInputAccessibilityService.kt'), 'utf8');
+  const bridge = fs.readFileSync(path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt'), 'utf8');
+  const activity = fs.readFileSync(path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/MainActivity.kt'), 'utf8');
+  const nativeProvider = fs.readFileSync(path.join(__dirname, '..', 'core/native-model-provider.js'), 'utf8');
+  const runtime = fs.readFileSync(path.join(__dirname, '..', 'core/game-agent-runtime.js'), 'utf8');
+
+  assert.match(service, /lastGestureOutcome\.set\("completed"\)/);
+  assert.match(service, /lastGestureOutcome\.set\("cancelled"\)/);
+  assert.match(service, /fun getActiveGestureOutcome\(\): String/);
+  assert.match(bridge, /fun getGestureOutcome\(\): String/);
+  assert.match(activity, /gestureOutcomeProvider = \{[\s\S]*getActiveGestureOutcome\(\)/);
+  assert.match(nativeProvider, /async function waitForGestureCompletion/);
+  assert.match(nativeProvider, /status === 'completed'/);
+  assert.match(runtime, /await provider\.waitForGestureCompletion\(\{ signal \}\)/);
+  assert.match(runtime, /gestureOutcome\.completed !== true/);
 });
+;
