@@ -1582,3 +1582,25 @@ test('enemy count sequence requires the same OCR count across three ordered fram
   ]);
   assert.equal(unordered.status,'invalid_frame_sequence');
 });
+
+
+test('classifies explicit Genshin exploration, combat, dialogue, reward, and menu scene signals conservatively', () => {
+  const { classifyOcrSceneState } = require('../core/game-agent-runtime');
+  assert.equal(classifyOcrSceneState('', 'Adventure Rank'), 'exploration_signal_unverified');
+  assert.equal(classifyOcrSceneState('', 'Teleport Waypoint'), 'exploration_signal_unverified');
+  assert.equal(classifyOcrSceneState('', 'Wave 2/3'), 'combat');
+  assert.equal(classifyOcrSceneState('', 'الموجة 1 / 3'), 'combat');
+  assert.equal(classifyOcrSceneState('', 'Elemental Skill'), 'combat');
+  assert.equal(classifyOcrSceneState('', 'Claim Reward'), 'reward');
+  assert.equal(classifyOcrSceneState('', 'استلام المكافأة'), 'reward');
+  assert.equal(classifyOcrSceneState('', 'Choose your response'), 'dialogue');
+  assert.equal(classifyOcrSceneState('', 'Wish'), 'menu');
+  assert.equal(classifyOcrSceneState('', 'Random text mentioning rewards'), 'unknown');
+});
+
+test('scene classification does not convert ambiguous text or completion text into verified state', () => {
+  const { classifyOcrSceneState } = require('../core/game-agent-runtime');
+  assert.equal(classifyOcrSceneState('', 'Challenge completed'), 'completion_text_unverified');
+  assert.equal(classifyOcrSceneState('', 'The reward is mentioned in a tutorial'), 'unknown');
+  assert.equal(classifyOcrSceneState('', 'Explore the world'), 'unknown');
+});
