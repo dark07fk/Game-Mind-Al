@@ -573,6 +573,58 @@
   }
 
 
+  function summarizeBrightMarkerOrientationAcrossFrames(frameResults,{
+    minFrames=3,maxAxisDeviationDegrees=18,minPolarityAgreement=0.67
+  }={}){
+    const reject=reason=>({available:false,ambiguous:true,stable:false,framesObserved:0,
+      polarityAgreement:null,axisMeanDegrees:null,axisDeviationDegrees:null,
+      facingDirectionAvailable:false,playerIdentityVerified:false,canGuideMovement:false,reason});
+    if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
+      frameResults.length<minFrames||!Number.isFinite(maxAxisDeviationDegrees)||
+      maxAxisDeviationDegrees<=0||maxAxisDeviationDegrees>90||
+      !Number.isFinite(minPolarityAgreement)||minPolarityAgreement<0.5||minPolarityAgreement>1)
+      return reject('عدد الإطارات أو حدود ثبات الاتجاه الشكلي غير صالحة.');
+    const frames=frameResults.slice(-minFrames);
+    if(frames.some(frame=>!frame||!Array.isArray(frame.candidates)||frame.candidates.length!==1))
+      return reject('يجب وجود مرشح ساطع واحد بالضبط في كل إطار؛ تعدد المرشحين أو غيابهم يجعل المقارنة ملتبسة.');
+    const candidates=frames.map(frame=>frame.candidates[0]);
+    if(candidates.some(candidate=>!Number.isFinite(candidate.orientationAxisDegrees)||
+      candidate.orientationAxisDegrees<0||candidate.orientationAxisDegrees>=180||
+      !['positive_axis','negative_axis','indeterminate'].includes(candidate.orientationPolarityHint)||
+      !Number.isFinite(candidate.orientationPolarityConfidence)||candidate.orientationPolarityConfidence<0||
+      candidate.orientationPolarityConfidence>1))
+      return reject('بيانات محور الشكل أو قطبيته غير مكتملة في أحد الإطارات.');
+    const angles=candidates.map(candidate=>candidate.orientationAxisDegrees*Math.PI/90);
+    const meanCos=angles.reduce((sum,value)=>sum+Math.cos(value),0)/angles.length;
+    const meanSin=angles.reduce((sum,value)=>sum+Math.sin(value),0)/angles.length;
+    const meanRadians=Math.atan2(meanSin,meanCos)/2;
+    const axisMeanDegrees=((meanRadians*180/Math.PI)%180+180)%180;
+    const axisDeviationDegrees=Math.max(...candidates.map(candidate=>{
+      const delta=Math.abs(candidate.orientationAxisDegrees-axisMeanDegrees)%180;
+      return Math.min(delta,180-delta);
+    }));
+    const votes=candidates.filter(candidate=>candidate.orientationPolarityHint!=='indeterminate');
+    const positive=votes.filter(candidate=>candidate.orientationPolarityHint==='positive_axis').length;
+    const negative=votes.length-positive;
+    const dominantPolarity=positive===negative?'indeterminate':positive>negative?'positive_axis':'negative_axis';
+    const polarityAgreement=votes.length?Math.max(positive,negative)/votes.length:0;
+    const polarityStable=dominantPolarity!=='indeterminate'&&polarityAgreement>=minPolarityAgreement&&
+      votes.length>=Math.ceil(minFrames*minPolarityAgreement);
+    const axisStable=axisDeviationDegrees<=maxAxisDeviationDegrees;
+    const stable=axisStable&&polarityStable;
+    return Object.freeze({available:true,ambiguous:false,stable,framesObserved:minFrames,
+      axisMeanDegrees:Number(axisMeanDegrees.toFixed(2)),axisDeviationDegrees:Number(axisDeviationDegrees.toFixed(2)),
+      axisStable,dominantPolarity,polarityVotes:votes.length,
+      polarityAgreement:Number(polarityAgreement.toFixed(3)),polarityStable,
+      meanPolarityConfidence:Number((votes.reduce((sum,item)=>sum+item.orientationPolarityConfidence,0)/
+        Math.max(1,votes.length)).toFixed(3)),
+      facingDirectionAvailable:false,playerIdentityVerified:false,canGuideMovement:false,
+      requiresVisualReview:true,
+      reason:stable?'محور الشكل وقطبيته متسقان عبر الإطارات؛ هذا ثبات شكلي فقط ولا يحدد اتجاه مواجهة الشخصية.'
+        :'قرائن محور الشكل أو قطبيته غير مستقرة بما يكفي؛ لا تستنتج اتجاه مواجهة.'});
+  }
+
+
   function trackChromaticCandidatesAcrossFrames(frameResults,{
     minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75
   }={}){
@@ -1113,5 +1165,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
