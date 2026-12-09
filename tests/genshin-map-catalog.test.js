@@ -40,6 +40,29 @@ test('rejects missing provenance, duplicate IDs, malformed coordinates and bad J
   assert.equal(store.list().length,0);
 });
 
+test('filters map markers by a user-confirmed type and exact region, map, and floor',()=>{
+ const {findMarkersByConfirmedType}=require('../core/genshin-map-catalog');
+ const markers=[
+  {id:'chest-a',type:'chest',region:'Mondstadt',mapId:1,floor:'Surface',title:'Chest A'},
+  {id:'chest-b',type:'chest',region:'Mondstadt',mapId:1,floor:'Basement',title:'Chest B'},
+  {id:'chest-c',type:'chest',region:'Liyue',mapId:2,floor:'Surface',title:'Chest C'},
+  {id:'statue-a',type:'statue',region:'Mondstadt',mapId:1,floor:'Surface',title:'Statue'}
+ ];
+ const result=findMarkersByConfirmedType(markers,{confirmedType:'chest',region:'Mondstadt',mapId:1,floor:'Surface'});
+ assert.equal(result.available,true);
+ assert.deepEqual(result.candidates.map(item=>item.marker.id),['chest-a']);
+ assert.equal(result.candidates[0].autoNavigationAllowed,false);
+ assert.equal(result.candidates[0].requiresWorldPositionConfirmation,true);
+});
+
+test('requires a confirmed known marker type and region before catalog filtering',()=>{
+ const {findMarkersByConfirmedType}=require('../core/genshin-map-catalog');
+ const markers=[{id:'a',type:'chest',region:'Mondstadt',title:'Chest'}];
+ assert.equal(findMarkersByConfirmedType(markers,{confirmedType:'chest'}).available,false);
+ assert.equal(findMarkersByConfirmedType(markers,{confirmedType:'other',region:'Mondstadt'}).available,false);
+ assert.equal(findMarkersByConfirmedType(markers,{confirmedType:'chest',region:'Mondstadt'}).candidates.length,1);
+});
+
 test('returns only exact title matches for objective and visible screen evidence',()=>{
   const store=createGenshinMapCatalogStore();
   store.importData(doc([
