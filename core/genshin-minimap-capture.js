@@ -83,11 +83,21 @@
         ...observationApi.estimateBackgroundTranslation(frames[index].imageData,frame.imageData,{rect})
       }))
       :[];
+    const backgroundRotation=typeof observationApi.estimateBackgroundRotation==='function'
+      ?frames.slice(1).map((frame,index)=>Object.freeze({
+        fromFrame:index+1,toFrame:index+2,
+        fromCapturedAtMs:frames[index].capturedAtMs,toCapturedAtMs:frame.capturedAtMs,
+        ...observationApi.estimateBackgroundRotation(frames[index].imageData,frame.imageData,{rect})
+      }))
+      :[];
     const markerBackgroundMotion=typeof observationApi.assessMarkerMotionRelativeToBackground==='function'
       ?observationApi.assessMarkerMotionRelativeToBackground(frames.map(frame=>({
         capturedAtMs:frame.capturedAtMs,imageWidth:frame.imageWidth,imageHeight:frame.imageHeight,
         candidates:Array.isArray(frame.candidates)?frame.candidates:[]
-      })),backgroundMotion.slice(-(Math.min(3,frames.length)-1)),{minFrames:Math.min(3,frames.length),maxFrameGapMs})
+      })),backgroundMotion.slice(-(Math.min(3,frames.length)-1)),{
+        backgroundRotation:backgroundRotation.slice(-(Math.min(3,frames.length)-1)),rect,
+        minFrames:Math.min(3,frames.length),maxFrameGapMs
+      })
       :{available:false,ambiguous:true,stable:false,cameraMotionSeparated:false,
         worldMotionVerified:false,canGuideMovement:false,
         reason:'تحليل حركة المؤشر نسبةً إلى الخلفية غير متاح.'};
@@ -147,13 +157,7 @@
         playerIdentityVerified:false,canGuideMovement:false,
         reason:'تحليل ثبات قطبية المؤشر عبر الإطارات غير متاح.'
       };
-    const backgroundRotation=typeof observationApi.estimateBackgroundRotation==='function'
-      ?frames.slice(1).map((frame,index)=>Object.freeze({
-        fromFrame:index+1,toFrame:index+2,
-        fromCapturedAtMs:frames[index].capturedAtMs,toCapturedAtMs:frame.capturedAtMs,
-        ...observationApi.estimateBackgroundRotation(frames[index].imageData,frame.imageData,{rect})
-      }))
-      :[];
+
     const backgroundStability=typeof observationApi.assessBackgroundTransformStability==='function'
       ?observationApi.assessBackgroundTransformStability(backgroundMotion,backgroundScale,backgroundRotation)
       :Object.freeze({available:false,stable:false,canInferPlayerPosition:false,canGuideMovement:false,
