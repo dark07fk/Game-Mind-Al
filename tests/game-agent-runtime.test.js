@@ -510,6 +510,29 @@ test('does not infer a menu or dialogue from ambiguous words', () => {
 });
 
 
+test('adds exact map marker candidates to perception as non-authoritative context', async () => {
+  const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+  let received=null;
+  provider.getObjectiveMapCandidates=async input=>{
+    received=input;
+    return [{marker:{id:'m-1',title:'Windrise Statue'},evidence:{goalTitleMatch:true,screenTitleMatch:false},hasCoordinates:true,requiresScreenConfirmation:true,autoNavigationAllowed:false}];
+  };
+  const runtime=createGameMindAgentRuntime({
+    goal:'Reach Windrise Statue',provider,touchActions,
+    getCalibration:()=>calibration,isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  const perception=await runtime.getAdapter().perceive(observation);
+  assert.deepEqual(received,{goal:'Reach Windrise Statue',visibleText:'PLAY'});
+  assert.equal(perception.mapCandidates.length,1);
+  assert.equal(perception.mapCandidates[0].autoNavigationAllowed,false);
+  let prompt='';
+  provider.generateText=async value=>{prompt=value;return '{"type":"wait","durationMs":500}';};
+  await runtime.getAdapter().plan(perception);
+  assert.match(prompt,/نتائج فهرس الخريطة.*مرشّحات بحث فقط/);
+  assert.match(prompt,/لا تختَر نقطة انتقال ولا تتحرك نحو مرشّح اعتماداً على الفهرس وحده/);
+});
+
 test('grounds gameplay planning and completion claims in current visible evidence', async () => {
   const provider = makeProvider({plan:'{"type":"wait","durationMs":500}'});
   let capturedPrompt = '';
