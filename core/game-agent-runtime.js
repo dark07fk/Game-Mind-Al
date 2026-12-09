@@ -144,6 +144,7 @@
     const visitedMapCandidateIds = new Set();
     let latestMapCandidateIds = new Set();
     const taskEvidence = [];
+    const recentSessionContext = [];
     let taskSteps = [];
     let suggestedTaskSteps = [];
     let taskSuggestionRequestId = 0;
@@ -235,6 +236,7 @@
           'استخدم الهدف وOCR ووصف الرؤية من الإطار الحالي لصياغة خطوات مقترحة فقط.',
           'OCR والرؤية قد يخطئان؛ افصل المشاهدات النصية والمرئية عن الاستنتاج، ولا تخترع أسماء أماكن أو متطلبات أو مكافآت.',
           'لا تعتبر ظهور نص أو أيقونة أو تغير المشهد دليلاً على إنجاز خطوة.',
+          'استخدم ذاكرة الجلسة أدناه لتجنب إعادة اقتراح خطوات سبق اعتمادها أو التحقق منها. الذاكرة سياق تاريخي مساعد وليست دليلاً على الحالة الحالية.',
           'إذا كان السياق غير كافٍ أو كانت الشاشة في تحميل أو قائمة أو حوار، أعد خطوة واحدة تطلب توضيحاً أو انتظار الحالة المناسبة.',
           'لا تقترح ضغطات أو إحداثيات أو حركات تلقائية، ولا تدّع أن أي خطوة أُنجزت.',
           'أعد JSON فقط بالشكل: {"steps":["..."]}. الحد الأقصى 12 خطوة، وكل خطوة 160 حرفاً.',
@@ -242,16 +244,24 @@
           'مصدر السياق: OCR من الإطار الحالي، timestamp='+capturedAtAfter+', sceneState='+sceneState,
           'النص المرئي المستخرج (غير مؤكد): '+visibleText,
           'استخدام الرؤية متعددة الوسائط: '+(visionUsed?'نعم':'لا؛ غير مفعلة في الإعدادات'),
-          'وصف العناصر المرئية (غير مؤكد): '+(visualDescription||'غير متاح')
+          'وصف العناصر المرئية (غير مؤكد): '+(visualDescription||'غير متاح'),
+          'سياق الجلسة السابق (لمنع التكرار فقط، وليس دليلاً حالياً): '+JSON.stringify({
+            recentObservations:recentSessionContext.slice(-6),
+            existingSteps:taskSteps.map(step=>({label:step.label,status:step.status}))
+          })
         ].join('\n');
         const raw=await provider.generateText(prompt,{signal});
         if(requestId!==taskSuggestionRequestId||requestedGoal!==currentGoal)
           return {available:false,reason:'تغير الهدف أثناء إنشاء الاقتراح؛ تم تجاهل النتيجة القديمة.'};
-        const steps=parseTaskStepSuggestions(raw);
+        const parsedSteps=parseTaskStepSuggestions(raw);
+        const normalizeStep=value=>value.toLocaleLowerCase().normalize('NFKC')
+          .replace(/[\\p{P}\\p{S}]+/gu,' ').replace(/\\s+/g,' ').trim();
+        const existingStepKeys=new Set(taskSteps.map(step=>normalizeStep(step.label)));
+        const steps=parsedSteps.filter(step=>!existingStepKeys.has(normalizeStep(step)));
         suggestedTaskSteps=steps;
         addTaskEvidence({type:'task_steps_suggested',source:visionUsed?'ai_planner_with_current_frame_ocr_and_vision':'ai_planner_with_current_frame_ocr',
           capturedAtMs:capturedAtAfter,
-          summary:'اقترح النموذج '+steps.length+' خطوات اعتماداً على OCR'+(visionUsed?' والرؤية متعددة الوسائط':' فقط')+' للإطار الحالي ('+sceneState+')؛ الملاحظات غير مؤكدة والاقتراح ينتظر مراجعة المستخدم.'});
+          summary:'اقترح النموذج '+steps.length+' خطوات جديدة بعد مقارنة ذاكرة الجلسة؛ '+(parsedSteps.length-steps.length)+' اقتراحات مكررة حُذفت. المصدر OCR'+(visionUsed?' والرؤية متعددة الوسائط':' فقط')+'؛ الاقتراح ينتظر مراجعة المستخدم.'});
         return {available:true,approved:false,visionUsed,steps:[...steps]};
       }catch(error){
         if(requestId===taskSuggestionRequestId){
@@ -332,7 +342,8 @@
     const getSessionMemory = () => ({
       goal: currentGoal,
       visitedMapCandidateIds: Array.from(visitedMapCandidateIds),
-      visitedMapCandidateCount: visitedMapCandidateIds.size
+      visitedMapCandidateCount: visitedMapCandidateIds.size,
+      recentContext:recentSessionContext.slice(-6).map(item=>({...item}))
     });
     const getCurrentMapIdentity = () => {
       const calibration=getCalibration();
