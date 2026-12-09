@@ -848,9 +848,13 @@
       const calibration=getCalibration();
       const identity=calibration&&calibration.mapIdentity;
       if(!identity||typeof identity!=='object')return null;
-      const mapId=Number.isInteger(identity.mapId)&&identity.mapId>=0
-        ?identity.mapId
-        :typeof identity.mapId==='string'&&identity.mapId.trim()?identity.mapId.trim():null;
+      const rawMapId=typeof identity.mapId==='string'?identity.mapId.trim():identity.mapId;
+      const numericStringMapId=typeof rawMapId==='string'&&/^\d+$/.test(rawMapId)&&
+        Number.isSafeInteger(Number(rawMapId))?Number(rawMapId):null;
+      const mapId=Number.isInteger(rawMapId)&&rawMapId>=0
+        ?rawMapId
+        :numericStringMapId!==null?numericStringMapId
+          :typeof rawMapId==='string'&&rawMapId?rawMapId:null;
       return {
         mapId,
         region:typeof identity.region==='string'?identity.region.trim():'',
