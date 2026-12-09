@@ -189,6 +189,12 @@
         .filter(id=>typeof id==='string'&&id.length<=120).slice(0,10);
       if(typeof entry.stepId==='string')item.stepId=entry.stepId;
       if(typeof entry.stepLabel==='string')item.stepLabel=entry.stepLabel.slice(0,160);
+      if(Array.isArray(entry.candidateRankings))item.candidateRankings=entry.candidateRankings.slice(0,10).map(value=>({
+        markerId:String(value.markerId||'').slice(0,120),
+        score:Number.isFinite(value.score)?value.score:0,
+        status:String(value.status||'unknown').slice(0,80),
+        reasons:Array.isArray(value.reasons)?value.reasons.filter(x=>typeof x==='string').slice(0,6):[]
+      }));
       taskEvidence.push(item);
       if (taskEvidence.length > 50) taskEvidence.shift();
       emitTaskProgress();
@@ -537,9 +543,13 @@
             parentGoal:currentGoal,
             stepId:activeTaskStep?activeTaskStep.id:null,
             stepLabel:activeTaskStep?activeTaskStep.label:null,
+            mapIdentity:getCurrentMapIdentity(),
+            frameCapturedAtMs:observation.frameCapturedAtMs,
             visibleText:observation.ocr.text||''
           });
-          if(Array.isArray(found))mapCandidates=found.slice(0,10);
+          const latestFrameAt=Number(provider.getLatestFrameCapturedAtMs?.());
+          if(latestFrameAt!==observation.frameCapturedAtMs)mapCandidates=[];
+          else if(Array.isArray(found))mapCandidates=found.slice(0,10);
         }catch(_){mapCandidates=[];}
       }
       mapCandidates=mapCandidates.filter(candidate=>candidate&&candidate.marker&&
@@ -598,6 +608,12 @@
           ?'مرشحات تطابق عنوان الخطوة الفرعية نصياً؛ لا تثبت وجود الموقع أو زيارته.'
           :'لم تظهر مرشحات تطابق عنوان الخطوة الفرعية في هذه الملاحظة.',
         markerIds:matchedStepCandidates.map(candidate=>candidate.marker.id),
+        candidateRankings:matchedStepCandidates.map(candidate=>({
+          markerId:candidate.marker.id,
+          score:candidate.ranking?.score??0,
+          status:candidate.ranking?.status||'unranked',
+          reasons:candidate.ranking?.reasons||[]
+        })),
         stepId:activeTaskStep.id,stepLabel:activeTaskStep.label
       });
       return {
