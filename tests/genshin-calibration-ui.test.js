@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pointFromClient, normalizePointWithinRect, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
+const { pointFromClient, normalizePointWithinRect, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
 
 test('maps a screen tap to normalized image coordinates', () => {
   assert.deepEqual(
@@ -16,6 +16,20 @@ test('rejects calibration taps outside the image', () => {
     () => pointFromClient(301, 75, { left: 100, top: 25, width: 200, height: 100 }),
     /خارج الصورة/
   );
+});
+
+
+test('requires exact calibration image dimensions and matching aspect ratio across snapshots',()=>{
+ const first={width:1920,height:1080};
+ assert.equal(validateCalibrationFrameDimensions(first).stable,true);
+ assert.equal(validateCalibrationFrameDimensions({width:1920,height:1080},first).stable,true);
+ const widthChanged=validateCalibrationFrameDimensions({width:1600,height:900},first);
+ assert.equal(widthChanged.stable,false);
+ assert.match(widthChanged.reason,/تغيّر عرض أو ارتفاع/);
+ const heightChanged=validateCalibrationFrameDimensions({width:1920,height:1200},first);
+ assert.equal(heightChanged.stable,false);
+ const invalid=validateCalibrationFrameDimensions({width:0,height:1080},first);
+ assert.equal(invalid.available,false);
 });
 
 test('accepts calibration rotation only when both consecutive estimates are available and small',()=>{
