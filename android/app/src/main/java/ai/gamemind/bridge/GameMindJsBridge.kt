@@ -56,6 +56,8 @@ class GameMindJsBridge(
     fun tap(x: Float, y: Float): Boolean {
         if (closed.get()) return false
         if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) return false
+        // Fail closed while capture is stopped, stale, or being resized.
+        if (frameProvider().isNullOrBlank()) return false
         return tapDispatcher(x, y)
     }
 
@@ -72,6 +74,8 @@ class GameMindJsBridge(
         val values = listOf(startX, startY, endX, endY)
         if (values.any { !it.isFinite() || it !in 0f..1f }) return false
         if (durationMs !in 100L..1000L) return false
+        // Fail closed while capture is stopped, stale, or being resized.
+        if (frameProvider().isNullOrBlank()) return false
         return swipeDispatcher(startX, startY, endX, endY, durationMs)
     }
 
