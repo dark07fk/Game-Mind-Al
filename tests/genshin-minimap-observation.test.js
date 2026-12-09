@@ -2165,3 +2165,35 @@ test('rejects one-gap recovery when the returning marker contradicts its predict
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('corroborates bright and chromatic marker detectors only when a unique same-frame candidate agrees',()=>{
+ const {corroborateMinimapMarkerDetectors}=require('../core/genshin-minimap-observation');
+ const bright={available:true,candidates:[{center:{x:0.4,y:0.5}},{center:{x:0.8,y:0.2}}]};
+ const chromatic={available:true,candidates:[{center:{x:0.401,y:0.501}},{center:{x:0.2,y:0.8}}]};
+ const result=corroborateMinimapMarkerDetectors({brightResult:bright,chromaticResult:chromatic,
+  brightFrameCapturedAtMs:1200,chromaticFrameCapturedAtMs:1200});
+ assert.equal(result.available,true);
+ assert.equal(result.corroborated,true);
+ assert.deepEqual(result.center,{x:0.4005,y:0.5005});
+ assert.equal(result.evidence,'same_frame_bright_and_chromatic_detector_agreement');
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+ const stale=corroborateMinimapMarkerDetectors({brightResult:bright,chromaticResult:chromatic,
+  brightFrameCapturedAtMs:1200,chromaticFrameCapturedAtMs:1201});
+ assert.equal(stale.available,false);
+ assert.equal(stale.playerIdentityVerified,false);
+});
+
+test('rejects ambiguous cross-detector marker matches instead of choosing a nearby candidate',()=>{
+ const {corroborateMinimapMarkerDetectors}=require('../core/genshin-minimap-observation');
+ const result=corroborateMinimapMarkerDetectors({
+  brightResult:{available:true,candidates:[{center:{x:0.5,y:0.5}}]},
+  chromaticResult:{available:true,candidates:[{center:{x:0.499,y:0.5}},{center:{x:0.501,y:0.5}}]},
+  brightFrameCapturedAtMs:900,chromaticFrameCapturedAtMs:900
+ });
+ assert.equal(result.available,false);
+ assert.match(result.reason,/مطابقات متقاطعة متقاربة/);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
