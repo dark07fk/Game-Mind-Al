@@ -318,7 +318,7 @@
           const sequence = window.GenshinMapIdentityObserver.analyzeIdentitySequence(
             captured.frames,{regions:window.GenshinRegions.all(),floorRecords,
               currentIdentity:{region:regionId,floor:overlay.querySelector('[data-map-floor]').value},
-              nowCapturedAtMs:captured.nowCapturedAtMs}
+              nowCapturedAtMs:captured.nowCapturedAtMs,requireRegion:false}
           );
           if (!sequence.available) throw new Error(sequence.reason);
           const suggestion = sequence.floorSuggestion;
