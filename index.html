@@ -1195,21 +1195,38 @@
       validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
       onSaved:()=>{document.getElementById('genshinCalibrationStatus').textContent='المعايرة محفوظة على هذا الجهاز.'},
       onObservation:observation=>{window.latestGenshinMinimapObservation=observation;document.getElementById('genshinCalibrationStatus').textContent='تم إنشاء رصد حديث بهوية خريطة صريحة؛ إحداثيات العالم وتوجيه الحركة غير مفعّلين.'},
-      onWorldTransform:transform=>{window.latestGenshinWorldTransform=transform;document.getElementById('genshinCalibrationStatus').textContent='تمت معايرة تحويل العالم محلياً؛ عرض الإحداثيات متاح بعد رصد حديث، والحركة غير مفعّلة.'}
+      onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform;window.latestGenshinWorldAnchors=anchors;localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}));document.getElementById('genshinCalibrationStatus').textContent='تم حفظ نقاط معايرة العالم محلياً؛ عرض الإحداثيات متاح بعد رصد حديث، والحركة غير مفعّلة.'}
     });
     window.openGenshinCalibration=()=>genshinCalibrationUi.open();
     window.clearGenshinCalibration=()=>{
       if(!confirm('هل تريد مسح معايرة Genshin المحفوظة؟'))return;
       genshinCalibrationUi.clear();
-      document.getElementById('genshinCalibrationStatus').textContent='تم مسح المعايرة.';
+      localStorage.removeItem('game-mind-genshin-world-anchors-v1');
+      window.latestGenshinWorldTransform=null;
+      window.latestGenshinWorldAnchors=null;
+      window.latestGenshinMinimapObservation=null;
+      document.getElementById('genshinCalibrationStatus').textContent='تم مسح المعايرة ونقاط العالم والرصد.';
     };
     window.getActiveGenshinCalibration=()=>{const calibration=genshinCalibrationUi.load();const currentRatio=window.innerWidth/window.innerHeight;return window.innerWidth>window.innerHeight&&calibration&&Number.isFinite(calibration.viewportAspectRatio)&&Math.abs(calibration.viewportAspectRatio-currentRatio)<=0.015?calibration:null;};
     window.getGenshinCalibration=()=>window.getActiveGenshinCalibration();
-    window.projectLatestGenshinPlayerPosition=(transform=window.latestGenshinWorldTransform)=>{
+    window.projectLatestGenshinPlayerPosition=(transform)=>{
       const observation=window.latestGenshinMinimapObservation;
       const calibration=window.getActiveGenshinCalibration();
       const bridge=window.GameMindAndroid;
       const api=window.GameMindGenshinMinimapObservation;
+      if(!transform){
+        transform=window.latestGenshinWorldTransform;
+        if(!transform){
+          try{
+            const saved=JSON.parse(localStorage.getItem('game-mind-genshin-world-anchors-v1')||'null');
+            if(saved&&saved.mapId&&saved.region&&saved.floor&&Array.isArray(saved.anchors)){
+              transform=api.calibrateWorldTransform({mapId:saved.mapId,region:saved.region,floor:saved.floor,anchors:saved.anchors});
+              window.latestGenshinWorldTransform=transform;
+              window.latestGenshinWorldAnchors=saved.anchors;
+            }
+          }catch(error){return {available:false,reason:'تعذر إعادة التحقق من نقاط معايرة العالم المحفوظة: '+error.message};}
+        }
+      }
       if(!observation)return {available:false,reason:'لا يوجد رصد حديث لمؤشر اللاعب.'};
       if(!calibration||!calibration.mapIdentity)return {available:false,reason:'معايرة الشاشة لا تحتوي على هوية خريطة مكتملة.'};
       if(!transform||transform.mapId!==calibration.mapIdentity.mapId||
