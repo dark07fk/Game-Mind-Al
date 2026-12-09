@@ -139,9 +139,13 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            // Projection loss invalidates every pending visual decision.
+            GameMindInputAccessibilityService.disarmActiveService()
+            webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
             captureService = null
             captureBound = false
             captureButton.text = "بدء رؤية الشاشة"
+            statusView.text = "انقطع التقاط الشاشة؛ أُوقف الوكيل"
         }
     }
 
