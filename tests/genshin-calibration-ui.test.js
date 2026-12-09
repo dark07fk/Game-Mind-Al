@@ -362,3 +362,18 @@ test('guards overlapping marker analysis and invalidates stale catalog compariso
  assert.ok(source.includes('comparisonGenerationAtStart!==mapIdentityGeneration||trackingResultAtStart!==latestTrackingResult'));
  assert.ok(source.includes('compareCatalogButton.disabled=currentTracks.length===0;'));
 });
+
+
+test('invalidates pending minimap work when the calibration session closes',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(source.includes('let calibrationSessionGeneration = 0;'));
+ assert.ok(source.includes('let calibrationSessionClosed = true;'));
+ assert.ok(source.includes('calibrationSessionClosed = true;'));
+ assert.ok(source.includes('calibrationSessionGeneration++;'));
+ assert.ok(source.includes('sessionGenerationAtAnalysisStart!==calibrationSessionGeneration'));
+ assert.ok(source.includes('sessionGenerationAtStart!==calibrationSessionGeneration'));
+ assert.ok(source.includes('sessionGenerationAtConfirmationStart!==calibrationSessionGeneration'));
+ assert.ok(source.includes('if(!calibrationSessionClosed&&sessionGenerationAtAnalysisStart===calibrationSessionGeneration)'));
+ assert.ok(source.includes('if(!calibrationSessionClosed&&sessionGenerationAtStart===calibrationSessionGeneration)'));
+});
