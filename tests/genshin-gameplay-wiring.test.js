@@ -249,3 +249,32 @@ test('world position projection is displayed as read-only diagnostics and never 
   assert.ok(!block.includes('dispatch('));
   assert.ok(html.includes('onObservation:observation=>{window.latestGenshinMinimapObservation=observation;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}'));
 });
+
+test('screen capture and normalized Android input share the same real-display coordinate space', () => {
+  const activity = fs.readFileSync(
+    path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/MainActivity.kt'),
+    'utf8'
+  );
+  const capture = fs.readFileSync(
+    path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+    'utf8'
+  );
+
+  assert.match(capture, /display\.getRealMetrics\(metrics\)/);
+  assert.match(capture, /val width = metrics\.widthPixels\.coerceAtLeast\(1\)/);
+  assert.match(capture, /val height = metrics\.heightPixels\.coerceAtLeast\(1\)/);
+  assert.match(capture, /imageReader = createImageReader\(width, height\)/);
+  assert.match(capture, /resizeCapture\(metrics\.widthPixels, metrics\.heightPixels, metrics\.densityDpi\)/);
+
+  const tapStart = activity.indexOf('tapDispatcher = { x, y ->');
+  const swipeStart = activity.indexOf('swipeDispatcher = { startX, startY, endX, endY, duration ->');
+  assert.ok(tapStart >= 0 && swipeStart > tapStart);
+  const tapBlock = activity.slice(tapStart, swipeStart);
+  const swipeBlock = activity.slice(swipeStart, activity.indexOf('accessibilitySnapshot =', swipeStart));
+  assert.match(tapBlock, /defaultDisplay\.getRealMetrics\(metrics\)/);
+  assert.match(swipeBlock, /defaultDisplay\.getRealMetrics\(metrics\)/);
+  assert.match(tapBlock, /x \* \(metrics\.widthPixels - 1\)/);
+  assert.match(tapBlock, /y \* \(metrics\.heightPixels - 1\)/);
+  assert.match(swipeBlock, /startX \* maxX, startY \* maxY/);
+  assert.match(swipeBlock, /endX \* maxX, endY \* maxY/);
+});
