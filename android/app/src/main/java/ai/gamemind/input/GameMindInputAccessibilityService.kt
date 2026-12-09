@@ -281,8 +281,12 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         }
 
         fun disarmActiveService() {
-            targetGamePackage = null
-            activeService?.disarm()
+            val service = activeService
+            if (service != null) {
+                service.disarm()
+            } else {
+                targetGamePackage = null
+            }
         }
 
         /** Read-only semantic snapshot; returns JSON and never arms the service. */
