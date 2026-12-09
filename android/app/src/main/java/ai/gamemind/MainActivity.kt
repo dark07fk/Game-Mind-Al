@@ -895,6 +895,7 @@ class MainActivity : ComponentActivity() {
             frameProvider = { captureService?.latestFrameBase64() },
             frameTimestampProvider = { captureService?.latestFrameCapturedAtMs() },
             ocrFrameSnapshotProvider = { captureService?.latestFrameSnapshot() },
+            ocrContextGenerationProvider = { captureBindingGeneration },
             visionReadyProvider = {
                 // The bridge must validate the exact engine instance it invokes.
                 modelManager.currentEngine() === engine &&
