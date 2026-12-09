@@ -301,11 +301,14 @@
   }
 
   function associateMinimapBlobsWithCatalog({
-    visualCandidates,markers,minimapRect,transform,
+    visualCandidates,markers,minimapRect,transform,confirmedType,
     frameCapturedAtMs,currentFrameCapturedAtMs,maxDistance,nowMs=Date.now(),maxAgeMs=1500
   }={}){
     const reject=reason=>({available:false,ambiguous:true,matches:[],requiresUserConfirmation:true,
-      worldPositionVerified:false,canGuideMovement:false,reason});
+      worldPositionVerified:false,typeIdentityVerified:false,canGuideMovement:false,reason});
+    const allowedTypes=['waypoint','statue','chest','oculus','puzzle','world_quest','archon_quest','hidden_area'];
+    if(!allowedTypes.includes(confirmedType))
+      return reject('يجب اختيار نوع علامة معروف صراحة قبل تصفية مرشحات الفهرس؛ لا يستنتج النظام نوع الأيقونة من البكسلات.');
     if(!Array.isArray(visualCandidates)||!visualCandidates.length||
       !Array.isArray(markers)||!markers.length)return reject('لا توجد مرشحات بصرية أو علامات فهرس كافية للمقارنة.');
     if(!minimapRect||![minimapRect.left,minimapRect.top,minimapRect.right,minimapRect.bottom].every(Number.isFinite)||
@@ -326,7 +329,8 @@
     if(!Array.isArray(cx)||cx.length!==3||!Array.isArray(cy)||cy.length!==3||
       !cx.every(Number.isFinite)||!cy.every(Number.isFinite))
       return reject('معاملات التحويل الجغرافي غير صالحة.');
-    const eligible=markers.filter(marker=>marker&&Number.isFinite(marker.x)&&Number.isFinite(marker.y)&&
+    const eligible=markers.filter(marker=>marker&&marker.type===confirmedType&&
+      Number.isFinite(marker.x)&&Number.isFinite(marker.y)&&
       Number.isInteger(marker.mapId)&&String(marker.mapId)===transform.mapId&&
       marker.region===transform.region&&(marker.floor||'')===transform.floor);
     if(!eligible.length)return reject('لا توجد علامات فهرس تطابق هوية الخريطة والمنطقة والطابق.');
@@ -364,10 +368,10 @@
     return Object.freeze({
       available:true,ambiguous:matches.some(match=>match.status==='ambiguous'),
       matches:Object.freeze(matches.map(match=>Object.freeze(match))),
-      frameCapturedAtMs,requiresUserConfirmation:true,
-      worldPositionVerified:false,canGuideMovement:false,
-      source:'minimap_blob_to_catalog_spatial_comparison',
-      reason:'هذه مقارنة مكانية تقريبية وليست تعرّفاً بصرياً على شكل الأيقونة أو إثباتاً لهوية الموقع.'
+      frameCapturedAtMs,typeFilter:confirmedType,typeIdentityVerified:false,
+      requiresUserConfirmation:true,worldPositionVerified:false,canGuideMovement:false,
+      source:'minimap_blob_to_catalog_spatial_comparison_with_user_type_filter',
+      reason:'تم تطبيق نوع اختاره المستخدم لتصفية الفهرس فقط؛ لم يتعرف النظام على شكل الأيقونة ولم يثبت هوية الموقع.'
     });
   }
 
