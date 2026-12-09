@@ -523,7 +523,8 @@ test('adds exact map marker candidates to perception as non-authoritative contex
   });
   const observation=await runtime.getAdapter().observe();
   const perception=await runtime.getAdapter().perceive(observation);
-  assert.deepEqual(received,{goal:'Reach Windrise Statue',visibleText:'PLAY'});
+  assert.deepEqual(received,{goal:'Reach Windrise Statue',parentGoal:'Reach Windrise Statue',
+    stepId:null,stepLabel:null,visibleText:'PLAY'});
   assert.equal(perception.mapCandidates.length,1);
   assert.equal(perception.mapCandidates[0].autoNavigationAllowed,false);
   let prompt='';
@@ -533,6 +534,55 @@ test('adds exact map marker candidates to perception as non-authoritative contex
   assert.match(prompt,/لا تختَر نقطة انتقال ولا تتحرك نحو مرشّح اعتماداً على الفهرس وحده/);
   assert.match(prompt,/positionAssessment.*verified:true.*canGuideMovement:true/);
   assert.match(prompt,/calibrated_minimap/);
+});
+
+test('searches map candidates for the active substep and associates only exact goal-title matches',async()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ let received=null;
+ provider.getObjectiveMapCandidates=async input=>{
+  received=input;
+  return [
+   {marker:{id:'chest-marker',title:'Chest'},evidence:{goalTitleMatch:true,screenTitleMatch:false},autoNavigationAllowed:true},
+   {marker:{id:'unrelated-marker',title:'Statue'},evidence:{goalTitleMatch:false,screenTitleMatch:true},autoNavigationAllowed:true}
+  ];
+ };
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ runtime.setTaskSteps(['Find the chest','Open the domain gate']);
+ const observation=await runtime.getAdapter().observe();
+ const perception=await runtime.getAdapter().perceive(observation);
+ assert.deepEqual(received,{goal:'Find the chest',parentGoal:'Complete the domain',
+  stepId:'step-1',stepLabel:'Find the chest',visibleText:'PLAY'});
+ assert.equal(perception.activeTaskStep.id,'step-1');
+ assert.equal(perception.mapCandidates.length,2);
+ assert.equal(perception.mapCandidates[0].taskStepId,'step-1');
+ assert.equal(perception.mapCandidates[0].taskStepMatch,true);
+ assert.equal(perception.mapCandidates[0].autoNavigationAllowed,false);
+ assert.equal(perception.mapCandidates[1].taskStepId,null);
+ assert.equal(perception.mapCandidates[1].taskStepMatch,false);
+ assert.equal(perception.mapCandidates[1].autoNavigationAllowed,false);
+ const stepEvidence=runtime.getTaskProgress().evidence.find(item=>item.type==='step_map_candidates');
+ assert.equal(stepEvidence.stepId,'step-1');
+ assert.deepEqual(stepEvidence.markerIds,['chest-marker']);
+});
+
+test('moves map candidate search to the next unverified task substep',async()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ const searched=[];
+ provider.getObjectiveMapCandidates=async input=>{
+  searched.push(input);
+  return [{marker:{id:'candidate-'+searched.length,title:'Marker'},evidence:{goalTitleMatch:true}}];
+ };
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ runtime.setTaskSteps(['Find the chest','Open the gate']);
+ runtime.confirmTaskStep('step-1',{userConfirmed:true});
+ provider.verifyTaskStepCompletion=async()=>true;
+ await runtime.verifyTaskStep('step-1',{userConfirmed:true});
+ const observation=await runtime.getAdapter().observe();
+ await runtime.getAdapter().perceive(observation);
+ assert.equal(searched[0].goal,'Open the gate');
+ assert.equal(searched[0].stepId,'step-2');
 });
 
 test('remembers only user-confirmed map visits and hides visited candidates for the current session', async()=>{
