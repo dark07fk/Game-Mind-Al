@@ -299,3 +299,38 @@ test('Nabra clears generated speech and temporary PCM chunks on every playback e
   assert.match(tts, /try\s*\{\s*if \(stopRequested\) break[\s\S]*?playSamples\(audio\.samples, audio\.sampleRate\)\s*\}\s*finally\s*\{[\s\S]*?audio\.samples\.fill\(0f\)/);
   assert.match(tts, /try\s*\{[\s\S]*?track\.write\(pcm, 0, pcm\.size, AudioTrack\.WRITE_BLOCKING\)[\s\S]*?\}\s*finally\s*\{\s*pcm\.fill\(0\)/);
 });
+
+
+test('stopping the gameplay agent also cancels active voice capture, pending transcript, or TTS', () => {
+  const html = read('index.html');
+  const start = html.indexOf('window.stopGameMindAgent=()=>');
+  const end = html.indexOf(';', start);
+  assert.ok(start >= 0 && end > start);
+  const stopBody = html.slice(start, end);
+  assert.ok(stopBody.includes('voiceSession?voiceSession.cancel():Promise.resolve()'));
+  assert.ok(stopBody.includes('gameplayAgent?gameplayAgent.stop()'));
+  assert.ok(stopBody.includes('Promise.all('));
+  const session = read('core/voice-session.js');
+  assert.ok(session.includes('if(previous===STATE.STARTING||previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING)'));
+  assert.ok(session.includes('if(previous===STATE.SPEAKING){try{await stopSpeech();}catch(_){}}'));
+});
+
+test('VoiceSession rejects starting TTS while recording and rejects capture while speaking', async () => {
+  const { createVoiceSession, STATE } = require('../core/voice-session.js');
+  let finishSpeech;
+  let starts = 0;
+  const session = createVoiceSession({
+    captureStart: async () => { starts += 1; },
+    speakExplicitly: () => new Promise(resolve => { finishSpeech = resolve; })
+  });
+  await session.speak('اختبار');
+  assert.equal(session.snapshot().state, STATE.SPEAKING);
+  await assert.rejects(session.pressToTalk(), /جلسة الصوت مشغولة/);
+  finishSpeech();
+  await new Promise(resolve => setImmediate(resolve));
+  await session.grantPermission(true);
+  await session.pressToTalk();
+  assert.equal(session.snapshot().state, STATE.RECORDING);
+  await assert.rejects(session.speak('اختبار آخر'), /لا يمكن بدء النطق أثناء نشاط الصوت/);
+  assert.equal(starts, 1);
+});
