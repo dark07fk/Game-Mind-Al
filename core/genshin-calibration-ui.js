@@ -737,13 +737,13 @@
           trackingIdentitySnapshot = Object.freeze({...identityAtAnalysisStart});
           const stableTrackCount = result.multiCandidateTracking?.available
             ? result.multiCandidateTracking.tracks.filter(track =>
-                (track.status === 'persistent' || track.status === 'recovered') &&
-                track.framesObserved >= result.frameCount-1 &&
+                track.status === 'persistent' &&
+                track.framesObserved === result.multiCandidateTracking.framesObserved &&
                 track.lastFrameIndex === result.frameCount-1).length
             : 0;
           compareCatalogButton.disabled = stableTrackCount === 0;
           catalogResults.textContent = stableTrackCount
-            ? stableTrackCount + ' مساراً مستمراً أو مستعاداً بعد فجوة واحدة جاهز للمقارنة بالفهرس. المسارات التي غابت أكثر من إطار أو عادت بمطابقة ملتبسة مستبعدة.'
+            ? stableTrackCount + ' مسار مستمر عبر جميع الإطارات جاهز للمقارنة بالفهرس. المسارات المستعادة بعد فجوة أو المتقطعة أو العابرة مستبعدة من المقارنة.'
             : 'لا توجد مسارات مستمرة أو مستعادة بعد فجوة واحدة تنتهي بظهور في الإطار الأخير.';
           const preview = overlay.querySelector('[data-marker-preview]');
           const previewImage = overlay.querySelector('[data-marker-image]');
