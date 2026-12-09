@@ -180,3 +180,39 @@ test('requires explicit user confirmation and still forbids movement guidance',(
   assert.equal(confirmed.playerIdentityVerified,true);
   assert.equal(confirmed.canGuideMovement,false);
 });
+
+
+test('bright marker detection is confined to the calibrated minimap rectangle and returns whole-frame normalized coordinates',()=>{
+  const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
+  const width=40,height=30,data=new Uint8ClampedArray(width*height*4);
+  const paint=(x0,y0,w,h)=>{for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++){
+    const i=(y*width+x)*4;data[i]=245;data[i+1]=245;data[i+2]=245;data[i+3]=255;
+  }};
+  paint(2,2,3,3); // Outside the calibrated minimap.
+  paint(18,12,3,3); // Inside the calibrated minimap.
+  const result=findBrightMarkerCandidates({width,height,data},{
+    rect:{left:0.25,top:0.2,right:0.75,bottom:0.8}
+  });
+  assert.equal(result.candidates.length,1);
+  assert.equal(result.ambiguous,false);
+  assert.ok(Math.abs(result.candidates[0].center.x-0.4875)<1e-12);
+  assert.ok(Math.abs(result.candidates[0].center.y-0.45)<1e-12);
+  assert.deepEqual(result.candidates[0].bounds,{left:18,top:12,right:21,bottom:15});
+  assert.equal(result.playerIdentityVerified,false);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects an oversized connected bright component without splitting its pixels into false candidates',()=>{
+  const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
+  const width=32,height=24,data=new Uint8ClampedArray(width*height*4);
+  for(let y=5;y<15;y++)for(let x=8;x<20;x++){
+    const i=(y*width+x)*4;data[i]=245;data[i+1]=245;data[i+2]=245;data[i+3]=255;
+  }
+  const result=findBrightMarkerCandidates({width,height,data},{
+    rect:{left:0,top:0,right:1,bottom:1}
+  });
+  assert.equal(result.available,false);
+  assert.equal(result.ambiguous,true);
+  assert.equal(result.candidates.length,0);
+  assert.equal(result.canGuideMovement,false);
+});
