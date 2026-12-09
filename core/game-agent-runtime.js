@@ -168,6 +168,37 @@
     return { status:'unknown', confidence:'insufficient_ocr', verified:false };
   }
 
+  function classifyCombatStatusSignals(ocrText) {
+    const lines = (typeof ocrText === 'string' ? ocrText : '')
+      .split(/[\\n\\r]+/).map(line=>line.trim()).filter(Boolean);
+    const hpPattern = /^(?:hp|health|الحياة|الصحة)\\s*[:：]?\\s*(\\d{1,3})(?:\\s*%)?$/i;
+    const levelPattern = /^(?:lv\\.?|level|مستوى)\\s*(\\d{1,3})$/i;
+    const hpReadings = [];
+    const levelReadings = [];
+    for (const line of lines) {
+      const hp = line.match(hpPattern);
+      if (hp && Number(hp[1]) >= 0 && Number(hp[1]) <= 100) {
+        hpReadings.push({ text:line, value:Number(hp[1]), unit:line.includes('%')?'percent':'numeric_label' });
+      }
+      const level = line.match(levelPattern);
+      if (level && Number(level[1]) >= 1 && Number(level[1]) <= 120) {
+        levelReadings.push({ text:line, level:Number(level[1]) });
+      }
+    }
+    return {
+      status:hpReadings.length?'explicit_hp_text_visible':levelReadings.length?'combat_level_text_visible':'unknown',
+      hpReadings:hpReadings.slice(0,8),
+      levelReadings:levelReadings.slice(0,8),
+      healthEstimate:null,
+      verified:false,
+      reason:hpReadings.length
+        ? 'قراءة نصية صريحة فقط؛ لا تمثل قياساً بصرياً لشريط الصحة.'
+        : levelReadings.length
+          ? 'تم رصد نص مستوى فقط؛ لا توجد قراءة موثوقة للصحة.'
+          : 'لا توجد قراءة نصية صريحة للصحة أو المستوى.'
+    };
+  }
+
   function matchCombatControlLabels(ocrLines, calibration, { maxDistance = 0.16, ambiguityMargin = 0.035 } = {}) {
     const labels = [
       { control:'attack', patterns:[/^(?:attack|normal attack|الهجوم|هجوم عادي)$/i] },
@@ -716,6 +747,7 @@
         visionReady: observation.visionReady === true,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
         combatUiState: classifyCombatUiState(observation.ocr.text),
+        combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
         calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
         activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
         mapCandidates
@@ -947,5 +979,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, matchCombatControlLabels, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatStatusSignals, matchCombatControlLabels, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
