@@ -150,9 +150,21 @@
       ].join('\n');
       return parsePlan(await provider.generateText(prompt, { signal }));
     };
-    const execute = async action => {
+    const execute = async (action, { observation, signal } = {}) => {
       if (action.type === 'wait') return;
+      if (signal && signal.aborted) throw new Error('تم إيقاف الوكيل قبل تنفيذ الإجراء');
+      if (!observation || typeof observation.frame !== 'string' ||
+          !observation.frame.startsWith('data:image/') || observation.frame.length <= 20) {
+        throw new Error('لا توجد صورة مرجعية صالحة مرتبطة بالخطة؛ أُلغي الإجراء');
+      }
+      // Planning may take seconds. Never dispatch an action if the live screen
+      // changed after the OCR/vision observation used to produce that plan.
+      const currentFrame = provider.getLatestFrameDataUrl();
+      if (typeof currentFrame !== 'string' || currentFrame !== observation.frame) {
+        throw new Error('تغيرت الشاشة بعد التخطيط؛ أُلغي الإجراء لإعادة الملاحظة');
+      }
       if (!isInputArmed()) throw new Error('التحكم غير مسلح بموافقة المستخدم');
+      if (signal && signal.aborted) throw new Error('تم إيقاف الوكيل قبل تنفيذ الإجراء');
       const result = touchActions.dispatch(action, getCalibration(), provider);
       if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
     };
