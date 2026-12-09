@@ -210,3 +210,36 @@ test('screen resize failure after surface retargeting disarms input and tears ca
   assert.ok(failure.includes('previous?.close()'));
   assert.ok(failure.includes('stopCapture()'));
 });
+
+
+test('native tap and swipe refuse dispatch when no fresh captured frame exists', () => {
+  const bridge = fs.readFileSync(
+    path.join(root, 'android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt'),
+    'utf8'
+  );
+  const tapStart = bridge.indexOf('fun tap(x: Float, y: Float)');
+  const tapEnd = bridge.indexOf('\n    }', tapStart);
+  const tap = bridge.slice(tapStart, tapEnd);
+  const swipeStart = bridge.indexOf('fun swipe(');
+  const swipeEnd = bridge.indexOf('\n    }', swipeStart);
+  const swipe = bridge.slice(swipeStart, swipeEnd);
+
+  assert.ok(tapStart >= 0 && tap.includes('frameProvider().isNullOrBlank()'));
+  assert.ok(tap.indexOf('frameProvider().isNullOrBlank()') < tap.indexOf('tapDispatcher(x, y)'));
+  assert.ok(swipeStart >= 0 && swipe.includes('frameProvider().isNullOrBlank()'));
+  assert.ok(swipe.indexOf('frameProvider().isNullOrBlank()') < swipe.indexOf('swipeDispatcher('));
+});
+
+test('capture resize clears the frame before invalidating the active reader', () => {
+  const capture = fs.readFileSync(
+    path.join(root, 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+    'utf8'
+  );
+  const resize = capture.indexOf('private fun resizeCapture(');
+  const clearFrame = capture.indexOf('latestFrame = null', resize);
+  const invalidateReader = capture.indexOf('imageReader = null', resize);
+  const createReplacement = capture.indexOf('createImageReader(safeWidth, safeHeight)', resize);
+  assert.ok(resize >= 0 && clearFrame > resize);
+  assert.ok(invalidateReader > clearFrame);
+  assert.ok(createReplacement > invalidateReader);
+});
