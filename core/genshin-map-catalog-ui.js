@@ -161,9 +161,11 @@
         if(!store||!window.GenshinMapCatalog||
           typeof window.GenshinMapCatalog.findMarkersByConfirmedType!=='function')
           return {available:false,reason:'فهرس العلامات غير متاح.',candidates:[]};
-        return window.GenshinMapCatalog.findMarkersByConfirmedType(
-          await store.list(),{confirmedType,region,mapId,floor,limit}
+        const allMarkers=await store.list();
+        const filtered=window.GenshinMapCatalog.findMarkersByConfirmedType(
+          allMarkers,{confirmedType,region,mapId,floor,limit}
         );
+        return {...filtered,allMarkers};
       };
       window.matchGenshinCalibrationAnchorsToCatalog=async(anchors,identity)=>{
         if(!store||!window.GenshinMapCatalog||
