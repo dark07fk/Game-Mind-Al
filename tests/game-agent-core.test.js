@@ -181,6 +181,26 @@ test('الإيقاف المؤقت أثناء التحقق ينتظر استئن�
 });
 
 
+test('does not declare a goal complete without explicit completion evidence', async () => {
+  const rejected = createGameAgent({
+    observe: async () => ({}), perceive: async () => ({}),
+    plan: async () => ({ done: true }), execute: async () => {},
+    validateCompletion: async () => false
+  });
+  const rejectedResult = await rejected.start();
+  assert.equal(rejectedResult.state, STATES.ERROR);
+  assert.match(rejectedResult.reason, /لا توجد أدلة موثوقة/);
+
+  const accepted = createGameAgent({
+    observe: async () => ({}), perceive: async () => ({}),
+    plan: async () => ({ done: true }), execute: async () => {},
+    validateCompletion: async () => true
+  });
+  const acceptedResult = await accepted.start();
+  assert.equal(acceptedResult.state, STATES.STOPPED);
+  assert.equal(acceptedResult.reason, 'goal_reached');
+});
+
 test('يتحقق من بقاء قناة التحكم والشاشة بعد الإجراء ويتوقف عند فشل التحقق', async () => {
   let checks = 0;
   let executions = 0;
