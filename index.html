@@ -1194,8 +1194,8 @@
       getFrameSnapshot:()=>{const bridge=window.GameMindAndroid;if(!nativeProvider||!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')return null;const before=Number(bridge.latestFrameCapturedAtMs());const dataUrl=nativeProvider.getLatestFrameDataUrl();const after=Number(bridge.latestFrameCapturedAtMs());return dataUrl&&Number.isFinite(before)&&before===after?{dataUrl,capturedAtMs:after}:null;},
       validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
       onSaved:()=>{document.getElementById('genshinCalibrationStatus').textContent='المعايرة محفوظة على هذا الجهاز.'},
-      onObservation:observation=>{window.latestGenshinMinimapObservation=observation;document.getElementById('genshinCalibrationStatus').textContent='تم إنشاء رصد حديث بهوية خريطة صريحة؛ إحداثيات العالم وتوجيه الحركة غير مفعّلين.'},
-      onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform;window.latestGenshinWorldAnchors=anchors;localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}));document.getElementById('genshinCalibrationStatus').textContent='تم حفظ نقاط معايرة العالم محلياً؛ عرض الإحداثيات متاح بعد رصد حديث، والحركة غير مفعّلة.'}
+      onObservation:observation=>{window.latestGenshinMinimapObservation=observation;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
+      onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform;window.latestGenshinWorldAnchors=anchors;localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}));window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}
     });
     window.openGenshinCalibration=()=>genshinCalibrationUi.open();
     window.clearGenshinCalibration=()=>{
@@ -1237,6 +1237,18 @@
       const nowMs=Number(bridge.latestFrameCapturedAtMs());
       if(!Number.isFinite(nowMs))return {available:false,reason:'طابع الإطار الحالي غير صالح.'};
       return api.projectPlayerPosition(observation,transform,{nowMs,maxAgeMs:1500});
+    };
+    window.renderGenshinPositionProjection=()=>{
+      const status=document.getElementById('genshinCalibrationStatus');
+      if(!status)return {available:false,reason:'عنصر حالة المعايرة غير متاح.'};
+      const result=window.projectLatestGenshinPlayerPosition();
+      if(!result.available){
+        status.textContent='موقع اللاعب غير متاح: '+(result.reason||'يلزم رصد ومعايرة صالحان.')+' لا يوجد تحكم حركي من هذه النتيجة.';
+        return result;
+      }
+      status.textContent='موضع اللاعب المقدّر على خريطة العالم: X='+result.position.x.toFixed(2)+
+        '، Y='+result.position.y.toFixed(2)+' · المصدر: معايرة نقاط المستخدم · عرض تشخيصي فقط، لا يوجّه الحركة.';
+      return result;
     };
 
     window.executeCalibratedGenshinAction=action=>{
