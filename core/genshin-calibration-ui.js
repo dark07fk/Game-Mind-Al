@@ -1286,7 +1286,15 @@
             maxAgeMs:1500
           });
           if (!observation.available) throw new Error(observation.reason || 'تعذر إنشاء الرصد.');
-          onObservation(observation);
+          const orientationDiagnostics=latestTrackingResult?{
+            frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
+            frameCount:latestTrackingResult.frameCount,
+            brightOrientationSequence:latestTrackingResult.brightOrientationSequence,
+            markerAxisRotationRelation:latestTrackingResult.markerAxisRotationRelation,
+            markerShapeMotionRelation:latestTrackingResult.markerShapeMotionRelation,
+            backgroundRotationSummary:latestTrackingResult.backgroundRotationSummary
+          }:null;
+          onObservation({...observation,orientationDiagnostics});
           confirmButton.disabled = true;
           showMessage('تم إنشاء رصد مرتبط بهوية الخريطة والطابق. لم تُحسب إحداثيات العالم ولم يُفعّل توجيه الحركة.');
         } catch (error) { showMessage(error.message || 'تعذر إنشاء الرصد.'); }
