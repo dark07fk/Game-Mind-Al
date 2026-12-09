@@ -278,17 +278,29 @@ class GameMindJsBridge(
             return
         }
 
+        val modelGeneration = try { modelContextGenerationProvider() } catch (_: Exception) { -1L }
+        fun isInstallContextCurrent(): Boolean = try {
+            !closed.get() &&
+                (modelGeneration < 0L || modelContextGenerationProvider() == modelGeneration)
+        } catch (_: Exception) { false }
         val job = scope.launch {
+            var arabicBackend: PaddleArabicOcrBackend? = null
             try {
+                check(isInstallContextCurrent()) { "OCR install session is no longer current" }
                 val models = ocrInstallMutex.withLock {
-                    ArabicOcrModelInstaller.install(webView.context)
+                    check(isInstallContextCurrent()) { "OCR install session is no longer current" }
+                    ArabicOcrModelInstaller.install(webView.context, ::isInstallContextCurrent)
                 }
+                check(isInstallContextCurrent()) { "OCR install session is no longer current" }
                 val compatibility = ArabicOcrModelCompatibility.inspect(models)
-                val arabicBackend = PaddleArabicOcrBackend(webView.context.applicationContext, models)
+                check(isInstallContextCurrent()) { "OCR install session is no longer current" }
+                arabicBackend = PaddleArabicOcrBackend(webView.context.applicationContext, models)
+                check(isInstallContextCurrent()) { "OCR install session is no longer current" }
                 if (!registerOcrBackend(arabicBackend)) {
                     arabicBackend.close()
                     error("تعذر تسجيل محرك OCR العربي")
                 }
+                check(isInstallContextCurrent()) { "OCR install session is no longer current" }
                 val payload = JSONObject()
                     .put("id", requestId)
                     .put("verified", true)
@@ -300,11 +312,18 @@ class GameMindJsBridge(
                     .put("recognizerBytes", models.recognizer.length())
                     .put("configurationBytes", models.configuration.length())
                     .toString()
-                dispatch("_resolveArabicOcrInstall", payload)
+                dispatch("_resolveArabicOcrInstall", payload, ::isInstallContextCurrent)
             } catch (_: CancellationException) {
                 // Activity teardown cancels the request; the installer removes partial files.
+                arabicBackend?.close()
             } catch (_: Exception) {
-                rejectArabicOcrInstall(requestId, "تعذر تنزيل ملفات OCR العربي أو التحقق منها")
+                if (!isInstallContextCurrent()) {
+                    arabicBackend?.close()
+                } else {
+                    rejectArabicOcrInstall(requestId, "تعذر تنزيل ملفات OCR العربي أو التحقق منها") {
+                        isInstallContextCurrent()
+                    }
+                }
             }
         }
         synchronized(activeJobs) { activeJobs.add(job) }
