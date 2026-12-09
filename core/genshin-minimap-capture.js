@@ -36,8 +36,7 @@
     if(!latest||!Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs<previous)
       throw new Error('تعذر التحقق من توقيت أحدث إطار.');
     const tracking=observationApi.analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:latest.capturedAtMs,minFrames});
-    return Object.freeze({tracking,previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
-      frameCount:frames.length,canGuideMovement:false});
+    const diagnostics=frames.map((frame,index)=>Object.freeze({\n      frame:index+1,capturedAtMs:frame.capturedAtMs,available:frame.available===true,\n      ambiguous:frame.ambiguous===true,candidateCount:Array.isArray(frame.candidates)?frame.candidates.length:0,\n      reason:typeof frame.reason==='string'?frame.reason:'لا يوجد سبب مسجل.',\n      detector:frame.diagnostics||null\n    }));\n    return Object.freeze({tracking,diagnostics,previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,\n      frameCount:frames.length,canGuideMovement:false});
   }
 
   function decodeDataUrlToImageData(dataUrl){
