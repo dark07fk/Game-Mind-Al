@@ -22,10 +22,10 @@ test('Genshin goal completion is checked against fresh stable OCR and explicit c
   const end = html.indexOf('const genshinAdapter=gameplayAgent.getAdapter()', connect);
   const block = html.slice(connect, end);
   assert.ok(connect >= 0 && end > connect);
-  assert.match(block, /verifyGoalCompletion:async \\({goal,observation}\\)=>/);
-  assert.match(block, /capturedAtBefore<=observation\\.frameCapturedAtMs/);
-  assert.match(block, /frameBefore!==frameAfter\\|\\|capturedAtBefore!==capturedAtAfter/);
-  assert.match(block, /hasExplicitGoalCompletionEvidence\\(goal,completionOcr\\?\\.text\\|\\|''\\)/);
+  assert.match(block, /verifyGoalCompletion:async \({goal,observation}\)=>/);
+  assert.match(block, /capturedAtBefore<=observation\.frameCapturedAtMs/);
+  assert.match(block, /frameBefore!==frameAfter\|\|capturedAtBefore!==capturedAtAfter/);
+  assert.match(block, /hasExplicitGoalCompletionEvidence\(goal,completionOcr\?\.text\|\|''\)/);
 });
 
 test('Genshin gameplay adapter advertises vision-gated movement and camera capabilities', () => {
