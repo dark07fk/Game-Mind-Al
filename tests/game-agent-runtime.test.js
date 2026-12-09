@@ -120,6 +120,57 @@ test('rejects a minimap projection when its map identity differs from calibratio
   assert.equal(perception.positionAssessment.canGuideMovement,false);
 });
 
+test('exposes marker shape and background rotation diagnostics without claiming player facing direction', async () => {
+  const provider=makeProvider();
+  provider.getMinimapPositionProjection=async()=>({
+    available:true,mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
+    orientationDiagnostics:{
+      frameCapturedAtMs:100,frameCount:3,
+      brightOrientationSequence:{available:true,stable:true,axisMeanDegrees:42,dominantPolarity:'positive_axis'},
+      markerAxisRotationRelation:{available:true,relation:'co_rotates_with_background'},
+      markerShapeMotionRelation:{available:true,relation:'aligned'},
+      backgroundRotationSummary:{medianDegrees:3.2,directionConsistent:true}
+    }
+  });
+  const runtime=createGameMindAgentRuntime({
+    goal:'استكشف المنطقة',provider,touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'}}),
+    isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  const perception=await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.orientationAssessment.status,'shape_axis_diagnostic_only');
+  assert.equal(perception.orientationAssessment.shapeAxisDegrees,42);
+  assert.equal(perception.orientationAssessment.backgroundRelation,'co_rotates_with_background');
+  assert.equal(perception.orientationAssessment.relativeMotionRelation,'aligned');
+  assert.equal(perception.orientationAssessment.facingDirectionAvailable,false);
+  assert.equal(perception.orientationAssessment.cameraRotationVerified,false);
+  assert.equal(perception.orientationAssessment.playerIdentityVerified,false);
+  assert.equal(perception.orientationAssessment.canGuideMovement,false);
+});
+
+test('does not surface stale orientation diagnostics from a different frame', async () => {
+  const provider=makeProvider();
+  provider.getMinimapPositionProjection=async()=>({
+    available:true,mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
+    orientationDiagnostics:{
+      frameCapturedAtMs:99,frameCount:3,
+      brightOrientationSequence:{available:true,stable:true,axisMeanDegrees:42,dominantPolarity:'positive_axis'},
+      markerAxisRotationRelation:{available:true,relation:'co_rotates_with_background'}
+    }
+  });
+  const runtime=createGameMindAgentRuntime({
+    goal:'استكشف المنطقة',provider,touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'}}),
+    isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  const perception=await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.orientationAssessment.status,'unavailable');
+  assert.equal(perception.orientationAssessment.facingDirectionAvailable,false);
+  assert.equal(perception.orientationAssessment.canGuideMovement,false);
+});
+
 test('rejects a minimap projection when its frame timestamp differs from the observation', async () => {
   const provider=makeProvider();
   provider.getMinimapPositionProjection=async()=>({
