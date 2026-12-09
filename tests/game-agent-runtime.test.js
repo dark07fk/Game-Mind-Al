@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, hasExplicitGoalCompletionEvidence } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -512,6 +512,16 @@ test('grounds gameplay planning and completion claims in current visible evidenc
   assert.match(capturedPrompt,/استخدم ما يظهر في الإطار الحالي فقط/);
 });
 
+test('accepts completion only for an explicit visible marker matching the goal category', () => {
+  assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest', 'Quest Completed'), true);
+  assert.equal(hasExplicitGoalCompletionEvidence('أكمل المهمة', 'اكتملت المهمة'), true);
+  assert.equal(hasExplicitGoalCompletionEvidence('Complete the challenge', 'Challenge Completed'), true);
+  assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest', 'Challenge Completed'), false);
+  assert.equal(hasExplicitGoalCompletionEvidence('Explore the area', 'Quest Completed'), false);
+  assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest', 'The quest is available'), false);
+  assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest', ''), false);
+});
+
 test('does not accept Genshin goal completion without provider verification', async () => {
   const provider = makeProvider({ plan: '{"done":true}' });
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
@@ -522,7 +532,9 @@ test('does not accept Genshin goal completion without provider verification', as
   assert.match(rejected.reason, /لا توجد أدلة موثوقة/);
 
   const verifiedProvider = makeProvider({ plan: '{"done":true}' });
-  verifiedProvider.verifyGoalCompletion = async ({ goal }) => goal.length > 0;
+  verifiedProvider.recognizeLatestFrame = async () => ({ text:'Quest Completed', script:'latin', lines:[] });
+  verifiedProvider.verifyGoalCompletion = async ({ goal, perception }) =>
+    hasExplicitGoalCompletionEvidence(goal, perception.text);
   const verifiedRuntime = createGameMindAgentRuntime({ goal: 'test objective',
     provider:verifiedProvider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
   });
