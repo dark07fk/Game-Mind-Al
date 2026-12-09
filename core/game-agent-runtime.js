@@ -306,6 +306,37 @@
     };
   }
 
+  function summarizeEnemyCombatSequence(frameResults) {
+    if(!Array.isArray(frameResults)||frameResults.length<3)
+      return {status:'insufficient_frames',framesUsed:Array.isArray(frameResults)?frameResults.length:0,
+        opponentCount:null,stableAcrossFrames:false,verified:false,canGuideCombat:false};
+    const ordered=frameResults.every((frame,index)=>frame&&Number.isFinite(frame.capturedAtMs)&&
+      (index===0||frame.capturedAtMs>frameResults[index-1].capturedAtMs));
+    if(!ordered)return {status:'invalid_frame_sequence',framesUsed:frameResults.length,
+      opponentCount:null,stableAcrossFrames:false,verified:false,canGuideCombat:false};
+    const assessments=frameResults.map(frame=>{
+      const text=Array.isArray(frame.lines)?frame.lines.map(line=>line&&typeof line.text==='string'?line.text:'').join('\\n'):'';
+      return assessEnemyCombatState(text,{bars:[]});
+    });
+    const counts=assessments.map(item=>item.opponentCount);
+    const allVisible=counts.every(value=>Number.isInteger(value));
+    const sameCount=allVisible&&counts.every(value=>value===counts[0]);
+    const conflicting=assessments.some(item=>item.status==='ambiguous_enemy_count')||
+      (allVisible&&!sameCount);
+    return {
+      status:sameCount?'count_signal_stable_across_frames':
+        conflicting?'count_signal_changed_or_conflicted':
+        'count_signal_not_persistent',
+      opponentCount:sameCount?counts[0]:null,
+      frameCounts:counts,
+      framesUsed:frameResults.length,
+      stableAcrossFrames:sameCount,
+      verified:false,
+      canGuideCombat:false,
+      reason:'تكرار العدد عبر إطارات متتابعة يقلل تذبذب القراءة فقط؛ لا يؤكد العدد الحقيقي ولا يجيز التحكم القتالي.'
+    };
+  }
+
   function matchCombatControlLabels(ocrLines, calibration, { maxDistance = 0.16, ambiguityMargin = 0.035 } = {}) {
     const labels = [
       { control:'attack', patterns:[/^(?:attack|normal attack|الهجوم|هجوم عادي)$/i] },
@@ -436,9 +467,10 @@
     const currentAt=Number(provider.getLatestFrameCapturedAtMs());
     if(currentUrl==null||currentAt!==frames[frames.length-1].capturedAtMs)
       return {...unavailable,status:'stale_sequence',framesUsed:frames.length};
-    return analyzeCombatControlSequence(frames,calibration,{
+    const controlSequence=analyzeCombatControlSequence(frames,calibration,{
       minFrames,nowCapturedAtMs:currentAt
     });
+    return {...controlSequence,enemySequenceAssessment:summarizeEnemyCombatSequence(frames)};
   }
 
   function createGameMindAgentRuntime({
@@ -960,6 +992,7 @@
         enemyCombatAssessment: assessEnemyCombatState(observation.ocr.text, healthBarAnalysis),
         calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
         combatControlSequence: await captureCombatControlSequence(provider, getCalibration()),
+        enemyCombatSequence: null,
         activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
         mapCandidates
       };
@@ -1194,5 +1227,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, summarizeEnemyCombatSequence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
