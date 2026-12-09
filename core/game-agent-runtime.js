@@ -119,24 +119,33 @@
     const lines = after.split(/[\n\r]+/).map(line => line.trim()).filter(Boolean);
     const exact = patterns => lines.some(line => patterns.some(pattern => pattern.test(line)));
     if (exact([
-      /^loading(?:[ .…]*)$/,
-      /^please wait(?:[ .…]*)$/,
-      /^جار(?:ي)? التحميل(?:[ .…]*)$/,
-      /^يرجى الانتظار(?:[ .…]*)$/
+      /^loading(?:[ .…]*)$/, /^please wait(?:[ .…]*)$/,
+      /^جار(?:ي)? التحميل(?:[ .…]*)$/, /^يرجى الانتظار(?:[ .…]*)$/
     ])) return 'loading';
     if (exact([
-      /^(?:main menu|settings|select server|start game|resume game|exit game)$/,
-      /^(?:القائمة الرئيسية|الإعدادات|اختيار الخادم|بدء اللعبة|استئناف اللعبة|الخروج من اللعبة)$/
+      /^(?:claim reward|reward obtained|rewards|obtained|collect reward|treasure obtained)$/,
+      /^(?:استلام المكافأة|تم الحصول على المكافأة|المكافآت|استلم المكافأة|تم الحصول على الكنز)$/
+    ])) return 'reward';
+    if (exact([
+      /^(?:choose your response|what will you do\?|select a dialogue option|click to continue|talk)$/,
+      /^(?:اختر ردك|ماذا ستفعل\؟|اختر خيار الحوار|اضغط للمتابعة|تحدث)$/
+    ])) return 'dialogue';
+    if (exact([
+      /^(?:main menu|settings|select server|start game|resume game|exit game|wish|character archive)$/,
+      /^(?:القائمة الرئيسية|الإعدادات|اختيار الخادم|بدء اللعبة|استئناف اللعبة|الخروج من اللعبة|الأمنيات|أرشيف الشخصيات)$/
     ])) return 'menu';
     if (exact([
-      /^(?:choose your response|what will you do\?|select a dialogue option)$/,
-      /^(?:اختر ردك|ماذا ستفعل\؟|اختر خيار الحوار)$/
-    ])) return 'dialogue';
-    // Completion-like UI text is only a review signal, never proof of the user's goal.
+      /^(?:elemental skill|elemental burst|switch character|character switch|defeat all opponents|remaining opponents:?\s*\d+|wave \d+\s*\/\s*\d+)$/,
+      /^(?:المهارة العنصرية|الانفجار العنصري|تبديل الشخصية|اهزم جميع الخصوم|الخصوم المتبقون:?\s*\d+|الموجة \d+\s*\/\s*\d+)$/
+    ])) return 'combat';
     if (exact([
       /^(?:quest completed|challenge completed|domain challenge completed|commission completed|achievement unlocked)$/,
       /^(?:اكتملت المهمة|اكتمل التحدي|اكتمل تحدي الدهليز|اكتملت العمولة|تم فتح إنجاز)$/
     ])) return 'completion_text_unverified';
+    if (exact([
+      /^(?:adventure rank|teleport waypoint|statue of the seven|open world|exploration progress)$/,
+      /^(?:رتبة المغامرة|نقطة انتقال|تمثال السبعة|العالم المفتوح|تقدم الاستكشاف)$/
+    ])) return 'exploration_signal_unverified';
     if (before && before === after) return 'same_scene';
     if (before && before !== after) return 'text_changed';
     return 'unknown';
