@@ -132,12 +132,32 @@
       ?observationApi.assessBackgroundTransformStability(backgroundMotion,backgroundScale,backgroundRotation)
       :Object.freeze({available:false,stable:false,canInferPlayerPosition:false,canGuideMovement:false,
         reason:'تقييم استقرار التحول الهندسي غير متاح.'});
+    const rotationValues=backgroundRotation.filter(item=>item.available===true&&Number.isFinite(item.rotationDegrees)).map(item=>item.rotationDegrees).sort((a,b)=>a-b);
+    const rotationComplete=backgroundRotation.length===frames.length-1&&rotationValues.length===backgroundRotation.length;
+    const rotationMedian=rotationValues.length
+      ?(rotationValues.length%2
+        ?rotationValues[(rotationValues.length-1)/2]
+        :(rotationValues[rotationValues.length/2-1]+rotationValues[rotationValues.length/2])/2)
+      :null;
+    const backgroundRotationSummary=Object.freeze({
+      available:rotationComplete&&rotationValues.length>0,
+      medianDegrees:rotationMedian===null?null:Number(rotationMedian.toFixed(2)),
+      minDegrees:rotationValues.length?Math.min(...rotationValues):null,
+      maxDegrees:rotationValues.length?Math.max(...rotationValues):null,
+      pairCount:rotationValues.length,
+      stable:rotationComplete&&backgroundStability.available===true&&backgroundStability.stable===true,
+      backgroundRotationVerified:false,playerFacingDirectionAvailable:false,
+      canInferPlayerPosition:false,canGuideMovement:false,
+      reason:rotationComplete
+        ?'وسيط دوران الخلفية بين الإطارات المتتابعة فقط؛ لا يمثل اتجاه مواجهة الشخصية.'
+        :'تعذر تجميع دوران موثوق لكل أزواج الإطارات؛ توجد تقديرات مفقودة أو ملتبسة.'
+    });
     const finalSnapshot=await getFrameSnapshot();
     if(!finalSnapshot||typeof finalSnapshot.dataUrl!=='string'||!finalSnapshot.dataUrl.startsWith('data:image/')||
       !Number.isFinite(finalSnapshot.capturedAtMs)||finalSnapshot.capturedAtMs!==previous||
       finalSnapshot.dataUrl!==lastCapturedFrame.dataUrl)
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
-    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundStability,diagnostics,chromaticDiagnostics,
+    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:finalSnapshot.dataUrl,latestCapturedAtMs:finalSnapshot.capturedAtMs,
