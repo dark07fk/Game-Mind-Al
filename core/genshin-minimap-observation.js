@@ -414,7 +414,13 @@
         Math.hypot(item.center.x-first.center.x,item.center.y-first.center.y)));
       const maxColorObserved=Math.max(...track.observations.map(item=>colorDistance(item.meanColor,first.meanColor)));
       const status=count===minFrames?'persistent':count===1?'transient':'intermittent';
-      return Object.freeze({id:track.id,status,framesObserved:count,lastFrameIndex:track.lastFrameIndex??0,firstCenter:Object.freeze({...first.center}),
+      const frameObservations=Object.freeze(track.observations.map((candidate,index)=>Object.freeze({
+        frameIndex:frames.findIndex(frame=>frame.candidates.includes(candidate)),
+        capturedAtMs:frames.find(frame=>frame.candidates.includes(candidate))?.capturedAtMs??null,
+        center:Object.freeze({...candidate.center})
+      })));
+      return Object.freeze({id:track.id,status,framesObserved:count,lastFrameIndex:track.lastFrameIndex??0,
+        frameObservations,firstCenter:Object.freeze({...first.center}),
         lastCenter:Object.freeze({...last.center}),maxObservedDrift:maxDriftObserved,
         maxObservedColorDelta:maxColorObserved,iconTypeRecognized:false,
         requiresUserConfirmation:true,playerIdentityVerified:false,canGuideMovement:false});
@@ -651,6 +657,64 @@
     });
   }
 
+  function associateChromaticTracksWithCatalogAcrossFrames({
+    tracks,markers,minimapRect,transform,confirmedType,maxDistance,
+    minFrames=3,nowMs,maxAgeMs=1500,ambiguityMargin=0.5
+  }={}){
+    const reject=(reason,ambiguous=true)=>({available:false,ambiguous,matches:[],
+      temporalConsistencyVerified:false,worldPositionVerified:false,typeIdentityVerified:false,
+      requiresUserConfirmation:true,canGuideMovement:false,reason});
+    if(!Array.isArray(tracks)||!tracks.length||!Array.isArray(markers)||!markers.length||
+      !Number.isInteger(minFrames)||minFrames<2||!Number.isFinite(nowMs)||
+      !Number.isFinite(maxAgeMs)||maxAgeMs<=0)
+      return reject('بيانات المسارات أو الإطارات غير كافية للتحقق الزمني.');
+    const persistent=tracks.filter(track=>track&&track.status==='persistent'&&
+      Array.isArray(track.frameObservations)&&track.frameObservations.length>=minFrames);
+    if(!persistent.length)return reject('لا توجد مسارات مستمرة مع سجل إطارات كامل.');
+    const timestamps=persistent[0].frameObservations.slice(0,minFrames).map(item=>item.capturedAtMs);
+    if(timestamps.some((time,index)=>!Number.isFinite(time)||(index>0&&time<=timestamps[index-1])))
+      return reject('توقيتات سجل المرشح غير متتابعة.');
+    if(nowMs<timestamps[timestamps.length-1]||nowMs-timestamps[0]>maxAgeMs)
+      return reject('تسلسل المرشح قديم؛ أعد التقاط الإطارات قبل المقارنة.');
+    const matches=[];
+    for(const track of persistent){
+      const observations=track.frameObservations.slice(0,minFrames);
+      if(observations.length!==minFrames||observations.some((item,index)=>
+        item.frameIndex!==index||item.capturedAtMs!==timestamps[index]||
+        !item.center||!Number.isFinite(item.center.x)||!Number.isFinite(item.center.y)))
+        return reject('سجل أحد المسارات لا يحتوي الإطارات المتطابقة بالترتيب نفسه.');
+      const frameMatches=[];
+      for(const item of observations){
+        const comparison=associateMinimapBlobsWithCatalog({
+          visualCandidates:[{center:item.center}],markers,minimapRect,transform,confirmedType,
+          frameCapturedAtMs:item.capturedAtMs,currentFrameCapturedAtMs:item.capturedAtMs,
+          maxDistance,ambiguityMargin,nowMs,maxAgeMs
+        });
+        if(!comparison.available||comparison.ambiguous||
+          comparison.matches?.[0]?.status!=='spatial_match_unverified')
+          return reject(comparison.reason||'تعذر تأكيد الاتساق المكاني عبر الإطارات.');
+        frameMatches.push(comparison.matches[0]);
+      }
+      const ids=new Set(frameMatches.map(match=>match.markerId));
+      if(ids.size!==1)
+        return reject('العلامة الأقرب تغيّرت بين الإطارات؛ رُفضت المطابقة الزمنية.');
+      matches.push({candidateTrackId:track.id,markerId:frameMatches[0].markerId,
+        status:'temporal_spatial_match_unverified',framesMatched:frameMatches.length,
+        frameDistances:frameMatches.map(match=>match.distance),
+        maxDistanceObserved:Math.max(...frameMatches.map(match=>match.distance)),
+        reason:'تكرر التقارب المكاني مع العلامة نفسها عبر الإطارات؛ لا يثبت هوية الأيقونة أو الموقع.'});
+    }
+    const claimed=new Map();
+    for(const match of matches)claimed.set(match.markerId,(claimed.get(match.markerId)||0)+1);
+    if(matches.some(match=>claimed.get(match.markerId)>1))
+      return reject('مساران بصريان مختلفان يشيران إلى علامة الفهرس نفسها؛ النتيجة ملتبسة.');
+    return Object.freeze({available:true,ambiguous:false,matches:Object.freeze(matches.map(match=>Object.freeze(match))),
+      temporalConsistencyVerified:true,framesObserved:minFrames,frameTimestamps:Object.freeze(timestamps),
+      typeIdentityVerified:false,worldPositionVerified:false,requiresUserConfirmation:true,
+      canGuideMovement:false,source:'multi_frame_temporal_spatial_catalog_consistency',
+      reason:'تكرر التقارب الهندسي مع العلامة نفسها عبر الإطارات؛ يظل اقتراحاً غير مؤكد ولا يثبت نوع الأيقونة أو هوية الموقع.'});
+  }
+
   function projectPlayerPosition(observation,transform,{nowMs=Date.now(),maxAgeMs=1500}={}){
     const reject=reason=>({available:false,verified:false,canGuideMovement:false,reason});
     if(!observation?.available||observation.source!=='manually_calibrated_minimap_pixels'||
@@ -678,5 +742,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
