@@ -655,6 +655,7 @@
     window.connectGameMindModel=function(){
       if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
       gameMindInputArmed=false;
+      try{window.GameMindAndroid.disarmInput?.();}catch(_){}
       if(nativeProvider){nativeProvider.setGameInputEnabled(false);nativeProvider.dispose();}
       window.GameMindNativeBridge=window.GameMindNativeBridge||{};
       nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
@@ -749,7 +750,7 @@
         useVision:()=>gameMindAgentVisionEnabled,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status})),
         onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress})),
-        onInputDisarm:()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);},
+        onInputDisarm:()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);try{window.GameMindAndroid?.disarmInput?.();}catch(_){ }},
         onPerception:perception=>{
           const controlSummary=document.getElementById('genshinCombatControlSummary');
           const controlList=document.getElementById('genshinCombatControlList');
@@ -963,7 +964,7 @@
         return snapshot;
       };
       window.clickGameMindAccessibilityElement=label=>{
-        if(!gameMindInputArmed)throw new Error('يجب تفعيل التحكم صراحة أولاً');
+        if(!gameMindInputArmed||window.GameMindAndroid?.isInputReady?.()!==true)throw new Error('خدمة التحكم غير متصلة أو تحتاج إلى تفعيل يدوي جديد');
         if(typeof label!=='string'||!label.trim()||label.length>160)throw new Error('اسم العنصر غير صالح');
         if(!window.GameMindAndroid||typeof window.GameMindAndroid.clickUniqueAccessibilityLabel!=='function')
           throw new Error('جسر Accessibility غير متصل');
@@ -977,6 +978,7 @@
       window.getGameMindNativeOcrBackends=()=>nativeProvider?nativeProvider.listOcrBackends():[];
       window.selectGameMindNativeOcrBackend=name=>nativeProvider?nativeProvider.selectOcrBackend(name):false;
       window.armGameMindInput=()=>{
+        if(window.GameMindAndroid?.isInputReady?.()!==true)throw new Error('خدمة Accessibility ليست متصلة باللعبة المحددة؛ أعد اختيار اللعبة وتفعيل التحكم');
         if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
         if(!nativeProvider?.setGameInputEnabled(true))throw new Error('موصل التحكم غير جاهز؛ أعد الاتصال بالنموذج');
         gameMindInputArmed=true;
@@ -985,6 +987,7 @@
       window.disarmGameMindInput=()=>{
         gameMindInputArmed=false;
         nativeProvider?.setGameInputEnabled(false);
+        try{window.GameMindAndroid?.disarmInput?.();}catch(_){}
         return true;
       };
       window.startGameMindAgent=()=>{
@@ -992,13 +995,13 @@
         const goal=document.getElementById('genshinAgentGoal')?.value.trim()||'';
         if(!goal)throw new Error('اكتب هدف جلسة Genshin Impact أولاً');
         gameplayAgent.setGoal?.(goal);
-        if(!gameMindInputArmed)throw new Error('فعّل التحكم صراحة بعد اختيار اللعبة');
+        if(!gameMindInputArmed||window.GameMindAndroid?.isInputReady?.()!==true)throw new Error('خدمة التحكم غير جاهزة؛ أعد تفعيلها يدوياً');
         if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
         return gameplayAgent.start();
       };
       window.pauseGameMindAgent=()=>gameplayAgent?gameplayAgent.pause():false;
       window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
-      window.stopGameMindAgent=()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);const voiceStop=voiceSession?voiceSession.cancel():Promise.resolve();const agentStop=gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});return Promise.all([Promise.resolve(agentStop),Promise.resolve(voiceStop)]).then(([result])=>result);};
+      window.stopGameMindAgent=()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);try{window.GameMindAndroid?.disarmInput?.();}catch(_){}const voiceStop=voiceSession?voiceSession.cancel():Promise.resolve();const agentStop=gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});return Promise.all([Promise.resolve(agentStop),Promise.resolve(voiceStop)]).then(([result])=>result);};
       return true;
     };
     const nativeArabicTtsRequests=new Map();
@@ -1514,7 +1517,7 @@
     window.startManagedGameMindAgent=()=>{try{if(!managedAgentId)throw new Error("حمّل النموذج المحلي أولاً.");return window.startGameMindAgent();}catch(error){const s=document.getElementById("agentManagerStatus");if(s)s.textContent=error.message;return false;}};
     window.pauseManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"pause"):false;
     window.resumeManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"resume"):false;
-    window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
+    window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);try{window.GameMindAndroid?.disarmInput?.();}catch(_){}return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
     let confirmedCurrentGenshinMapIdentity=null;
      const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
