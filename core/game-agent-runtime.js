@@ -355,6 +355,39 @@
       reason:'استمرار تسمية OCR عبر إطارات حديثة يقلل التذبذب فقط؛ لا يثبت هوية الزر ولا يسمح بتنفيذ لمس.'};
   }
 
+  async function captureCombatControlSequence(provider, calibration, {
+    minFrames = 3, maxAttempts = 8, now = () => Date.now()
+  } = {}) {
+    const unavailable={status:'insufficient_frames',matches:[],framesUsed:0,verified:false,canDispatch:false};
+    if(!provider||typeof provider.recognizeLatestFrame!=='function'||
+       typeof provider.getLatestFrameDataUrl!=='function'||
+       typeof provider.getLatestFrameCapturedAtMs!=='function'||
+       !Number.isInteger(minFrames)||minFrames<2||!Number.isInteger(maxAttempts)||
+       maxAttempts<minFrames||maxAttempts>20)return {...unavailable,status:'unavailable'};
+    const frames=[];
+    let lastTimestamp=-Infinity;
+    for(let attempt=0;attempt<maxAttempts&&frames.length<minFrames;attempt++){
+      const beforeUrl=provider.getLatestFrameDataUrl();
+      const beforeAt=Number(provider.getLatestFrameCapturedAtMs());
+      if(!beforeUrl||!Number.isFinite(beforeAt)||beforeAt<=lastTimestamp)continue;
+      let ocr;
+      try{ocr=await provider.recognizeLatestFrame();}catch(_){continue;}
+      const afterUrl=provider.getLatestFrameDataUrl();
+      const afterAt=Number(provider.getLatestFrameCapturedAtMs());
+      if(beforeUrl!==afterUrl||beforeAt!==afterAt||!Array.isArray(ocr?.lines))continue;
+      frames.push({capturedAtMs:afterAt,lines:ocr.lines});
+      lastTimestamp=afterAt;
+    }
+    if(frames.length<minFrames)return {...unavailable,status:'insufficient_distinct_frames',framesUsed:frames.length};
+    const currentUrl=provider.getLatestFrameDataUrl();
+    const currentAt=Number(provider.getLatestFrameCapturedAtMs());
+    if(currentUrl==null||currentAt!==frames[frames.length-1].capturedAtMs)
+      return {...unavailable,status:'stale_sequence',framesUsed:frames.length};
+    return analyzeCombatControlSequence(frames,calibration,{
+      minFrames,nowCapturedAtMs:Number(now())
+    });
+  }
+
   function createGameMindAgentRuntime({
     provider,
     gameName = 'اللعبة المحددة',
@@ -871,6 +904,7 @@
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
         healthBarAnalysis,
         calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
+        combatControlSequence: await captureCombatControlSequence(provider, getCalibration()),
         activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
         mapCandidates
       };
@@ -1103,5 +1137,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatStatusSignals, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatStatusSignals, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
