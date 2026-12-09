@@ -90,9 +90,9 @@ class GameMindInputAccessibilityService : AccessibilityService() {
                         gestureInFlight.set(false)
                     }
                 }, null)
-            } catch (error: RuntimeException) {
+            } catch (_: RuntimeException) {
                 gestureInFlight.set(false)
-                throw error
+                false
             }
             if (!accepted) gestureInFlight.set(false)
             accepted
