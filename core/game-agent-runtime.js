@@ -18,12 +18,12 @@
 
   function classifyOcrSceneState(beforeText, afterText) {
     const normalize = value => typeof value === 'string'
-      ? value.toLocaleLowerCase().replace(/[\\s\\u200f\\u200e]+/g, ' ').trim()
+      ? value.toLocaleLowerCase().replace(/[\s\u200f\u200e]+/g, ' ').trim()
       : '';
     const after = normalize(afterText);
     const before = normalize(beforeText);
     if (!after) return 'unknown';
-    const lines = after.split(/[\\n\\r]+/).map(line => line.trim()).filter(Boolean);
+    const lines = after.split(/[\n\r]+/).map(line => line.trim()).filter(Boolean);
     const exact = patterns => lines.some(line => patterns.some(pattern => pattern.test(line)));
     if (exact([
       /^loading(?:[ .…]*)$/,
@@ -36,8 +36,8 @@
       /^(?:القائمة الرئيسية|الإعدادات|اختيار الخادم|بدء اللعبة|استئناف اللعبة|الخروج من اللعبة)$/
     ])) return 'menu';
     if (exact([
-      /^(?:choose your response|what will you do\\?|select a dialogue option)$/,
-      /^(?:اختر ردك|ماذا ستفعل\\؟|اختر خيار الحوار)$/
+      /^(?:choose your response|what will you do\?|select a dialogue option)$/,
+      /^(?:اختر ردك|ماذا ستفعل\؟|اختر خيار الحوار)$/
     ])) return 'dialogue';
     if (before && before === after) return 'same_scene';
     if (before && before !== after) return 'text_changed';
