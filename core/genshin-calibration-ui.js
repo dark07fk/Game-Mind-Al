@@ -146,7 +146,7 @@
         '<textarea data-health-bars-json rows="4" spellcheck="false" placeholder=\'[{"role":"player","left":0.1,"top":0.1,"right":0.4,"bottom":0.12},{"role":"enemy","left":0.3,"top":0.2,"right":0.7,"bottom":0.22}]\'></textarea>' +
         '<p>يمكن ترك الحقل فارغاً إذا لم تحدد مناطق موثوقة.</p></fieldset>' +
         '<fieldset data-world-calibration><legend>معايرة إحداثيات العالم (اختيارية)</legend>' +
-        '<p>أدخل أربع نقاط أو أكثر من مواقع متطابقة على الخريطة المصغّرة والخريطة العالمية. لا تستخدم إحداثيات تقديرية.</p>' +
+        '<p>أدخل أربع نقاط أو أكثر من مواقع متطابقة على الخريطة المصغّرة والخريطة العالمية. عند التقاط الصور، لا تُقبل النقرة إلا داخل حدود الخريطة المصغّرة التي حددتها في معايرة الشاشة.</p>' +
         '<p>minimap.x و minimap.y إحداثيان نسبيان للصورة الكاملة من 0 إلى 1، وworld.x و world.y من مصدر خريطة موثوق وبنفس نظام الوحدات لكل النقاط.</p>' +
         '<textarea data-world-anchors rows="7" spellcheck="false" placeholder=\'[{"minimap":{"x":0.2,"y":0.3},"world":{"x":100,"y":200},"referenceId":"اسم/رابط المرجع"}, ...]\'></textarea>' +
         '<p>أضف referenceId يحدد مصدر إحداثيات العالم لكل نقطة. بعد ذلك راجع كل نقطة وحدد مربع التأكيد بنفسك؛ لا يُقبل مجرد وجود اسم مصدر داخل JSON.</p>' +
@@ -654,6 +654,8 @@
       let reviewedWorldAnchors=null;
       let stableSnapshotReview=null;
       let liveCalibrationSnapshots=[];
+      let calibrationCaptureIdentity=null;
+      let calibrationCaptureDimensions=null;
       let activeCalibrationFrame=null;
       let activeCalibrationFrameIndex=0;
       let activeCalibrationAnchorIndex=0;
@@ -665,6 +667,8 @@
       const clearStabilityReview=()=>{
         stableSnapshotReview=null;
         liveCalibrationSnapshots=[];
+        calibrationCaptureIdentity=null;
+        calibrationCaptureDimensions=null;
         activeCalibrationFrame=null;
         activeCalibrationFrameIndex=0;
         activeCalibrationAnchorIndex=0;
@@ -696,10 +700,14 @@
             const captureApi=window.GameMindGenshinMinimapCapture;
             if(!captureApi||typeof captureApi.waitForNewSnapshot!=='function')
               throw new Error('خدمة انتظار إطار شاشة أحدث غير متاحة.');
+            const identityNow=readTrackingIdentity();
+            if(calibrationCaptureIdentity&&!sameTrackingIdentity(calibrationCaptureIdentity,identityNow))
+              throw new Error('تغيّرت هوية الخريطة أو المنطقة أو الطابق؛ أعد مراجعة النقاط وابدأ مجموعة لقطات جديدة.');
             const previous=liveCalibrationSnapshots[liveCalibrationSnapshots.length-1];
             const baseline=previous
               ?{capturedAtMs:previous.capturedAtMs}
               :await getFrameSnapshot();
+            if(!calibrationCaptureIdentity)calibrationCaptureIdentity={...identityNow};
             if(!baseline||!Number.isFinite(baseline.capturedAtMs))
               throw new Error('تعذر تحديد توقيت إطار البداية.');
             const snapshot=await captureApi.waitForNewSnapshot(getFrameSnapshot,baseline.capturedAtMs,{timeoutMs:4000,pollMs:100});
@@ -723,8 +731,24 @@
         try{
           if(!activeCalibrationFrame||!reviewedWorldAnchors||
             activeCalibrationAnchorIndex>=reviewedWorldAnchors.length)return;
+          if(!sameTrackingIdentity(calibrationCaptureIdentity,readTrackingIdentity()))
+            throw new Error('تغيّرت هوية الخريطة أثناء التقاط النقاط؛ ألغِ المجموعة وابدأ من جديد.');
+          if(!captureCalibrationImage.complete||captureCalibrationImage.naturalWidth<=0||
+            captureCalibrationImage.naturalHeight<=0)
+            throw new Error('لم تكتمل معاينة صورة الشاشة بعد؛ انتظر ظهورها ثم حاول مجدداً.');
+          const dimensions={width:captureCalibrationImage.naturalWidth,height:captureCalibrationImage.naturalHeight};
+          if(calibrationCaptureDimensions&&
+            (dimensions.width!==calibrationCaptureDimensions.width||dimensions.height!==calibrationCaptureDimensions.height))
+            throw new Error('تغيّر حجم إطار الشاشة بين اللقطات؛ أعد الالتقاط بإطارات متطابقة الأبعاد.');
+          if(!calibrationCaptureDimensions)calibrationCaptureDimensions=dimensions;
           const rect=captureCalibrationImage.getBoundingClientRect();
           const point=pointFromClient(event.clientX,event.clientY,rect);
+          const miniTopLeft=points['minimap-top-left'];
+          const miniBottomRight=points['minimap-bottom-right'];
+          if(!miniTopLeft||!miniBottomRight||
+            point.x<miniTopLeft.x||point.x>miniBottomRight.x||
+            point.y<miniTopLeft.y||point.y>miniBottomRight.y)
+            throw new RangeError('النقطة خارج حدود الخريطة المصغّرة المحددة في معايرة الشاشة. اضغط داخل إطار الخريطة فقط.');
           const referenceId=reviewedWorldAnchors[activeCalibrationAnchorIndex].provenance.referenceId;
           activeCalibrationFrame.anchors.push({referenceId,minimap:point});
           activeCalibrationAnchorIndex++;
