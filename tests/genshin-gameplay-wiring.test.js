@@ -41,3 +41,24 @@ test('switching the selected game stops the previous agent and disarms old input
   assert.ok(selection.indexOf('window.stopGameMindAgent') < selection.indexOf('disarmActiveService()'));
   assert.ok(selection.includes('cancelPendingAgentStart()'));
 });
+
+
+test('native input is revoked before asynchronous JS agent shutdown on stop, game switch, and destroy', () => {
+  const activity = fs.readFileSync(path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/MainActivity.kt'), 'utf8');
+  const stopButton = activity.indexOf('val stopAgentButton');
+  const stopInputButton = activity.indexOf('val stopInputButton', stopButton);
+  const gamePicker = activity.indexOf('private fun showGamePicker()');
+  const onDestroy = activity.indexOf('override fun onDestroy()');
+  assert.ok(stopButton >= 0 && stopInputButton > stopButton && gamePicker > stopInputButton && onDestroy > gamePicker);
+
+  const stopBlock = activity.slice(stopButton, stopInputButton);
+  const inputBlock = activity.slice(stopInputButton, gamePicker);
+  const switchBlock = activity.slice(activity.indexOf('.setItems(labels)', gamePicker), activity.indexOf('.setNegativeButton', gamePicker));
+  const destroyBlock = activity.slice(onDestroy);
+
+  for (const block of [stopBlock, inputBlock, switchBlock, destroyBlock]) {
+    const disarm = block.indexOf('GameMindInputAccessibilityService.disarmActiveService()');
+    const shutdown = block.indexOf('window.stopGameMindAgent && window.stopGameMindAgent()');
+    assert.ok(disarm >= 0 && shutdown > disarm);
+  }
+});
