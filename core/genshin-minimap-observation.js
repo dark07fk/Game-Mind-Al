@@ -516,6 +516,16 @@
       if(motion.fromFrame!==scale.fromFrame||motion.toFrame!==scale.toFrame||
         motion.fromFrame!==rotation.fromFrame||motion.toFrame!==rotation.toFrame)
         return reject('أرقام الإطارات لا تتطابق بين تقديرات التحول.',{pairIndex:i});
+      const timestamps=[motion.fromCapturedAtMs,motion.toCapturedAtMs,
+        scale.fromCapturedAtMs,scale.toCapturedAtMs,
+        rotation.fromCapturedAtMs,rotation.toCapturedAtMs];
+      if(!timestamps.every(Number.isFinite)||
+        motion.fromCapturedAtMs!==scale.fromCapturedAtMs||
+        motion.fromCapturedAtMs!==rotation.fromCapturedAtMs||
+        motion.toCapturedAtMs!==scale.toCapturedAtMs||
+        motion.toCapturedAtMs!==rotation.toCapturedAtMs||
+        motion.toCapturedAtMs<=motion.fromCapturedAtMs)
+        return reject('توقيتات تقديرات الانتقال والمقياس والدوران غير متطابقة أو غير متزايدة.',{pairIndex:i});
       const translation=Math.hypot(motion.dx,motion.dy);
       const scaleDelta=Math.abs(scale.scale-1);
       const rotationMagnitude=Math.abs(rotation.rotationDegrees);
