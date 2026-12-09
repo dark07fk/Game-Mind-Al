@@ -2101,3 +2101,19 @@ test('rejects an exact global assignment tie even when the configured ambiguity 
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('assigns a chromatic candidate to its strongest eligible track regardless of track order',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=x=>({center:{x,y:0.5},meanColor:{r:210,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[make(0.20),make(0.35)]},
+  {capturedAtMs:200,candidates:[make(0.29),make(0.10)]},
+  {capturedAtMs:300,candidates:[make(0.28),make(0.11)]}
+ ],{maxDrift:0.2,ambiguityScoreMargin:0.05});
+ assert.equal(result.available,true);
+ assert.equal(result.counts.persistent,2);
+ assert.deepEqual(result.tracks.map(track=>track.frameObservations.map(item=>item.center.x)),[[0.2,0.1,0.11],[0.35,0.29,0.28]]);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
