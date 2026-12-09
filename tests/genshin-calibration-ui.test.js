@@ -104,10 +104,10 @@ test('builds world transform only from explicit matching identity and four verif
   const { buildWorldTransform } = require('../core/genshin-calibration-ui');
   const { calibrateWorldTransform } = require('../core/genshin-minimap-observation');
   const anchors = [
-    { minimap:{x:0,y:0}, world:{x:0,y:0} },
-    { minimap:{x:1,y:0}, world:{x:100,y:0} },
-    { minimap:{x:0,y:1}, world:{x:0,y:100} },
-    { minimap:{x:1,y:1}, world:{x:100,y:100} }
+    { minimap:{x:0,y:0}, world:{x:0,y:0}, provenance:{kind:'user_confirmed_reference',referenceId:'ref-a',confirmedByUser:true,confirmedAtMs:9000} },
+    { minimap:{x:1,y:0}, world:{x:100,y:0}, provenance:{kind:'user_confirmed_reference',referenceId:'ref-b',confirmedByUser:true,confirmedAtMs:9000} },
+    { minimap:{x:0,y:1}, world:{x:0,y:100}, provenance:{kind:'user_confirmed_reference',referenceId:'ref-c',confirmedByUser:true,confirmedAtMs:9000} },
+    { minimap:{x:1,y:1}, world:{x:100,y:100}, provenance:{kind:'user_confirmed_reference',referenceId:'ref-d',confirmedByUser:true,confirmedAtMs:9000} }
   ];
   const identity = { mapId:'map-test', region:'Mondstadt', floor:'Ground' };
   const transform = buildWorldTransform(anchors,identity,{calibrateWorldTransform});
@@ -149,4 +149,18 @@ test('captures three strictly newer stable frames before suggesting map identity
   assert.ok(ui.includes('analyzeIdentitySequence'));
   assert.ok(ui.includes('اقتراح OCR ثابت عبر'));
   assert.ok(ui.includes('اقتراح الطابق ثابت عبر'));
+});
+
+
+test('world calibration UI reviews each reference and requires an explicit checkbox for every anchor',()=>{
+  const fs=require('node:fs');
+  const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+  assert.ok(ui.includes('data-review-world-anchors'));
+  assert.ok(ui.includes('data-world-anchor-review'));
+  assert.ok(ui.includes('input.dataset.anchorIndex=String(index)'));
+  assert.ok(ui.includes('checks.some(input=>!input.checked)'));
+  assert.ok(ui.includes("kind:'user_confirmed_reference'"));
+  assert.ok(ui.includes('confirmedByUser:true,confirmedAtMs:Date.now()'));
+  assert.ok(ui.includes('if(!reviewedWorldAnchors)'));
+  assert.ok(ui.includes('calibrateWorldButton.disabled=true'));
 });
