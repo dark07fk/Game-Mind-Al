@@ -7,7 +7,7 @@ function observationApi(){
   return {
     findBrightMarkerCandidates(_image,{rect}){
       assert.deepEqual(rect,{left:0.7,top:0.05,right:0.95,bottom:0.3});
-      return {available:true,ambiguous:false,candidates:[{center:{x:0.82,y:0.17}}]};
+      return {available:true,ambiguous:false,candidates:[{center:{x:0.82,y:0.17}}],reason:'مرشح واحد',diagnostics:{componentsScanned:2,rejected:{tooSmall:1,tooLarge:0,shape:0,density:0},thresholds:{maxArea:90}}};
     },
     analyzeMarkerFrameSequence(frames,{nowCapturedAtMs,minFrames}){
       assert.equal(frames.length,minFrames);
@@ -28,6 +28,10 @@ test('captures three strictly newer frames and returns a preview without enablin
   });
   assert.equal(result.tracking.available,true);
   assert.equal(result.frameCount,3);
+  assert.equal(result.diagnostics.length,3);
+  assert.equal(result.diagnostics[0].candidateCount,1);
+  assert.equal(result.diagnostics[0].detector.rejected.tooSmall,1);
+  assert.equal(result.diagnostics[0].reason,'مرشح واحد');
   assert.equal(result.previewDataUrl.startsWith('data:image/'),true);
   assert.equal(result.canGuideMovement,false);
 });
@@ -41,4 +45,24 @@ test('rejects duplicate timestamps instead of reusing a captured frame',async()=
     observationApi:observationApi(),
     timeoutMs:5
   }),/إطار شاشة أحدث/);
+});
+
+
+test('returns per-frame diagnostics even when no stable marker can be tracked',async()=>{
+  const stamps=[100,200,300,300];
+  const api={
+    findBrightMarkerCandidates(){return {available:false,ambiguous:true,candidates:[],reason:'لم يُعثر على مرشح.',diagnostics:{componentsScanned:4,rejected:{tooSmall:3,tooLarge:1,shape:0,density:0}}};},
+    analyzeMarkerFrameSequence(){return {available:false,ambiguous:true,stable:false,reason:'لا يوجد مرشح ثابت.',canGuideMovement:false};}
+  };
+  const result=await analyzeRecentFrames({
+    getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+    decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:api
+  });
+  assert.equal(result.tracking.available,false);
+  assert.equal(result.diagnostics.length,3);
+  assert.equal(result.diagnostics[1].candidateCount,0);
+  assert.equal(result.diagnostics[1].detector.rejected.tooLarge,1);
+  assert.equal(result.canGuideMovement,false);
 });
