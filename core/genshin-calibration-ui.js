@@ -120,7 +120,10 @@
         '<label>معرّف الخريطة <input data-map-id type="text" autocomplete="off" placeholder="أدخل معرّفاً موثقاً"></label>' +
         '<label>المنطقة <input data-map-region type="text" autocomplete="off" placeholder="أدخل المنطقة الظاهرة"></label>' +
         '<label>الطابق <input data-map-floor type="text" autocomplete="off" placeholder="مثلاً Ground"></label>' +
-        '<p>لا تكتب قيمة تخمينية. هذه الحقول لا تكتشف الهوية تلقائياً.</p></fieldset>' +
+        '<p>اقتراح المنطقة من OCR يحتاج مراجعتك؛ الطابق لا يُستنتج تلقائياً.</p>' +
+        '<button type="button" data-suggest-map-identity>اقتراح المنطقة من نص الشاشة</button>' +
+        '<button type="button" data-apply-map-identity disabled>تأكيد الاقتراح وتعبئة المنطقة</button>' +
+        '<p data-map-identity-status aria-live="polite">لم يتم تحليل هوية المنطقة.</p></fieldset>' +
         '<fieldset data-world-calibration><legend>معايرة إحداثيات العالم (اختيارية)</legend>' +
         '<p>أدخل أربع نقاط أو أكثر من مواقع متطابقة على الخريطة المصغّرة والخريطة العالمية. لا تستخدم إحداثيات تقديرية.</p>' +
         '<p>minimap.x و minimap.y إحداثيان نسبيان للصورة الكاملة من 0 إلى 1، وworld.x و world.y من مصدر خريطة موثوق وبنفس نظام الوحدات لكل النقاط.</p>' +
@@ -214,6 +217,44 @@
           showMessage(error && error.message ? error.message : 'تعذر تحليل الخريطة المصغّرة.');
         } finally { analyzeButton.disabled = false; }
       };
+      let pendingRegionSuggestion = null;
+      const suggestIdentityButton = overlay.querySelector('[data-suggest-map-identity]');
+      const applyIdentityButton = overlay.querySelector('[data-apply-map-identity]');
+      const identityStatus = overlay.querySelector('[data-map-identity-status]');
+      suggestIdentityButton.onclick = async () => {
+        suggestIdentityButton.disabled = true;
+        applyIdentityButton.disabled = true;
+        pendingRegionSuggestion = null;
+        try {
+          if (typeof window.recognizeGameMindScreen !== 'function' ||
+              !window.GenshinMapIdentityObserver || !window.GenshinRegions) {
+            throw new Error('محرك OCR أو قائمة المناطق غير متاح.');
+          }
+          const ocr = await window.recognizeGameMindScreen();
+          const suggestion = window.GenshinMapIdentityObserver.suggestRegionFromOcr(
+            ocr, window.GenshinRegions.all()
+          );
+          if (!suggestion.available) throw new Error(suggestion.reason);
+          pendingRegionSuggestion = suggestion;
+          applyIdentityButton.disabled = false;
+          identityStatus.textContent = 'اقتراح OCR: ' + suggestion.candidate.region +
+            ' (المعرّف: ' + suggestion.candidate.mapId + '). راجع النص ثم اضغط تأكيد الاقتراح. لم يُحدد الطابق.';
+        } catch (error) {
+          identityStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح المنطقة.';
+        } finally { suggestIdentityButton.disabled = false; }
+      };
+      applyIdentityButton.onclick = () => {
+        const confirmed = window.GenshinMapIdentityObserver.confirmRegionSuggestion(
+          pendingRegionSuggestion,{userConfirmed:true}
+        );
+        if (!confirmed.available) { identityStatus.textContent = confirmed.reason; return; }
+        overlay.querySelector('[data-map-id]').value = confirmed.mapId;
+        overlay.querySelector('[data-map-region]').value = confirmed.region;
+        identityStatus.textContent = 'تم تأكيد المنطقة يدوياً. أدخل الطابق بنفسك؛ لم يتم تغييره.';
+        applyIdentityButton.disabled = true;
+        pendingRegionSuggestion = null;
+      };
+
       overlay.querySelector('[data-calibrate-world]').onclick = () => {
         const status = overlay.querySelector('[data-world-status]');
         try {
