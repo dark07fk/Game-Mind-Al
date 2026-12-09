@@ -1170,12 +1170,15 @@
       };
 
       confirmButton.onclick = async () => {
+        const sessionGenerationAtConfirmationStart=calibrationSessionGeneration;
         const api = window.GameMindGenshinMinimapObservation;
         try {
           if (!latestTrackingResult || !minimapRect || typeof getFrameSnapshot !== 'function')
             throw new Error('أعد تحليل الخريطة قبل تأكيد المؤشر.');
           const identityGenerationAtConfirmationStart=mapIdentityGeneration;
           const currentSnapshot = await getFrameSnapshot();
+          if(calibrationSessionClosed||sessionGenerationAtConfirmationStart!==calibrationSessionGeneration)
+            throw new Error('أُغلقت نافذة المعايرة أثناء تأكيد المؤشر؛ أُهملت النتيجة المتأخرة.');
           if(identityGenerationAtConfirmationStart!==mapIdentityGeneration)
             throw new Error('تغيّرت هوية الخريطة أثناء التحقق؛ أُبطل تأكيد المؤشر.');
           const currentFrameTime = currentSnapshot && Number(currentSnapshot.capturedAtMs);
