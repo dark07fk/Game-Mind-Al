@@ -568,7 +568,7 @@ test('clears visited map memory when the stopped session goal changes',()=>{
  assert.equal(runtime.getSessionMemory().visitedMapCandidateCount,0);
 });
 
-test('separates scene changes from unverified objective text signals',()=>{
+test('separates OCR text changes from unverified objective text signals',()=>{
  const first=classifyTaskProgressChange('Find a chest','','PLAY');
  assert.equal(first.status,'initial_observation');
  const same=classifyTaskProgressChange('Find a chest','PLAY','PLAY');
@@ -577,7 +577,7 @@ test('separates scene changes from unverified objective text signals',()=>{
  assert.equal(objective.status,'objective_text_signal_unverified');
  assert.equal(objective.verified,false);
  const changed=classifyTaskProgressChange('Find a chest','PLAY','A new region');
- assert.equal(changed.status,'scene_changed_unconfirmed');
+ assert.equal(changed.status,'text_changed_unconfirmed');
  assert.equal(changed.verified,false);
  assert.equal(classifyTaskProgressChange('Find a chest','PLAY','').status,'unknown');
 });
@@ -599,7 +599,7 @@ test('tracks objective text signals without treating them as verified task progr
  assert.ok(runtime.getTaskProgress().evidence.some(item=>item.type==='objective_text_signal_unverified'));
  provider.setCapturedAtMs(300);
  const third=await runtime.getAdapter().observe();
- assert.equal(third.taskProgressSignal.status,'scene_changed_unconfirmed');
+ assert.equal(third.taskProgressSignal.status,'text_changed_unconfirmed');
  assert.equal(runtime.getTaskProgress().completionVerified,false);
 });
 
