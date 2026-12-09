@@ -50,7 +50,7 @@
     return {available:true,confirmed:false,candidate:unique[0],
       reason:'اقتراح الطابق مستخرج من بيانات المواقع المستوردة وOCR؛ يحتاج تأكيد المستخدم.'};
   }
-  function analyzeIdentitySequence(frames,{regions=[],floorRecords=[],currentIdentity={},nowCapturedAtMs,maxAgeMs=1500,minFrames=3}={}){
+  function analyzeIdentitySequence(frames,{regions=[],floorRecords=[],currentIdentity={},nowCapturedAtMs,maxAgeMs=1500,minFrames=3,requireRegion=true}={}){
     if(!Array.isArray(frames)||!Number.isInteger(minFrames)||minFrames<2||frames.length<minFrames)
       return {available:false,reason:'يلزم توفر عدد كافٍ من إطارات OCR المتتابعة.'};
     const selected=frames.slice(-minFrames);
@@ -70,11 +70,24 @@
     const regionCounts=new Map();
     regionIds.forEach(id=>regionCounts.set(id,(regionCounts.get(id)||0)+1));
     const regionWinner=[...regionCounts].sort((a,b)=>b[1]-a[1]);
-    if(!regionWinner.length||regionWinner[0][1]<2||
-       (regionWinner[1]&&regionWinner[1][1]===regionWinner[0][1]))
+    let regionId='';
+    let regionCandidate=null;
+    if(regionWinner.length&&regionWinner[0][1]>=2&&
+       !(regionWinner[1]&&regionWinner[1][1]===regionWinner[0][1])){
+      regionId=regionWinner[0][0];
+      regionCandidate=regionResults.find(r=>r.available&&r.candidate.mapId===regionId).candidate;
+    } else if(!requireRegion&&typeof currentIdentity.region==='string'&&currentIdentity.region.trim()){
+      regionId=currentIdentity.region.trim();
+      const known=regions.find(item=>item&&item.id===regionId);
+      if(!known)return {available:false,reason:'المنطقة الحالية غير موجودة في قائمة المناطق.'};
+      regionCandidate={mapId:known.id,region:known.id,matchedAlias:null};
+    } else {
       return {available:false,reason:'لم تتكرر هوية منطقة واحدة بثبات عبر الإطارات.'};
-    const regionId=regionWinner[0][0];
-    const regionSuggestion={available:true,confirmed:false,candidate:regionResults.find(r=>r.available&&r.candidate.mapId===regionId).candidate};
+    }
+    if(!requireRegion&&regionWinner.length&&regionWinner[0][1]>=2&&
+       regionId!==String(currentIdentity.region||'').trim())
+      return {available:false,reason:'نص OCR يشير إلى منطقة مختلفة عن المنطقة المختارة؛ راجع المنطقة أولاً.'};
+    const regionSuggestion={available:true,confirmed:false,candidate:regionCandidate};
     const floorResults=selected.map(frame=>suggestFloorFromOcr(frame.ocr,floorRecords));
     if(floorResults.some(result=>result.ambiguous))
       return {available:false,reason:'إطار واحد على الأقل يحتوي أسماء طوابق متعارضة.'};
