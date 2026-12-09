@@ -976,6 +976,18 @@
         return reject('الفاصل الزمني بين الإطارات كبير؛ أُلغيت مقارنة الحركة.');
       previous=frame.capturedAtMs;
     }
+    if(backgroundRotation!==null){
+      if(!Array.isArray(backgroundRotation)||backgroundRotation.length<minFrames-1)
+        return reject('تقديرات دوران الخلفية غير مكتملة؛ أُلغيت مقارنة الحركة.');
+      for(let index=0;index<minFrames-1;index++){
+        const rotation=backgroundRotation[index],before=frames[index],after=frames[index+1];
+        if(!rotation||rotation.available!==true||!Number.isFinite(rotation.rotationDegrees)||
+          !Number.isFinite(rotation.dx)||!Number.isFinite(rotation.dy)||
+          (Number.isFinite(rotation.fromCapturedAtMs)&&rotation.fromCapturedAtMs!==before.capturedAtMs)||
+          (Number.isFinite(rotation.toCapturedAtMs)&&rotation.toCapturedAtMs!==after.capturedAtMs))
+          return reject('تقدير دوران الخلفية مفقود أو غير متزامن؛ أُلغيت مقارنة الحركة.');
+      }
+    }
     if(backgroundScale!==null){
       if(!Array.isArray(backgroundScale)||backgroundScale.length<minFrames-1)
         return reject('تقديرات مقياس الخلفية غير مكتملة؛ أُلغيت مقارنة الحركة.');
@@ -1046,7 +1058,7 @@
         backgroundDeltaPixels:Object.freeze({x:Number(item.backgroundDx.toFixed(2)),y:Number(item.backgroundDy.toFixed(2))}),
         relativeDeltaPixels:Object.freeze({x:Number(item.relativeDx.toFixed(2)),y:Number(item.relativeDy.toFixed(2))})
       }))),
-      rotationCompensated:Array.isArray(backgroundRotation)&&backgroundRotation.length>=minFrames-1,
+      rotationCompensated:Array.isArray(backgroundRotation)&&backgroundRotation.length>=minFrames-1&&backgroundRotation.slice(0,minFrames-1).every(item=>item?.available===true&&Number.isFinite(item.rotationDegrees)),
       cameraMotionSeparated:false,worldMotionVerified:false,
       playerIdentityVerified:false,canGuideMovement:false,requiresVisualReview:true,
       reason:stable?'تم حساب إزاحة المرشح نسبةً إلى تقدير انتقال الخلفية؛ لا يثبت ذلك حركة الشخصية أو يفصل دوران الكاميرا بالكامل.'
