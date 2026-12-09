@@ -568,6 +568,23 @@ test('clears visited map memory when the stopped session goal changes',()=>{
  assert.equal(runtime.getSessionMemory().visitedMapCandidateCount,0);
 });
 
+test('keeps a bounded in-session context of recent observations and clears it on goal change',async()=>{
+ const provider=makeProvider();
+ const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ for(let i=0;i<14;i++){
+  provider.getLatestFrameCapturedAtMs=()=>100+i;
+  await runtime.getAdapter().observe();
+  await runtime.getAdapter().perceive({ocr:{text:'Visible scene '+i,lines:[]},vision:'A visible landmark'});
+ }
+ const memory=runtime.getSessionMemory();
+ assert.equal(memory.recentContext.length,12);
+ assert.equal(memory.recentContext.at(-1).textSummary,'Visible scene 13');
+ assert.equal(memory.recentContext.at(-1).visualSummary,'A visible landmark');
+ runtime.setGoal('Find a statue');
+ assert.deepEqual(runtime.getSessionMemory().recentContext,[]);
+});
+
 test('records observations and map suggestions as evidence without claiming completion',async()=>{
  const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
  provider.getObjectiveMapCandidates=async()=>[{marker:{id:'map-1',title:'Chest'}}];
@@ -667,6 +684,23 @@ test('grounds AI task suggestions in the same current OCR frame',async()=>{
  assert.match(prompt,/sceneState=/);
  assert.equal(runtime.getTaskProgress().evidence.at(-1).source,'ai_planner_with_current_frame_ocr');
  assert.equal(runtime.getTaskProgress().evidence.at(-1).capturedAtMs,100);
+});
+
+test('avoids proposing task steps already present in the approved plan',async()=>{
+ const provider=makeProvider();
+ let prompt='';
+ provider.generateText=async value=>{
+  prompt=value;
+  return '{"steps":["Reach the entrance","Inspect the visible gate"]}';
+ };
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ runtime.setTaskSteps(['Reach the entrance']);
+ const result=await runtime.suggestTaskSteps();
+ assert.equal(result.available,true);
+ assert.deepEqual(result.steps,['Inspect the visible gate']);
+ assert.match(prompt,/existingSteps/);
+ assert.match(runtime.getTaskProgress().evidence.at(-1).summary,/1 اقتراحات مكررة حُذفت/);
 });
 
 test('uses multimodal vision for task suggestions when explicitly enabled',async()=>{
