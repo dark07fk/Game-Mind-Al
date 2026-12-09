@@ -678,7 +678,7 @@
       };
       window.pauseGameMindAgent=()=>gameplayAgent?gameplayAgent.pause():false;
       window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
-      window.stopGameMindAgent=()=>{gameMindInputArmed=false;return gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});};
+      window.stopGameMindAgent=()=>{gameMindInputArmed=false;const voiceStop=voiceSession?voiceSession.cancel():Promise.resolve();const agentStop=gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});return Promise.all([Promise.resolve(agentStop),Promise.resolve(voiceStop)]).then(([result])=>result);};
       return true;
     };
     const nativeArabicTtsRequests=new Map();
