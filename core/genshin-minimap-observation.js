@@ -81,6 +81,7 @@
     const width=right-left,height=bottom-top;
     if(width<8||height<8)return {available:false,ambiguous:true,candidates:[],reason:'منطقة الخريطة المصغرة صغيرة جداً للتحليل.'};
     const seen=new Uint8Array(width*height),data=imageData.data,candidates=[];
+    const diagnostics={regionPixels:width*height,brightPixels:0,componentsScanned:0,rejected:{tooSmall:0,tooLarge:0,shape:0,density:0},truncated:false,thresholds:{minArea,maxArea,brightness,maxColorSpread,minAlpha,minDensity,maxCandidates}};
     const isBright=(x,y)=>{
       const i=((top+y)*imageData.width+left+x)*4;
       const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
@@ -90,7 +91,7 @@
       for(let sx=0;sx<width&&candidates.length<maxCandidates;sx++){
         const start=sy*width+sx;
         if(seen[start]||!isBright(sx,sy))continue;
-        const queue=[start];seen[start]=1;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,sumX=0,sumY=0;
+        const queue=[start];seen[start]=1;diagnostics.componentsScanned++;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,sumX=0,sumY=0;
         while(head<queue.length){
           const index=queue[head++],x=index%width,y=Math.floor(index/width);
           count++;sumX+=x;sumY+=y;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
@@ -102,10 +103,12 @@
             if(!seen[ni]&&isBright(nx,ny)){seen[ni]=1;queue.push(ni);}
           }
         }
-        if(count<minArea||count>maxArea)continue;
+        if(count<minArea){diagnostics.rejected.tooSmall++;continue;}
+        if(count>maxArea){diagnostics.rejected.tooLarge++;continue;}
         const boxW=maxX-minX+1,boxH=maxY-minY+1,ratio=boxW/boxH;
         const density=count/(boxW*boxH);
-        if(ratio<0.45||ratio>2.2||density<minDensity)continue;
+        if(ratio<0.45||ratio>2.2){diagnostics.rejected.shape++;continue;}
+        if(density<minDensity){diagnostics.rejected.density++;continue;}
         candidates.push({
           center:{x:(left+sumX/count+0.5)/imageData.width,y:(top+sumY/count+0.5)/imageData.height},
           pixelArea:count,aspectRatio:ratio,density,
@@ -117,6 +120,7 @@
       available:candidates.length>0,
       ambiguous:candidates.length!==1,
       candidates,
+      diagnostics:{...diagnostics,truncated:candidates.length>=maxCandidates},
       requiresUserConfirmation:true,
       playerIdentityVerified:false,
       canGuideMovement:false,
