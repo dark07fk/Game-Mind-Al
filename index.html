@@ -627,7 +627,15 @@
             const lookup=window.findGenshinObjectiveMapCandidates;
             if(typeof lookup!=='function')return [];
             try{
-              const candidates=await lookup({goal,visibleText,limit:10});
+              const calibration=typeof window.getActiveGenshinCalibration==='function'
+                ?window.getActiveGenshinCalibration():null;
+              const identity=calibration&&calibration.mapIdentity;
+              const constraints=identity?{
+                region:typeof identity.region==='string'?identity.region:'',
+                mapId:Number.isInteger(identity.mapId)?identity.mapId:undefined,
+                floor:typeof identity.floor==='string'?identity.floor:undefined
+              }:{};
+              const candidates=await lookup({goal,visibleText,...constraints,limit:10});
               if(!Array.isArray(candidates))return [];
               const bridge=window.GameMindAndroid;
               let playerPosition=null;
