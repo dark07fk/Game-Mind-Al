@@ -34,6 +34,7 @@ class GameMindJsBridge(
     private val frameProvider: () -> String? = { null },
     private val frameTimestampProvider: () -> Long? = { null },
     private val ocrFrameSnapshotProvider: () -> Pair<String, Long>? = { null },
+    private val ocrContextGenerationProvider: () -> Long = { -1L },
     private val visionReadyProvider: () -> Boolean = { false },
     private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
@@ -181,11 +182,15 @@ class GameMindJsBridge(
             rejectOcr(requestId.take(80), "معرف طلب OCR غير صالح")
             return
         }
+        val contextGeneration = try { ocrContextGenerationProvider() } catch (_: Exception) { -1L }
         val snapshot = ocrFrameSnapshotProvider()
         val encoded = snapshot?.first ?: frameProvider()
         val capturedAtMs = snapshot?.second ?: frameTimestampProvider()
-        if (encoded.isNullOrBlank() || capturedAtMs == null) {
-            rejectOcr(requestId, "لا توجد صورة شاشة حديثة")
+        val contextStillCurrent = try {
+            contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
+        } catch (_: Exception) { false }
+        if (!contextStillCurrent || encoded.isNullOrBlank() || capturedAtMs == null) {
+            rejectOcr(requestId, "تغيرت جلسة التقاط الشاشة؛ أعد طلب تحليل إطار جديد")
             return
         }
         val bitmap = decodeOcrBitmap(encoded)
@@ -208,7 +213,10 @@ class GameMindJsBridge(
                 bitmap,
                 onSuccess = { result ->
                     try {
-                        if (!closed.get()) {
+                        val callbackContextCurrent = try {
+                            contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
+                        } catch (_: Exception) { false }
+                        if (!closed.get() && callbackContextCurrent) {
                             val lines = org.json.JSONArray()
                             result.lines.forEach { line ->
                                 val item = JSONObject()
@@ -242,12 +250,22 @@ class GameMindJsBridge(
                 },
                 onFailure = {
                     finishOcr()
-                    rejectOcr(requestId, "تعذر تحليل نصوص الشاشة")
+                    val callbackContextCurrent = try {
+                        contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
+                    } catch (_: Exception) { false }
+                    if (!closed.get() && callbackContextCurrent) {
+                        rejectOcr(requestId, "تعذر تحليل نصوص الشاشة")
+                    }
                 }
             )
         } catch (_: Exception) {
             finishOcr()
-            rejectOcr(requestId, "تعذر بدء تحليل الشاشة")
+            val callbackContextCurrent = try {
+                contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
+            } catch (_: Exception) { false }
+            if (!closed.get() && callbackContextCurrent) {
+                rejectOcr(requestId, "تعذر بدء تحليل الشاشة")
+            }
             if (!bitmap.isRecycled) bitmap.recycle()
         }
         // The selected backend remains alive until its callback releases this OCR lease.
