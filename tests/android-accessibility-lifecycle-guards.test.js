@@ -39,3 +39,17 @@ test('native WebView bridge rechecks Accessibility immediately before each touch
     assert.match(method, /return false/);
   }
 });
+
+test('MainActivity invalidates delayed start requests and native bridge rejects stale tokens', () => {
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
+  const page = read('index.html');
+  assert.match(activity, /agentStartGeneration\+\+/);
+  assert.match(activity, /requestGeneration != agentStartGeneration/);
+  assert.match(activity, /agentStartGenerationProvider = \{ agentStartGeneration \}/);
+  assert.match(activity, /isAgentStartRequestCurrent\("\+requestGeneration\+"\)/);
+  assert.match(bridge, /fun isAgentStartRequestCurrent\(requestGeneration: Long\): Boolean/);
+  assert.match(bridge, /agentStartGenerationProvider\(\) == requestGeneration/);
+  assert.match(page, /window\.armGameMindInput=\(requestGeneration\)=>[\s\S]*?isAgentStartRequestCurrent\?\.\(requestGeneration\)/);
+  assert.match(page, /window\.startGameMindAgent=\(requestGeneration\)=>[\s\S]*?isAgentStartRequestCurrent\?\.\(requestGeneration\)/);
+});
