@@ -872,3 +872,38 @@ test('rejects background motion estimation when the minimap region has no textur
  assert.equal(result.available,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('estimates a small minimap background scale change without verifying identity or movement',()=>{
+ const {estimateBackgroundScale}=require('../core/genshin-minimap-observation');
+ const width=96,height=96,center=47.5,previous=new Uint8ClampedArray(width*height*4),current=new Uint8ClampedArray(width*height*4);
+ const value=(x,y)=>Math.max(0,Math.min(255,90+((Math.floor(x/3)*37+Math.floor(y/4)*53+Math.floor((x+y)/7)*19)%130)));
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4,v=value(x,y);
+  previous[i]=previous[i+1]=previous[i+2]=v;previous[i+3]=255;
+ }
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const sx=center+(x-center)/1.04,sy=center+(y-center)/1.04;
+  const v=sx>=0&&sy>=0&&sx<width&&sy<height?value(sx,sy):0;
+  const i=(y*width+x)*4;current[i]=current[i+1]=current[i+2]=v;current[i+3]=255;
+ }
+ const result=estimateBackgroundScale({width,height,data:previous},{width,height,data:current},{
+  rect:{left:0.12,top:0.12,right:0.88,bottom:0.88},gridSize:3,patchRadius:2,
+  maxShiftPixels:2,minPatchMatches:5,scaleSteps:7,minScale:0.94,maxScale:1.06
+ });
+ assert.equal(result.available,true);
+ assert.ok(Math.abs(result.scale-1.04)<=0.02);
+ assert.equal(result.backgroundScaleVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects minimap scale estimation on a textureless background',()=>{
+ const {estimateBackgroundScale}=require('../core/genshin-minimap-observation');
+ const width=64,height=64,data=new Uint8ClampedArray(width*height*4);
+ for(let i=0;i<width*height;i++){data[i*4]=90;data[i*4+1]=90;data[i*4+2]=90;data[i*4+3]=255;}
+ const result=estimateBackgroundScale({width,height,data},{width,height,data},{
+  rect:{left:0.1,top:0.1,right:0.9,bottom:0.9}
+ });
+ assert.equal(result.available,false);
+ assert.equal(result.canGuideMovement,false);
+});
