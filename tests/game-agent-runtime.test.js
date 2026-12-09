@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, hasExplicitGoalCompletionEvidence } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -520,6 +520,21 @@ test('accepts completion only for an explicit visible marker matching the goal c
   assert.equal(hasExplicitGoalCompletionEvidence('Explore the area', 'Quest Completed'), false);
   assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest', 'The quest is available'), false);
   assert.equal(hasExplicitGoalCompletionEvidence('Complete the quest', ''), false);
+});
+
+test('extracts completion evidence only from an available active-game accessibility snapshot', () => {
+  const snapshot = {
+    available:true, package:'com.example.genshin',
+    elements:[
+      {text:'Quest Completed',description:''},
+      {text:'',description:'The Outlander Who Caught the Wind'}
+    ]
+  };
+  assert.match(extractVisibleAccessibilityText(snapshot),/Quest Completed/);
+  assert.match(extractVisibleAccessibilityText(JSON.stringify(snapshot)),/The Outlander Who Caught the Wind/);
+  assert.equal(extractVisibleAccessibilityText({available:false,package:'com.example.genshin',elements:[{text:'Quest Completed'}]}),'');
+  assert.equal(extractVisibleAccessibilityText({available:true,elements:[{text:'Quest Completed'}]}),'');
+  assert.equal(extractVisibleAccessibilityText('{invalid json'),'');
 });
 
 test('does not accept Genshin goal completion without provider verification', async () => {
