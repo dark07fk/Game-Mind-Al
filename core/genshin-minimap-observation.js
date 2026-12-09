@@ -584,6 +584,10 @@
         claimed.add(match.index);
         next.push({centers:[...track.centers,match.candidate.center],last:match.candidate.center,ambiguous:false});
       }
+      if(next.length!==tracks.length)
+        return reject('اختفى مرشح متتبع بين الإطارات؛ لا يمكن استبعاد فقدان مسار أو تغيّر هوية المرشح.');
+      if(claimed.size!==candidates.length)
+        return reject('ظهر مرشح جديد غير مرتبط بمسار سابق؛ أُبطل التتبع لتجنب اختيار علامة دون مقارنة كاملة.');
       tracks=next;
       if(!tracks.length)return reject('لم يستمر أي مرشح في الظهور ضمن نطاق الثبات بين الإطارات.');
     }
