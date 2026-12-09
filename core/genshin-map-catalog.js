@@ -26,6 +26,10 @@
         throw new TypeError('إحداثيات الموقع غير صالحة');
       marker.x=raw.x;marker.y=raw.y;
     }
+    if(raw.mapId!==undefined&&raw.mapId!==null){
+      if(!Number.isInteger(raw.mapId)||raw.mapId<0)throw new TypeError('معرّف الخريطة غير صالح');
+      marker.mapId=raw.mapId;
+    }
     if(raw.floor!==undefined&&raw.floor!==null)marker.floor=text(String(raw.floor),'الطابق',60);
     if(raw.note!==undefined){
       if(typeof raw.note!=='string'||raw.note.length>600)throw new TypeError('ملاحظة الموقع غير صالحة');
@@ -55,6 +59,40 @@
         .replace(/[ًٌٍَُِّْـ]/g,'').replace(/[\s\p{P}]+/gu,' ').trim()
       : '';
   }
+  function assessPlayerRelativeWaypoint(candidate,playerPosition,{nowMs=Date.now(),maxAgeMs=5000,minConfidence=0.9}={}){
+    const marker=candidate&&candidate.marker;
+    const position=playerPosition;
+    const reject=reason=>({verified:false,canGuideMovement:false,reason});
+    if(!marker||!Number.isFinite(marker.x)||!Number.isFinite(marker.y)||!Number.isInteger(marker.mapId))
+      return reject('الوجهة تفتقد إحداثيات أو معرّف خريطة موثوقاً');
+    if(!position||position.verified!==true||position.source!=='calibrated_minimap')
+      return reject('موقع اللاعب غير مثبت من معايرة الخريطة المصغرة');
+    if(!Number.isFinite(position.x)||!Number.isFinite(position.y)||!Number.isInteger(position.mapId))
+      return reject('إحداثيات اللاعب غير مكتملة');
+    if(position.mapId!==marker.mapId)return reject('موقع اللاعب والوجهة لا ينتميان إلى الخريطة نفسها');
+    if(typeof position.region!=='string'||position.region!==marker.region)
+      return reject('المنطقة الحالية غير متطابقة');
+    if((position.floor||null)!==(marker.floor||null))
+      return reject('الطابق الحالي غير متطابق أو غير معروف');
+    if(!Number.isFinite(position.capturedAtMs)||!Number.isFinite(nowMs)||nowMs<position.capturedAtMs||
+      nowMs-position.capturedAtMs>maxAgeMs)return reject('بيانات موقع اللاعب قديمة');
+    if(!Number.isFinite(position.confidence)||position.confidence<minConfidence)
+      return reject('ثقة تحديد موقع اللاعب أقل من الحد المطلوب');
+    const dx=marker.x-position.x,dy=marker.y-position.y,distance=Math.hypot(dx,dy);
+    if(!Number.isFinite(distance))return reject('تعذر حساب المسافة');
+    return {
+      verified:true,
+      canGuideMovement:true,
+      mapId:marker.mapId,
+      region:marker.region,
+      floor:marker.floor||null,
+      delta:{x:dx,y:dy},
+      distanceMapUnits:distance,
+      bearingDegrees:(Math.atan2(dy,dx)*180/Math.PI+360)%360,
+      capturedAtMs:position.capturedAtMs
+    };
+  }
+
   function findObjectiveCandidates(markers,{goal='',visibleText='',region='',limit=10}={}){
     if(!Array.isArray(markers))throw new TypeError('قائمة مواقع الخريطة غير صالحة');
     if(!Number.isInteger(limit)||limit<1||limit>50)throw new TypeError('حد نتائج البحث غير صالح');
@@ -135,5 +173,5 @@
     }
     return Object.freeze({load,list,importData,findObjectiveCandidates,stats,exportData});
   }
-  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,findObjectiveCandidates,createGenshinMapCatalogStore});
+  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,findObjectiveCandidates,assessPlayerRelativeWaypoint,createGenshinMapCatalogStore});
 });
