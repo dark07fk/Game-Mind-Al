@@ -746,6 +746,7 @@
         return;
       }
       if(data.event==="cancelled"){
+        voiceCaptureStartPending=false;
         voiceCaptureStopPending=false;
         voiceCaptureCancelPending=false;
         voiceCaptureProcessing=false;
@@ -792,8 +793,8 @@
       try{
         const pending=createNativeVoiceCaptureRequest(requestId);
         window.GameMindVoiceCapture.start(requestId);
-        await pending;
-        return true;
+        const result=await pending;
+        return result&&result.event==="started";
       }catch(error){status.textContent=error.message;return false;}
       finally{
         voiceCaptureStartPending=false;
