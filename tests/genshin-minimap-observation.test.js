@@ -92,3 +92,38 @@ test('rejects stale minimap observations during world projection',()=>{
   assert.equal(result.available,false);
   assert.equal(result.canGuideMovement,false);
 });
+
+test('bright pixel candidate detector returns suggestions but never verifies player identity',()=>{
+  const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
+  const width=20,height=20,data=new Uint8ClampedArray(width*height*4);
+  for(let y=8;y<11;y++)for(let x=9;x<12;x++){
+    const i=(y*width+x)*4;data[i]=245;data[i+1]=245;data[i+2]=245;data[i+3]=255;
+  }
+  const result=findBrightMarkerCandidates({width,height,data},{rect:{left:0,top:0,right:1,bottom:1}});
+  assert.equal(result.available,true);
+  assert.equal(result.ambiguous,false);
+  assert.equal(result.requiresUserConfirmation,true);
+  assert.equal(result.playerIdentityVerified,false);
+  assert.equal(result.canGuideMovement,false);
+  assert.equal(result.candidates.length,1);
+});
+
+test('bright pixel candidate detector rejects ambiguous multiple bright shapes',()=>{
+  const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
+  const width=24,height=16,data=new Uint8ClampedArray(width*height*4);
+  for(const [ox,oy] of [[3,5],[17,5]])for(let y=oy;y<oy+3;y++)for(let x=ox;x<ox+3;x++){
+    const i=(y*width+x)*4;data[i]=250;data[i+1]=250;data[i+2]=250;data[i+3]=255;
+  }
+  const result=findBrightMarkerCandidates({width,height,data},{rect:{left:0,top:0,right:1,bottom:1}});
+  assert.equal(result.available,true);
+  assert.equal(result.ambiguous,true);
+  assert.equal(result.candidates.length,2);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('bright pixel candidate detector rejects malformed image buffers',()=>{
+  const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
+  const result=findBrightMarkerCandidates({width:10,height:10,data:new Uint8ClampedArray(2)},{rect:{left:0,top:0,right:1,bottom:1}});
+  assert.equal(result.available,false);
+  assert.equal(result.canGuideMovement,false);
+});
