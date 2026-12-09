@@ -10,16 +10,20 @@ const activity = fs.readFileSync(
   'utf8'
 );
 
-test('replacing the text model stops gameplay and disarms input before loading', () => {
-  const start = activity.indexOf('private fun loadSelectedModel(uri: android.net.Uri)');
-  const end = activity.indexOf('private fun loadSelectedVisionProjector', start);
-  const body = activity.slice(start, end);
-  const stopAgent = body.indexOf('window.stopGameMindAgent');
-  const cancelPending = body.indexOf('cancelPendingAgentStart()');
-  const disarm = body.indexOf('GameMindInputAccessibilityService.disarmActiveService()');
+test('replacing the text model awaits agent shutdown and disarms input before loading', () => {
+  const helperStart = activity.indexOf('private suspend fun stopAgentAndAwait()');
+  const modelStart = activity.indexOf('private fun loadSelectedModel(uri: android.net.Uri)');
+  const helper = activity.slice(helperStart, modelStart);
+  const modelEnd = activity.indexOf('private fun loadSelectedVisionProjector', modelStart);
+  const body = activity.slice(modelStart, modelEnd);
+
+  const cancelPending = helper.indexOf('cancelPendingAgentStart()');
+  const disarm = helper.indexOf('GameMindInputAccessibilityService.disarmActiveService()');
+  const stopAgent = helper.indexOf('window.stopGameMindAgent');
+  const awaitStop = body.indexOf('stopAgentAndAwait()');
   const load = body.indexOf('modelManager.loadFromUri(uri)');
 
-  assert.ok(start >= 0 && end > start);
-  assert.ok(stopAgent >= 0 && cancelPending > stopAgent);
-  assert.ok(disarm > cancelPending && load > disarm);
+  assert.ok(helperStart >= 0 && modelStart > helperStart && modelEnd > modelStart);
+  assert.ok(cancelPending >= 0 && disarm > cancelPending && stopAgent > disarm);
+  assert.ok(awaitStop >= 0 && load > awaitStop);
 });
