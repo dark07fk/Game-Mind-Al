@@ -97,3 +97,13 @@ test('offers OCR region suggestion but requires a separate explicit confirmation
   assert.ok(ui.includes("overlay.querySelector('[data-map-floor]').value"));
   assert.ok(ui.includes('أدخل الطابق بنفسك؛ لم يتم تغييره'));
 });
+
+test('offers imported-catalog OCR floor suggestion with a separate confirmation action',()=>{
+  const fs=require('node:fs');
+  const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+  assert.ok(ui.includes('data-suggest-map-floor'));
+  assert.ok(ui.includes('data-apply-map-floor disabled'));
+  assert.ok(ui.includes('getGenshinCatalogFloorCandidates'));
+  assert.ok(ui.includes('confirmFloorSuggestion'));
+  assert.ok(ui.includes('لم يتم تحليل الطابق'));
+});
