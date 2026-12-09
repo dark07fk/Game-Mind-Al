@@ -1351,19 +1351,12 @@
     }
     function load(context) {
       try {
+        // A saved identity is never proof of the identity currently shown by the game.
+        // Require an explicit, freshly confirmed identity and viewport from the caller.
+        if(!context||!context.mapIdentity||!context.viewport)return null;
         const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
         if(!value|| (validateCalibration&&!validateCalibration(value)))return null;
-        const currentContext=context||{
-          mapIdentity:value.mapIdentity,
-          viewport:{
-            width:window.innerWidth,height:window.innerHeight,
-            orientationType:window.screen?.orientation?.type||'',
-            orientationAngle:Number.isFinite(window.screen?.orientation?.angle)
-              ?window.screen.orientation.angle
-              :(Number.isFinite(window.orientation)?window.orientation:null)
-          }
-        };
-        const compatibility=assessSavedCalibrationContext(value,currentContext);
+        const compatibility=assessSavedCalibrationContext(value,context);
         return compatibility.compatible?value:null;
       } catch (_) { return null; }
     }
