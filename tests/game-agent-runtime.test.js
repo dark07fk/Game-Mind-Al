@@ -1331,6 +1331,28 @@ test('passes the agent AbortSignal into an in-flight OCR request', async () => {
 });
 
 
+test('disarms input and rejects dispatch when the observation frame becomes stale during planning',async()=>{
+ const provider=makeProvider();
+ let armed=true,disarmed=0;
+ const runtime=createGameMindAgentRuntime({
+  goal:'test objective',provider,touchActions,getCalibration:()=>calibration,
+  isInputArmed:()=>armed,onInputDisarm:()=>{armed=false;disarmed++},maxActionsPerSession:1
+ });
+ const adapter=runtime.getAdapter();
+ const originalNow=Date.now;
+ let now=5000;
+ Date.now=()=>now;
+ try{
+  const observation=await adapter.observe();
+  const action=await adapter.plan(observation);
+  now+=1501;
+  await assert.rejects(adapter.execute(action,{observation}),/أُوقف التحكم ويلزم تفعيله يدوياً/);
+  assert.equal(armed,false);
+  assert.equal(disarmed,1);
+  assert.equal(provider.actions.length,0);
+ }finally{Date.now=originalNow;}
+});
+
 test('cancels a planned input when screen calibration changes before dispatch', async () => {
   const provider = makeProvider();
   let activeCalibration = calibration;
