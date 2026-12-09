@@ -16,6 +16,22 @@
     return JSON.parse(text.slice(first, last + 1));
   }
 
+  function extractVisibleAccessibilityText(raw) {
+    let snapshot;
+    try { snapshot = typeof raw === 'string' ? JSON.parse(raw) : raw; }
+    catch (_) { return ''; }
+    if (!snapshot || snapshot.available !== true ||
+        typeof snapshot.package !== 'string' || !snapshot.package.trim() ||
+        !Array.isArray(snapshot.elements) || snapshot.elements.length > 500) return '';
+    return snapshot.elements.map(element => {
+      if (!element || typeof element !== 'object') return '';
+      return [element.text, element.description]
+        .filter(value => typeof value === 'string')
+        .map(value => value.trim().slice(0, 160))
+        .filter(Boolean).join(' ');
+    }).filter(Boolean).join(' ').slice(0, 30000);
+  }
+
   function hasExplicitGoalCompletionEvidence(goal, visibleText) {
     const normalize = value => typeof value === 'string'
       ? value.toLocaleLowerCase().replace(/[\u200f\u200e]/g, '').replace(/[ًٌٍَُِّْـ]/g, '')
@@ -331,5 +347,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, classifyOcrSceneState, hasExplicitGoalCompletionEvidence };
+  return { createGameMindAgentRuntime, parsePlan, classifyOcrSceneState, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
