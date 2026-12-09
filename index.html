@@ -430,6 +430,12 @@
         <div class="manager-actions"><button class="small-btn" type="button" onclick="startManagedGameMindAgent()">تشغيل بعد تفعيل التحكم والمعايرة</button><button class="small-btn" type="button" onclick="refreshGameMindAgents()">تحديث الحالة</button><button class="small-btn" type="button" onclick="pauseManagedGameMindAgent()">إيقاف مؤقت</button><button class="small-btn" type="button" onclick="resumeManagedGameMindAgent()">استئناف</button><button class="small-btn" type="button" onclick="stopManagedGameMindAgent()">إيقاف الوكيل</button></div>
         <div class="manager-list" id="agentManagerList"><div class="empty">لم يتم ربط وكيل بعد.</div></div>
         <p class="manager-status" id="agentManagerStatus" role="status">بانتظار ربط خدمات Android.</p>
+        <section class="info-card" id="genshinCombatHealthPanel" aria-live="polite">
+          <b>مراقبة أشرطة الصحة — Genshin</b>
+          <p class="manager-status" id="genshinCombatHealthSummary">بانتظار ملاحظة إطار اللعبة. يلزم تحديد مناطق الأشرطة في المعايرة أولاً.</p>
+          <div class="manager-list" id="genshinCombatHealthList"><div class="empty">لا توجد قراءة حالية.</div></div>
+          <p class="notice">النتائج تقديرات لامتداد اللون داخل مناطق حددتها يدوياً، وليست نسبة صحة مؤكدة ولا تُستخدم لاتخاذ إجراء تحكم تلقائي.</p>
+        </section>
         <section class="info-card" id="genshinTaskProgressPanel" aria-live="polite">
           <b>سجل تقدم مهمة Genshin</b>
           <p class="manager-status" id="genshinTaskProgressSummary">لا توجد ملاحظات مسجلة لهذه الجلسة بعد.</p>
@@ -721,7 +727,25 @@
         isInputArmed:()=>gameMindInputArmed,
         useVision:()=>gameMindAgentVisionEnabled,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status})),
-        onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress}))
+        onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress})),
+        onPerception:perception=>{
+          const summary=document.getElementById('genshinCombatHealthSummary');
+          const list=document.getElementById('genshinCombatHealthList');
+          if(!summary||!list)return;
+          const analysis=perception.healthBarAnalysis||{status:'unavailable',bars:[]};
+          const labels={not_calibrated:'لم تُعاير مناطق أشرطة الصحة بعد.',stale_frame_or_calibration:'تغير الإطار أو المعايرة؛ أُهملت القراءة.',image_decode_unavailable:'تعذر فك صورة الإطار.',unavailable:'بيانات الصورة غير متاحة.',no_valid_calibrated_regions:'مناطق المعايرة غير صالحة.',calibrated_color_regions_analyzed:'اكتمل تحليل اللون التقريبي للإطار الحالي.'};
+          summary.textContent=labels[analysis.status]||'حالة التحليل: '+analysis.status;
+          list.replaceChildren();
+          (analysis.bars||[]).forEach(bar=>{
+            const row=document.createElement('div');row.className='notice';
+            const role=bar.role==='player'?'اللاعب':'الخصم';
+            const extent=Number.isFinite(bar.fillExtentEstimate)?Math.round(bar.fillExtentEstimate*100)+'%':'غير قابل للتقدير';
+            const coverage=Number.isFinite(bar.colorCoverage)?Math.round(bar.colorCoverage*100)+'%':'—';
+            row.textContent=role+' — امتداد اللون: '+extent+'؛ تغطية اللون: '+coverage+'؛ غير مؤكد';
+            list.appendChild(row);
+          });
+          if(!analysis.bars||!analysis.bars.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد نتائج قابلة للعرض لهذا الإطار.';list.appendChild(empty);}
+        }
       });
       const genshinAdapter=gameplayAgent.getAdapter();
       if(!gameAdapterRegistry.has("genshin.ocr"))gameAdapterRegistry.register({
