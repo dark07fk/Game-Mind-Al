@@ -6,6 +6,7 @@ const { validateCalibration, compile } = require('../core/genshin-touch-actions'
 
 const calibration = {
   orientation: 'landscape',
+  viewportAspectRatio: 16 / 9,
   controls: {
     attack: { x: 0.9, y: 0.7 },
     skill: { x: 0.82, y: 0.56 },
@@ -20,9 +21,13 @@ const calibration = {
   }
 };
 
-test('requires explicit complete landscape calibration', () => {
+test('requires explicit complete landscape calibration with a valid viewport ratio', () => {
   assert.equal(validateCalibration(calibration), true);
+  assert.equal(validateCalibration(({ viewportAspectRatio, ...rest }) => rest)(calibration), false);
+  assert.equal(validateCalibration({ ...calibration, viewportAspectRatio: 1 }), false);
+  assert.equal(validateCalibration({ ...calibration, viewportAspectRatio: NaN }), false);
   assert.equal(compile({ type: 'tap_button', button: 'attack' }, null).accepted, false);
+  assert.equal(compile({ type: 'tap_button', button: 'attack' }, { ...calibration, viewportAspectRatio: null }).accepted, false);
 });
 
 test('compiles only named mobile controls into calibrated gestures', () => {
