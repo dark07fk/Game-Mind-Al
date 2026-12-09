@@ -70,6 +70,36 @@ test('stores explicit map identity and rejects partial identity', () => {
   }), /إدخال المعرّف والمنطقة والطابق جميعاً/);
 });
 
+test('stores only explicit normalized player and enemy health bar regions', () => {
+  const points = {};
+  for (const [key] of STEPS) points[key] = { x: 0.5, y: 0.5 };
+  points['movement-top-left'] = { x: 0.05, y: 0.55 };
+  points['movement-bottom-right'] = { x: 0.3, y: 0.95 };
+  points['camera-top-left'] = { x: 0.35, y: 0.08 };
+  points['camera-bottom-right'] = { x: 0.96, y: 0.92 };
+  points['minimap-top-left'] = { x: 0.78, y: 0.06 };
+  points['minimap-bottom-right'] = { x: 0.97, y: 0.28 };
+  const bars = [
+    { role:'player',left:0.1,top:0.1,right:0.4,bottom:0.12 },
+    { role:'enemy',left:0.3,top:0.2,right:0.7,bottom:0.22 }
+  ];
+  const calibration = buildCalibration(points,16/9,undefined,bars);
+  assert.deepEqual(calibration.healthBars,bars);
+  assert.deepEqual(buildCalibration(points).healthBars,[]);
+  assert.throws(()=>buildCalibration(points,16/9,undefined,[{...bars[0],right:1.2}]),/منطقة شريط الصحة غير صالحة/);
+  assert.throws(()=>buildCalibration(points,16/9,undefined,[bars[0],bars[0]]),/لا تكرر نوع شريط الصحة/);
+  assert.throws(()=>buildCalibration(points,16/9,undefined,[...bars,bars[0]]),/يمكن معايرة شريطين فقط/);
+});
+
+test('exposes explicit health bar calibration without changing existing touch calibration steps', () => {
+  const fs=require('node:fs');
+  const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+  assert.equal(STEPS.length,12);
+  assert.ok(ui.includes('data-health-bars-json'));
+  assert.ok(ui.includes('healthBars:normalizedHealthBars'));
+  assert.ok(ui.includes('إحداثيات نسبية من 0 إلى 1'));
+});
+
 test('builds world transform only from explicit matching identity and four verified anchors', () => {
   const { buildWorldTransform } = require('../core/genshin-calibration-ui');
   const { calibrateWorldTransform } = require('../core/genshin-minimap-observation');
