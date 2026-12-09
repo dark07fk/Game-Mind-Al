@@ -186,13 +186,13 @@
           return {verified:false,canGuideMovement:false,reason:'أداة التحقق من موقع اللاعب غير متاحة'};
         return window.GenshinMapCatalog.assessPlayerRelativeWaypoint(candidate,playerPosition,options);
       };
-      window.loadLatestGenshinWaypointProjection=function(){
+      window.loadLatestGenshinWaypointProjection=async function(){
         const output=$('genshinWaypointProjectionResult');
         try{
           if(!selectedMarker)throw new Error('حدد علامة من الخريطة أولاً.');
           if(typeof window.projectLatestGenshinPlayerPosition!=='function')
             throw new Error('وظيفة إسقاط موضع اللاعب غير متاحة في هذه الصفحة.');
-          const projection=window.projectLatestGenshinPlayerPosition();
+          const projection=await window.projectLatestGenshinPlayerPosition();
           if(!projection||projection.available!==true)
             throw new Error(projection?.reason||'لا يوجد إسقاط حديث صالح.');
           $('genshinWaypointPlayerProjection').value=JSON.stringify(projection,null,2);
