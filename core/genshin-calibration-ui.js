@@ -372,7 +372,13 @@
           if(!identity.mapId||!identity.region||!identity.floor)
             throw new Error('أكمل هوية الخريطة والمنطقة والطابق أولاً.');
           const point=readFiniteMovementPoint('[data-movement-start-x]','[data-movement-start-y]');
-          movementReferenceStart={point,startedAtMs:performance.now(),identity,sessionGeneration:calibrationSessionGeneration};
+          const bridge=window.GameMindAndroid;
+          if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
+            throw new Error('توقيت إطارات Android غير متاح؛ لا يمكن تسجيل مرجع متزامن.');
+          const startedAtMs=Number(bridge.latestFrameCapturedAtMs());
+          if(!Number.isFinite(startedAtMs)||startedAtMs<=0)
+            throw new Error('توقيت إطار البداية غير صالح.');
+          movementReferenceStart={point,startedAtMs,identity,sessionGeneration:calibrationSessionGeneration};
           movementEndButton.disabled=false;
           movementReferenceStatus.textContent='سُجلت نقطة البداية ووقتها. نفّذ الحركة بنفسك داخل اللعبة، ثم أدخل إحداثيات النهاية.';
         }catch(error){movementReferenceStatus.textContent=error.message;}
@@ -385,8 +391,12 @@
           if(!sameTrackingIdentity(identity,movementReferenceStart.identity))
             throw new Error('تغيرت هوية الخريطة؛ أعد تسجيل البداية.');
           const endWorldPosition=readFiniteMovementPoint('[data-movement-end-x]','[data-movement-end-y]');
-          const endedAtMs=performance.now();
-          if(endedAtMs<=movementReferenceStart.startedAtMs)throw new Error('توقيت الحركة غير صالح.');
+          const bridge=window.GameMindAndroid;
+          if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
+            throw new Error('توقيت إطارات Android غير متاح؛ أُبطل مرجع الحركة.');
+          const endedAtMs=Number(bridge.latestFrameCapturedAtMs());
+          if(!Number.isFinite(endedAtMs)||endedAtMs<=movementReferenceStart.startedAtMs)
+            throw new Error('لم يصل إطار Android أحدث من إطار البداية؛ أعد المحاولة بعد تحديث الشاشة.');
           const reference={
             kind:'user_guided_manual_movement',confirmedByUser:true,
             startedAtMs:movementReferenceStart.startedAtMs,endedAtMs,
