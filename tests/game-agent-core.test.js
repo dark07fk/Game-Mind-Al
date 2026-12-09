@@ -224,3 +224,33 @@ test('يتحقق من بقاء قناة التحكم والشاشة بعد ال�
   assert.match(result.reason, /تعذر التحقق/);
   assert.equal(result.actionCount, 1);
 });
+
+
+test('blocks a new session until the previous stopped loop has fully settled', async () => {
+  let finishObservation;
+  let observations = 0;
+  const agent = createGameAgent({
+    observe: async () => {
+      observations += 1;
+      if (observations === 1) return new Promise(resolve => { finishObservation = resolve; });
+      return {};
+    },
+    perceive: async () => ({}),
+    plan: async () => ({ done: true }),
+    execute: async () => {},
+    validateCompletion: async () => true
+  });
+
+  const first = agent.start();
+  await new Promise(resolve => setImmediate(resolve));
+  const stopped = agent.stop();
+  assert.equal(stopped, first);
+  assert.throws(() => agent.start(), /الجلسة السابقة لم تنتهِ/);
+
+  finishObservation({});
+  const firstResult = await first;
+  assert.equal(firstResult.state, STATES.STOPPED);
+  const secondResult = await agent.start();
+  assert.equal(secondResult.reason, 'goal_reached');
+  assert.equal(observations, 2);
+});
