@@ -637,7 +637,7 @@ test('blocks player movement unless a fresh verified minimap position assessment
   };
   assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:base}),false);
   const verified = {...base,markerCorroboration:{
-    available:true,corroborated:true,playerIdentityVerified:false,
+    available:true,corroborated:true,selectedMarkerMatch:true,playerIdentityVerified:false,
     frameCapturedAtMs:100
   },positionAssessment:{
     verified:true,canGuideMovement:true,confidence:0.95,frameCapturedAtMs:100,
@@ -653,6 +653,9 @@ test('blocks player movement unless a fresh verified minimap position assessment
   }}),false);
   assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
     ...verified,markerCorroboration:{...verified.markerCorroboration,corroborated:false}
+  }}),false);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,markerCorroboration:{...verified.markerCorroboration,selectedMarkerMatch:false}
   }}),false);
   assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
     ...verified,markerCorroboration:{...verified.markerCorroboration,playerIdentityVerified:true}
