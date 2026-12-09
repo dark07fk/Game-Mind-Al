@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion}=require('../core/genshin-map-identity-observer');
+const {suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity}=require('../core/genshin-map-identity-observer');
 const regions=[
  {id:'Mondstadt',name:'Mondstadt',label:'موندشتات',aliases:['City of Freedom']},
  {id:'Liyue',name:'Liyue',label:'ليوِييه'},
@@ -79,4 +79,12 @@ test('floor identity is applied only after explicit confirmation',()=>{
  assert.equal(confirmed.available,true);
  assert.equal(confirmed.floor,'Underground');
  assert.equal(confirmed.confirmed,true);
+});
+
+test('detects a possible floor change without mutating the saved floor',()=>{
+ const currentFloor='Ground';
+ const suggestion=suggestFloorFromOcr('Underground',[{name:'Ground'},{name:'Underground'}]);
+ const comparison=compareFloorIdentity(currentFloor,suggestion);
+ assert.equal(comparison.changed,true);
+ assert.equal(currentFloor,'Ground');
 });
