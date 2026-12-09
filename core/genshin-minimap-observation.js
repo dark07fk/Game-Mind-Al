@@ -95,10 +95,11 @@
       for(let sx=0;sx<width&&candidates.length<maxCandidates;sx++){
         const start=sy*width+sx;
         if(seen[start]||!isBright(sx,sy))continue;
-        const queue=[start];seen[start]=1;diagnostics.componentsScanned++;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,sumX=0,sumY=0;
+        const queue=[start];seen[start]=1;diagnostics.componentsScanned++;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,sumX=0,sumY=0,sumXX=0,sumYY=0,sumXY=0;
         while(head<queue.length){
           const index=queue[head++],x=index%width,y=Math.floor(index/width);
-          count++;sumX+=x;sumY+=y;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+          count++;sumX+=x;sumY+=y;sumXX+=x*x;sumYY+=y*y;sumXY+=x*y;
+          minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
           for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
             if(!dx&&!dy)continue;
             const nx=x+dx,ny=y+dy;
@@ -113,9 +114,21 @@
         const density=count/(boxW*boxH);
         if(ratio<0.45||ratio>2.2){diagnostics.rejected.shape++;continue;}
         if(density<minDensity){diagnostics.rejected.density++;continue;}
+        const meanX=sumX/count,meanY=sumY/count;
+        const covarianceXX=sumXX/count-meanX*meanX;
+        const covarianceYY=sumYY/count-meanY*meanY;
+        const covarianceXY=sumXY/count-meanX*meanY;
+        const axisRadians=0.5*Math.atan2(2*covarianceXY,covarianceXX-covarianceYY);
+        const eigenSpread=Math.hypot(covarianceXX-covarianceYY,2*covarianceXY);
+        const totalSpread=covarianceXX+covarianceYY;
+        const axisConfidence=totalSpread>1e-9?eigenSpread/totalSpread:0;
+        const orientationAxisDegrees=Number((((axisRadians*180/Math.PI)%180)+180)%180).toFixed(2);
         candidates.push({
-          center:{x:(left+sumX/count+0.5)/imageData.width,y:(top+sumY/count+0.5)/imageData.height},
+          center:{x:(left+meanX+0.5)/imageData.width,y:(top+meanY+0.5)/imageData.height},
           pixelArea:count,aspectRatio:ratio,density,
+          orientationAxisDegrees:Number(orientationAxisDegrees),
+          orientationAxisConfidence:Number(axisConfidence.toFixed(3)),
+          facingDirectionAvailable:false,orientationRequiresVisualReview:true,
           bounds:{left:left+minX,top:top+minY,right:left+maxX+1,bottom:top+maxY+1}
         });
       }
