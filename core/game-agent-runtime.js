@@ -625,6 +625,7 @@
     let lastActionFeedback = { status: 'none', detail: 'لم ينفذ الوكيل إجراءً بعد' };
     let lastObservedOcrText = '';
     let lastGestureCompletedAtMs = null;
+    let pausedAtWallClockMs = null;
     let currentGoal = typeof goal === 'string' ? goal.trim() : '';
     const visitedMapCandidateIds = new Set();
     let latestMapCandidateIds = new Set();
@@ -1318,8 +1319,30 @@
         if (!currentGoal) throw new Error('اكتب هدف جلسة واضحاً قبل تشغيل وكيل Genshin');
         return agent.start();
       },
-      pause: () => agent.pause(),
-      resume: () => agent.resume(),
+      pause: () => {
+        const paused=agent.pause();
+        if(paused){
+          pausedAtWallClockMs=Date.now();
+          try{onInputDisarm();}catch(_){}
+        }
+        return paused;
+      },
+      resume: () => {
+        if(agent.getStatus().state!==agentCore.STATES.PAUSED)return false;
+        const frame=provider.getLatestFrameDataUrl();
+        const capturedAt=Number(provider.getLatestFrameCapturedAtMs?.());
+        const frameAgeMs=Date.now()-capturedAt;
+        if(!isInputArmed()||!Number.isFinite(pausedAtWallClockMs)||
+           !Number.isFinite(capturedAt)||capturedAt<=pausedAtWallClockMs||
+           typeof frame!=='string'||!frame.startsWith('data:image/')||frame.length<=20||
+           !Number.isFinite(frameAgeMs)||frameAgeMs<0||frameAgeMs>1500){
+          lastActionFeedback={status:'resume_requires_fresh_frame_and_manual_arm',
+            detail:'لا يمكن الاستئناف: فعّل التحكم يدوياً بعد الإيقاف المؤقت وانتظر إطار شاشة جديداً وحديثاً.'};
+          return false;
+        }
+        pausedAtWallClockMs=null;
+        return agent.resume();
+      },
       stop: () => agent.stop(),
       getStatus: () => agent.getStatus(),
       setGoal: nextGoal => {
