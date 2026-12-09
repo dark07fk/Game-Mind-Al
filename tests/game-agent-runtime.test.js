@@ -662,6 +662,14 @@ test('sets ordered task steps and distinguishes user confirmation from verificat
  assert.equal(runtime.getTaskProgress().completionVerified,false);
 });
 
+test('does not accept duplicate confirmation for an already user-confirmed step',()=>{
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider:makeProvider(),touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ runtime.setTaskSteps(['Reach the entrance']);
+ assert.equal(runtime.confirmTaskStep('step-1',{userConfirmed:true}).available,true);
+ assert.equal(runtime.confirmTaskStep('step-1',{userConfirmed:true}).available,false);
+});
+
 test('does not verify task steps without an independent verifier',async()=>{
  const runtime=createGameMindAgentRuntime({goal:'Explore the domain',provider:makeProvider(),touchActions,
   getCalibration:()=>calibration,isInputArmed:()=>false});
