@@ -479,6 +479,6 @@ test('passes the agent AbortSignal into an in-flight OCR request', async () => {
   const stopped = runtime.stop();
   assert.equal(receivedSignal.aborted, true);
   const result = await running;
-  assert.equal(result.state, 'STOPPED');
+  assert.equal(result.state, 'stopped');
   await stopped;
 });
