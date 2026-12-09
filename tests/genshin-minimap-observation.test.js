@@ -1947,3 +1947,30 @@ test('rejects unconfirmed, stale-order, mismatched-map, or zero-displacement man
     worldHeadingCandidate:candidate,movementReference:{...reference,endWorldPosition:{x:10,y:20}},mapIdentity:identity
   }).available,false);
 });
+
+
+test('requires exact frame timestamps for translation, rotation, and scale compensation inputs',()=>{
+  const {assessMarkerMotionRelativeToBackground}=require('../core/genshin-minimap-observation');
+  const frames=[0,1,2].map(index=>({
+    capturedAtMs:7000+index*100,imageWidth:100,imageHeight:100,
+    candidates:[{center:{x:0.5,y:0.5}}]
+  }));
+  const translation=[0,1].map(index=>({
+    available:true,dx:0,dy:0,fromCapturedAtMs:7000+index*100,
+    toCapturedAtMs:7100+index*100
+  }));
+  const missingTranslationTime=translation.map(({fromCapturedAtMs,toCapturedAtMs,...item})=>item);
+  assert.equal(assessMarkerMotionRelativeToBackground(frames,missingTranslationTime).available,false);
+  const missingRotationTime=[0,1].map(index=>({
+    available:true,rotationDegrees:0,dx:0,dy:0,
+    fromCapturedAtMs:7000+index*100,toCapturedAtMs:7100+index*100
+  })).map(({fromCapturedAtMs,toCapturedAtMs,...item})=>item);
+  assert.equal(assessMarkerMotionRelativeToBackground(frames,translation,
+    {backgroundRotation:missingRotationTime}).available,false);
+  const missingScaleTime=[0,1].map(index=>({
+    available:true,scale:1,
+    fromCapturedAtMs:7000+index*100,toCapturedAtMs:7100+index*100
+  })).map(({fromCapturedAtMs,toCapturedAtMs,...item})=>item);
+  assert.equal(assessMarkerMotionRelativeToBackground(frames,translation,
+    {backgroundScale:missingScaleTime}).available,false);
+});
