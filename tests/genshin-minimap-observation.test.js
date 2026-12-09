@@ -278,7 +278,7 @@ test('tracks one persistent candidate while rejecting transient distractors',()=
   ];
   const result=trackMarkerAcrossFrames(frames);
   assert.equal(result.available,true);
-  assert.equal(result.center.x,0.302);
+  assert.ok(Math.abs(result.center.x-0.302)<1e-9);
   assert.equal(result.playerIdentityVerified,false);
   assert.equal(result.canGuideMovement,false);
 });
