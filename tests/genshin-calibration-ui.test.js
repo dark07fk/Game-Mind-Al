@@ -49,3 +49,23 @@ test('rejects reversed or incomplete zone corners', () => {
   delete points.attack;
   assert.throws(() => buildCalibration(points), /لم يتم تحديد جميع الأزرار/);
 });
+
+test('stores explicit map identity and rejects partial identity', () => {
+  const points = {};
+  for (const [key] of STEPS) points[key] = { x: 0.5, y: 0.5 };
+  points['movement-top-left'] = { x: 0.05, y: 0.55 };
+  points['movement-bottom-right'] = { x: 0.3, y: 0.95 };
+  points['camera-top-left'] = { x: 0.35, y: 0.08 };
+  points['camera-bottom-right'] = { x: 0.96, y: 0.92 };
+  points['minimap-top-left'] = { x: 0.78, y: 0.06 };
+  points['minimap-bottom-right'] = { x: 0.97, y: 0.28 };
+  const calibration = buildCalibration(points, 16 / 9, {
+    mapId: 'teyvat-main', region: 'Mondstadt', floor: 'Ground'
+  });
+  assert.deepEqual(calibration.mapIdentity, {
+    mapId: 'teyvat-main', region: 'Mondstadt', floor: 'Ground'
+  });
+  assert.throws(() => buildCalibration(points, 16 / 9, {
+    mapId: 'teyvat-main', region: '', floor: 'Ground'
+  }), /إدخال المعرّف والمنطقة والطابق جميعاً/);
+});
