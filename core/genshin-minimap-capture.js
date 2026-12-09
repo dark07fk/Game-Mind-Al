@@ -131,6 +131,14 @@
         orientationPolarityConfidence:candidate.orientationPolarityConfidence,
         facingDirectionAvailable:false,orientationRequiresVisualReview:true
       })): [];
+    const brightOrientationSequence=typeof observationApi.summarizeBrightMarkerOrientationAcrossFrames==='function'
+      ?observationApi.summarizeBrightMarkerOrientationAcrossFrames(frames.map(frame=>({
+        candidates:Array.isArray(frame.candidates)?frame.candidates:[]
+      })),{minFrames:Math.min(3,frames.length)}):{
+        available:false,ambiguous:true,stable:false,facingDirectionAvailable:false,
+        playerIdentityVerified:false,canGuideMovement:false,
+        reason:'تحليل ثبات قطبية المؤشر عبر الإطارات غير متاح.'
+      };
     const backgroundRotation=typeof observationApi.estimateBackgroundRotation==='function'
       ?frames.slice(1).map((frame,index)=>Object.freeze({
         fromFrame:index+1,toFrame:index+2,
@@ -188,6 +196,7 @@
     return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       brightFrameCandidates:Object.freeze(latestBrightCandidates),
+      brightOrientationSequence:Object.freeze(brightOrientationSequence),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:finalSnapshot.dataUrl,latestCapturedAtMs:finalSnapshot.capturedAtMs,
       frameCount:frames.length,captureRestartCount:restartCount,canGuideMovement:false});
