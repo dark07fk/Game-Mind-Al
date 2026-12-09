@@ -240,21 +240,29 @@
       if(!Number.isFinite(anchor.world?.x)||!Number.isFinite(anchor.world?.y))throw new TypeError('إحداثيات العالم للنقطة '+(index+1)+' غير صالحة.');
       return {mini,world:{x:anchor.world.x,y:anchor.world.y}};
     });
+    const residuals=[];
+    for(let omitted=0;omitted<clean.length;omitted++){
+      const training=clean.filter((_,index)=>index!==omitted);
+      const matrix=training.slice(0,3).map(a=>[a.mini.x,a.mini.y,1]);
+      const x=solve3(matrix,training.slice(0,3).map(a=>a.world.x));
+      const y=solve3(matrix,training.slice(0,3).map(a=>a.world.y));
+      const anchor=clean[omitted];
+      const px=x[0]*anchor.mini.x+x[1]*anchor.mini.y+x[2];
+      const py=y[0]*anchor.mini.x+y[1]*anchor.mini.y+y[2];
+      residuals.push(Math.hypot(px-anchor.world.x,py-anchor.world.y));
+    }
+    const maxResidual=Math.max(...residuals);
+    const meanResidual=residuals.reduce((sum,value)=>sum+value,0)/residuals.length;
+    if(maxResidual>tolerance)throw new RangeError('فشل تحقق المعايرة: اختلاف النقاط المرجعية أكبر من الحد المسموح.');
     const matrix=clean.slice(0,3).map(a=>[a.mini.x,a.mini.y,1]);
     const x=solve3(matrix,clean.slice(0,3).map(a=>a.world.x));
     const y=solve3(matrix,clean.slice(0,3).map(a=>a.world.y));
-    const residuals=clean.slice(3).map(a=>{
-      const px=x[0]*a.mini.x+x[1]*a.mini.y+x[2];
-      const py=y[0]*a.mini.x+y[1]*a.mini.y+y[2];
-      return Math.hypot(px-a.world.x,py-a.world.y);
-    });
-    const maxResidual=Math.max(...residuals);
-    if(maxResidual>tolerance)throw new RangeError('فشل تحقق المعايرة: اختلاف النقاط المرجعية أكبر من الحد المسموح.');
     return Object.freeze({
-      source:'user_calibrated_affine_map',
+      source:'user_calibrated_affine_map_leave_one_out',
       mapId:String(mapId),region:region.trim(),floor:String(floor),
       coefficients:Object.freeze({x:Object.freeze(x),y:Object.freeze(y)}),
-      anchorCount:clean.length,maxValidationResidual:maxResidual,
+      anchorCount:clean.length,validationAnchorCount:residuals.length,
+      maxValidationResidual:maxResidual,meanValidationResidual:meanResidual,
       tolerance
     });
   }
