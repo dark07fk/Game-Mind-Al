@@ -1439,3 +1439,37 @@ test('does not recover a marker after a gap when recovery appearance features ch
  assert.equal(result.counts.transient,2);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('keeps marker color continuity under uniform brightness changes',()=>{
+ const {trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames}=
+   require('../core/genshin-minimap-observation');
+ const candidate=(x,meanColor)=>({center:{x,y:0.5},meanColor,aspectRatio:1,pixelArea:10});
+ const frames=[
+  {capturedAtMs:100,candidates:[candidate(0.40,{r:210,g:80,b:50})]},
+  {capturedAtMs:200,candidates:[candidate(0.405,{r:168,g:64,b:40})]},
+  {capturedAtMs:300,candidates:[candidate(0.41,{r:126,g:48,b:30})]}
+ ];
+ const tracked=trackChromaticCandidatesAcrossFrames(frames);
+ assert.equal(tracked.available,true);
+ assert.equal(tracked.playerIdentityVerified,false);
+ assert.equal(tracked.canGuideMovement,false);
+ const recovered=analyzeChromaticCandidateSetAcrossFrames(frames);
+ assert.equal(recovered.available,true);
+ assert.equal(recovered.counts.persistent,1);
+ assert.equal(recovered.canGuideMovement,false);
+});
+
+test('still rejects marker color identity changes despite brightness normalization',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=(x,meanColor)=>({center:{x,y:0.5},meanColor,aspectRatio:1,pixelArea:10});
+ const frames=[
+  {candidates:[candidate(0.40,{r:210,g:80,b:50})]},
+  {candidates:[candidate(0.405,{r:50,g:200,b:80})]},
+  {candidates:[candidate(0.41,{r:50,g:200,b:80})]}
+ ];
+ const result=trackChromaticCandidatesAcrossFrames(frames);
+ assert.equal(result.available,false);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
