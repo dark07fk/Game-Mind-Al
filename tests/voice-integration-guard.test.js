@@ -211,11 +211,17 @@ test('VoiceSession cancellation invalidates a pending start and invokes native c
 test('VoiceSession keeps a reviewed transcript available after local submission failure', async () => {
   const { createVoiceSession, STATE } = require('../core/voice-session.js');
   const session = createVoiceSession({
+    captureStart: async () => {},
+    captureStop: async () => {},
     submitConfirmedText: async () => { throw new Error('local model unavailable'); }
   });
   await session.grantPermission(true);
-  await session.pressToTalk().catch(() => {});
-  // Move the test session through the public capture lifecycle.
-  await session.grantPermission(true);
-  assert.equal(session.snapshot().permissionGranted, true);
+  await session.pressToTalk();
+  const releasing = session.release();
+  session.receiveTranscript('نص للمراجعة');
+  await releasing;
+  session.setReviewedTranscript('نص معدل');
+  await assert.rejects(session.confirmTranscript(true), /local model unavailable/);
+  assert.equal(session.snapshot().state, STATE.READY);
+  assert.equal(session.snapshot().transcript, 'نص معدل');
 });
