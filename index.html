@@ -433,6 +433,7 @@
         <section class="info-card" id="genshinCombatHealthPanel" aria-live="polite">
           <b>مراقبة أشرطة الصحة — Genshin</b>
           <p class="manager-status" id="genshinCombatHealthSummary">بانتظار ملاحظة إطار اللعبة. يلزم تحديد مناطق الأشرطة في المعايرة أولاً.</p>
+          <div class="manager-card" id="genshinCombatControlPanel"><b>رصد تسميات أزرار القتال</b><p class="manager-status" id="genshinCombatControlSummary">بانتظار ملاحظة OCR ومعايرة أزرار التحكم.</p><div class="manager-list" id="genshinCombatControlList"><div class="empty">لا توجد مطابقات حالية.</div></div><p class="notice">هذه مطابقة مرئية تقريبية قرب نقاط المعايرة فقط؛ لا تثبت أن الزر قابل للتفعيل ولا تنفذ أي لمس.</p></div>
           <div class="manager-card" id="genshinCombatOcrHealthPanel"><b>إشارات الصحة من OCR</b><p class="manager-status" id="genshinCombatOcrHealthSummary">بانتظار قراءة نصية من الشاشة.</p><div class="manager-list" id="genshinCombatOcrHealthList"><div class="empty">لا توجد إشارات نصية بعد.</div></div><p class="notice">هذه نصوص تعرّف عليها OCR وليست قياساً مؤكداً للصحة؛ قد تكون غير دقيقة أو تخص عنصراً آخر في الواجهة.</p></div>
           <div class="manager-list" id="genshinCombatHealthList"><div class="empty">لا توجد قراءة حالية.</div></div>
           <p class="notice">النتائج تقديرات لامتداد اللون داخل مناطق حددتها يدوياً، وليست نسبة صحة مؤكدة ولا تُستخدم لاتخاذ إجراء تحكم تلقائي.</p>
@@ -730,6 +731,23 @@
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status})),
         onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress})),
         onPerception:perception=>{
+          const controlSummary=document.getElementById('genshinCombatControlSummary');
+          const controlList=document.getElementById('genshinCombatControlList');
+          if(controlSummary&&controlList){
+            const detection=perception.calibratedCombatControls||{status:'unavailable',matches:[],canDispatch:false};
+            const labels={unavailable:'المعايرة أو بيانات OCR غير متاحة.',no_matching_labels:'لم تُرصد تسميات أزرار مطابقة قرب نقاط المعايرة.',candidates_found:'عُثر على مطابقات مرشحة غير مؤكدة.',ambiguous_candidates:'توجد مطابقات ملتبسة؛ لا تعتمد عليها.'};
+            controlSummary.textContent=labels[detection.status]||'حالة الرصد: '+detection.status;
+            controlList.replaceChildren();
+            (detection.matches||[]).forEach(match=>{
+              const row=document.createElement('div');row.className='notice';
+              const distance=Number.isFinite(match.distance)?match.distance.toFixed(3):'—';
+              row.textContent=match.text+' ← '+match.control+'؛ المسافة: '+distance+'؛ '+(match.status==='ambiguous'?'ملتبس':'مرشح غير مؤكد')+'؛ لا تنفيذ';
+              controlList.appendChild(row);
+            });
+            if(!(detection.matches||[]).length){
+              const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد مطابقات قابلة للعرض في هذا الإطار.';controlList.appendChild(empty);
+            }
+          }
           const ocrSummary=document.getElementById('genshinCombatOcrHealthSummary');
           const ocrList=document.getElementById('genshinCombatOcrHealthList');
           if(ocrSummary&&ocrList){
