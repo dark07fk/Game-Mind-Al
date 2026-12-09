@@ -328,3 +328,13 @@ test('Android gesture completion is exposed through the bridge and awaited by th
   assert.match(runtime, /await provider\.waitForGestureCompletion\(\{ signal \}\)/);
   assert.match(runtime, /gestureOutcome\.completed !== true/);
 });
+test('live health analysis is surfaced as unverified UI feedback', () => {
+  const runtime = fs.readFileSync(path.join(__dirname, '..', 'core/game-agent-runtime.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(runtime, /onPerception = \(\) => \{\}/);
+  assert.match(runtime, /onPerception\(perceptionResult\)/);
+  assert.match(runtime, /healthBarAnalysis/);
+  assert.match(html, /id="genshinCombatHealthPanel"/);
+  assert.match(html, /onPerception:perception=>/);
+  assert.match(html, /غير مؤكد ولا تُستخدم لاتخاذ إجراء تحكم تلقائي/);
+});
