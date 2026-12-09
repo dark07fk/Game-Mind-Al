@@ -776,44 +776,52 @@
     const colorDistance=(a,b)=>Math.sqrt(
       (a.r-b.r)**2+(a.g-b.g)**2+(a.b-b.b)**2
     );
+    if(expectedCandidateCount>8)
+      return reject('عدد العلامات كبير لإجراء مطابقة شاملة موثوقة؛ يلزم تقليل المرشحات دون إسقاطها تلقائياً.');
     let tracks=frames[0].candidates.map(candidate=>({
       centers:[candidate.center],colors:[candidate.meanColor],
       aspects:[candidate.aspectRatio],areas:[candidate.pixelArea],last:candidate
     }));
+    let minimumAssignmentMargin=Infinity;
     for(let fi=1;fi<frames.length;fi++){
-      const next=[],claimed=new Set();
-      for(const track of tracks){
-        const possible=frames[fi].candidates.map((candidate,index)=>({
-          candidate,index,
-          distance:Math.hypot(candidate.center.x-track.last.center.x,candidate.center.y-track.last.center.y),
-          colorDistance:colorDistance(candidate.meanColor,track.last.meanColor),
-          aspectDelta:Math.abs(candidate.aspectRatio-track.last.aspectRatio),
-          areaRatioDelta:Math.abs(candidate.pixelArea-track.last.pixelArea)/Math.max(candidate.pixelArea,track.last.pixelArea)
-        })).filter(item=>item.distance<=maxDrift&&item.colorDistance<=maxColorDistance&&
-            item.aspectDelta<=maxAspectDelta&&item.areaRatioDelta<=maxAreaRatioDelta)
-          .sort((a,b)=>(a.distance/maxDrift+a.colorDistance/maxColorDistance+a.aspectDelta/maxAspectDelta+a.areaRatioDelta/maxAreaRatioDelta)-
-                       (b.distance/maxDrift+b.colorDistance/maxColorDistance+b.aspectDelta/maxAspectDelta+b.areaRatioDelta/maxAreaRatioDelta));
-        if(possible.length>1){
-          const score=item=>item.distance/maxDrift+item.colorDistance/maxColorDistance+
-            item.aspectDelta/maxAspectDelta+item.areaRatioDelta/maxAreaRatioDelta;
-          const scoreMargin=score(possible[1])-score(possible[0]);
-          if(scoreMargin<minMatchScoreMargin)
-            return reject('أفضل مطابقة لا تتفوق بهامش كافٍ على البديل القريب؛ احتمال تبديل هوية العلامات قائم.',{
-              matchScoreMargin:Number(scoreMargin.toFixed(4)),requiredMatchScoreMargin:minMatchScoreMargin
-            });
+      const costs=tracks.map(track=>frames[fi].candidates.map((candidate,index)=>{
+        const distance=Math.hypot(candidate.center.x-track.last.center.x,candidate.center.y-track.last.center.y);
+        const colorDelta=colorDistance(candidate.meanColor,track.last.meanColor);
+        const aspectDelta=Math.abs(candidate.aspectRatio-track.last.aspectRatio);
+        const areaRatioDelta=Math.abs(candidate.pixelArea-track.last.pixelArea)/Math.max(candidate.pixelArea,track.last.pixelArea);
+        const valid=distance<=maxDrift&&colorDelta<=maxColorDistance&&
+          aspectDelta<=maxAspectDelta&&areaRatioDelta<=maxAreaRatioDelta;
+        return {index,valid,score:distance/maxDrift+colorDelta/maxColorDistance+
+          aspectDelta/maxAspectDelta+areaRatioDelta/maxAreaRatioDelta};
+      }));
+      const assignments=[];
+      const visit=(row,used,indices,total)=>{
+        if(row===tracks.length){assignments.push({indices:[...indices],score:total});return;}
+        for(let col=0;col<expectedCandidateCount;col++){
+          const item=costs[row][col];
+          if(used.has(col)||!item.valid)continue;
+          used.add(col);indices.push(col);visit(row+1,used,indices,total+item.score);
+          indices.pop();used.delete(col);
         }
-        if(!possible.length)continue;
-        const match=possible[0];
-        if(claimed.has(match.index))return reject('مرشح واحد يناسب أكثر من مسار؛ تعذر فصل العلامات.');
-        claimed.add(match.index);
-        next.push({...track,centers:[...track.centers,match.candidate.center],
-          colors:[...track.colors,match.candidate.meanColor],aspects:[...track.aspects,match.candidate.aspectRatio],
-          areas:[...track.areas,match.candidate.pixelArea],last:match.candidate});
+      };
+      visit(0,new Set(),[],0);
+      assignments.sort((a,b)=>a.score-b.score);
+      if(!assignments.length||assignments[0].indices.length!==expectedCandidateCount)
+        return reject('تعذر إيجاد مطابقة كاملة واحداً لواحد لجميع العلامات في الإطار.');
+      if(assignments.length>1){
+        const margin=assignments[1].score-assignments[0].score;
+        minimumAssignmentMargin=Math.min(minimumAssignmentMargin,margin);
+        if(margin<minMatchScoreMargin)
+          return reject('توجد توزيعات كاملة متقاربة للعلامات؛ احتمال تبديل المسارات قائم.',{
+            assignmentScoreMargin:Number(margin.toFixed(4)),requiredMatchScoreMargin:minMatchScoreMargin
+          });
       }
-      if(next.length!==tracks.length||claimed.size!==expectedCandidateCount)
-        return reject('لم تُطابق جميع المرشحات واحداً لواحد في الإطار؛ قد يكون أحد المسارات اختفى أو اختلط بآخر.');
-      tracks=next;
-      if(!tracks.length)return reject('لم يستمر أي مرشح متشابه مكانياً ولونياً وشكلياً بين الإطارات.');
+      tracks=tracks.map((track,row)=>{
+        const candidate=frames[fi].candidates[assignments[0].indices[row]];
+        return {...track,centers:[...track.centers,candidate.center],
+          colors:[...track.colors,candidate.meanColor],aspects:[...track.aspects,candidate.aspectRatio],
+          areas:[...track.areas,candidate.pixelArea],last:candidate};
+      });
     }
     if(tracks.length!==1)return reject('استمر أكثر من مسار ملون؛ لا يمكن اختيار مرشح وحيد.');
     const track=tracks[0],first=track.centers[0];
@@ -828,7 +836,7 @@
     return Object.freeze({
       available:true,ambiguous:false,stable:true,framesObserved:minFrames,
       candidatesTrackedPerFrame:expectedCandidateCount,allCandidatesTracked:true,
-      minMatchScoreMargin,
+      minMatchScoreMargin,minimumAssignmentMargin:Number.isFinite(minimumAssignmentMargin)?Number(minimumAssignmentMargin.toFixed(4)):null,
       center:Object.freeze({x:track.centers.reduce((s,p)=>s+p.x,0)/minFrames,
         y:track.centers.reduce((s,p)=>s+p.y,0)/minFrames}),
       maxObservedDrift,maxObservedColorDelta,maxObservedAspectDelta,maxObservedAreaRatioDelta,
