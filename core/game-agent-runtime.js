@@ -215,26 +215,40 @@
       const x0=Math.floor(region.left*imageData.width), x1=Math.ceil(region.right*imageData.width);
       const y0=Math.floor(region.top*imageData.height), y1=Math.ceil(region.bottom*imageData.height);
       const width=x1-x0, height=y1-y0;
-      if(width<8||height<2||width>imageData.width||height>imageData.height)continue;
-      let matched=0,total=0;
+      if(width<8||height<3||width>imageData.width||height>imageData.height)continue;
       const sampleTop=y0+Math.floor(height*0.2), sampleBottom=Math.max(sampleTop+1,y1-Math.floor(height*0.2));
-      for(let y=sampleTop;y<sampleBottom;y++){
-        for(let x=x0;x<x1;x++){
+      let matched=0,total=0;
+      const columns=[];
+      for(let x=x0;x<x1;x++){
+        let columnMatched=0,columnTotal=0;
+        for(let y=sampleTop;y<sampleBottom;y++){
           const index=(y*imageData.width+x)*4;
-          const red=imageData.data[index], green=imageData.data[index+1], blue=imageData.data[index+2], alpha=imageData.data[index+3];
+          const red=imageData.data[index],green=imageData.data[index+1],blue=imageData.data[index+2],alpha=imageData.data[index+3];
           if(alpha<160)continue;
-          total++;
+          columnTotal++;total++;
           const colored=region.role==='player'
-            ? green>65 && green>red*1.18 && green>blue*1.08
-            : red>75 && red>green*1.2 && red>blue*1.12;
-          if(colored)matched++;
+            ? green>65&&green>red*1.18&&green>blue*1.08
+            : red>75&&red>green*1.2&&red>blue*1.12;
+          if(colored){columnMatched++;matched++;}
         }
+        columns.push(columnTotal?columnMatched/columnTotal:null);
       }
-      if(total<width)continue;
-      const fillRatio=matched/total;
-      bars.push({role:region.role,colorCoverage:Number(fillRatio.toFixed(3)),
+      if(total<width*2)continue;
+      const colorCoverage=matched/total;
+      const active=columns.map(value=>value!==null&&value>=0.55);
+      let firstEmpty=active.indexOf(false);
+      if(firstEmpty<0)firstEmpty=width;
+      const laterActive=active.slice(firstEmpty).filter(Boolean).length;
+      const leadingActive=active.slice(0,Math.min(3,width)).filter(Boolean).length;
+      const initialColumns=Math.min(3,width);
+      const consistentStart=leadingActive>=Math.ceil(initialColumns*0.67);
+      const noInternalIslands=laterActive<=Math.max(1,Math.floor(width*0.03));
+      const fillExtentEstimate=consistentStart&&noInternalIslands
+        ?Number((firstEmpty/width).toFixed(3)):null;
+      bars.push({role:region.role,colorCoverage:Number(colorCoverage.toFixed(3)),
+        fillExtentEstimate,fillExtentStatus:fillExtentEstimate===null?'ambiguous_color_pattern':'approximate_left_to_right_extent',
         sampledPixels:total,matchedPixels:matched,verified:false,
-        interpretation:'تقريب لوجود اللون داخل منطقة معايرة؛ ليس نسبة صحة مؤكدة.'});
+        interpretation:'امتداد اللون تقدير تقريبي داخل منطقة معايرة فقط؛ لا يساوي نسبة الصحة المؤكدة.'});
     }
     return {status:bars.length?'calibrated_color_regions_analyzed':'no_valid_calibrated_regions',
       bars,verified:false};
