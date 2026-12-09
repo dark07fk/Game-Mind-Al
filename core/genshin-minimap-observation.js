@@ -350,7 +350,7 @@
 
   function analyzeChromaticCandidateSequence(frameResults,{
     nowCapturedAtMs,maxAgeMs=1500,minFrames=3,maxDrift=0.025,
-    maxColorDistance=65,maxAspectDelta=0.8
+    maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,
       iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason});
@@ -366,7 +366,7 @@
         return reject('أحد الإطارات الملونة قديم؛ أعد الالتقاط.');
       previous=frame.capturedAtMs;
     }
-    const tracking=trackChromaticCandidatesAcrossFrames(frames,{minFrames,maxDrift,maxColorDistance,maxAspectDelta});
+    const tracking=trackChromaticCandidatesAcrossFrames(frames,{minFrames,maxDrift,maxColorDistance,maxAspectDelta,maxAreaRatioDelta});
     if(!tracking.available)return tracking;
     return Object.freeze({...tracking,firstFrameCapturedAtMs:frames[0].capturedAtMs,
       latestFrameCapturedAtMs:frames[frames.length-1].capturedAtMs,
