@@ -963,7 +963,7 @@
       previousTimestamp=frame.capturedAtMs;
     }
     let nextId=1;
-    let tracks=frames[0].candidates.map(candidate=>({id:nextId++,observations:[candidate],last:candidate,lastFrame:0,lastFrameIndex:0,ambiguous:false}));
+    let tracks=frames[0].candidates.map(candidate=>({id:nextId++,observations:[candidate],observationFrameIndexes:[0],last:candidate,lastFrame:0,lastFrameIndex:0,ambiguous:false}));
     const allTracks=[...tracks];
     for(let fi=1;fi<frames.length;fi++){
       const candidates=frames[fi].candidates,claimed=new Set(),next=[];
@@ -1010,6 +1010,7 @@
         if(claimed.has(chosen.index))return reject('مرشح واحد يناسب أكثر من مسار؛ ظهرت مطابقة متداخلة.');
         claimed.add(chosen.index);
         const updated={...track,observations:[...track.observations,chosen.candidate],
+          observationFrameIndexes:[...track.observationFrameIndexes,fi],
           last:chosen.candidate,lastFrame:fi,lastFrameIndex:fi};
         next.push(updated);
         allTracks[allTracks.findIndex(item=>item.id===track.id)]=updated;
@@ -1028,8 +1029,7 @@
       const maxAspectObserved=Math.max(...track.observations.map(item=>Math.abs(item.aspectRatio-first.aspectRatio)));
       const maxAreaRatioObserved=Math.max(...track.observations.map(item=>
         Math.abs(item.pixelArea-first.pixelArea)/Math.max(item.pixelArea,first.pixelArea)));
-      const observedFrameIndexes=track.observations.map(candidate=>
-        frames.findIndex(frame=>frame.candidates.includes(candidate)));
+      const observedFrameIndexes=track.observationFrameIndexes.slice();
       const missingFrames=Math.max(0,minFrames-count);
       const gaps=observedFrameIndexes.slice(1).map((frameIndex,index)=>frameIndex-observedFrameIndexes[index]-1);
       const totalGapFrames=gaps.reduce((sum,gap)=>sum+gap,0);
@@ -1039,8 +1039,8 @@
         count===minFrames-1&&missingFrames===1&&recoveredAfterGap
           ?'recovered':count===1?'transient':'intermittent';
       const frameObservations=Object.freeze(track.observations.map((candidate,index)=>Object.freeze({
-        frameIndex:frames.findIndex(frame=>frame.candidates.includes(candidate)),
-        capturedAtMs:frames.find(frame=>frame.candidates.includes(candidate))?.capturedAtMs??null,
+        frameIndex:observedFrameIndexes[index],
+        capturedAtMs:frames[observedFrameIndexes[index]]?.capturedAtMs??null,
         center:Object.freeze({...candidate.center})
       })));
       return Object.freeze({id:track.id,status,framesObserved:count,lastFrameIndex:track.lastFrameIndex??0,
