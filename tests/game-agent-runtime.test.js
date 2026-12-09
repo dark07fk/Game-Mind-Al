@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -1461,4 +1461,25 @@ test('combat UI states gate automatic input conservatively', () => {
 
   const unknown = classifyCombatActionGate({status:'unknown'});
   assert.equal(unknown.allowGameInput,false);
+});
+
+
+test('enemy combat assessment keeps OCR counts and calibrated enemy bars unverified', () => {
+  const visibleCount = assessEnemyCombatState('Remaining opponents: 3', {
+    status:'calibrated_color_regions_analyzed',
+    bars:[{role:'enemy',colorCoverage:0.42,fillExtentEstimate:0.6,fillExtentStatus:'approximate_left_to_right_extent'}]
+  });
+  assert.equal(visibleCount.status,'enemy_count_signal_visible');
+  assert.equal(visibleCount.opponentCount,3);
+  assert.equal(visibleCount.calibratedEnemyBarRegions,1);
+  assert.equal(visibleCount.verified,false);
+  assert.equal(visibleCount.canGuideCombat,false);
+
+  const conflicting = assessEnemyCombatState('Remaining opponents: 2\\nRemaining opponents: 4', {bars:[]});
+  assert.equal(conflicting.status,'ambiguous_enemy_count');
+  assert.equal(conflicting.opponentCount,null);
+
+  const noEvidence = assessEnemyCombatState('', {status:'unavailable',bars:[]});
+  assert.equal(noEvidence.status,'enemy_state_unknown');
+  assert.equal(noEvidence.verified,false);
 });
