@@ -16,6 +16,22 @@
     return JSON.parse(text.slice(first, last + 1));
   }
 
+  function parseTaskStepSuggestions(raw) {
+    if(typeof raw!=='string')throw new Error('استجابة اقتراح الخطوات فارغة');
+    let text=raw.trim().replace(/^\u0060{3}(?:json)?\s*/i,'').replace(/\s*\u0060{3}$/i,'');
+    let parsed;
+    try{parsed=JSON.parse(text);}catch(_){
+      const first=text.indexOf('{'),last=text.lastIndexOf('}');
+      if(first<0||last<=first)throw new Error('لم يُرجع النموذج JSON صالحاً للخطوات');
+      parsed=JSON.parse(text.slice(first,last+1));
+    }
+    const steps=Array.isArray(parsed)?parsed:parsed&&parsed.steps;
+    if(!Array.isArray(steps)||steps.length<1||steps.length>12||
+       steps.some(step=>typeof step!=='string'||!step.trim()||step.trim().length>160))
+      throw new Error('اقتراح الخطوات يجب أن يحتوي من خطوة واحدة إلى 12 خطوة نصية واضحة');
+    return steps.map(step=>step.trim());
+  }
+
   function extractVisibleAccessibilityText(raw) {
     let snapshot;
     try { snapshot = typeof raw === 'string' ? JSON.parse(raw) : raw; }
@@ -129,6 +145,7 @@
     let latestMapCandidateIds = new Set();
     const taskEvidence = [];
     let taskSteps = [];
+    let suggestedTaskSteps = [];
     let taskCompletionVerified = false;
     const emitTaskProgress = () => {
       try { onTaskProgressChange(getTaskProgress()); } catch (_) {}
@@ -152,6 +169,7 @@
       status: taskCompletionVerified ? 'completion_verified' : 'in_progress',
       completionVerified: taskCompletionVerified,
       steps: taskSteps.map(step=>({...step})),
+      suggestedSteps:[...suggestedTaskSteps],
       stepCounts: {
         total:taskSteps.length,
         pending:taskSteps.filter(step=>step.status==='pending').length,
@@ -164,12 +182,52 @@
       confirmedVisitedCount: visitedMapCandidateIds.size,
       evidence: taskEvidence.map(item=>({...item,markerIds:item.markerIds?[...item.markerIds]:undefined}))
     });
+    const suggestTaskSteps = async ({signal}={}) => {
+      if(agent.getStatus().state!==agentCore.STATES.STOPPED)
+        return {available:false,reason:'أوقف الوكيل قبل إنشاء اقتراح جديد.'};
+      if(!currentGoal)return {available:false,reason:'حدد هدفاً واضحاً أولاً.'};
+      const prompt=[
+        'أنت مخطط خطوات لمساعد Genshin Impact.',
+        'قسّم الهدف التالي إلى خطوات عملية قصيرة ومرتبة فقط.',
+        'لا تخترع أسماء أماكن أو متطلبات أو مكافآت غير مذكورة في الهدف.',
+        'إذا كان الهدف غامضاً أو لا يمكن تقسيمه بأمان، أعد خطوة واحدة تصف الحاجة إلى توضيح الهدف.',
+        'لا تقترح ضغطات أو إحداثيات أو حركات تلقائية، ولا تدّع أن أي خطوة أُنجزت.',
+        'أعد JSON فقط بالشكل: {"steps":["..."]}. الحد الأقصى 12 خطوة، وكل خطوة 160 حرفاً.',
+        'الهدف: '+currentGoal
+      ].join('\n');
+      try{
+        const raw=await provider.generateText(prompt,{signal});
+        const steps=parseTaskStepSuggestions(raw);
+        suggestedTaskSteps=steps;
+        addTaskEvidence({type:'task_steps_suggested',source:'ai_planner_unapproved',
+          summary:'اقترح النموذج '+steps.length+' خطوات؛ تنتظر مراجعة المستخدم وموافقته.'});
+        return {available:true,approved:false,steps:[...steps]};
+      }catch(error){
+        suggestedTaskSteps=[];
+        return {available:false,reason:error&&error.message?error.message:'تعذر إنشاء اقتراح موثوق.'};
+      }
+    };
+    const approveSuggestedTaskSteps = ({userConfirmed=false}={}) => {
+      if(userConfirmed!==true)return {available:false,reason:'يلزم موافقتك الصريحة قبل اعتماد الاقتراح.'};
+      if(agent.getStatus().state!==agentCore.STATES.STOPPED)
+        return {available:false,reason:'أوقف الوكيل قبل اعتماد الخطوات.'};
+      if(!suggestedTaskSteps.length)return {available:false,reason:'لا توجد اقتراحات تنتظر الموافقة.'};
+      const approved=[...suggestedTaskSteps];
+      const result=setTaskSteps(approved);
+      if(result.available){
+        suggestedTaskSteps=[];
+        addTaskEvidence({type:'task_steps_approved',source:'user_approved_ai_suggestion',
+          summary:'وافق المستخدم على '+approved.length+' خطوات مقترحة من النموذج.'});
+      }
+      return result;
+    };
     const setTaskSteps = steps => {
       if(agent.getStatus().state!==agentCore.STATES.STOPPED)
         return {available:false,reason:'أوقف الوكيل قبل تعديل خطوات المهمة.'};
       if(!Array.isArray(steps)||steps.length<1||steps.length>12||
          steps.some(step=>typeof step!=='string'||!step.trim()||step.trim().length>160))
         return {available:false,reason:'أدخل من خطوة واحدة إلى 12 خطوة، وكل خطوة نص واضح لا يتجاوز 160 حرفاً.'};
+      suggestedTaskSteps=[];
       taskSteps=steps.map((label,index)=>({
         id:'step-'+(index+1),label:label.trim(),status:'pending',
         confirmationSource:null,verifiedAtMs:null
@@ -566,6 +624,7 @@
           latestMapCandidateIds=new Set();
           taskEvidence.length=0;
           taskSteps=[];
+          suggestedTaskSteps=[];
           taskCompletionVerified=false;
         }
         currentGoal = normalizedGoal;
@@ -575,6 +634,8 @@
       getGoal: () => currentGoal,
       getSessionMemory,
       getTaskProgress,
+      suggestTaskSteps,
+      approveSuggestedTaskSteps,
       setTaskSteps,
       confirmTaskStep,
       verifyTaskStep,
@@ -587,5 +648,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, classifyOcrSceneState, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
