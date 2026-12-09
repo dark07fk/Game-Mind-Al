@@ -106,6 +106,7 @@
       const title=label?translateLabelPath(label).join(' / '):'موقع غير مصنف #'+point.labelId;
       const marker={
         id,
+        mapId,
         type:label?classify(label):'other',
         region:area&&area.name?translateRegionName(String(area.name)):translateRegionName(mapName),
         title,
