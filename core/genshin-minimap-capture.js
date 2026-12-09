@@ -45,6 +45,9 @@
     const chromaticTracking=typeof observationApi.analyzeChromaticCandidateSequence==='function'
       ?observationApi.analyzeChromaticCandidateSequence(chromaticFrames,{nowCapturedAtMs:latest.capturedAtMs,minFrames})
       :{available:false,ambiguous:true,stable:false,canGuideMovement:false,reason:'تحليل استمرارية المرشحات الملونة غير متاح.'};
+    const multiCandidateTracking=typeof observationApi.analyzeChromaticCandidateSetAcrossFrames==='function'
+      ?observationApi.analyzeChromaticCandidateSetAcrossFrames(chromaticFrames,{minFrames})
+      :{available:false,ambiguous:true,tracks:[],canGuideMovement:false,reason:'تتبع مجموعات المرشحات غير متاح.'};
     const diagnostics=frames.map((frame,index)=>Object.freeze({
       frame:index+1,capturedAtMs:frame.capturedAtMs,available:frame.available===true,
       ambiguous:frame.ambiguous===true,candidateCount:Array.isArray(frame.candidates)?frame.candidates.length:0,
@@ -65,7 +68,7 @@
         index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
         aspectRatio:candidate.aspectRatio,meanColor:Object.freeze({...candidate.meanColor})
       })): [];
-    return Object.freeze({tracking,chromaticTracking,diagnostics,chromaticDiagnostics,
+    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
