@@ -720,6 +720,26 @@ test('rejects multiple-candidate tracking with duplicate frame timestamps',()=>{
   assert.equal(result.available,false);
   assert.match(result.reason,/توقيت/);
 });
+test('rejects chromatic candidate continuity across an excessive elapsed frame gap',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate={center:{x:0.4,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10};
+ const frames=[
+  {capturedAtMs:100,candidates:[candidate]},
+  {capturedAtMs:200,candidates:[candidate]},
+  {capturedAtMs:1200,candidates:[candidate]}
+ ];
+ const result=analyzeChromaticCandidateSetAcrossFrames(frames);
+ assert.equal(result.available,false);
+ assert.equal(result.ambiguous,true);
+ assert.match(result.reason,/الفاصل الزمني/);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+ const custom=analyzeChromaticCandidateSetAcrossFrames(frames,{maxFrameGapMs:1100});
+ assert.equal(custom.available,true);
+ assert.equal(custom.playerIdentityVerified,false);
+ assert.equal(custom.canGuideMovement,false);
+});
+
 test('rejects ambiguous chromatic tracks and incomplete feature data',()=>{
  const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
  const make=(x)=>({center:{x,y:0.5},meanColor:{r:220,g:90,b:40},aspectRatio:1,pixelArea:10});
