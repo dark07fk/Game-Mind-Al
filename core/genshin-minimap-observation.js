@@ -216,6 +216,71 @@
   }
 
 
+
+  function estimateBackgroundTranslation(previousImageData,currentImageData,{
+    rect={left:0,top:0,right:1,bottom:1},gridSize=4,patchRadius=2,
+    maxShiftPixels=6,minPatchMatches=5,maxMedianError=24,maxMotionSpread=1.5
+  }={}){
+    const reject=reason=>({available:false,ambiguous:true,dx:0,dy:0,
+      matchedPatches:0,backgroundMotionVerified:false,canGuideMovement:false,reason});
+    const validImage=image=>image&&Number.isInteger(image.width)&&Number.isInteger(image.height)&&
+      image.width>0&&image.height>0&&image.data&&image.data.length===image.width*image.height*4;
+    if(!validImage(previousImageData)||!validImage(currentImageData)||
+      previousImageData.width!==currentImageData.width||previousImageData.height!==currentImageData.height||
+      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+      rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
+      rect.right<=rect.left||rect.bottom<=rect.top||
+      !Number.isInteger(gridSize)||gridSize<2||gridSize>8||
+      !Number.isInteger(patchRadius)||patchRadius<1||patchRadius>8||
+      !Number.isInteger(maxShiftPixels)||maxShiftPixels<1||maxShiftPixels>24||
+      !Number.isInteger(minPatchMatches)||minPatchMatches<3||
+      !Number.isFinite(maxMedianError)||maxMedianError<=0||
+      !Number.isFinite(maxMotionSpread)||maxMotionSpread<=0)
+      return reject('صور الخلفية أو إعدادات المقارنة غير صالحة.');
+    const width=previousImageData.width,height=previousImageData.height;
+    const left=Math.ceil(rect.left*width),right=Math.floor(rect.right*width);
+    const top=Math.ceil(rect.top*height),bottom=Math.floor(rect.bottom*height);
+    const gray=(image,x,y)=>{
+      const i=(y*width+x)*4,d=image.data;
+      return 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    };
+    const matches=[];
+    for(let gy=0;gy<gridSize;gy++)for(let gx=0;gx<gridSize;gx++){
+      const cx=Math.round(left+(gx+0.5)*(right-left)/gridSize);
+      const cy=Math.round(top+(gy+0.5)*(bottom-top)/gridSize);
+      if(cx-patchRadius-maxShiftPixels<0||cx+patchRadius+maxShiftPixels>=width||
+        cy-patchRadius-maxShiftPixels<0||cy+patchRadius+maxShiftPixels>=height)continue;
+      const patch=[];
+      let mean=0;
+      for(let py=-patchRadius;py<=patchRadius;py++)for(let px=-patchRadius;px<=patchRadius;px++){
+        const value=gray(previousImageData,cx+px,cy+py);patch.push([px,py,value]);mean+=value;
+      }
+      mean/=patch.length;
+      const variance=patch.reduce((sum,item)=>sum+(item[2]-mean)*(item[2]-mean),0)/patch.length;
+      if(variance<36)continue;
+      let best=null,second=Infinity;
+      for(let dy=-maxShiftPixels;dy<=maxShiftPixels;dy++)for(let dx=-maxShiftPixels;dx<=maxShiftPixels;dx++){
+        let error=0;
+        for(const [px,py,value] of patch)error+=Math.abs((gray(currentImageData,cx+dx+px,cy+dy+py)-mean)-(value-mean));
+        error/=patch.length;
+        if(error<best?.error){second=best.error;best={dx,dy,error};}
+        else if(error<second)second=error;
+      }
+      if(best&&best.error<=maxMedianError&&second-best.error>0.35)
+        matches.push(best);
+    }
+    if(matches.length<minPatchMatches)return reject('لا توجد رقع خلفية ذات نسيج كافٍ لتقدير حركة موثوقة.');
+    const median=values=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.floor(sorted.length/2)];};
+    const dx=median(matches.map(item=>item.dx)),dy=median(matches.map(item=>item.dy));
+    const inliers=matches.filter(item=>Math.hypot(item.dx-dx,item.dy-dy)<=maxMotionSpread);
+    if(inliers.length<minPatchMatches||inliers.length/matches.length<0.6)
+      return {...reject('تقديرات الرقع لا تتفق على حركة خلفية واحدة؛ النتيجة ملتبسة.'),matchedPatches:matches.length,inlierPatches:inliers.length};
+    return Object.freeze({available:true,ambiguous:false,dx,dy,matchedPatches:matches.length,
+      inlierPatches:inliers.length,backgroundMotionVerified:false,canGuideMovement:false,
+      source:'robust_grid_patch_translation_estimate',
+      reason:'تقدير ترجمة بصري لخلفية الخريطة فقط؛ غير معتمد كإحداثيات عالمية ولا يوجّه الحركة.'});
+  }
+
   function trackMarkerAcrossFrames(frameResults,{minFrames=3,maxDrift=0.025}={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,playerIdentityVerified:false,canGuideMovement:false,reason});
     if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
@@ -792,5 +857,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
