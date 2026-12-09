@@ -68,6 +68,7 @@
 
     let lastActionFeedback = { status: 'none', detail: 'لم ينفذ الوكيل إجراءً بعد' };
     let lastObservedOcrText = '';
+    let currentGoal = typeof goal === 'string' ? goal.trim() : '';
 
     const observe = async () => {
       // OCR and optional multimodal vision must describe one unchanged frame.
@@ -141,7 +142,7 @@
         'الحركة القصيرة: move_vector بقيم x و y بين -0.5 و0.5 وبمحصلة لا تتجاوز 0.5. تحريك الكاميرا: camera_drag بقيم dx و dy بين -0.5 و0.5 ومدة بين 100 و350ms. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
-        'الهدف: ' + goal,
+        'الهدف: ' + currentGoal,
         'ملاحظات ما بعد الإجراء السابق (تغير نصي لا يثبت نجاح هدف اللعبة): ' + JSON.stringify(lastActionFeedback),
         'إذا كانت sceneState تساوي loading فلا تنفذ أي إدخال؛ أعد wait قصيراً ثم أعد الملاحظة. حالات dialogue وmenu لا تثبت وحدها أن خياراً مناسباً ظاهر.', 
         'حالة OCR والرؤية: ' + JSON.stringify(perception)
@@ -226,7 +227,7 @@
       observe, perceive, plan, execute, validateAction,
       validateCompletion: async context => {
         if (typeof provider.verifyGoalCompletion !== 'function') return false;
-        return await provider.verifyGoalCompletion({ goal, ...context }) === true;
+        return await provider.verifyGoalCompletion({ goal: currentGoal, ...context }) === true;
       },
       verifyAction, onStateChange, maxActionsPerSession, maxActionDurationMs: 1000
     });
@@ -237,8 +238,19 @@
       resume: () => agent.resume(),
       stop: () => agent.stop(),
       getStatus: () => agent.getStatus(),
+      setGoal: nextGoal => {
+        if (agent.getStatus().state !== agentCore.STATES.STOPPED) {
+          throw new Error('لا يمكن تغيير هدف الجلسة أثناء تشغيل الوكيل');
+        }
+        if (typeof nextGoal !== 'string' || !nextGoal.trim() || nextGoal.trim().length > 240) {
+          throw new TypeError('هدف الجلسة يجب أن يكون نصاً واضحاً لا يتجاوز 240 حرفاً');
+        }
+        currentGoal = nextGoal.trim();
+        return true;
+      },
+      getGoal: () => currentGoal,
       getAdapter: () => Object.freeze({ observe, perceive, plan, validateAction, verifyAction, execute,
-        getLastActionFeedback: () => ({ ...lastActionFeedback }) })
+        getLastActionFeedback: () => ({ ...lastActionFeedback }), getGoal: () => currentGoal })
     };
   }
 
