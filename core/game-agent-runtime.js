@@ -223,8 +223,12 @@
     };
 
     const agent = agentCore.createGameAgent({
-      observe, perceive, plan, execute, validateAction, verifyAction,
-      onStateChange, maxActionsPerSession, maxActionDurationMs: 1000
+      observe, perceive, plan, execute, validateAction,
+      validateCompletion: async context => {
+        if (typeof provider.verifyGoalCompletion !== 'function') return false;
+        return await provider.verifyGoalCompletion({ goal, ...context }) === true;
+      },
+      verifyAction, onStateChange, maxActionsPerSession, maxActionDurationMs: 1000
     });
 
     return {
