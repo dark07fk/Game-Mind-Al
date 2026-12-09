@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {suggestRegionFromOcr,confirmRegionSuggestion}=require('../core/genshin-map-identity-observer');
+const {suggestRegionFromOcr,compareRegionIdentity,confirmRegionSuggestion}=require('../core/genshin-map-identity-observer');
 const regions=[
  {id:'Mondstadt',name:'Mondstadt',label:'موندشتات',aliases:['City of Freedom']},
  {id:'Liyue',name:'Liyue',label:'ليوِييه'},
@@ -40,4 +40,20 @@ test('does not infer floor from region text and requires explicit user confirmat
 test('rejects missing or unknown OCR identity text',()=>{
  assert.equal(suggestRegionFromOcr('',regions).available,false);
  assert.equal(suggestRegionFromOcr('A random dialogue line',regions).available,false);
+});
+
+test('reports a possible region change without mutating the current identity',()=>{
+ const suggestion=suggestRegionFromOcr('Liyue Harbor',regions);
+ const current={mapId:'Mondstadt',region:'Mondstadt',floor:'Ground'};
+ const change=compareRegionIdentity(current,suggestion);
+ assert.equal(change.available,true);
+ assert.equal(change.changed,true);
+ assert.equal(current.region,'Mondstadt');
+ assert.equal(current.floor,'Ground');
+});
+
+test('reports unchanged region when OCR suggestion matches current identity',()=>{
+ const suggestion=suggestRegionFromOcr('Mondstadt',regions);
+ const change=compareRegionIdentity({mapId:'Mondstadt',region:'Mondstadt'},suggestion);
+ assert.equal(change.changed,false);
 });
