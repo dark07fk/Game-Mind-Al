@@ -86,6 +86,29 @@
     );
   }
 
+  function classifyTaskProgressChange(goal, previousText, currentText) {
+    const normalize = value => typeof value === 'string'
+      ? value.toLocaleLowerCase().replace(/[\\u200f\\u200e]/g, '')
+        .replace(/[ًٌٍَُِّْـ]/g, '').normalize('NFKC')
+        .replace(/[\\s\\p{P}\\p{S}]+/gu, ' ').trim()
+      : '';
+    const current = normalize(currentText);
+    const previous = normalize(previousText);
+    if (!current) return {status:'unknown',verified:false,reason:'لا يوجد نص OCR صالح للمقارنة.'};
+    if (!previous) return {status:'initial_observation',verified:false,reason:'هذه أول ملاحظة؛ لا يوجد مشهد سابق للمقارنة.'};
+    if (current === previous) return {status:'same_scene',verified:false,reason:'لم يتغير النص المرئي؛ لا يُستنتج تقدم.'};
+    const ignored = new Set(['find','get','reach','go','to','the','a','an','complete','finish','open','visit','collect',
+      'ابحث','اعثر','اذهب','الوصول','إلى','الى','عن','أكمل','اكمل','إنهاء','انهاء','افتح','اجمع','زر']);
+    const terms = normalize(goal).split(' ').filter(term=>term.length>1&&!ignored.has(term));
+    const currentTerms = new Set(current.split(' '));
+    if (terms.length && terms.every(term=>currentTerms.has(term))) {
+      return {status:'objective_text_signal_unverified',verified:false,
+        reason:'ظهر نص يطابق كلمات الهدف؛ هذه إشارة OCR غير مؤكدة وليست إثباتاً للتقدم أو الإنجاز.'};
+    }
+    return {status:'scene_changed_unconfirmed',verified:false,
+      reason:'تغير النص أو المشهد؛ التغير وحده لا يثبت إحراز تقدم في الهدف.'};
+  }
+
   function classifyOcrSceneState(beforeText, afterText) {
     const normalize = value => typeof value === 'string'
       ? value.toLocaleLowerCase().replace(/[\s\u200f\u200e]+/g, ' ').trim()
@@ -145,6 +168,8 @@
     let latestMapCandidateIds = new Set();
     const taskEvidence = [];
     const recentSessionContext = [];
+    let lastTaskProgressText = '';
+    let lastTaskProgressSignal = {status:'unknown',verified:false,reason:'لم تبدأ الملاحظة بعد.'};
     let taskSteps = [];
     let suggestedTaskSteps = [];
     let taskSuggestionRequestId = 0;
@@ -183,6 +208,7 @@
         .reduce((total,item)=>total+(Array.isArray(item.markerIds)?item.markerIds.length:0),0),
       confirmedVisitedCount: visitedMapCandidateIds.size,
       recentContext:recentSessionContext.slice(-6).map(item=>({...item,mapCandidateIds:[...item.mapCandidateIds]})),
+      progressSignal:{...lastTaskProgressSignal},
       evidence: taskEvidence.map(item=>({...item,markerIds:item.markerIds?[...item.markerIds]:undefined}))
     });
     const suggestTaskSteps = async ({signal}={}) => {
@@ -390,6 +416,8 @@
       latestMapCandidateIds=new Set();
       taskEvidence.length=0;
       recentSessionContext.length=0;
+      lastTaskProgressText='';
+      lastTaskProgressSignal={status:'unknown',verified:false,reason:'استعادة الجلسة لا تستعيد حالة المشهد الحالية.'};
       checkpoint.evidence.slice(-50).forEach(item=>{
         if(!item||typeof item.type!=='string')return;
         taskEvidence.push({
@@ -473,8 +501,15 @@
         if (JSON.stringify(getCalibration()) !== calibrationSnapshot) {
           throw new Error('تغيرت معايرة الشاشة أثناء الملاحظة؛ أعد قراءة المشهد قبل التخطيط');
         }
-        lastObservedOcrText = typeof ocr.text === 'string' ? ocr.text.trim() : '';
-        return { frame: frameAfterOcr, frameCapturedAtMs: capturedAtAfterOcr, ocr, vision, visionReady, calibrationSnapshot };
+        const currentProgressText = typeof ocr.text === 'string' ? ocr.text.trim() : '';
+        lastTaskProgressSignal = {
+          ...classifyTaskProgressChange(currentGoal,lastTaskProgressText,currentProgressText),
+          capturedAtMs:capturedAtAfterOcr
+        };
+        lastTaskProgressText = currentProgressText;
+        lastObservedOcrText = currentProgressText;
+        return { frame: frameAfterOcr, frameCapturedAtMs: capturedAtAfterOcr, ocr, vision, visionReady, calibrationSnapshot,
+          taskProgressSignal:{...lastTaskProgressSignal} };
       }
       throw new Error('تغيرت الشاشة أثناء تحليل OCR أو الرؤية؛ أعد المحاولة للحصول على قراءة متطابقة');
     };
@@ -511,10 +546,20 @@
         sceneState:classifyOcrSceneState('',observation.ocr.text||''),
         textSummary:(observation.ocr.text||'').trim().slice(0,240),
         visualSummary:(observation.vision||'').trim().slice(0,240),
-        mapCandidateIds:suggestedIds.slice(0,10)
+        mapCandidateIds:suggestedIds.slice(0,10),
+        progressSignal:observation.taskProgressSignal?{...observation.taskProgressSignal}:null
       };
       recentSessionContext.push(contextEntry);
       if(recentSessionContext.length>12)recentSessionContext.shift();
+      if(observation.taskProgressSignal&&
+         ['objective_text_signal_unverified','scene_changed_unconfirmed'].includes(observation.taskProgressSignal.status)){
+        addTaskEvidence({
+          type:observation.taskProgressSignal.status,
+          source:'ocr_comparison_unverified',
+          capturedAtMs:observation.frameCapturedAtMs,
+          summary:observation.taskProgressSignal.reason
+        });
+      }
       addTaskEvidence({
         type:'observation',source:'current_frame_ocr',
         capturedAtMs:observation.frameCapturedAtMs,
@@ -703,6 +748,8 @@
           latestMapCandidateIds=new Set();
           taskEvidence.length=0;
           recentSessionContext.length=0;
+          lastTaskProgressText='';
+          lastTaskProgressSignal={status:'unknown',verified:false,reason:'تغير الهدف؛ يلزم فحص جديد للمشهد.'};
           taskSteps=[];
           taskSuggestionRequestId++;
           suggestedTaskSteps=[];
@@ -729,5 +776,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
