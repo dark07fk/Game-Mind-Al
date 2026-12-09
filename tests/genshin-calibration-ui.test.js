@@ -43,6 +43,21 @@ test('rejects calibration taps outside the image', () => {
 
 
 
+
+test('removes calibration viewport listeners and invalidates pending capture on close',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(ui.includes('let calibrationSessionCleanup = null'));
+ assert.ok(ui.includes('if (calibrationSessionCleanup)'));
+ assert.ok(ui.includes('const cleanup=calibrationSessionCleanup;'));
+ assert.ok(ui.includes('calibrationSessionCleanup=null;'));
+ assert.ok(ui.includes('cleanup();'));
+ assert.ok(ui.includes('window.removeEventListener(\'resize\',invalidateCalibrationOnViewportChange)'));
+ assert.ok(ui.includes('window.screen?.orientation?.removeEventListener?.(\'change\',invalidateCalibrationOnViewportChange)'));
+ assert.ok(ui.includes('calibrationSessionCleanup=()=>{'));
+ assert.ok(ui.includes('clearStabilityReview();'));
+});
+
 test('cancels stale asynchronous capture work after calibration state invalidation',()=>{
  const fs=require('node:fs');
  const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
