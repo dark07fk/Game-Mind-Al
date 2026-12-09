@@ -93,6 +93,38 @@
     };
   }
 
+  function findMarkersByConfirmedType(markers,{confirmedType='',region='',mapId,floor,limit=20}={}){
+    if(!Array.isArray(markers))throw new TypeError('قائمة مواقع الخريطة غير صالحة');
+    if(!TYPES.includes(confirmedType)||confirmedType==='other')
+      return {available:false,reason:'يلزم نوع علامة معروف ومؤكد من المستخدم.',candidates:[]};
+    if(typeof region!=='string'||!region.trim())
+      return {available:false,reason:'يلزم تحديد المنطقة قبل البحث في الفهرس.',candidates:[]};
+    if(mapId!==undefined&&(!Number.isInteger(mapId)||mapId<0))
+      return {available:false,reason:'معرّف الخريطة غير صالح.',candidates:[]};
+    if(floor!==undefined&&floor!==null&&(typeof floor!=='string'||!floor.trim()))
+      return {available:false,reason:'قيمة الطابق غير صالحة.',candidates:[]};
+    if(!Number.isInteger(limit)||limit<1||limit>100)
+      throw new TypeError('حد نتائج البحث غير صالح');
+    const candidates=[];
+    for(const raw of markers){
+      let marker;
+      try{marker=normalizeMarker(raw);}catch(_){continue;}
+      if(marker.type!==confirmedType||marker.region!==region.trim())continue;
+      if(mapId!==undefined&&marker.mapId!==mapId)continue;
+      if(floor!==undefined&&(marker.floor||null)!==(floor===null?null:floor.trim()))continue;
+      candidates.push({
+        marker:{...marker},
+        evidence:{confirmedType,region:region.trim(),mapId:mapId??null,floor:floor??null},
+        requiresWorldPositionConfirmation:true,
+        autoNavigationAllowed:false
+      });
+      if(candidates.length>=limit)break;
+    }
+    return {available:true,confirmedType,region:region.trim(),mapId:mapId??null,
+      floor:floor??null,candidates,
+      reason:candidates.length?'نتائج مطابقة للنوع والمنطقة والقيود المحددة؛ يلزم التحقق من الموقع على الخريطة.':'لا توجد علامات مطابقة في الفهرس الحالي.'};
+  }
+
   function findObjectiveCandidates(markers,{goal='',visibleText='',region='',limit=10}={}){
     if(!Array.isArray(markers))throw new TypeError('قائمة مواقع الخريطة غير صالحة');
     if(!Number.isInteger(limit)||limit<1||limit>50)throw new TypeError('حد نتائج البحث غير صالح');
@@ -175,5 +207,5 @@
     }
     return Object.freeze({load,list,importData,findObjectiveCandidates,stats,exportData});
   }
-  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,findObjectiveCandidates,assessPlayerRelativeWaypoint,createGenshinMapCatalogStore});
+  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,findObjectiveCandidates,findMarkersByConfirmedType,assessPlayerRelativeWaypoint,createGenshinMapCatalogStore});
 });
