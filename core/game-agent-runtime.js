@@ -307,6 +307,54 @@
       matches, verified:false, canDispatch:false };
   }
 
+  function analyzeCombatControlSequence(frameResults, calibration, {
+    minFrames = 3, maxAgeMs = 1500, maxFrameGapMs = 750,
+    nowCapturedAtMs = Date.now(), maxCenterDrift = 0.035
+  } = {}) {
+    const unavailable={status:'unavailable',matches:[],verified:false,canDispatch:false,framesUsed:0};
+    if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
+       !Number.isFinite(maxAgeMs)||maxAgeMs<1||!Number.isFinite(maxFrameGapMs)||maxFrameGapMs<1||
+       !Number.isFinite(nowCapturedAtMs)||!Number.isFinite(maxCenterDrift)||maxCenterDrift<0||
+       maxCenterDrift>0.15)return unavailable;
+    const frames=frameResults.slice(-Math.max(minFrames,frameResults.length));
+    if(frames.length<minFrames)return {...unavailable,status:'insufficient_frames'};
+    let previousTimestamp=-Infinity;
+    for(const frame of frames){
+      if(!frame||!Number.isFinite(frame.capturedAtMs)||frame.capturedAtMs<=previousTimestamp||
+         nowCapturedAtMs-frame.capturedAtMs<0||nowCapturedAtMs-frame.capturedAtMs>maxAgeMs||
+         frame.capturedAtMs-previousTimestamp>maxFrameGapMs&&previousTimestamp!==-Infinity||
+         !Array.isArray(frame.lines))return {...unavailable,status:'stale_or_invalid_sequence'};
+      previousTimestamp=frame.capturedAtMs;
+    }
+    const perFrame=frames.map(frame=>matchCombatControlLabels(frame.lines,calibration));
+    if(perFrame.some(result=>result.status==='unavailable'))
+      return {...unavailable,status:'invalid_frame_detection'};
+    const first=perFrame[0].matches;
+    const stable=[];
+    for(const candidate of first){
+      if(candidate.status==='ambiguous')continue;
+      const centerFor=(frameIndex,control)=>{
+        const match=perFrame[frameIndex].matches.find(item=>item.control===control&&item.text.trim().toLowerCase()===candidate.text.trim().toLowerCase()&&item.status!=='ambiguous');
+        if(!match)return null;
+        const line=frames[frameIndex].lines.find(item=>item&&item.text===match.text&&item.normalizedBox);
+        if(!line)return null;
+        const box=line.normalizedBox;
+        return {x:(box.left+box.right)/2,y:(box.top+box.bottom)/2};
+      };
+      const centers=frames.map((_,index)=>centerFor(index,candidate.control));
+      if(centers.some(center=>!center))continue;
+      const drift=Math.max(...centers.map(center=>Math.hypot(center.x-centers[0].x,center.y-centers[0].y)));
+      if(drift>maxCenterDrift)continue;
+      stable.push({control:candidate.control,text:candidate.text,framesObserved:frames.length,
+        maxCenterDrift:Number(drift.toFixed(4)),status:'persistent_unverified',
+        verified:false,canDispatch:false});
+    }
+    return {status:stable.length?'persistent_candidates_unverified':'no_persistent_candidates',
+      matches:stable,framesUsed:frames.length,verified:false,canDispatch:false,
+      capturedAtMs:frames[frames.length-1].capturedAtMs,
+      reason:'استمرار تسمية OCR عبر إطارات حديثة يقلل التذبذب فقط؛ لا يثبت هوية الزر ولا يسمح بتنفيذ لمس.'};
+  }
+
   function createGameMindAgentRuntime({
     provider,
     gameName = 'اللعبة المحددة',
@@ -1055,5 +1103,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatStatusSignals, analyzeCalibratedHealthBars, matchCombatControlLabels, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatStatusSignals, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
