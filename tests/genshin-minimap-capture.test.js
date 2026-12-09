@@ -157,6 +157,22 @@ test('rejects changed snapshot content when timestamp is unchanged',async()=>{
 });
 
 
+test('rejects a newer snapshot that arrives while post-capture diagnostics are running',async()=>{
+  const stamps=[100,200,300,300,400];
+  const api=observationApi();
+  const analyze=api.analyzeMarkerFrameSequence;
+  api.analyzeMarkerFrameSequence=(...args)=>{
+    const result=analyze(...args);
+    return result;
+  };
+  await assert.rejects(()=>analyzeRecentFrames({
+    getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+    decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:api
+  }),/وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات/);
+});
+
 test('isolates concurrent analyses that share the same snapshot source',async()=>{
   let releaseDecode;
   let decodeStarted;
