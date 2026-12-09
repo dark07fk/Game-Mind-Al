@@ -892,6 +892,7 @@
   }
 
   function assessMarkerMotionRelativeToBackground(frameResults,backgroundMotion,{
+    backgroundRotation=null,rect={left:0,top:0,right:1,bottom:1},
     minFrames=3,maxFrameGapMs=750,maxVectorDeviationPixels=2.5,minMotionPixels=1.5
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,transitions:0,
@@ -931,9 +932,31 @@
         return reject('تقدير حركة الخلفية لإحدى الفترات غير متاح أو لا يطابق توقيت الإطارات.');
       const markerDx=(after.candidates[0].center.x-before.candidates[0].center.x)*before.imageWidth;
       const markerDy=(after.candidates[0].center.y-before.candidates[0].center.y)*before.imageHeight;
-      const relativeDx=markerDx-background.dx,relativeDy=markerDy-background.dy;
+      let expectedBackgroundDx=background.dx,expectedBackgroundDy=background.dy;
+      const rotation=Array.isArray(backgroundRotation)?backgroundRotation[index-1]:null;
+      if(rotation){
+        if(rotation.available!==true||!Number.isFinite(rotation.rotationDegrees)||
+          !Number.isFinite(rotation.dx)||!Number.isFinite(rotation.dy)||
+          !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+          rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
+          rect.right<=rect.left||rect.bottom<=rect.top)
+          return reject('تقدير دوران الخلفية أو منطقة الدوران غير صالح؛ أُلغيت إزالة أثر الكاميرا.');
+        if((Number.isFinite(rotation.fromCapturedAtMs)&&rotation.fromCapturedAtMs!==before.capturedAtMs)||
+          (Number.isFinite(rotation.toCapturedAtMs)&&rotation.toCapturedAtMs!==after.capturedAtMs))
+          return reject('توقيت تقدير دوران الخلفية لا يطابق الإطارات.');
+        const centerX=(rect.left+rect.right)*0.5*before.imageWidth;
+        const centerY=(rect.top+rect.bottom)*0.5*before.imageHeight;
+        const oldX=before.candidates[0].center.x*before.imageWidth-centerX;
+        const oldY=before.candidates[0].center.y*before.imageHeight-centerY;
+        const radians=rotation.rotationDegrees*Math.PI/180;
+        const rotatedX=oldX*Math.cos(radians)-oldY*Math.sin(radians);
+        const rotatedY=oldX*Math.sin(radians)+oldY*Math.cos(radians);
+        expectedBackgroundDx=rotatedX-oldX+rotation.dx;
+        expectedBackgroundDy=rotatedY-oldY+rotation.dy;
+      }
+      const relativeDx=markerDx-expectedBackgroundDx,relativeDy=markerDy-expectedBackgroundDy;
       transitions.push({fromFrame:index,toFrame:index+1,markerDx,markerDy,
-        backgroundDx:background.dx,backgroundDy:background.dy,
+        backgroundDx:expectedBackgroundDx,backgroundDy:expectedBackgroundDy,
         relativeDx,relativeDy,magnitude:Math.hypot(relativeDx,relativeDy)});
     }
     const meanDx=transitions.reduce((sum,item)=>sum+item.relativeDx,0)/transitions.length;
