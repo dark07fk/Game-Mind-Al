@@ -46,9 +46,11 @@
       return {available:false,stable:false,canGuideMovement:false,reason:'تقديرات دوران اللقطات غير مكتملة أو إعداداتها غير صالحة.'};
     for(let index=0;index<rotations.length;index++){
       const item=rotations[index];
-      if(!item||item.available!==true||!Number.isFinite(item.rotationDegrees)||
+      if(!item||item.available!==true||item.ambiguous===true||
+        !Number.isFinite(item.rotationDegrees)||
         !Number.isFinite(item.fromCapturedAtMs)||!Number.isFinite(item.toCapturedAtMs)||
-        item.toCapturedAtMs<=item.fromCapturedAtMs)
+        item.toCapturedAtMs<=item.fromCapturedAtMs||
+        (index>0&&rotations[index-1].toCapturedAtMs!==item.fromCapturedAtMs))
         return {available:false,stable:false,canGuideMovement:false,pairIndex:index,
           reason:'تعذر تقدير دوران الخريطة المصغّرة بين إحدى اللقطات؛ رُفضت المعايرة بدلاً من افتراض ثبات الاتجاه.'};
       if(Math.abs(item.rotationDegrees)>maxRotationDegrees)
