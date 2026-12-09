@@ -263,9 +263,12 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         /** Arms input for one package chosen by the user; call only after explicit selection. */
         fun armForPackage(packageName: String): Boolean {
             if (!PACKAGE_NAME.matches(packageName)) return false
-            if (activeService == null) return false
-            targetGamePackage = packageName
-            return true
+            val service = activeService ?: return false
+            return synchronized(service.gestureLock) {
+                if (activeService !== service) return@synchronized false
+                targetGamePackage = packageName
+                true
+            }
         }
 
         /** Reports service availability without arming input. */
