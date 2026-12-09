@@ -870,6 +870,9 @@ class MainActivity : ComponentActivity() {
                 selectedPackage != null &&
                     GameMindInputAccessibilityService.isTargetGameActive(selectedPackage)
             },
+            inputDisarmProvider = {
+                GameMindInputAccessibilityService.disarmActiveService()
+            },
             accessibilitySnapshot = {
                 GameMindInputAccessibilityService.snapshotActiveGameElements()
             },
