@@ -88,9 +88,9 @@
 
   function classifyTaskProgressChange(goal, previousText, currentText) {
     const normalize = value => typeof value === 'string'
-      ? value.toLocaleLowerCase().replace(/[\\u200f\\u200e]/g, '')
+      ? value.toLocaleLowerCase().replace(/[\u200f\u200e]/g, '')
         .replace(/[ًٌٍَُِّْـ]/g, '').normalize('NFKC')
-        .replace(/[\\s\\p{P}\\p{S}]+/gu, ' ').trim()
+        .replace(/[\s\p{P}\p{S}]+/gu, ' ').trim()
       : '';
     const current = normalize(currentText);
     const previous = normalize(previousText);
