@@ -72,14 +72,16 @@ test('cancels stale asynchronous capture work after calibration state invalidati
 });
 
 
-test('loads saved screen calibration against the current viewport when no explicit context is supplied',()=>{
+test('refuses to restore saved calibration unless the caller supplies current confirmed map identity and viewport',()=>{
  const fs=require('node:fs');
  const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
- assert.match(source,/function load\(context\)/);
- assert.match(source,/const currentContext=context\|\|\{/);
- assert.match(source,/mapIdentity:value\.mapIdentity/);
- assert.match(source,/width:window\.innerWidth,height:window\.innerHeight/);
- assert.match(source,/assessSavedCalibrationContext\(value,currentContext\)/);
+ const start=source.indexOf('    function load(context)');
+ const end=source.indexOf('    function clear()',start);
+ const loader=source.slice(start,end);
+ assert.ok(loader.includes('if(!context||!context.mapIdentity||!context.viewport)return null;'));
+ assert.ok(loader.includes('assessSavedCalibrationContext(value,context)'));
+ assert.ok(!loader.includes('mapIdentity:value.mapIdentity'));
+ assert.ok(!loader.includes('const currentContext=context||'));
 });
 test('accepts saved calibration only for the exact map identity and viewport signature',()=>{
  const calibration={
