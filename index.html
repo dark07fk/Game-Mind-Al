@@ -608,6 +608,8 @@
       // is deliberately excluded from the control loop so visible game labels stay
       // faithful to the actual frame and cannot be rewritten before action validation.
       const recognizeGenshinScreen=()=>ocrProvider.recognizeLatestFrame();
+      // Never reuse landscape touch coordinates while the device is in portrait.
+      const getActiveGenshinCalibration=()=>window.innerWidth>window.innerHeight?genshinCalibrationUi.load():null;
       aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
       gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({
         provider:{
@@ -659,7 +661,7 @@
       window.getGameMindNativeOcrBackends=()=>nativeProvider?nativeProvider.listOcrBackends():[];
       window.selectGameMindNativeOcrBackend=name=>nativeProvider?nativeProvider.selectOcrBackend(name):false;
       window.armGameMindInput=()=>{
-        if(!genshinCalibrationUi.load())throw new Error('أكمل معايرة Genshin أولاً');
+        if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
         gameMindInputArmed=true;
         return true;
       };
@@ -673,7 +675,7 @@
         if(!goal)throw new Error('اكتب هدف جلسة Genshin Impact أولاً');
         gameplayAgent.setGoal?.(goal);
         if(!gameMindInputArmed)throw new Error('فعّل التحكم صراحة بعد اختيار اللعبة');
-        if(!genshinCalibrationUi.load())throw new Error('أكمل معايرة Genshin أولاً');
+        if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
         return gameplayAgent.start();
       };
       window.pauseGameMindAgent=()=>gameplayAgent?gameplayAgent.pause():false;
