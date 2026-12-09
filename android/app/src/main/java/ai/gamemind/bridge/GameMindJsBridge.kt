@@ -352,10 +352,15 @@ class GameMindJsBridge(
 
     private fun releaseOcrBackend(backend: GameMindOcrBackend) {
         val shouldClose = synchronized(ocrLifecycleLock) {
-            val remaining = (activeOcrCalls[backend] ?: 1) - 1
-            if (remaining <= 0) activeOcrCalls.remove(backend)
-            else activeOcrCalls[backend] = remaining
-            if (remaining <= 0 && retiredOcrBackends.remove(backend)) true else false
+            val activeCalls = activeOcrCalls[backend] ?: return@synchronized false
+            val remaining = activeCalls - 1
+            if (remaining > 0) {
+                activeOcrCalls[backend] = remaining
+                false
+            } else {
+                activeOcrCalls.remove(backend)
+                retiredOcrBackends.remove(backend)
+            }
         }
         if (shouldClose) backend.close()
     }
