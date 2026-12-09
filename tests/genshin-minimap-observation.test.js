@@ -271,6 +271,9 @@ test('bright marker detection is confined to the calibrated minimap rectangle an
   assert.ok(Math.abs(result.candidates[0].center.x-0.4875)<1e-12);
   assert.ok(Math.abs(result.candidates[0].center.y-0.45)<1e-12);
   assert.deepEqual(result.candidates[0].bounds,{left:18,top:12,right:21,bottom:15});
+  assert.equal(Number.isFinite(result.candidates[0].orientationAxisDegrees),true);
+  assert.equal(result.candidates[0].orientationPolarityHint,'indeterminate');
+  assert.equal(result.candidates[0].facingDirectionAvailable,false);
   assert.equal(result.playerIdentityVerified,false);
   assert.equal(result.canGuideMovement,false);
 });
