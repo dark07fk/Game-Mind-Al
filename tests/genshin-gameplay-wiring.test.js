@@ -24,7 +24,7 @@ test('Genshin planner receives map candidates only through the bounded catalog l
 });
 
 test('waypoint position assessment requires the optional verified Android map-position bridge', () => {
-  assert.match(html,/getVerifiedPlayerMapPosition\\(\\)/);
+  assert.match(html,/getVerifiedPlayerMapPosition\(\)/);
   assert.match(html,/assessGenshinWaypointFromPlayerPosition/);
   assert.match(html,/positionAssessment:/);
   assert.match(html,/canGuideMovement:false/);
