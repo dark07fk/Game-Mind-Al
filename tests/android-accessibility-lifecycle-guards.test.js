@@ -159,3 +159,18 @@ test('process-wide inference engine survives Activity recreation without unsafe 
   assert.doesNotMatch(destroy, /modelManager\.[A-Za-z0-9_]*(?:close|dispose|cleanUp|shutdown)\(/i);
   assert.doesNotMatch(destroy, /modelEngine\?\.cleanUp\(/);
 });
+
+test('model manager removes abandoned imports but preserves active model and projector files', () => {
+  const manager = read('android/app/src/main/java/ai/gamemind/model/GameMindModelManager.kt');
+  assert.match(manager, /private fun cleanupAbandonedImports\(directory: File\)/);
+  assert.match(manager, /setOfNotNull\(activeModelFile\?\.canonicalPath, activeProjectorFile\?\.canonicalPath\)/);
+  assert.match(manager, /\(model\|mmproj\)-\[A-Fa-f0-9-\]\+\\\\\.gguf/);
+  assert.match(manager, /if \(isManagedImport && runCatching \{ file\.canonicalPath !in activeFiles \}/);
+  assert.match(manager, /cleanupAbandonedImports\(modelsDirectory\)[\s\S]*?model-/);
+  assert.match(manager, /cleanupAbandonedImports\(modelsDirectory\)[\s\S]*?mmproj-/);
+});
+test('failed model and projector imports delete their incomplete candidate files', () => {
+  const manager = read('android/app/src/main/java/ai/gamemind/model/GameMindModelManager.kt');
+  assert.match(manager, /catch \(error: Exception\) \{\s*modelFile\.delete\(\)\s*throw error/);
+  assert.match(manager, /catch \(error: Exception\) \{\s*candidate\.delete\(\)\s*throw error/);
+});
