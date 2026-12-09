@@ -1475,7 +1475,7 @@ test('enemy combat assessment keeps OCR counts and calibrated enemy bars unverif
   assert.equal(visibleCount.verified,false);
   assert.equal(visibleCount.canGuideCombat,false);
 
-  const conflicting = assessEnemyCombatState('Remaining opponents: 2\\nRemaining opponents: 4', {bars:[]});
+  const conflicting = assessEnemyCombatState('Remaining opponents: 2\nRemaining opponents: 4', {bars:[]});
   assert.equal(conflicting.status,'ambiguous_enemy_count');
   assert.equal(conflicting.opponentCount,null);
 
