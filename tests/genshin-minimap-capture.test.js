@@ -162,8 +162,9 @@ test('isolates concurrent analyses that share the same snapshot source',async()=
   let decodeStarted;
   const started=new Promise(resolve=>{decodeStarted=resolve;});
   const blockedDecode=new Promise(resolve=>{releaseDecode=resolve;});
+  const stamps=[100,200,300,300];
   const getFrameSnapshot=async()=>({dataUrl:'data:image/jpeg;base64,AA==',
-    capturedAtMs:Date.now()+1});
+    capturedAtMs:stamps.shift()});
   const first=analyzeRecentFrames({
     getFrameSnapshot,
     decodeImageData:async()=>{decodeStarted();await blockedDecode;return {width:1,height:1,data:new Uint8ClampedArray(4)};},
@@ -178,5 +179,33 @@ test('isolates concurrent analyses that share the same snapshot source',async()=
     observationApi:observationApi()
   }),/يوجد تحليل آخر يستخدم مصدر الإطارات نفسه/);
   releaseDecode();
-  await assert.rejects(()=>first,/إطار شاشة أحدث/);
+  const result=await first;
+  assert.equal(result.frameCount,3);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('copies each decoded pixel buffer before the decoder can reuse or mutate it',async()=>{
+  const stamps=[100,200,300,300];
+  const sharedPixels=new Uint8ClampedArray([0,0,0,255]);
+  const observed=[];
+  const api={
+    findBrightMarkerCandidates(imageData){
+      observed.push({buffer:imageData.data,firstPixel:imageData.data[0]});
+      return {available:false,ambiguous:true,candidates:[],reason:'test'};
+    },
+    analyzeMarkerFrameSequence(){return {available:false,ambiguous:true,stable:false,canGuideMovement:false};}
+  };
+  const result=await analyzeRecentFrames({
+    getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+    decodeImageData:async()=>{
+      sharedPixels[0]+=10;
+      return {width:1,height:1,data:sharedPixels};
+    },
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:api
+  });
+  assert.deepEqual(observed.map(item=>item.firstPixel),[10,20,30]);
+  assert.notEqual(observed[0].buffer,observed[1].buffer);
+  assert.notEqual(observed[1].buffer,observed[2].buffer);
+  assert.equal(result.canGuideMovement,false);
 });
