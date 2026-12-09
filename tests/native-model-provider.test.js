@@ -139,3 +139,27 @@ test('aborts pending native generation and ignores its late callback', async () 
   callbackTarget._resolve({ id: sentId, text: 'نتيجة متأخرة' });
   provider.dispose();
 });
+
+
+test('returns the exact native source-frame timestamp with OCR results',async()=>{
+  const callbackTarget={};
+  let sentId;
+  const provider=createNativeModelProvider({
+    nativeApi:{
+      generate:()=>{},
+      recognizeLatestFrame:id=>{
+        sentId=id;
+        queueMicrotask(()=>callbackTarget._resolveOCR(JSON.stringify({
+          id,text:'Mondstadt Ground',lines:[],capturedAtMs:123456
+        })));
+      }
+    },
+    callbackTarget,
+    createRequestId:()=> 'ocr-frame-1'
+  });
+  const result=await provider.recognizeLatestFrame();
+  assert.equal(sentId,'ocr-frame-1');
+  assert.equal(result.capturedAtMs,123456);
+  assert.equal(result.text,'Mondstadt Ground');
+  provider.dispose();
+});
