@@ -93,6 +93,36 @@
     };
   }
 
+  function assessProjectedWaypointCandidate(candidate,playerPosition,{nowMs=Date.now(),maxAgeMs=1500,maxDistance=Infinity}={}) {
+    const marker=candidate&&candidate.marker;
+    const reject=reason=>({available:false,verified:false,canGuideMovement:false,status:'unverified',reason});
+    if(!marker||!Number.isFinite(marker.x)||!Number.isFinite(marker.y)||!Number.isInteger(marker.mapId))
+      return reject('العلامة لا تحتوي إحداثيات ومعرّف خريطة صالحين.');
+    if(!playerPosition||playerPosition.available!==true||playerPosition.verified!==false||
+      playerPosition.source!=='manually_selected_marker_with_calibrated_transform'||
+      playerPosition.canGuideMovement!==false||!Number.isFinite(playerPosition.x)||!Number.isFinite(playerPosition.y))
+      return reject('موضع اللاعب ليس إسقاطاً هندسياً غير مؤكد من معايرة الخريطة المصغرة.');
+    if(String(marker.mapId)!==String(playerPosition.mapId))
+      return reject('معرّف الخريطة في الفهرس لا يطابق معرّف معايرة الخريطة المصغرة.');
+    if(typeof playerPosition.region!=='string'||playerPosition.region!==marker.region)
+      return reject('المنطقة في الفهرس لا تطابق المنطقة المعايرة.');
+    if((playerPosition.floor||null)!==(marker.floor||null))
+      return reject('الطابق في الفهرس لا يطابق الطابق المعاير أو أنه غير معروف.');
+    if(!Number.isFinite(playerPosition.capturedAtMs)||!Number.isFinite(nowMs)||
+      nowMs<playerPosition.capturedAtMs||nowMs-playerPosition.capturedAtMs>maxAgeMs)
+      return reject('إسقاط موضع اللاعب قديم أو توقيته غير صالح.');
+    if(!(Number.isFinite(maxDistance)||maxDistance===Infinity)||maxDistance<=0)
+      return reject('حد المسافة غير صالح.');
+    const dx=marker.x-playerPosition.x,dy=marker.y-playerPosition.y,distance=Math.hypot(dx,dy);
+    if(!Number.isFinite(distance)||distance>maxDistance)return reject('المسافة خارج نطاق المقارنة المحدد.');
+    return Object.freeze({available:true,verified:false,canGuideMovement:false,
+      status:'spatial_candidate_unverified',markerId:marker.id,mapId:marker.mapId,
+      region:marker.region,floor:marker.floor||null,delta:Object.freeze({x:dx,y:dy}),
+      distanceMapUnits:distance,bearingDegrees:(Math.atan2(dy,dx)*180/Math.PI+360)%360,
+      capturedAtMs:playerPosition.capturedAtMs,requiresUserConfirmation:true,
+      reason:'مطابقة مكانية تقريبية بين إسقاط غير مؤكد وعلامة فهرس؛ لا تثبت موقع اللاعب ولا تسمح بتوجيه الحركة.'});
+  }
+
   function findMarkersByConfirmedType(markers,{confirmedType='',region='',mapId,floor,limit=20}={}){
     if(!Array.isArray(markers))throw new TypeError('قائمة مواقع الخريطة غير صالحة');
     if(!TYPES.includes(confirmedType)||confirmedType==='other')
@@ -285,5 +315,5 @@
     }
     return Object.freeze({load,list,importData,findObjectiveCandidates,stats,exportData});
   }
-  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,inferObjectiveTypeFromGoal,findObjectiveCandidates,rankObjectiveCandidates,findMarkersByConfirmedType,assessPlayerRelativeWaypoint,createGenshinMapCatalogStore});
+  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,inferObjectiveTypeFromGoal,findObjectiveCandidates,rankObjectiveCandidates,findMarkersByConfirmedType,assessPlayerRelativeWaypoint,assessProjectedWaypointCandidate,createGenshinMapCatalogStore});
 });
