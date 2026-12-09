@@ -1118,6 +1118,47 @@ test('estimates a small minimap background rotation without verifying identity o
  assert.equal(result.canGuideMovement,false);
 });
 
+test('uses a finer default minimap rotation search and reports its angular resolution',()=>{
+ const {estimateBackgroundRotation}=require('../core/genshin-minimap-observation');
+ const width=112,height=112,center=(width-1)/2,previous=new Uint8ClampedArray(width*height*4),current=new Uint8ClampedArray(width*height*4);
+ const value=(x,y)=>Math.max(0,Math.min(255,70+((Math.floor(x/3)*37+Math.floor(y/4)*53+Math.floor((x+y)/7)*19)%150)));
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4,v=value(x,y);previous[i]=previous[i+1]=previous[i+2]=v;previous[i+3]=255;
+ }
+ const angle=2*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const dx=x-center,dy=y-center,sx=center+dx*cos+dy*sin,sy=center-dx*sin+dy*cos;
+  const v=sx>=0&&sy>=0&&sx<width&&sy<height?value(sx,sy):0;
+  const i=(y*width+x)*4;current[i]=current[i+1]=current[i+2]=v;current[i+3]=255;
+ }
+ const result=estimateBackgroundRotation({width,height,data:previous},{width,height,data:current},{
+  rect:{left:0.12,top:0.12,right:0.88,bottom:0.88},maxShiftPixels:2
+ });
+ assert.equal(result.canGuideMovement,false);
+ if(result.available)assert.ok(result.angularResolution<=0.5);
+});
+
+test('rejects minimap rotation estimates that reach the configured search boundary',()=>{
+ const {estimateBackgroundRotation}=require('../core/genshin-minimap-observation');
+ const width=112,height=112,center=(width-1)/2,previous=new Uint8ClampedArray(width*height*4),current=new Uint8ClampedArray(width*height*4);
+ const value=(x,y)=>Math.max(0,Math.min(255,70+((Math.floor(x/3)*37+Math.floor(y/4)*53+Math.floor((x+y)/7)*19)%150)));
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4,v=value(x,y);previous[i]=previous[i+1]=previous[i+2]=v;previous[i+3]=255;
+ }
+ const angle=10*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const dx=x-center,dy=y-center,sx=center+dx*cos+dy*sin,sy=center-dx*sin+dy*cos;
+  const v=sx>=0&&sy>=0&&sx<width&&sy<height?value(sx,sy):0;
+  const i=(y*width+x)*4;current[i]=current[i+1]=current[i+2]=v;current[i+3]=255;
+ }
+ const result=estimateBackgroundRotation({width,height,data:previous},{width,height,data:current},{
+  rect:{left:0.12,top:0.12,right:0.88,bottom:0.88},maxShiftPixels:2
+ });
+ assert.equal(result.available,false);
+ assert.equal(result.canGuideMovement,false);
+ assert.match(result.reason,/حد مجال البحث/);
+});
+
 test('rejects minimap rotation estimation on a textureless background',()=>{
  const {estimateBackgroundRotation}=require('../core/genshin-minimap-observation');
  const width=64,height=64,data=new Uint8ClampedArray(width*height*4);
