@@ -132,6 +132,11 @@
       /^(?:choose your response|what will you do\?|select a dialogue option)$/,
       /^(?:اختر ردك|ماذا ستفعل\؟|اختر خيار الحوار)$/
     ])) return 'dialogue';
+    // Completion-like UI text is only a review signal, never proof of the user's goal.
+    if (exact([
+      /^(?:quest completed|challenge completed|domain challenge completed|commission completed|achievement unlocked)$/,
+      /^(?:اكتملت المهمة|اكتمل التحدي|اكتمل تحدي الدهليز|اكتملت العمولة|تم فتح إنجاز)$/
+    ])) return 'completion_text_unverified';
     if (before && before === after) return 'same_scene';
     if (before && before !== after) return 'text_changed';
     return 'unknown';
@@ -741,6 +746,7 @@
           same_scene: 'نص OCR لم يتغير؛ المشهد النصي يبدو ثابتاً فقط',
           text_changed: 'تغير نص OCR؛ أعد تقييم المشهد ولا تعتبر ذلك نجاحاً مؤكداً',
           dialogue: 'ظهرت عبارة حوار صريحة؛ لا تعتبرها دليلاً على تقدم المهمة',
+          completion_text_unverified: 'ظهرت عبارة اكتمال محتملة؛ يلزم التحقق من الهدف بشكل مستقل',
           menu: 'ظهرت تسمية قائمة صريحة؛ لا تعتبرها دليلاً على نجاح الهدف',
           loading: 'ظهرت حالة تحميل صريحة؛ انتظر ثم أعد الملاحظة',
           unknown: 'لا توجد أدلة OCR كافية لتصنيف المشهد'
