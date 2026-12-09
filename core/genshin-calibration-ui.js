@@ -433,6 +433,8 @@
         trackedMarker=null;
         latestTrackingResult=null;
         trackingIdentitySnapshot=null;
+        movementReferenceStart=null;
+        movementEndButton.disabled=true;
         confirmButton.disabled=true;
         compareCatalogButton.disabled=true;
         const diagnostics=overlay.querySelector('[data-marker-diagnostics]');
