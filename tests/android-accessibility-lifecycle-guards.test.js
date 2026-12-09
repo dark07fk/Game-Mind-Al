@@ -135,3 +135,14 @@ test('model and projector replacement invalidate in-flight vision generations', 
   assert.match(vision, /modelContextGenerationProvider\(\) == modelGeneration/);
   assert.match(vision, /resolveVision\(requestId, output\.toString\(\)\) \{ isVisionContextCurrent\(\) \}/);
 });
+
+test('model and projector loading share the inference mutex with vision requests', () => {
+  const manager = read('android/app/src/main/java/ai/gamemind/model/GameMindModelManager.kt');
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
+  assert.match(manager, /internal val engineOperationMutex = Mutex\(\)/);
+  assert.match(manager, /engineOperationMutex\.withLock \{[\s\S]*?activeEngine\.loadModel/);
+  assert.match(manager, /engineOperationMutex\.withLock \{[\s\S]*?activeEngine\.loadVisionProjector/);
+  assert.match(activity, /inferenceMutex = modelManager\.engineOperationMutex/);
+  assert.match(bridge, /inferenceMutex\.withLock \{[\s\S]*?engine\.sendImagePrompt/);
+});
