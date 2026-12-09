@@ -26,6 +26,20 @@
     return { x, y };
   }
 
+  function normalizePointWithinRect(point, rect) {
+    if(!point||![point.x,point.y].every(Number.isFinite)||
+      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+      rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
+      rect.right<=rect.left||rect.bottom<=rect.top)
+      throw new TypeError('نقطة أو حدود الخريطة المصغّرة غير صالحة.');
+    if(point.x<rect.left||point.x>rect.right||point.y<rect.top||point.y>rect.bottom)
+      throw new RangeError('النقطة خارج حدود الخريطة المصغّرة.');
+    return {
+      x:(point.x-rect.left)/(rect.right-rect.left),
+      y:(point.y-rect.top)/(rect.bottom-rect.top)
+    };
+  }
+
   function buildCalibration(points, viewportAspectRatio, mapIdentity, healthBars) {
     const controls = {};
     for (const name of ['attack', 'skill', 'burst', 'jump', 'interact', 'dash']) {
@@ -745,12 +759,14 @@
           const point=pointFromClient(event.clientX,event.clientY,rect);
           const miniTopLeft=points['minimap-top-left'];
           const miniBottomRight=points['minimap-bottom-right'];
-          if(!miniTopLeft||!miniBottomRight||
-            point.x<miniTopLeft.x||point.x>miniBottomRight.x||
-            point.y<miniTopLeft.y||point.y>miniBottomRight.y)
-            throw new RangeError('النقطة خارج حدود الخريطة المصغّرة المحددة في معايرة الشاشة. اضغط داخل إطار الخريطة فقط.');
+          if(!miniTopLeft||!miniBottomRight)
+            throw new RangeError('حدود الخريطة المصغّرة غير محددة.');
+          const minimapPoint=normalizePointWithinRect(point,{
+            left:miniTopLeft.x,top:miniTopLeft.y,
+            right:miniBottomRight.x,bottom:miniBottomRight.y
+          });
           const referenceId=reviewedWorldAnchors[activeCalibrationAnchorIndex].provenance.referenceId;
-          activeCalibrationFrame.anchors.push({referenceId,minimap:point});
+          activeCalibrationFrame.anchors.push({referenceId,minimap:minimapPoint});
           activeCalibrationAnchorIndex++;
           if(activeCalibrationAnchorIndex<reviewedWorldAnchors.length){
             captureCalibrationStatus.textContent='سُجل '+referenceId+'. اضغط موضع المرجع التالي: '+
@@ -961,5 +977,5 @@
     return { open, close, load, clear };
   }
 
-  return { STEPS, pointFromClient, buildCalibration, buildWorldTransform, createCalibrationUi };
+  return { STEPS, pointFromClient, normalizePointWithinRect, buildCalibration, buildWorldTransform, createCalibrationUi };
 });
