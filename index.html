@@ -1655,8 +1655,8 @@
       return GameMindGenshinTouch.dispatch(action,calibration,nativeProvider);
     };
 
-    const existingGenshinCalibration=genshinCalibrationUi.load();
-    if(existingGenshinCalibration)document.getElementById('genshinCalibrationStatus').textContent='توجد معايرة محفوظة على هذا الجهاز.';
+    const hasSavedGenshinCalibration=(()=>{try{return Boolean(localStorage.getItem('game-mind-genshin-calibration-v1'))}catch(_){return false}})();
+    if(hasSavedGenshinCalibration)document.getElementById('genshinCalibrationStatus').textContent='توجد معايرة محفوظة على هذا الجهاز؛ يلزم تأكيد هوية الخريطة الحالية قبل استخدامها.';
     function persist(){
       try{engine.save();return true}
       catch(error){alert('تعذر الحفظ على هذا الجهاز. تحقق من مساحة التخزين أو إعدادات المتصفح.');return false}
