@@ -1016,7 +1016,7 @@
         allTracks[allTracks.findIndex(item=>item.id===track.id)]=updated;
       }
       for(let i=0;i<candidates.length;i++)if(!claimed.has(i)){
-        const created={id:nextId++,observations:[candidates[i]],last:candidates[i],lastFrame:fi,lastFrameIndex:fi};
+        const created={id:nextId++,observations:[candidates[i]],observationFrameIndexes:[fi],last:candidates[i],lastFrame:fi,lastFrameIndex:fi};
         next.push(created);allTracks.push(created);
       }
       tracks=next;
