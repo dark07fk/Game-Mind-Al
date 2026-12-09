@@ -155,6 +155,9 @@
         '<label>لقطات نقاط المعايرة المتتابعة (JSON) <textarea data-calibration-snapshots rows="8" spellcheck="false" placeholder=\'[{"capturedAtMs":1000,"anchors":[{"referenceId":"id-1","minimap":{"x":0.2,"y":0.3}}, ...]}, ...]\'></textarea></label>' +
         '<button type="button" data-assess-snapshot-stability disabled>فحص ثبات النقاط عبر اللقطات</button>' +
         '<pre data-snapshot-stability aria-live="polite"></pre>' +
+        '<button type="button" data-capture-calibration-frame disabled>التقاط لقطة معايرة فعلية</button>' +
+        '<p data-capture-calibration-status aria-live="polite">بعد مراجعة المصادر، التقط ثلاث لقطات وحدد موضع كل مرجع على كل لقطة.</p>' +
+        '<img data-capture-calibration-image alt="لقطة شاشة فعلية لمراجعة نقاط المعايرة" style="display:none;width:100%;max-height:260px;object-fit:contain">' +
         '<button type="button" data-calibrate-world disabled>تحقق وحفظ تحويل العالم</button>' +
         '<p data-world-status aria-live="polite">لم تُعاير إحداثيات العالم بعد.</p></fieldset>' +
         '<strong data-step></strong><span data-progress></span>' +
@@ -651,10 +654,25 @@
       const calibrateWorldButton=overlay.querySelector('[data-calibrate-world]');
       let reviewedWorldAnchors=null;
       let stableSnapshotReview=null;
+      let liveCalibrationSnapshots=[];
+      let activeCalibrationFrame=null;
+      let activeCalibrationFrameIndex=0;
+      let activeCalibrationAnchorIndex=0;
       const stabilityButton=overlay.querySelector('[data-assess-snapshot-stability]');
+      const captureCalibrationButton=overlay.querySelector('[data-capture-calibration-frame]');
+      const captureCalibrationStatus=overlay.querySelector('[data-capture-calibration-status]');
+      const captureCalibrationImage=overlay.querySelector('[data-capture-calibration-image]');
       const stabilityOutput=overlay.querySelector('[data-snapshot-stability]');
       const clearStabilityReview=()=>{
         stableSnapshotReview=null;
+        liveCalibrationSnapshots=[];
+        activeCalibrationFrame=null;
+        activeCalibrationFrameIndex=0;
+        activeCalibrationAnchorIndex=0;
+        captureCalibrationButton.disabled=!reviewedWorldAnchors;
+        captureCalibrationImage.style.display='none';
+        captureCalibrationImage.removeAttribute('src');
+        captureCalibrationStatus.textContent='بعد مراجعة المصادر، التقط ثلاث لقطات وحدد موضع كل مرجع على كل لقطة.';
         calibrateWorldButton.disabled=true;
         stabilityOutput.textContent='';
       };
@@ -667,11 +685,61 @@
       };
       overlay.querySelector('[data-world-anchors]').addEventListener('input',clearWorldAnchorReview);
       overlay.querySelector('[data-calibration-snapshots]').addEventListener('input',clearStabilityReview);
+      captureCalibrationButton.onclick=async()=>{
+        try{
+          if(!reviewedWorldAnchors)throw new Error('راجع مصادر النقاط أولاً.');
+          if(!activeCalibrationFrame){
+            if(liveCalibrationSnapshots.length>=3)throw new Error('اكتملت اللقطات الثلاث؛ أعد الفحص أو ابدأ من جديد.');
+            if(typeof getFrameSnapshot!=='function')throw new Error('التقاط إطارات الشاشة غير متاح في هذه الجلسة.');
+            const snapshot=await getFrameSnapshot();
+            if(!snapshot||typeof snapshot.dataUrl!=='string'||!snapshot.dataUrl.startsWith('data:image/')||
+              !Number.isFinite(snapshot.capturedAtMs))
+              throw new Error('لم يصل إطار شاشة صالح؛ لم تُسجل لقطة.');
+            const previous=liveCalibrationSnapshots[liveCalibrationSnapshots.length-1];
+            if(previous&&snapshot.capturedAtMs<=previous.capturedAtMs)
+              throw new Error('توقيت الإطار الجديد ليس أحدث من اللقطة السابقة.');
+            activeCalibrationFrame={capturedAtMs:snapshot.capturedAtMs,dataUrl:snapshot.dataUrl,anchors:[]};
+            activeCalibrationFrameIndex=liveCalibrationSnapshots.length;
+            activeCalibrationAnchorIndex=0;
+            captureCalibrationImage.src=snapshot.dataUrl;
+            captureCalibrationImage.style.display='block';
+            captureCalibrationStatus.textContent='اللقطة '+(activeCalibrationFrameIndex+1)+' من 3: اضغط موضع المرجع '+reviewedWorldAnchors[0].provenance.referenceId+' على الصورة.';
+            captureCalibrationButton.textContent='تسجيل موضع النقطة المحددة';
+            return;
+          }
+          if(activeCalibrationAnchorIndex>=reviewedWorldAnchors.length)
+            throw new Error('اكتملت نقاط هذه اللقطة.');
+        }catch(error){captureCalibrationStatus.textContent=error?.message||'تعذر التقاط اللقطة.';}
+      };
+      captureCalibrationImage.addEventListener('click',event=>{
+        try{
+          if(!activeCalibrationFrame||!reviewedWorldAnchors||
+            activeCalibrationAnchorIndex>=reviewedWorldAnchors.length)return;
+          const rect=captureCalibrationImage.getBoundingClientRect();
+          const point=pointFromClient(event.clientX,event.clientY,rect);
+          const referenceId=reviewedWorldAnchors[activeCalibrationAnchorIndex].provenance.referenceId;
+          activeCalibrationFrame.anchors.push({referenceId,minimap:point});
+          activeCalibrationAnchorIndex++;
+          if(activeCalibrationAnchorIndex<reviewedWorldAnchors.length){
+            captureCalibrationStatus.textContent='سُجل '+referenceId+'. اضغط موضع المرجع التالي: '+
+              reviewedWorldAnchors[activeCalibrationAnchorIndex].provenance.referenceId+'.';
+          }else{
+            liveCalibrationSnapshots.push(activeCalibrationFrame);
+            activeCalibrationFrame=null;
+            captureCalibrationImage.style.display='none';
+            captureCalibrationButton.textContent=liveCalibrationSnapshots.length<3?'التقاط اللقطة التالية':'فحص اللقطات الفعلية';
+            captureCalibrationStatus.textContent='اكتملت اللقطة '+liveCalibrationSnapshots.length+' من 3. '+
+              (liveCalibrationSnapshots.length<3?'التقط لقطة جديدة بعد تغيير/تحديث إطار اللعبة.':'يمكنك الآن فحص الاستقرار.');
+          }
+        }catch(error){captureCalibrationStatus.textContent=error?.message||'تعذر تسجيل موضع النقطة.';}
+      });
       stabilityButton.onclick=()=>{
         clearStabilityReview();
         try{
           if(!reviewedWorldAnchors)throw new Error('راجع مصادر النقاط من الفهرس أولاً.');
-          const snapshots=JSON.parse(overlay.querySelector('[data-calibration-snapshots]').value);
+          const snapshots=liveCalibrationSnapshots;
+          if(snapshots.length!==3||snapshots.some(snapshot=>snapshot.anchors.length!==reviewedWorldAnchors.length))
+            throw new Error('التقط ثلاث لقطات شاشة فعلية وحدد كل نقطة مرجعية في كل لقطة.');
           const expectedIds=reviewedWorldAnchors.map(anchor=>anchor.provenance.referenceId).sort();
           if(!Array.isArray(snapshots))throw new Error('أدخل مصفوفة لقطات JSON.');
           for(const snapshot of snapshots){
@@ -692,7 +760,10 @@
           },null,2);
           if(!result.available||!result.stable)throw new Error(result.reason||'لم تجتز النقاط فحص الاستقرار.');
           stableSnapshotReview=Object.freeze({stable:true,reviewedAtMs:Date.now(),
-            frameTimestamps:result.frameTimestamps,maxObservedDrift:result.maxObservedDrift});
+            frameTimestamps:result.frameTimestamps,maxObservedDrift:result.maxObservedDrift,
+            frameEvidence:liveCalibrationSnapshots.map(snapshot=>Object.freeze({
+              capturedAtMs:snapshot.capturedAtMs,dataUrl:snapshot.dataUrl
+            }))});
           calibrateWorldButton.disabled=false;
         }catch(error){
           stabilityOutput.textContent+=(stabilityOutput.textContent?'\n':'')+'لم تُعتمد المعايرة: '+(error?.message||'فشل فحص الاستقرار.');
@@ -744,6 +815,7 @@
               sourceVerified:true,confirmedByUser:true,confirmedAtMs:Date.now()
             }}));
             stabilityButton.disabled=false;
+            captureCalibrationButton.disabled=false;
             clearStabilityReview();
             overlay.querySelector('[data-world-status]').textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. أدخل لقطات متتابعة وافحص ثبات النقاط قبل المعايرة.';
             confirm.disabled=true;
