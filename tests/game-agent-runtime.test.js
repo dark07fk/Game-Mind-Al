@@ -482,6 +482,20 @@ test('يتحقق من بقاء إطار الشاشة والتحكم بعد ال�
 });
 
 
+test('waits briefly for a delayed post-action frame before running OCR verification', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
+  });
+  const adapter = runtime.getAdapter();
+  const observation = await adapter.observe();
+  setTimeout(() => provider.setCapturedAtMs(101), 150);
+  assert.equal(await adapter.verifyAction(
+    { type:'tap_button', button:'interact' }, { observation }
+  ), true);
+  assert.equal(adapter.getLastActionFeedback().status, 'same_scene');
+});
+
 test('rejects post-action verification when no newer frame has been captured', async () => {
   const provider = makeProvider();
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
