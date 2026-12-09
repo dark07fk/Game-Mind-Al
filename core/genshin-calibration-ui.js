@@ -91,6 +91,7 @@
         '<div class="gm-calibration-image-wrap"><img alt="إطار شاشة اللعبة للمعايرة"></div>' +
         '<p data-status aria-live="polite">اضغط النقطة المطلوبة على الصورة.</p>' +
         '<div data-marker-preview style="position:relative;display:none"><img data-marker-image alt="معاينة إطار الخريطة" style="width:100%;display:block"><span data-marker-dot style="position:absolute;width:18px;height:18px;border:3px solid #00e6ce;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></span></div>' +
+        '<pre data-marker-diagnostics aria-live="polite" style="white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px"></pre>' +
         '<button type="button" data-analyze-marker>تحليل مؤشر الخريطة عبر 3 إطارات</button><button type="button" data-confirm-marker disabled>تأكيد أنه مؤشر اللاعب</button>' +
         '<div class="gm-calibration-actions"><button type="button" data-back>السابق</button>' +
         '<button type="button" data-next>التالي</button><button type="button" data-save>حفظ المعايرة</button>' +
@@ -137,6 +138,15 @@
             observationApi:api,
             minFrames:3
           });
+          const diagnosticsBox = overlay.querySelector('[data-marker-diagnostics]');
+          diagnosticsBox.textContent = (result.diagnostics || []).map(item => {
+            const counts = item.detector && item.detector.rejected ? item.detector.rejected : {};
+            return 'الإطار ' + item.frame + ': ' + item.candidateCount + ' مرشح · ' +
+              (item.ambiguous ? 'نتيجة ملتبسة' : item.available ? 'نتيجة متاحة' : 'لا يوجد مرشح') + '\n' +
+              'مرفوض: صغير ' + (counts.tooSmall || 0) + '، كبير ' + (counts.tooLarge || 0) +
+              '، شكل ' + (counts.shape || 0) + '، كثافة ' + (counts.density || 0) + '\n' +
+              'السبب: ' + item.reason;
+          }).join('\n\n');
           if (!result.tracking.available) throw new Error(result.tracking.reason || 'لم يثبت وجود مرشح واحد ثابت.');
           trackedMarker = result.tracking;
           const preview = overlay.querySelector('[data-marker-preview]');
