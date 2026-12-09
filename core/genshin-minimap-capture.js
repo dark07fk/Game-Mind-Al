@@ -17,11 +17,11 @@
     throw new Error('لم يصل إطار شاشة أحدث خلال المهلة.');
   }
 
-  async function analyzeRecentFrames({getFrameSnapshot,decodeImageData,rect,observationApi,minFrames=3,timeoutMs=4000}={}){
+  async function analyzeRecentFrames({getFrameSnapshot,decodeImageData,rect,observationApi,minFrames=3,timeoutMs=4000,maxFrameGapMs=750}={}){
     if(typeof decodeImageData!=='function'||!observationApi||
       typeof observationApi.findBrightMarkerCandidates!=='function'||
       typeof observationApi.analyzeMarkerFrameSequence!=='function'||
-      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite))
+      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||\n      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0)
       throw new TypeError('مدخلات تحليل الخريطة المصغّرة غير مكتملة.');
     const frames=[];
     let previous=-1;
@@ -35,7 +35,7 @@
       const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
       const chromaticDetection=typeof observationApi.findChromaticMarkerCandidates==='function'
         ?observationApi.findChromaticMarkerCandidates(imageData,{rect}):null;
-      frames.push({...detection,chromaticDetection,imageData,capturedAtMs:snapshot.capturedAtMs,
+      if(frames.length&&snapshot.capturedAtMs-frames[frames.length-1].capturedAtMs>maxFrameGapMs)\n        throw new Error('فُقدت إطارات أو طال الفاصل الزمني؛ أُلغيت المقارنة وأُعيد ضبط الالتقاط.');\n      frames.push({...detection,chromaticDetection,imageData,capturedAtMs:snapshot.capturedAtMs,
         imageWidth:imageData.width,imageHeight:imageData.height});
     }
     const dimensions=new Set(frames.map(frame=>frame.imageWidth+'x'+frame.imageHeight));
@@ -58,7 +58,7 @@
         ...observationApi.estimateBackgroundScale(frames[index].imageData,frame.imageData,{rect})
       }))
       :[];
-    const tracking=observationApi.analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:latest.capturedAtMs,minFrames});
+    const tracking=observationApi.analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:latest.capturedAtMs,minFrames,maxFrameGapMs});
     const chromaticFrames=frames.map(frame=>({
       candidates:Array.isArray(frame.chromaticDetection?.candidates)?frame.chromaticDetection.candidates:[],
       capturedAtMs:frame.capturedAtMs,imageWidth:frame.imageWidth,imageHeight:frame.imageHeight
