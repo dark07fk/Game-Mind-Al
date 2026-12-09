@@ -579,9 +579,9 @@ test('analyzes calibrated player and enemy health-bar color regions conservative
   ]);
   assert.equal(result.status,'calibrated_color_regions_analyzed');
   assert.equal(result.bars[0].role,'player');
-  assert.equal(result.bars[0].fillRatio,1);
+  assert.equal(result.bars[0].colorCoverage,1);
   assert.equal(result.bars[1].role,'enemy');
-  assert.equal(result.bars[1].fillRatio,1);
+  assert.equal(result.bars[1].colorCoverage,1);
   assert.ok(result.bars.every(bar=>bar.verified===false));
   assert.equal(analyzeCalibratedHealthBars(null,[]).status,'unavailable');
 });
