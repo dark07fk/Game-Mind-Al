@@ -252,18 +252,18 @@ test('rejects invalid calibrated detector thresholds',()=>{
 
 test('reports shape and density rejection reasons for diagnostic tuning',()=>{
   const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
-  const width=30,height=20,data=new Uint8ClampedArray(width*height*4);
-  for(let y=8;y<10;y++)for(let x=5;x<15;x++){
-    const i=(y*width+x)*4;data[i]=250;data[i+1]=250;data[i+2]=250;data[i+3]=255;
-  }
+  const width=32,height=20,data=new Uint8ClampedArray(width*height*4);
+  const paint=(x,y)=>{const i=(y*width+x)*4;data[i]=250;data[i+1]=250;data[i+2]=250;data[i+3]=255;};
+  for(let y=8;y<10;y++)for(let x=5;x<15;x++)paint(x,y);
+  for(let offset=0;offset<5;offset++)paint(22+offset,5+offset);
   const result=findBrightMarkerCandidates({width,height,data},{
-    rect:{left:0,top:0,right:1,bottom:1},minDensity:0.99
+    rect:{left:0,top:0,right:1,bottom:1},minDensity:0.5
   });
   assert.equal(result.available,false);
   assert.equal(result.diagnostics.componentsScanned,1);
   assert.equal(result.diagnostics.rejected.shape,1);
-  assert.equal(result.diagnostics.rejected.density,0);
-  assert.equal(result.diagnostics.thresholds.minDensity,0.99);
+  assert.equal(result.diagnostics.rejected.density,1);
+  assert.equal(result.diagnostics.thresholds.minDensity,0.5);
   assert.equal(result.diagnostics.truncated,false);
   assert.equal(result.canGuideMovement,false);
 });
