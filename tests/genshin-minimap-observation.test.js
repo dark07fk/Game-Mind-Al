@@ -1311,3 +1311,25 @@ test('compares marker axis changes with timestamp-matched background rotation co
     [{...rotations[0]},{...rotations[1],toCapturedAtMs:9999}]);
   assert.equal(mismatch.available,false);
 });
+
+
+test('rejects chromatic candidate tracking when candidate counts change or frame timing is discontinuous',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=x=>({center:{x,y:0.5},meanColor:{r:210,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const changedCounts=[
+  {capturedAtMs:100,candidates:[make(0.2),make(0.7)]},
+  {capturedAtMs:200,candidates:[make(0.21)]},
+  {capturedAtMs:300,candidates:[make(0.22),make(0.71)]}
+ ];
+ const countResult=trackChromaticCandidatesAcrossFrames(changedCounts);
+ assert.equal(countResult.available,false);
+ assert.match(countResult.reason,/عدد المرشحات/);
+ const gap=[
+  {capturedAtMs:100,candidates:[make(0.2)]},
+  {capturedAtMs:200,candidates:[make(0.21)]},
+  {capturedAtMs:1200,candidates:[make(0.22)]}
+ ];
+ const timeResult=trackChromaticCandidatesAcrossFrames(gap);
+ assert.equal(timeResult.available,false);
+ assert.match(timeResult.reason,/زمنياً/);
+});
