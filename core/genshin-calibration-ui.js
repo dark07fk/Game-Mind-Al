@@ -152,6 +152,9 @@
         '<p>أضف referenceId يحدد مصدر إحداثيات العالم لكل نقطة. بعد ذلك راجع كل نقطة وحدد مربع التأكيد بنفسك؛ لا يُقبل مجرد وجود اسم مصدر داخل JSON.</p>' +
         '<button type="button" data-review-world-anchors>مراجعة مصادر النقاط</button>' +
         '<div data-world-anchor-review aria-live="polite"></div>' +
+        '<label>لقطات نقاط المعايرة المتتابعة (JSON) <textarea data-calibration-snapshots rows="8" spellcheck="false" placeholder=\'[{"capturedAtMs":1000,"anchors":[{"referenceId":"id-1","minimap":{"x":0.2,"y":0.3}}, ...]}, ...]\'></textarea></label>' +
+        '<button type="button" data-assess-snapshot-stability disabled>فحص ثبات النقاط عبر اللقطات</button>' +
+        '<pre data-snapshot-stability aria-live="polite"></pre>' +
         '<button type="button" data-calibrate-world disabled>تحقق وحفظ تحويل العالم</button>' +
         '<p data-world-status aria-live="polite">لم تُعاير إحداثيات العالم بعد.</p></fieldset>' +
         '<strong data-step></strong><span data-progress></span>' +
@@ -647,12 +650,55 @@
       const worldAnchorReview=overlay.querySelector('[data-world-anchor-review]');
       const calibrateWorldButton=overlay.querySelector('[data-calibrate-world]');
       let reviewedWorldAnchors=null;
+      let stableSnapshotReview=null;
+      const stabilityButton=overlay.querySelector('[data-assess-snapshot-stability]');
+      const stabilityOutput=overlay.querySelector('[data-snapshot-stability]');
+      const clearStabilityReview=()=>{
+        stableSnapshotReview=null;
+        calibrateWorldButton.disabled=true;
+        stabilityOutput.textContent='';
+      };
       const clearWorldAnchorReview=()=>{
         reviewedWorldAnchors=null;
+        stabilityButton.disabled=true;
+        clearStabilityReview();
         calibrateWorldButton.disabled=true;
         worldAnchorReview.replaceChildren();
       };
       overlay.querySelector('[data-world-anchors]').addEventListener('input',clearWorldAnchorReview);
+      overlay.querySelector('[data-calibration-snapshots]').addEventListener('input',clearStabilityReview);
+      stabilityButton.onclick=()=>{
+        clearStabilityReview();
+        try{
+          if(!reviewedWorldAnchors)throw new Error('راجع مصادر النقاط من الفهرس أولاً.');
+          const snapshots=JSON.parse(overlay.querySelector('[data-calibration-snapshots]').value);
+          const expectedIds=reviewedWorldAnchors.map(anchor=>anchor.provenance.referenceId).sort();
+          if(!Array.isArray(snapshots))throw new Error('أدخل مصفوفة لقطات JSON.');
+          for(const snapshot of snapshots){
+            if(!Array.isArray(snapshot?.anchors))throw new Error('كل لقطة يجب أن تحتوي مصفوفة anchors.');
+            const ids=snapshot.anchors.map(anchor=>String(anchor?.referenceId||'')).sort();
+            if(ids.length!==expectedIds.length||ids.some((id,index)=>id!==expectedIds[index]))
+              throw new Error('يجب أن تحتوي كل لقطة على نفس مراجع نقاط الفهرس التي راجعتها.');
+          }
+          const api=window.GameMindGenshinMinimapObservation;
+          if(!api||typeof api.assessCalibrationSnapshotStability!=='function')
+            throw new Error('فاحص ثبات اللقطات غير متاح.');
+          const result=api.assessCalibrationSnapshotStability(snapshots);
+          stabilityOutput.textContent=JSON.stringify({
+            status:result.status||'rejected',stable:result.stable===true,
+            framesObserved:result.framesObserved||0,referenceCount:result.referenceCount||0,
+            maxObservedDrift:result.maxObservedDrift??null,maxPointDrift:result.maxPointDrift??null,
+            pointDiagnostics:result.pointDiagnostics||[],reason:result.reason
+          },null,2);
+          if(!result.available||!result.stable)throw new Error(result.reason||'لم تجتز النقاط فحص الاستقرار.');
+          stableSnapshotReview=Object.freeze({stable:true,reviewedAtMs:Date.now(),
+            frameTimestamps:result.frameTimestamps,maxObservedDrift:result.maxObservedDrift});
+          calibrateWorldButton.disabled=false;
+        }catch(error){
+          stabilityOutput.textContent+=(stabilityOutput.textContent?'\n':'')+'لم تُعتمد المعايرة: '+(error?.message||'فشل فحص الاستقرار.');
+          calibrateWorldButton.disabled=true;
+        }
+      };
       reviewWorldAnchorsButton.onclick=async()=>{
         clearWorldAnchorReview();
         reviewWorldAnchorsButton.disabled=true;
@@ -697,8 +743,9 @@
               source:'imported_genshin_map_catalog',catalogMarkerId:sourceCheck.matches[index].markerId,
               sourceVerified:true,confirmedByUser:true,confirmedAtMs:Date.now()
             }}));
-            calibrateWorldButton.disabled=false;
-            overlay.querySelector('[data-world-status]').textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. اضغط تحقق وحفظ تحويل العالم لإجراء الفحص الهندسي.';
+            stabilityButton.disabled=false;
+            clearStabilityReview();
+            overlay.querySelector('[data-world-status]').textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. أدخل لقطات متتابعة وافحص ثبات النقاط قبل المعايرة.';
             confirm.disabled=true;
           };
           panel.appendChild(confirm);
@@ -714,6 +761,7 @@
         const status = overlay.querySelector('[data-world-status]');
         try {
           if(!reviewedWorldAnchors)throw new Error('راجع مصادر جميع النقاط وأكدها أولاً.');
+          if(!stableSnapshotReview?.stable)throw new Error('افحص ثبات نقاط المعايرة عبر اللقطات المتتابعة أولاً.');
           const anchors = reviewedWorldAnchors;
           const identity = readTrackingIdentity();
           const transform = buildWorldTransform(anchors,identity,window.GameMindGenshinMinimapObservation);
