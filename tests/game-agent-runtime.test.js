@@ -422,3 +422,19 @@ test('exposes explicit OCR scene state to perception and blocks device input dur
   assert.equal(await adapter.validateAction({type:'tap_button',button:'interact'},{perception}), false);
   assert.equal(await adapter.validateAction({type:'wait',durationMs:500},{perception}), true);
 });
+
+
+test('accepts an explicit session goal before start and locks it while running', async () => {
+  const provider = makeProvider({ plan: '{"type":"wait","durationMs":1000}' });
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
+  });
+  assert.equal(runtime.setGoal('أكمل المهمة الحالية'), true);
+  assert.equal(runtime.getGoal(), 'أكمل المهمة الحالية');
+  assert.throws(() => runtime.setGoal(''), /هدف الجلسة/);
+  assert.throws(() => runtime.setGoal('x'.repeat(241)), /240 حرفاً/);
+  const running = runtime.start();
+  assert.throws(() => runtime.setGoal('هدف آخر'), /أثناء تشغيل الوكيل/);
+  await runtime.stop();
+  await running;
+});
