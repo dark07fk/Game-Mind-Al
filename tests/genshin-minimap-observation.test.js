@@ -1652,3 +1652,16 @@ test('does not mark user-supplied references as catalog-verified calibration pro
   assert.equal(projected.available,false);
   assert.equal(projected.canGuideMovement,false);
 });
+
+
+test('rejects repeated catalog marker ids across otherwise valid calibration anchors',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'a',catalogMarkerId:'a',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'b',catalogMarkerId:'b',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'a',catalogMarkerId:'a',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'d',catalogMarkerId:'d',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}}
+  ];
+  assert.throws(()=>calibrateWorldTransform({mapId:'4',region:'Mondstadt',floor:'Surface',anchors}),
+    /تكرر معرّف مرجع/);
+});
