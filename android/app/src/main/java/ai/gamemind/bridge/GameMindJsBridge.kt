@@ -35,6 +35,7 @@ class GameMindJsBridge(
     private val frameTimestampProvider: () -> Long? = { null },
     private val ocrFrameSnapshotProvider: () -> Pair<String, Long>? = { null },
     private val ocrContextGenerationProvider: () -> Long = { -1L },
+    private val modelContextGenerationProvider: () -> Long = { -1L },
     private val visionReadyProvider: () -> Boolean = { false },
     private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
@@ -183,6 +184,7 @@ class GameMindJsBridge(
             return
         }
         val contextGeneration = try { ocrContextGenerationProvider() } catch (_: Exception) { -1L }
+        val modelGeneration = try { modelContextGenerationProvider() } catch (_: Exception) { -1L }
         val snapshot = ocrFrameSnapshotProvider()
         val encoded = snapshot?.first ?: frameProvider()
         val capturedAtMs = snapshot?.second ?: frameTimestampProvider()
@@ -447,7 +449,9 @@ class GameMindJsBridge(
         val encoded = snapshot?.first ?: frameProvider()
         val capturedAtMs = snapshot?.second ?: frameTimestampProvider()
         fun isVisionContextCurrent(): Boolean = try {
-            !closed.get() && (contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration)
+            !closed.get() &&
+                (contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration) &&
+                (modelGeneration < 0L || modelContextGenerationProvider() == modelGeneration)
         } catch (_: Exception) { false }
         if (!isVisionContextCurrent() || encoded.isNullOrBlank() || capturedAtMs == null) {
             rejectVision(requestId, "تغيرت جلسة التقاط الشاشة؛ أعد طلب تحليل إطار جديد")
