@@ -88,7 +88,7 @@
         const start=sy*width+sx;
         if(seen[start]||!isBright(sx,sy))continue;
         const queue=[start];seen[start]=1;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,sumX=0,sumY=0;
-        while(head<queue.length&&count<=maxArea){
+        while(head<queue.length){
           const index=queue[head++],x=index%width,y=Math.floor(index/width);
           count++;sumX+=x;sumY+=y;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
           for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
