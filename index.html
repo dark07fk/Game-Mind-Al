@@ -685,7 +685,7 @@
     window._resolveGameMindArabicTts=function(payload){
       let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
       const pending=nativeArabicTtsRequests.get(data.requestId);if(!pending)return;
-      nativeArabicTtsRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));
+      nativeArabicTtsRequests.delete(data.requestId);pending.resolve(data);
     };
     window._rejectGameMindArabicTts=function(payload){
       let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
