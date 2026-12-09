@@ -148,6 +148,40 @@
     };
   }
 
+
+  function analyzeMarkerFrameSequence(frameResults,{nowCapturedAtMs,maxAgeMs=1500,minFrames=3,maxDrift=0.025}={}){
+    const reject=reason=>({available:false,ambiguous:true,stable:false,playerIdentityVerified:false,canGuideMovement:false,reason});
+    if(!Array.isArray(frameResults)||!Number.isFinite(nowCapturedAtMs)||
+      !Number.isFinite(maxAgeMs)||maxAgeMs<=0||!Number.isInteger(minFrames)||minFrames<2||
+      frameResults.length<minFrames)return reject('بيانات الإطارات أو توقيتها غير كافية.');
+    const frames=frameResults.slice(-minFrames);
+    let previous=-Infinity;
+    for(const frame of frames){
+      if(!frame||!Number.isFinite(frame.capturedAtMs)||frame.capturedAtMs<=previous)
+        return reject('الإطارات ليست متتابعة زمنياً أو تحمل توقيتاً غير صالح.');
+      if(nowCapturedAtMs<frame.capturedAtMs||nowCapturedAtMs-frame.capturedAtMs>maxAgeMs)
+        return reject('أحد الإطارات قديم؛ أعد الالتقاط قبل اعتماد النتيجة.');
+      previous=frame.capturedAtMs;
+    }
+    const tracking=trackMarkerAcrossFrames(frames,{minFrames,maxDrift});
+    if(!tracking.available)return tracking;
+    return Object.freeze({...tracking,firstFrameCapturedAtMs:frames[0].capturedAtMs,
+      latestFrameCapturedAtMs:frames[frames.length-1].capturedAtMs,
+      playerIdentityVerified:false,canGuideMovement:false,
+      reason:'التتبع ثابت وحديث زمنياً، لكنه يظل مرشحاً بصرياً لا هوية مؤكدة للاعب.'});
+  }
+
+  function confirmTrackedPlayerMarker(tracking,{userConfirmed=false}={}){
+    if(!tracking?.available||!tracking.stable||tracking.ambiguous||userConfirmed!==true){
+      return {available:false,playerIdentityVerified:false,canGuideMovement:false,
+        reason:'لا يمكن اعتماد هوية المؤشر دون تتبع صالح وتأكيد صريح من المستخدم.'};
+    }
+    return Object.freeze({available:true,center:Object.freeze({...tracking.center}),
+      framesObserved:tracking.framesObserved,playerIdentityVerified:true,
+      confirmedBy:'explicit_user_confirmation',canGuideMovement:false,
+      reason:'أكد المستخدم أن المرشح هو مؤشر اللاعب؛ لا يثبت ذلك إحداثيات العالم ولا يسمح بتوجيه الحركة.'});
+  }
+
   function solve3(matrix,values){
     const a=matrix.map((row,i)=>[...row,values[i]]);
     for(let col=0;col<3;col++){
@@ -213,5 +247,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,trackMarkerAcrossFrames,calibrateWorldTransform,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,projectPlayerPosition};
 });
