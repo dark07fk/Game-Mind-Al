@@ -441,18 +441,34 @@ test('exposes the active Genshin pipeline through the generic adapter contract',
 });
 
 
-test('allows only short calibrated movement when visual scene analysis is available', async () => {
+test('blocks player movement unless a fresh verified minimap position assessment matches the calibrated map', async () => {
   const provider = makeProvider();
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
-    provider, touchActions, getCalibration:()=>calibration,
+    provider, touchActions, getCalibration:()=>({...calibration,mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'}}),
     isInputArmed:()=>true, useVision:true
   });
   const validate = runtime.getAdapter().validateAction;
-  const context = { perception:{ visual:'الشخصية أمام طريق مفتوح', visionReady:true } };
-  assert.equal(await validate({type:'move_vector',x:0.4,y:0.1},context),true);
-  assert.equal(await validate({type:'move_vector',x:0.8,y:0},context),false);
-  assert.equal(await validate({type:'move_vector',x:0.4,y:0}, {perception:{visual:'مشهد',visionReady:false}}),false);
-  assert.equal(await validate({type:'move_vector',x:0.4,y:0}, {perception:{visual:'' ,visionReady:true}}),false);
+  const base = {
+    visual:'الشخصية أمام طريق مفتوح', visionReady:true,
+    frameCapturedAtMs:100,
+    minimapIdentityAssessment:{mapId:2,region:'Mondstadt',floor:'surface'}
+  };
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:base}),false);
+  const verified = {...base,positionAssessment:{
+    verified:true,canGuideMovement:true,confidence:0.95,frameCapturedAtMs:100,
+    mapId:2,region:'Mondstadt',floor:'surface'
+  }};
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:verified}),true);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,positionAssessment:{...verified.positionAssessment,confidence:0.7}
+  }}),false);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,positionAssessment:{...verified.positionAssessment,frameCapturedAtMs:99}
+  }}),false);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,positionAssessment:{...verified.positionAssessment,region:'Liyue'}
+  }}),false);
+  assert.equal(await validate({type:'move_vector',x:0.8,y:0},{perception:verified}),false);
 });
 
 test('allows only bounded short camera drags with visual scene analysis', async () => {
