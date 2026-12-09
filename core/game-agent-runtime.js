@@ -678,7 +678,9 @@
       if (!isInputArmed()) throw new Error('التحكم غير مسلح بموافقة المستخدم');
       if (signal && signal.aborted) throw new Error('تم إيقاف الوكيل قبل تنفيذ الإجراء');
       const result = touchActions.dispatch(action, getCalibration(), provider);
-      if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
+      if (!result.accepted || result.dispatched !== true) {
+        throw new Error('لم يؤكد موصل Android قبول الإيماءة: ' + (result.reason || 'dispatch_not_confirmed'));
+      }
     };
     const verifyAction = async (action, { signal, observation } = {}) => {
       // Verification must use a frame captured strictly after the observation that produced the action.
