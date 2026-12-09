@@ -166,6 +166,42 @@ test('fails closed when multimodal vision is requested but unavailable', async (
   );
 });
 
+
+test('cancels a planned input when the live screen changes before dispatch', async () => {
+  const provider = makeProvider();
+  const originalGenerate = provider.generateText;
+  provider.generateText = async (...args) => {
+    const plan = await originalGenerate(...args);
+    provider.getLatestFrameDataUrl = () => 'data:image/jpeg;base64,newer-frame';
+    return plan;
+  };
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>true, maxActionsPerSession:1
+  });
+  const result = await runtime.start();
+  assert.equal(result.state, 'error');
+  assert.match(result.reason, /تغيرت الشاشة بعد التخطيط/);
+  assert.equal(provider.actions.length, 0);
+});
+
+test('cancels a planned input when the agent is aborted before dispatch', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>true
+  });
+  const adapter = runtime.getAdapter();
+  const observation = await adapter.observe();
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    adapter.execute({type:'tap_button',button:'interact'}, {observation, signal:controller.signal}),
+    /تم إيقاف الوكيل/
+  );
+  assert.equal(provider.actions.length, 0);
+});
+
 test('parses JSON plans including fenced model output', () => {
   assert.deepEqual(parsePlan('```json\n{"type":"wait","durationMs":300}\n```'), {
     type: 'wait',
