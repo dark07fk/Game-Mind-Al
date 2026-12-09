@@ -87,7 +87,7 @@
       ?observationApi.assessMarkerMotionRelativeToBackground(frames.map(frame=>({
         capturedAtMs:frame.capturedAtMs,imageWidth:frame.imageWidth,imageHeight:frame.imageHeight,
         candidates:Array.isArray(frame.candidates)?frame.candidates:[]
-      })),backgroundMotion,{minFrames:Math.min(3,frames.length),maxFrameGapMs})
+      })),backgroundMotion.slice(-(Math.min(3,frames.length)-1)),{minFrames:Math.min(3,frames.length),maxFrameGapMs})
       :{available:false,ambiguous:true,stable:false,cameraMotionSeparated:false,
         worldMotionVerified:false,canGuideMovement:false,
         reason:'تحليل حركة المؤشر نسبةً إلى الخلفية غير متاح.'};
