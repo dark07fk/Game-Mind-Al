@@ -1228,6 +1228,29 @@ test('rejects transform diagnostics that refer to different frame pairs',()=>{
 });
 
 
+
+test('rejects background transforms whose timestamps differ despite matching frame numbers',()=>{
+ const {assessBackgroundTransformStability}=require('../core/genshin-minimap-observation');
+ const result=assessBackgroundTransformStability(
+  [{available:true,fromFrame:1,toFrame:2,fromCapturedAtMs:100,toCapturedAtMs:200,dx:0,dy:0}],
+  [{available:true,fromFrame:1,toFrame:2,fromCapturedAtMs:101,toCapturedAtMs:200,scale:1}],
+  [{available:true,fromFrame:1,toFrame:2,fromCapturedAtMs:100,toCapturedAtMs:200,rotationDegrees:0}]
+ );
+ assert.equal(result.available,false);
+ assert.equal(result.canInferPlayerPosition,false);
+ assert.match(result.reason,/توقيتات/);
+});
+
+test('rejects background transform timestamps that are not increasing',()=>{
+ const {assessBackgroundTransformStability}=require('../core/genshin-minimap-observation');
+ const pair={available:true,fromFrame:1,toFrame:2,fromCapturedAtMs:200,toCapturedAtMs:100};
+ const result=assessBackgroundTransformStability(
+  [{...pair,dx:0,dy:0}],[{...pair,scale:1}],[{...pair,rotationDegrees:0}]
+ );
+ assert.equal(result.available,false);
+ assert.equal(result.canGuideMovement,false);
+});
+
 test('rejects minimap tracking when frame timestamps contain a dropped-frame gap',()=>{
  const {analyzeMarkerFrameSequence}=require('../core/genshin-minimap-observation');
  const frames=[1000,1100,2100].map((capturedAtMs,i)=>({
