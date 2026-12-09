@@ -121,3 +121,36 @@ test('screen capture ignores queued callbacks from a replaced ImageReader', () =
   assert.ok(publishGuard > acquire && publish > publishGuard);
   assert.ok(resize >= 0 && clearOldFrame > resize);
 });
+
+
+test('screen projection loss immediately revokes game input and stops the agent', () => {
+  const capture = fs.readFileSync(
+    path.join(root, 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+    'utf8'
+  );
+  const projectionStop = capture.indexOf('override fun onStop()');
+  const projectionCleanup = capture.indexOf('projection = null', projectionStop);
+  assert.ok(projectionStop >= 0);
+  assert.ok(capture.indexOf('GameMindInputAccessibilityService.disarmActiveService()', projectionStop) < projectionCleanup);
+
+  const disconnect = activity.indexOf('override fun onServiceDisconnected');
+  const disconnectEnd = activity.indexOf('\n        }', disconnect);
+  const disconnectBlock = activity.slice(disconnect, disconnectEnd);
+  assert.ok(disconnectBlock.includes('GameMindInputAccessibilityService.disarmActiveService()'));
+  assert.ok(disconnectBlock.includes('window.stopGameMindAgent && window.stopGameMindAgent()'));
+  assert.ok(disconnectBlock.indexOf('disarmActiveService()') < disconnectBlock.indexOf('window.stopGameMindAgent'));
+});
+
+test('failed screen projection startup revokes any previously armed input', () => {
+  const capture = fs.readFileSync(
+    path.join(root, 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+    'utf8'
+  );
+  const invalidResult = capture.indexOf('if (resultData == null || resultCode != Activity.RESULT_OK)');
+  const invalidStop = capture.indexOf('stopCapture()', invalidResult);
+  const startupCatch = capture.indexOf('} catch (_: Exception) {', invalidStop);
+  assert.ok(invalidResult >= 0);
+  assert.ok(capture.indexOf('GameMindInputAccessibilityService.disarmActiveService()', invalidResult) < invalidStop);
+  assert.ok(startupCatch > invalidStop);
+  assert.ok(capture.indexOf('GameMindInputAccessibilityService.disarmActiveService()', startupCatch) > startupCatch);
+});
