@@ -1408,3 +1408,34 @@ test('includes assignment ambiguity details in rejected marker tracking results'
  assert.ok(Number.isFinite(result.assignmentScoreMargin));
  assert.equal(result.requiredMatchScoreMargin,0.15);
 });
+
+
+test('rejects a returning marker when it is similarly compatible with an existing track',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=(x,color={r:210,g:80,b:50})=>({center:{x,y:0.5},meanColor:color,aspectRatio:1,pixelArea:10});
+ const frames=[
+  {capturedAtMs:100,candidates:[candidate(0.40)]},
+  {capturedAtMs:200,candidates:[candidate(0.80)]},
+  {capturedAtMs:300,candidates:[candidate(0.405)]}
+ ];
+ const result=analyzeChromaticCandidateSetAcrossFrames(frames,{maxDrift:0.5,maxGapFrames:1});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/أكثر من مسار محتمل/);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+test('does not recover a marker after a gap when recovery appearance features changed',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=(x,r)=>({center:{x,y:0.5},meanColor:{r,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const frames=[
+  {capturedAtMs:100,candidates:[candidate(0.40,210)]},
+  {capturedAtMs:200,candidates:[]},
+  {capturedAtMs:300,candidates:[candidate(0.405,150)]}
+ ];
+ const result=analyzeChromaticCandidateSetAcrossFrames(frames,{maxDrift:0.1,maxGapFrames:1});
+ assert.equal(result.available,true);
+ assert.equal(result.counts.persistent,0);
+ assert.equal(result.counts.recovered,0);
+ assert.equal(result.counts.transient,2);
+ assert.equal(result.canGuideMovement,false);
+});
