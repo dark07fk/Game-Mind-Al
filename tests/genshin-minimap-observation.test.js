@@ -601,6 +601,58 @@ test('marks nearby catalog alternatives ambiguous within a configurable distance
  assert.equal(result.canGuideMovement,false);
 });
 
+test('recovers the same minimap candidate after one missing frame without treating it as fully persistent',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames,associateChromaticTracksWithCatalogAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12,density:0.75});
+ const tracking=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.2)]},
+  {capturedAtMs:200,candidates:[]},
+  {capturedAtMs:300,candidates:[candidate(0.201)]}
+ ]);
+ assert.equal(tracking.available,true);
+ assert.equal(tracking.counts.persistent,0);
+ assert.equal(tracking.counts.recovered,1);
+ const track=tracking.tracks[0];
+ assert.equal(track.status,'recovered');
+ assert.deepEqual(track.frameObservations.map(item=>item.frameIndex),[0,2]);
+ const result=associateChromaticTracksWithCatalogAcrossFrames({
+  tracks:tracking.tracks,confirmedType:'chest',
+  markers:[{id:'chest-1',type:'chest',x:20.1,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',coefficients:{x:[100,0,0],y:[0,100,0]}},
+  maxDistance:2,nowMs:350
+ });
+ assert.equal(result.available,true);
+ assert.equal(result.matches[0].framesMatched,2);
+ assert.equal(result.recoveredTracks,1);
+ assert.equal(result.worldPositionVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+test('does not bridge a missing candidate when its return is ambiguous',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12,density:0.75});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.2)]},
+  {capturedAtMs:200,candidates:[]},
+  {capturedAtMs:300,candidates:[candidate(0.201),candidate(0.202)]}
+ ]);
+ assert.equal(result.available,false);
+ assert.equal(result.ambiguous,true);
+ assert.equal(result.canGuideMovement,false);
+});
+test('does not reconnect a candidate after more than one missing frame',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12,density:0.75});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.2)]},
+  {capturedAtMs:200,candidates:[]},
+  {capturedAtMs:300,candidates:[]},
+  {capturedAtMs:400,candidates:[candidate(0.201)]}
+ ]);
+ assert.equal(result.available,true);
+ assert.equal(result.counts.recovered,0);
+ assert.equal(result.tracks.some(track=>track.status==='persistent'),false);
+});
 test('requires the same catalog marker to remain nearest across three frames',()=>{
  const {analyzeChromaticCandidateSetAcrossFrames,associateChromaticTracksWithCatalogAcrossFrames}=require('../core/genshin-minimap-observation');
  const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12,density:0.75});
