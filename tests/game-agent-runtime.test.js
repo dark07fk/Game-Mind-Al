@@ -624,7 +624,10 @@ test('blocks player movement unless a fresh verified minimap position assessment
     minimapIdentityAssessment:{mapId:2,region:'Mondstadt',floor:'surface'}
   };
   assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:base}),false);
-  const verified = {...base,positionAssessment:{
+  const verified = {...base,markerCorroboration:{
+    available:true,corroborated:true,playerIdentityVerified:false,
+    frameCapturedAtMs:100
+  },positionAssessment:{
     verified:true,canGuideMovement:true,confidence:0.95,frameCapturedAtMs:100,
     mapId:2,region:'Mondstadt',floor:'surface'
   },headingAssessment:{
@@ -633,6 +636,15 @@ test('blocks player movement unless a fresh verified minimap position assessment
     mapId:2,region:'Mondstadt',floor:'surface'
   }};
   assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:verified}),true);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,markerCorroboration:{...verified.markerCorroboration,frameCapturedAtMs:99}
+  }}),false);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,markerCorroboration:{...verified.markerCorroboration,corroborated:false}
+  }}),false);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,markerCorroboration:{...verified.markerCorroboration,playerIdentityVerified:true}
+  }}),false);
   assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
     ...verified,headingAssessment:{...verified.headingAssessment,verified:false}
   }}),false);
