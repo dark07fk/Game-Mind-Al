@@ -154,3 +154,17 @@ test('game switching waits for gameplay agent and voice session shutdown before 
   assert.ok(picker.includes('if (result != "true")'));
   assert.ok(picker.includes('لم يتم تبديل اللعبة'));
 });
+
+test('world position projection is displayed as read-only diagnostics and never dispatches movement', () => {
+  const start = html.indexOf('window.projectLatestGenshinPlayerPosition=');
+  const end = html.indexOf('window.executeCalibratedGenshinAction=', start);
+  const block = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(block.includes('window.renderGenshinPositionProjection='));
+  assert.ok(block.includes('result.position.x.toFixed(2)'));
+  assert.ok(block.includes('result.position.y.toFixed(2)'));
+  assert.ok(block.includes('عرض تشخيصي فقط، لا يوجّه الحركة'));
+  assert.ok(!block.includes('executeCalibratedGenshinAction'));
+  assert.ok(!block.includes('dispatch('));
+  assert.ok(html.includes('onObservation:observation=>{window.latestGenshinMinimapObservation=observation;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}'));
+});
