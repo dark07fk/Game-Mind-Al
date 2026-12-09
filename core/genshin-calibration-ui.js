@@ -40,6 +40,23 @@
     };
   }
 
+  function validateCalibrationFrameDimensions(current,expected=null) {
+    const valid=value=>value&&Number.isInteger(value.width)&&value.width>0&&
+      Number.isInteger(value.height)&&value.height>0;
+    if(!valid(current)||(expected!==null&&!valid(expected)))
+      return {available:false,stable:false,reason:'أبعاد إطار المعايرة غير صالحة.'};
+    const aspectRatio=current.width/current.height;
+    if(expected&&(current.width!==expected.width||current.height!==expected.height))
+      return {available:true,stable:false,width:current.width,height:current.height,
+        aspectRatio:Number(aspectRatio.toFixed(6)),
+        expectedWidth:expected.width,expectedHeight:expected.height,
+        reason:'تغيّر عرض أو ارتفاع إطار المعايرة؛ رُفضت مقارنة الإحداثيات.'};
+    if(expected&&Math.abs(aspectRatio-expected.width/expected.height)>1e-9)
+      return {available:true,stable:false,reason:'تغيّرت نسبة أبعاد إطار المعايرة.'};
+    return {available:true,stable:true,width:current.width,height:current.height,
+      aspectRatio:Number(aspectRatio.toFixed(6)),reason:'أبعاد الإطار ونسبة أبعاده متطابقة.'};
+  }
+
   function validateCalibrationRotationStability(rotations,{maxRotationDegrees=0.75}={}) {
     if(!Array.isArray(rotations)||rotations.length!==2||
       !Number.isFinite(maxRotationDegrees)||maxRotationDegrees<0||maxRotationDegrees>5)
@@ -775,10 +792,11 @@
             captureCalibrationImage.naturalHeight<=0)
             throw new Error('لم تكتمل معاينة صورة الشاشة بعد؛ انتظر ظهورها ثم حاول مجدداً.');
           const dimensions={width:captureCalibrationImage.naturalWidth,height:captureCalibrationImage.naturalHeight};
-          if(calibrationCaptureDimensions&&
-            (dimensions.width!==calibrationCaptureDimensions.width||dimensions.height!==calibrationCaptureDimensions.height))
-            throw new Error('تغيّر حجم إطار الشاشة بين اللقطات؛ أعد الالتقاط بإطارات متطابقة الأبعاد.');
+          const dimensionReview=validateCalibrationFrameDimensions(dimensions,calibrationCaptureDimensions);
+          if(!dimensionReview.available||!dimensionReview.stable)throw new Error(dimensionReview.reason);
           if(!calibrationCaptureDimensions)calibrationCaptureDimensions=dimensions;
+          if(!activeCalibrationFrame.imageDimensions)
+            activeCalibrationFrame.imageDimensions=Object.freeze({...dimensions,aspectRatio:dimensionReview.aspectRatio});
           const rect=captureCalibrationImage.getBoundingClientRect();
           const point=pointFromClient(event.clientX,event.clientY,rect);
           const miniTopLeft=points['minimap-top-left'];
@@ -836,8 +854,15 @@
           if(!miniTopLeft||!miniBottomRight)throw new Error('حدود الخريطة المصغّرة غير محددة لفحص الدوران.');
           const rotationRect={left:miniTopLeft.x,top:miniTopLeft.y,
             right:miniBottomRight.x,bottom:miniBottomRight.y};
+          const expectedDimensions=calibrationCaptureDimensions;
+          if(!expectedDimensions||snapshots.some(snapshot=>{
+            const review=validateCalibrationFrameDimensions(snapshot.imageDimensions,expectedDimensions);
+            return !review.available||!review.stable;
+          }))throw new Error('بيانات أبعاد إحدى لقطات المعايرة مفقودة أو غير متطابقة؛ أعد التقاط الصور.');
           const decoded=await Promise.all(snapshots.map(snapshot=>
             captureApi.decodeDataUrlToImageData(snapshot.dataUrl)));
+          if(decoded.some(image=>!validateCalibrationFrameDimensions(image,expectedDimensions).stable))
+            throw new Error('الأبعاد الفعلية للصور المفكوكة لا تطابق أبعاد المعايرة المسجلة.');
           const rotations=[];
           for(let index=1;index<decoded.length;index++){
             const estimate=api.estimateBackgroundRotation(decoded[index-1],decoded[index],{rect:rotationRect});
@@ -1022,5 +1047,5 @@
     return { open, close, load, clear };
   }
 
-  return { STEPS, pointFromClient, normalizePointWithinRect, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
+  return { STEPS, pointFromClient, normalizePointWithinRect, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
 });
