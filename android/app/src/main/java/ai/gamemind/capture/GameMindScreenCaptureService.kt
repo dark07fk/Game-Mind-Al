@@ -292,6 +292,16 @@ class GameMindScreenCaptureService : Service() {
         return Base64.encodeToString(frame.jpeg, Base64.NO_WRAP)
     }
 
+    /** Monotonic capture time for the currently valid frame, or null when stale. */
+    fun latestFrameCapturedAtMs(): Long? {
+        val frame = latestFrame ?: return null
+        if (SystemClock.elapsedRealtime() - frame.capturedAtMs > MAX_FRAME_AGE_MS) {
+            latestFrame = null
+            return null
+        }
+        return frame.capturedAtMs
+    }
+
     fun stopCapture() {
         latestFrame = null
         if (displayListenerRegistered) {
