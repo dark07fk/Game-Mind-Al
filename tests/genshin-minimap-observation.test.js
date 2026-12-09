@@ -47,10 +47,10 @@ test('calibrates minimap-to-world affine transform with an independent validatio
   const transform=calibrateWorldTransform({
     mapId:'teyvat-main',region:'Mondstadt',floor:'Ground',
     anchors:[
-      {minimap:{x:0,y:0},world:{x:0,y:0}},
-      {minimap:{x:1,y:0},world:{x:100,y:0}},
-      {minimap:{x:0,y:1},world:{x:0,y:100}},
-      {minimap:{x:1,y:1},world:{x:100,y:100}}
+      {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-1',confirmedByUser:true,confirmedAtMs:9000}},
+      {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-2',confirmedByUser:true,confirmedAtMs:9000}},
+      {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-3',confirmedByUser:true,confirmedAtMs:9000}},
+      {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-4',confirmedByUser:true,confirmedAtMs:9000}}
     ]
   });
   const rect=rectangle({x:0,y:0},{x:1,y:1});
@@ -66,37 +66,37 @@ test('calibrates minimap-to-world affine transform with an independent validatio
 test('rejects degenerate or inconsistent world calibration anchors',()=>{
   const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
   assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
-    {minimap:{x:0,y:0},world:{x:0,y:0}},
-    {minimap:{x:0.5,y:0},world:{x:1,y:0}},
-    {minimap:{x:1,y:0},world:{x:2,y:0}},
-    {minimap:{x:0,y:1},world:{x:0,y:1}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-5',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.5,y:0},world:{x:1,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-6',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:2,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-7',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:1},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-8',confirmedByUser:true,confirmedAtMs:9000}}
   ]}),/خط واحد/);
   assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
-    {minimap:{x:0,y:0},world:{x:0,y:0}},
-    {minimap:{x:1,y:0},world:{x:100,y:0}},
-    {minimap:{x:0,y:1},world:{x:0,y:100}},
-    {minimap:{x:1,y:1},world:{x:150,y:100}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-9',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-10',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-11',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:150,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-12',confirmedByUser:true,confirmedAtMs:9000}}
   ]}),/فشل تحقق/);
 });
 
 test('leave-one-out validation detects an outlier even among the first three fitting anchors',()=>{
   const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
   assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',tolerance:3,anchors:[
-    {minimap:{x:0,y:0},world:{x:30,y:0}},
-    {minimap:{x:1,y:0},world:{x:100,y:0}},
-    {minimap:{x:0,y:1},world:{x:0,y:100}},
-    {minimap:{x:1,y:1},world:{x:100,y:100}}
+    {minimap:{x:0,y:0},world:{x:30,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-13',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-14',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-15',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-16',confirmedByUser:true,confirmedAtMs:9000}}
   ]}),/فشل تحقق/);
 });
 
 test('reports validation statistics for all independent calibration anchors',()=>{
   const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
   const result=calibrateWorldTransform({mapId:'m',region:'A',anchors:[
-    {minimap:{x:0,y:0},world:{x:0,y:0}},
-    {minimap:{x:1,y:0},world:{x:100,y:0}},
-    {minimap:{x:0,y:1},world:{x:0,y:100}},
-    {minimap:{x:1,y:1},world:{x:100,y:100}},
-    {minimap:{x:0.5,y:0.5},world:{x:50,y:50}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-17',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-18',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-19',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-20',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.5,y:0.5},world:{x:50,y:50},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-21',confirmedByUser:true,confirmedAtMs:9000}}
   ]});
   assert.equal(result.validationAnchorCount,5);
   assert.ok(result.maxValidationResidual<1e-9);
@@ -108,10 +108,10 @@ test('reports validation statistics for all independent calibration anchors',()=
 test('requires explicit matching map, region and floor metadata before world projection',()=>{
   const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
   const transform=calibrateWorldTransform({mapId:'map-a',region:'Mondstadt',floor:'Ground',anchors:[
-    {minimap:{x:0,y:0},world:{x:0,y:0}},
-    {minimap:{x:1,y:0},world:{x:10,y:0}},
-    {minimap:{x:0,y:1},world:{x:0,y:10}},
-    {minimap:{x:1,y:1},world:{x:10,y:10}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-22',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:10,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-23',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-24',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:10,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-25',confirmedByUser:true,confirmedAtMs:9000}}
   ]});
   const base={rect:rectangle({x:0,y:0},{x:1,y:1}),playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,nowMs:1100};
   const missing=buildObservation(base);
@@ -136,16 +136,16 @@ test('rejects partial map identity metadata and incomplete transform identity',(
   const partial=buildObservation({rect,playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,mapId:'map-a',nowMs:1100});
   assert.equal(partial.available,false);
   assert.throws(()=>calibrateWorldTransform({mapId:'map-a',region:'Mondstadt',floor:' ',anchors:[
-    {minimap:{x:0,y:0},world:{x:0,y:0}},
-    {minimap:{x:1,y:0},world:{x:10,y:0}},
-    {minimap:{x:0,y:1},world:{x:0,y:10}},
-    {minimap:{x:1,y:1},world:{x:10,y:10}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-26',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:10,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-27',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-28',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:10,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-29',confirmedByUser:true,confirmedAtMs:9000}}
   ]}),/هوية خريطة/);
   const transform=calibrateWorldTransform({mapId:'map-a',region:'Mondstadt',floor:'Ground',anchors:[
-    {minimap:{x:0,y:0},world:{x:0,y:0}},
-    {minimap:{x:1,y:0},world:{x:10,y:0}},
-    {minimap:{x:0,y:1},world:{x:0,y:10}},
-    {minimap:{x:1,y:1},world:{x:10,y:10}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-30',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:10,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-31',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-32',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:10,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-33',confirmedByUser:true,confirmedAtMs:9000}}
   ]});
   const observation=buildObservation({...{rect,playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,nowMs:1100},mapId:'map-a',region:'Mondstadt',floor:'Ground'});
   const malformed={...transform,floor:''};
@@ -155,10 +155,10 @@ test('rejects partial map identity metadata and incomplete transform identity',(
 test('rejects stale minimap observations during world projection',()=>{
   const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
   const transform=calibrateWorldTransform({mapId:'m',region:'A',anchors:[
-    {minimap:{x:0,y:0},world:{x:0,y:0}},
-    {minimap:{x:1,y:0},world:{x:10,y:0}},
-    {minimap:{x:0,y:1},world:{x:0,y:10}},
-    {minimap:{x:1,y:1},world:{x:10,y:10}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-34',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:10,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-35',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-36',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:10,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-37',confirmedByUser:true,confirmedAtMs:9000}}
   ]});
   const observation=buildObservation({rect:rectangle({x:0,y:0},{x:1,y:1}),playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,mapId:'m',region:'A',floor:'Ground',nowMs:1100});
   const result=projectPlayerPosition(observation,transform,{nowMs:5000});
@@ -532,10 +532,10 @@ test('rejects multiple persistent spatial tracks even when one is visually stead
 test('rejects world calibration anchors clustered into a small area',()=>{
   const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
   const anchors=[
-    {minimap:{x:0.1,y:0.1},world:{x:0,y:0}},
-    {minimap:{x:0.2,y:0.1},world:{x:10,y:0}},
-    {minimap:{x:0.1,y:0.2},world:{x:0,y:10}},
-    {minimap:{x:0.2,y:0.2},world:{x:10,y:10}}
+    {minimap:{x:0.1,y:0.1},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-38',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.2,y:0.1},world:{x:10,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-39',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.1,y:0.2},world:{x:0,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-40',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.2,y:0.2},world:{x:10,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-41',confirmedByUser:true,confirmedAtMs:9000}}
   ];
   assert.throws(()=>calibrateWorldTransform({mapId:'map',region:'Mondstadt',floor:'Ground',anchors}),/متقاربة أو شبه خطية/);
 });
@@ -936,10 +936,10 @@ test('rejects invalid ambiguity margins and stale catalog comparisons',()=>{
 test('rejects near-collinear world calibration anchors even when their ranges appear broad',()=>{
   const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
   const anchors=[
-    {minimap:{x:0.05,y:0.05},world:{x:5,y:5}},
-    {minimap:{x:0.35,y:0.35001},world:{x:35,y:35}},
-    {minimap:{x:0.65,y:0.64999},world:{x:65,y:65}},
-    {minimap:{x:0.95,y:0.95},world:{x:95,y:95}}
+    {minimap:{x:0.05,y:0.05},world:{x:5,y:5},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-42',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.35,y:0.35001},world:{x:35,y:35},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-43',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.65,y:0.64999},world:{x:65,y:65},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-44',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.95,y:0.95},world:{x:95,y:95},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-45',confirmedByUser:true,confirmedAtMs:9000}}
   ];
   assert.throws(()=>calibrateWorldTransform({mapId:'map',region:'Mondstadt',floor:'Ground',anchors}),/متقاربة أو شبه خطية/);
 });
@@ -947,10 +947,10 @@ test('rejects near-collinear world calibration anchors even when their ranges ap
 test('reports calibration anchor spatial coverage when geometry is sufficient',()=>{
   const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
   const anchors=[
-    {minimap:{x:0.05,y:0.05},world:{x:5,y:5}},
-    {minimap:{x:0.95,y:0.05},world:{x:95,y:5}},
-    {minimap:{x:0.05,y:0.95},world:{x:5,y:95}},
-    {minimap:{x:0.95,y:0.95},world:{x:95,y:95}}
+    {minimap:{x:0.05,y:0.05},world:{x:5,y:5},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-46',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.95,y:0.05},world:{x:95,y:5},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-47',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.05,y:0.95},world:{x:5,y:95},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-48',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.95,y:0.95},world:{x:95,y:95},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-49',confirmedByUser:true,confirmedAtMs:9000}}
   ];
   const result=calibrateWorldTransform({mapId:'map',region:'Mondstadt',floor:'Ground',anchors});
   assert.ok(result.geometry.coverageRatio>0.01);
@@ -1554,25 +1554,65 @@ test('does not mark a marker as recovered when it disappears at the end of the s
 test('rejects duplicate minimap or world anchor coordinates before fitting',()=>{
   const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
   const base=[
-    {minimap:{x:0,y:0},world:{x:0,y:0}},
-    {minimap:{x:1,y:0},world:{x:100,y:0}},
-    {minimap:{x:0,y:1},world:{x:0,y:100}},
-    {minimap:{x:1,y:1},world:{x:100,y:100}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-50',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-51',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-52',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-53',confirmedByUser:true,confirmedAtMs:9000}}
   ];
   assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
     base[0],base[1],base[2],{...base[3],minimap:{x:0,y:0}}
   ]}),/الخريطة المصغّرة مكررة/);
   assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
-    base[0],base[1],base[2],{...base[3],world:{x:0,y:0}}
+    base[0],base[1],base[2],{...base[3],world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-54',confirmedByUser:true,confirmedAtMs:9000}}
   ]}),/إحداثيات عالم مكررة/);
 });
 
 test('rejects collinear world reference coordinates even when minimap anchors cover an area',()=>{
   const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
   assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
-    {minimap:{x:0,y:0},world:{x:0,y:0}},
-    {minimap:{x:1,y:0},world:{x:10,y:10}},
-    {minimap:{x:0,y:1},world:{x:20,y:20}},
-    {minimap:{x:1,y:1},world:{x:30,y:30}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-55',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:10,y:10},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-56',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:20,y:20},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-57',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:30,y:30},provenance:{kind:'user_confirmed_reference',referenceId:'test-anchor-58',confirmedByUser:true,confirmedAtMs:9000}}
   ]}),/إحداثيات العالم متقاربة أو شبه خطية/);
+});
+
+
+test('requires a user-confirmed source reference for every world calibration anchor',()=>{
+  const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-a',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-b',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-c',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-d',confirmedByUser:true,confirmedAtMs:9000}}
+  ];
+  const complete=calibrateWorldTransform({mapId:'m',region:'A',floor:'Ground',anchors});
+  assert.equal(complete.provenanceComplete,true);
+  assert.equal(complete.provenanceStatus,'user_attested_all_anchors');
+  assert.equal(complete.provenanceReferences.length,4);
+  const rect=rectangle({x:0,y:0},{x:1,y:1});
+  const observation=buildObservation({rect,playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:9000,
+    mapId:'m',region:'A',floor:'Ground',nowMs:9500});
+  assert.equal(projectPlayerPosition(observation,complete,{nowMs:9500}).available,true);
+  const missing=calibrateWorldTransform({mapId:'m',region:'A',floor:'Ground',
+    anchors:anchors.map((anchor,index)=>index===2?({...anchor,provenance:undefined}):anchor)});
+  assert.equal(missing.provenanceComplete,false);
+  assert.equal(missing.provenanceStatus,'unverified_missing_anchor_sources');
+  const rejected=projectPlayerPosition(observation,missing,{nowMs:9500});
+  assert.equal(rejected.available,false);
+  assert.equal(rejected.canGuideMovement,false);
+  assert.match(rejected.reason,/مصدر نقطة معايرة/);
+});
+
+test('rejects malformed or unconfirmed anchor provenance as incomplete',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'a',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'b',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'c',confirmedByUser:false,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'d',confirmedByUser:true,confirmedAtMs:9000}}
+  ];
+  const result=calibrateWorldTransform({mapId:'m',region:'A',floor:'Ground',anchors});
+  assert.equal(result.provenanceComplete,false);
+  assert.equal(result.provenanceReferences[2].available,false);
 });
