@@ -81,7 +81,7 @@
     const width=right-left,height=bottom-top;
     if(width<8||height<8)return {available:false,ambiguous:true,candidates:[],reason:'منطقة الخريطة المصغرة صغيرة جداً للتحليل.'};
     const seen=new Uint8Array(width*height),data=imageData.data,candidates=[];
-    const diagnostics={regionPixels:width*height,brightPixels:0,componentsScanned:0,rejected:{tooSmall:0,tooLarge:0,shape:0,density:0},truncated:false,thresholds:{minArea,maxArea,brightness,maxColorSpread,minAlpha,minDensity,maxCandidates}};
+    const diagnostics={regionPixels:width*height,componentsScanned:0,rejected:{tooSmall:0,tooLarge:0,shape:0,density:0},truncated:false,thresholds:{minArea,maxArea,brightness,maxColorSpread,minAlpha,minDensity,maxCandidates}};
     const isBright=(x,y)=>{
       const i=((top+y)*imageData.width+left+x)*4;
       const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
