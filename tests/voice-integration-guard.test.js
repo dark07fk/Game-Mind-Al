@@ -20,6 +20,16 @@ test('Arabic voice UI uses explicit push-to-talk, transcript review and confirme
   assert.ok(html.includes('الصوت يبقى في الذاكرة المؤقتة على الجهاز ولا يُحفظ أو يُرسل إلى الشبكة'));
 });
 
+test('voice stop and cancel reuse the active native capture request ID', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('let activeNativeVoiceCaptureId=null;'));
+  assert.ok(html.includes('activeNativeVoiceCaptureId=data.requestId;'));
+  assert.ok(html.includes('const requestId=activeNativeVoiceCaptureId;'));
+  assert.ok(!html.includes('const requestId="vstop_"'));
+  assert.ok(!html.includes('const requestId="vcancel_"'));
+  assert.ok(html.includes('if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;'));
+});
+
 test('Android requests microphone permission from explicit start action', () => {
   const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
   const manifest = read('android/app/src/main/AndroidManifest.xml');
