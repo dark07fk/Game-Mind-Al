@@ -775,7 +775,7 @@
         const sessionGenerationAtSuggestionStart=calibrationSessionGeneration;
         const identityGenerationAtSuggestionStart=mapIdentityGeneration;
         const identityAtSuggestionStart=readTrackingIdentity();
-        const suggestionStillCurrent=()=>suggestionStillCurrent()&&identityGenerationAtSuggestionStart===mapIdentityGeneration&&sameTrackingIdentity(identityAtSuggestionStart,readTrackingIdentity());
+        const suggestionStillCurrent=()=>isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart)&&identityGenerationAtSuggestionStart===mapIdentityGeneration&&sameTrackingIdentity(identityAtSuggestionStart,readTrackingIdentity());
         suggestIdentityButton.disabled = true;
         applyIdentityButton.disabled = true;
         pendingRegionSuggestion = null;
@@ -831,7 +831,7 @@
         const sessionGenerationAtFloorStart=calibrationSessionGeneration;
         const identityGenerationAtFloorStart=mapIdentityGeneration;
         const identityAtFloorStart=readTrackingIdentity();
-        const floorSuggestionStillCurrent=()=>floorSuggestionStillCurrent()&&identityGenerationAtFloorStart===mapIdentityGeneration&&sameTrackingIdentity(identityAtFloorStart,readTrackingIdentity());
+        const floorSuggestionStillCurrent=()=>isCalibrationSessionCurrent(sessionGenerationAtFloorStart)&&identityGenerationAtFloorStart===mapIdentityGeneration&&sameTrackingIdentity(identityAtFloorStart,readTrackingIdentity());
         suggestFloorButton.disabled = true;
         applyFloorButton.disabled = true;
         pendingFloorSuggestion = null;
