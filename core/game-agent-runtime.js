@@ -233,7 +233,10 @@
     });
 
     return {
-      start: () => agent.start(),
+      start: () => {
+        if (!currentGoal) throw new Error('اكتب هدف جلسة واضحاً قبل تشغيل وكيل Genshin');
+        return agent.start();
+      },
       pause: () => agent.pause(),
       resume: () => agent.resume(),
       stop: () => agent.stop(),
