@@ -643,7 +643,28 @@
     let aiAdapter=null;
     let gameplayAgent=null;
     let gameMindInputArmed=false;
+    let inputReadinessMonitor=null;
+    let nativeProviderGeneration=0;
     let gameMindAgentVisionEnabled=false;
+    const stopInputReadinessMonitor=()=>{if(inputReadinessMonitor!==null){clearInterval(inputReadinessMonitor);inputReadinessMonitor=null;}};
+    const startInputReadinessMonitor=()=>{
+      stopInputReadinessMonitor();
+      const generation=nativeProviderGeneration;
+      const provider=nativeProvider;
+      inputReadinessMonitor=setInterval(()=>{
+        if(generation!==nativeProviderGeneration||provider!==nativeProvider){stopInputReadinessMonitor();return;}
+        if(!gameMindInputArmed)return;
+        let ready=false;
+        try{ready=window.GameMindAndroid?.isInputReady?.()===true;}catch(_){}
+        if(!ready){
+          gameMindInputArmed=false;
+          provider?.setGameInputEnabled(false);
+          try{window.GameMindAndroid?.disarmInput?.();}catch(_){}
+          stopInputReadinessMonitor();
+          try{gameplayAgent?.stop?.();}catch(_){}
+        }
+      },250);
+    };
     window.setGameMindAgentVisionEnabled=function(enabled){
       gameMindAgentVisionEnabled=enabled===true;
       const status=document.getElementById('localVisionStatus');
@@ -655,6 +676,8 @@
     window.connectGameMindModel=function(){
       if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
       gameMindInputArmed=false;
+      stopInputReadinessMonitor();
+      nativeProviderGeneration++;
       try{window.GameMindAndroid.disarmInput?.();}catch(_){}
       if(nativeProvider){nativeProvider.setGameInputEnabled(false);nativeProvider.dispose();}
       window.GameMindNativeBridge=window.GameMindNativeBridge||{};
@@ -982,10 +1005,12 @@
         if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
         if(!nativeProvider?.setGameInputEnabled(true))throw new Error('موصل التحكم غير جاهز؛ أعد الاتصال بالنموذج');
         gameMindInputArmed=true;
+        startInputReadinessMonitor();
         return true;
       };
       window.disarmGameMindInput=()=>{
         gameMindInputArmed=false;
+        stopInputReadinessMonitor();
         nativeProvider?.setGameInputEnabled(false);
         try{window.GameMindAndroid?.disarmInput?.();}catch(_){}
         return true;
@@ -1001,7 +1026,7 @@
       };
       window.pauseGameMindAgent=()=>gameplayAgent?gameplayAgent.pause():false;
       window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
-      window.stopGameMindAgent=()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);try{window.GameMindAndroid?.disarmInput?.();}catch(_){}const voiceStop=voiceSession?voiceSession.cancel():Promise.resolve();const agentStop=gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});return Promise.all([Promise.resolve(agentStop),Promise.resolve(voiceStop)]).then(([result])=>result);};
+      window.stopGameMindAgent=()=>{window.disarmGameMindInput?.();const voiceStop=voiceSession?voiceSession.cancel():Promise.resolve();const agentStop=gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});return Promise.all([Promise.resolve(agentStop),Promise.resolve(voiceStop)]).then(([result])=>result);};
       return true;
     };
     const nativeArabicTtsRequests=new Map();
