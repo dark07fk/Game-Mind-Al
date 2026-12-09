@@ -564,6 +564,11 @@ test('searches map candidates for the active substep and associates only exact g
  const stepEvidence=runtime.getTaskProgress().evidence.find(item=>item.type==='step_map_candidates');
  assert.equal(stepEvidence.stepId,'step-1');
  assert.deepEqual(stepEvidence.markerIds,['chest-marker']);
+ let prompt='';
+ provider.generateText=async value=>{prompt=value;return '{"type":"wait","durationMs":500}';};
+ await runtime.getAdapter().plan(perception);
+ assert.match(prompt,/الخطوة الفرعية النشطة/);
+ assert.match(prompt,/taskStepMatch:true/);
 });
 
 test('moves map candidate search to the next unverified task substep',async()=>{
