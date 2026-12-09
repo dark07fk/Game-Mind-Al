@@ -892,7 +892,7 @@
   }
 
   function assessMarkerMotionRelativeToBackground(frameResults,backgroundMotion,{
-    backgroundRotation=null,rect={left:0,top:0,right:1,bottom:1},
+    backgroundRotation=null,backgroundScale=null,rect={left:0,top:0,right:1,bottom:1},
     minFrames=3,maxFrameGapMs=750,maxVectorDeviationPixels=2.5,minMotionPixels=1.5
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,transitions:0,
@@ -919,6 +919,19 @@
       if(previous!==-Infinity&&frame.capturedAtMs-previous>maxFrameGapMs)
         return reject('الفاصل الزمني بين الإطارات كبير؛ أُلغيت مقارنة الحركة.');
       previous=frame.capturedAtMs;
+    }
+    if(backgroundScale!==null){
+      if(!Array.isArray(backgroundScale)||backgroundScale.length<minFrames-1)
+        return reject('تقديرات مقياس الخلفية غير مكتملة؛ أُلغيت مقارنة الحركة.');
+      for(let index=0;index<minFrames-1;index++){
+        const scale=backgroundScale[index],before=frames[index],after=frames[index+1];
+        if(!scale||scale.available!==true||!Number.isFinite(scale.scale)||
+          (Number.isFinite(scale.fromCapturedAtMs)&&scale.fromCapturedAtMs!==before.capturedAtMs)||
+          (Number.isFinite(scale.toCapturedAtMs)&&scale.toCapturedAtMs!==after.capturedAtMs))
+          return reject('تقدير مقياس الخلفية مفقود أو لا يطابق توقيت الإطارات.');
+        if(Math.abs(scale.scale-1)>0.015)
+          return reject('تغير مقياس الخلفية خارج حد التعادل؛ لا يمكن دمج تقديرات المقياس والدوران المستقلة بأمان.');
+      }
     }
     const transitions=[];
     for(let index=1;index<frames.length;index++){
