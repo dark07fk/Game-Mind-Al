@@ -609,7 +609,7 @@
       // faithful to the actual frame and cannot be rewritten before action validation.
       const recognizeGenshinScreen=()=>ocrProvider.recognizeLatestFrame();
       // Never reuse landscape touch coordinates while the device is in portrait.
-      const getActiveGenshinCalibration=()=>window.innerWidth>window.innerHeight?genshinCalibrationUi.load():null;
+      const getActiveGenshinCalibration=()=>{const calibration=genshinCalibrationUi.load();const currentRatio=window.innerWidth/window.innerHeight;return window.innerWidth>window.innerHeight&&calibration&&Number.isFinite(calibration.viewportAspectRatio)&&Math.abs(calibration.viewportAspectRatio-currentRatio)<=0.015?calibration:null;};
       aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
       gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({
         provider:{
