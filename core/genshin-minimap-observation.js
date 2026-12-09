@@ -991,6 +991,16 @@
           });
         if(owners.length)candidateBestOwners.set(ci,owners[0].track.id);
       }
+      const ownerCandidateCounts=new Map();
+      for(const trackId of candidateBestOwners.values())
+        ownerCandidateCounts.set(trackId,(ownerCandidateCounts.get(trackId)||0)+1);
+      const conflictingOwner=[...ownerCandidateCounts].find(([,count])=>count>1);
+      if(conflictingOwner){
+        const [trackId,count]=conflictingOwner;
+        return reject('عدة مرشحات تتنافس على المسار نفسه بوصفه أفضل مالك؛ رُفضت المطابقة بدلاً من إنشاء مسار زائف.',{
+          competingTrackId:trackId,competingCandidateCount:count
+        });
+      }
       for(const track of eligibleTracks){
         const isRecovery=fi-track.lastFrame>1;
         const options=candidates.map((candidate,index)=>{
