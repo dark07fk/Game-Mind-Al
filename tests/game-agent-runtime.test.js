@@ -49,6 +49,25 @@ test('minimap identity assessment uses the Android monotonic frame clock', async
   assert.equal(perception.minimapIdentityAssessment.canGuideMovement,false);
 });
 
+test('accepts string map identifiers from the Genshin calibration UI', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    goal:'استكشف المنطقة',
+    provider,
+    touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:'teyvat-main',region:'Mondstadt',floor:'Ground'}}),
+    isInputArmed:()=>false
+  });
+  const observation = await runtime.getAdapter().observe();
+  const perception = await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.minimapIdentityAssessment.status,'calibrated_map_identity_available');
+  assert.equal(perception.minimapIdentityAssessment.mapId,'teyvat-main');
+  assert.equal(perception.minimapIdentityAssessment.region,'Mondstadt');
+  assert.equal(perception.minimapIdentityAssessment.floor,'Ground');
+  assert.equal(perception.minimapIdentityAssessment.verified,false);
+  assert.equal(perception.minimapIdentityAssessment.canGuideMovement,false);
+});
+
 test('retries observation when the screen changes during OCR and returns a matching frame', async () => {
   const provider = makeProvider();
   const frames = [
