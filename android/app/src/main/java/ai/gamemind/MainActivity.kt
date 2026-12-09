@@ -831,6 +831,8 @@ class MainActivity : ComponentActivity() {
 
     private fun connectJavascriptBridge() {
         val engine = modelEngine ?: return
+        cancelPendingAgentStart()
+        GameMindInputAccessibilityService.disarmActiveService()
         jsBridge?.close()
         webView.removeJavascriptInterface("GameMindAndroid")
         jsBridge = GameMindJsBridge(
@@ -918,6 +920,9 @@ class MainActivity : ComponentActivity() {
         webView.removeJavascriptInterface("GameMindVoiceModels")
         webView.removeJavascriptInterface("GameMindArabicTts")
         webView.removeJavascriptInterface("GameMindVoiceCapture")
+        webView.stopLoading()
+        webView.loadUrl("about:blank")
+        webView.destroy()
         // The inference engine is process-wide; do not destroy it when this Activity
         // is recreated. The shared manager remains available to the next Activity.
         super.onDestroy()
