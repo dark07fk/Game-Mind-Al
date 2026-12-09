@@ -1360,9 +1360,16 @@
             maxAgeMs:1500
           });
           if (!observation.available) throw new Error(observation.reason || 'تعذر إنشاء الرصد.');
+          const latestDetectorCorroboration=Array.isArray(latestTrackingResult?.detectorCorroboration)
+            ?latestTrackingResult.detectorCorroboration[latestTrackingResult.detectorCorroboration.length-1]:null;
+          const detectorCorroboration=latestDetectorCorroboration&&
+            latestDetectorCorroboration.frameCapturedAtMs===latestTrackingResult.latestCapturedAtMs
+            ?Object.freeze({...latestDetectorCorroboration,frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs})
+            :null;
           const orientationDiagnostics=latestTrackingResult?{
             frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
             frameCount:latestTrackingResult.frameCount,
+            detectorCorroboration,
             brightOrientationSequence:latestTrackingResult.brightOrientationSequence,
             markerAxisRotationRelation:latestTrackingResult.markerAxisRotationRelation,
             markerShapeMotionRelation:latestTrackingResult.markerShapeMotionRelation,
