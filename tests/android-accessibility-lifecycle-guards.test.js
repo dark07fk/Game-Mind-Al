@@ -194,3 +194,11 @@ test('failed model replacement revokes the bridge unless the engine remains Mode
   assert.match(block, /if \\(stillReadyEngine == null\\)[\\s\\S]*?jsBridge\\?\\.close\\(\\)[\\s\\S]*?removeJavascriptInterface\\("GameMindAndroid"\\)/);
   assert.match(block, /else[\\s\\S]*?النموذج السابق ما زال جاهزاً[\\s\\S]*?connectJavascriptBridge\\(\\)/);
 });
+
+test('Activity recreation only restores a model bridge for a live ModelReady engine', () => {
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const startup = activity.slice(activity.indexOf('override fun onCreate'), activity.indexOf('val root = LinearLayout'));
+  assert.match(startup, /modelManager = GameMindModelManager\.getInstance\(applicationContext\)/);
+  assert.match(startup, /modelEngine = modelManager\.currentEngine\(\)\?\.takeIf \{[\s\S]*?it\.state\.value is InferenceEngine\.State\.ModelReady/);
+  assert.doesNotMatch(startup, /modelEngine = modelManager\.currentEngine\(\)\s*$/m);
+});
