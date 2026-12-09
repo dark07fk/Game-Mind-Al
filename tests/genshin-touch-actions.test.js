@@ -103,3 +103,16 @@ test('validates optional minimap calibration bounds without breaking older calib
   assert.equal(validateCalibration({...withMinimap,zones:{...withMinimap.zones,
     minimap:{left:0.9,top:0.2,right:0.8,bottom:0.1}}}),false);
 });
+
+test('validates optional map identity metadata when present', () => {
+  const complete = {...calibration, mapIdentity: {
+    mapId: 'teyvat-main', region: 'Mondstadt', floor: 'Ground'
+  }};
+  assert.equal(validateCalibration(complete), true);
+  assert.equal(validateCalibration({...complete, mapIdentity: {
+    mapId: 'teyvat-main', region: '', floor: 'Ground'
+  }}), false);
+  assert.equal(validateCalibration({...complete, mapIdentity: {
+    mapId: 'teyvat-main', region: 'Mondstadt'
+  }}), false);
+});
