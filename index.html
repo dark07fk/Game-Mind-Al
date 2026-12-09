@@ -1517,7 +1517,7 @@
       getFrameSnapshot:()=>{const bridge=window.GameMindAndroid;if(!nativeProvider||!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')return null;const before=Number(bridge.latestFrameCapturedAtMs());const dataUrl=nativeProvider.getLatestFrameDataUrl();const after=Number(bridge.latestFrameCapturedAtMs());return dataUrl&&Number.isFinite(before)&&before===after?{dataUrl,capturedAtMs:after}:null;},
       validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
       onSaved:()=>{document.getElementById('genshinCalibrationStatus').textContent='المعايرة محفوظة على هذا الجهاز.'},
-      onObservation:observation=>{window.latestGenshinMinimapObservation=observation;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
+      onObservation:observation=>{window.latestGenshinMinimapObservation=observation&&typeof observation==='object'?Object.freeze({...observation,receivedAtWallClockMs:Date.now()}):null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
       onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform||null;window.latestGenshinWorldAnchors=anchors||null;if(transform&&anchors){localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}))}else{localStorage.removeItem('game-mind-genshin-world-anchors-v1')}window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
        onMapIdentityConfirmed:identity=>{confirmedCurrentGenshinMapIdentity=identity&&typeof identity==='object'?{mapId:String(identity.mapId||'').trim(),region:String(identity.region||'').trim(),floor:String(identity.floor||'').trim()}:null;window.latestGenshinMinimapObservation=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}
     });
@@ -1579,6 +1579,7 @@
         }
       }
       if(!observation)return {available:false,reason:'لا يوجد رصد حديث لمؤشر اللاعب.'};
+       if(!Number.isFinite(observation.receivedAtWallClockMs)||Date.now()<observation.receivedAtWallClockMs||Date.now()-observation.receivedAtWallClockMs>1500){if(window.latestGenshinMinimapObservation===observation)window.latestGenshinMinimapObservation=null;return {available:false,reason:'انقطع تدفق الإطارات أو توقف تحديثه؛ أُبطل الرصد القديم. أعد التقاط المؤشر.'};}
       if(!calibration||!calibration.mapIdentity)return {available:false,reason:'معايرة الشاشة لا تحتوي على هوية خريطة مكتملة.'};
       if(!transform||transform.mapId!==calibration.mapIdentity.mapId||
         transform.region!==calibration.mapIdentity.region||transform.floor!==calibration.mapIdentity.floor)
@@ -1607,6 +1608,7 @@
        if(!observation||!transform||!calibration?.mapIdentity)
          return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
            reason:'يلزم رصد خريطة مصغرة ومعايرة وهوية خريطة مكتملة.'};
+        if(!Number.isFinite(observation.receivedAtWallClockMs)||Date.now()<observation.receivedAtWallClockMs||Date.now()-observation.receivedAtWallClockMs>1500){if(window.latestGenshinMinimapObservation===observation)window.latestGenshinMinimapObservation=null;return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,reason:'انقطع تدفق الإطارات أو توقف تحديثه؛ أُبطلت مقارنة الرصد القديم.'};}
        if(transform.mapId!==calibration.mapIdentity.mapId||
          transform.region!==calibration.mapIdentity.region||transform.floor!==calibration.mapIdentity.floor)
          return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
