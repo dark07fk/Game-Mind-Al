@@ -96,7 +96,11 @@
         ...observationApi.estimateBackgroundRotation(frames[index].imageData,frame.imageData,{rect})
       }))
       :[];
-    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),diagnostics,chromaticDiagnostics,
+    const backgroundStability=typeof observationApi.assessBackgroundTransformStability==='function'
+      ?observationApi.assessBackgroundTransformStability(backgroundMotion,backgroundScale,backgroundRotation)
+      :Object.freeze({available:false,stable:false,canInferPlayerPosition:false,canGuideMovement:false,
+        reason:'تقييم استقرار التحول الهندسي غير متاح.'});
+    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
