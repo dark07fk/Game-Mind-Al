@@ -38,6 +38,7 @@ class GameMindJsBridge(
     private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
         { _, _, _, _, _ -> false },
+    private val gestureOutcomeProvider: () -> String = { "service_unavailable" },
     private val accessibilitySnapshot: () -> String = { JSONObject().put("available", false).toString() },
     private val accessibilityClick: (String) -> String = { JSONObject().put("success", false).toString() },
     private val ocrBackend: GameMindOcrBackend = MlKitLatinOcrBackend(),
@@ -79,6 +80,13 @@ class GameMindJsBridge(
         // Fail closed while capture is stopped, stale, or being resized.
         if (frameProvider().isNullOrBlank()) return false
         return swipeDispatcher(startX, startY, endX, endY, durationMs)
+    }
+
+    /** Latest Android accessibility gesture lifecycle outcome. */
+    @JavascriptInterface
+    fun getGestureOutcome(): String {
+        if (closed.get()) return "service_unavailable"
+        return try { gestureOutcomeProvider() } catch (_: Exception) { "service_unavailable" }
     }
 
     /** Device ABI and process bitness for selecting compatible optional native runtimes. */
