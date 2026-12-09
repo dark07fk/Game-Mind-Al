@@ -259,7 +259,10 @@
           <p class="notice">الصق إسقاطاً مكانياً سابقاً بصيغة JSON لمراجعته مع العلامة المحددة. هذه مقارنة وصفية غير مؤكدة ولا تسمح بالتنقل الآلي.</p>
           <p class="notice" id="genshinWaypointSelectedInfo" aria-live="polite">حدد علامة من الخريطة لعرض بياناتها.</p>
           <textarea id="genshinWaypointPlayerProjection" class="manager-input" rows="4" spellcheck="false" placeholder="ألصق كائن JSON الناتج من projectPlayerPosition، مع بيانات available وsource وmapId وregion وfloor وx وy وcapturedAtMs."></textarea>
-          <button class="small-btn" type="button" onclick="window.reviewSelectedGenshinWaypointProjection&&window.reviewSelectedGenshinWaypointProjection()">مراجعة العلامة المحددة</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="small-btn" type="button" onclick="window.loadLatestGenshinWaypointProjection&&window.loadLatestGenshinWaypointProjection()">جلب أحدث إسقاط ومراجعته</button>
+            <button class="small-btn" type="button" onclick="window.reviewSelectedGenshinWaypointProjection&&window.reviewSelectedGenshinWaypointProjection()">مراجعة البيانات الملصقة</button>
+          </div>
           <p class="notice" id="genshinWaypointProjectionResult" role="status" aria-live="polite">لم تُجرَ مقارنة بعد.</p>
         </div>
         <div id="genshinMarkerStatusControls" style="display:none;gap:8px;flex-wrap:wrap;margin:8px 0">
