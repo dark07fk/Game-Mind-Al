@@ -551,6 +551,18 @@ test('fails post-action feedback closed when OCR and captured frame do not match
 });
 
 
+test('classifies combat UI only from explicit OCR objective and result labels', () => {
+  const { classifyCombatUiState } = require('../core/game-agent-runtime');
+  assert.deepEqual(classifyCombatUiState('Defeat all opponents'), {
+    status:'combat_objective_visible', confidence:'explicit_text', verified:false
+  });
+  assert.equal(classifyCombatUiState('Wave 2/3').status,'combat_objective_visible');
+  assert.equal(classifyCombatUiState('Opponents Defeated').status,'combat_result_screen');
+  assert.equal(classifyCombatUiState('Claim Reward').status,'combat_choice_visible');
+  assert.equal(classifyCombatUiState('Bright red health bar').status,'unknown');
+  assert.equal(classifyCombatUiState('Attack Skill Burst').status,'unknown');
+});
+
 test('classifies only explicit OCR evidence for dialogue, menus, and loading', () => {
   const { classifyOcrSceneState } = require('../core/game-agent-runtime');
   assert.equal(classifyOcrSceneState('PLAY', 'Loading...'), 'loading');
