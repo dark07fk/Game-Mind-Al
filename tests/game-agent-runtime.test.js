@@ -562,6 +562,14 @@ test('classifies only explicit OCR evidence for dialogue, menus, and loading', (
   assert.equal(classifyOcrSceneState('PLAY', 'PLAY'), 'same_scene');
 });
 
+test('classifies explicit quest and challenge completion text as unverified only', () => {
+  const { classifyOcrSceneState } = require('../core/game-agent-runtime');
+  assert.equal(classifyOcrSceneState('PLAY', 'Quest completed'), 'completion_text_unverified');
+  assert.equal(classifyOcrSceneState('PLAY', 'Challenge completed'), 'completion_text_unverified');
+  assert.equal(classifyOcrSceneState('PLAY', 'اكتملت المهمة'), 'completion_text_unverified');
+  assert.equal(classifyOcrSceneState('PLAY', 'Quest completion progress'), 'text_changed');
+});
+
 test('does not infer a menu or dialogue from ambiguous words', () => {
   const { classifyOcrSceneState } = require('../core/game-agent-runtime');
   assert.equal(classifyOcrSceneState('PLAY', 'Continue'), 'text_changed');
