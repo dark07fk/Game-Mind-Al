@@ -39,6 +39,7 @@ class GameMindJsBridge(
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
         { _, _, _, _, _ -> false },
     private val gestureOutcomeProvider: () -> String = { "service_unavailable" },
+    private val inputReadyProvider: () -> Boolean = { false },
     private val accessibilitySnapshot: () -> String = { JSONObject().put("available", false).toString() },
     private val accessibilityClick: (String) -> String = { JSONObject().put("success", false).toString() },
     private val ocrBackend: GameMindOcrBackend = MlKitLatinOcrBackend(),
@@ -87,6 +88,13 @@ class GameMindJsBridge(
     fun getGestureOutcome(): String {
         if (closed.get()) return "service_unavailable"
         return try { gestureOutcomeProvider() } catch (_: Exception) { "service_unavailable" }
+    }
+
+    /** True only when the explicitly selected game is the active armed accessibility target. */
+    @JavascriptInterface
+    fun isInputReady(): Boolean {
+        if (closed.get()) return false
+        return try { inputReadyProvider() } catch (_: Exception) { false }
     }
 
     /** Device ABI and process bitness for selecting compatible optional native runtimes. */
