@@ -639,6 +639,48 @@
   }
 
 
+  function compareMarkerShapeAxisWithRelativeMotion(orientationSequence,relativeMotion,{
+    alignedMaxDegrees=30,opposedMinDegrees=150
+  }={}){
+    const reject=reason=>Object.freeze({available:false,ambiguous:true,relation:'indeterminate',
+      angleDifferenceDegrees:null,facingDirectionAvailable:false,worldMotionVerified:false,
+      canGuideMovement:false,requiresVisualReview:true,reason});
+    if(!Number.isFinite(alignedMaxDegrees)||alignedMaxDegrees<=0||alignedMaxDegrees>=90||
+      !Number.isFinite(opposedMinDegrees)||opposedMinDegrees<=90||opposedMinDegrees>=180||
+      alignedMaxDegrees>=opposedMinDegrees)return reject('حدود مقارنة المحور والحركة غير صالحة.');
+    if(!orientationSequence?.available||orientationSequence.stable!==true||
+      orientationSequence.shapeDirectionCandidateAvailable!==true||
+      !['positive_axis','negative_axis'].includes(orientationSequence.dominantPolarity))
+      return reject('محور الشكل وقطبيته لا يشكلان مرشحاً مستقراً للمقارنة.');
+    if(!relativeMotion?.available||relativeMotion.stable!==true||
+      relativeMotion.relativeMotionObserved!==true||relativeMotion.rotationCompensated!==true||
+      !relativeMotion.relativeDisplacementPixels||
+      ![relativeMotion.relativeDisplacementPixels.x,relativeMotion.relativeDisplacementPixels.y].every(Number.isFinite))
+      return reject('الحركة النسبية المستقرة وتعويض دوران الخلفية مطلوبان للمقارنة.');
+    const {x,y}=relativeMotion.relativeDisplacementPixels;
+    if(Math.hypot(x,y)<1.5)return reject('مقدار الحركة النسبية صغير جداً لمقارنة الاتجاهات.');
+    const axisRadians=orientationSequence.axisMeanDegrees*Math.PI/180+
+      (orientationSequence.dominantPolarity==='negative_axis'?Math.PI:0);
+    const motionRadians=Math.atan2(y,x);
+    const normalize=degrees=>((degrees%360)+360)%360;
+    const axisDegrees=normalize(axisRadians*180/Math.PI);
+    const motionDegrees=normalize(motionRadians*180/Math.PI);
+    const rawDifference=Math.abs(axisDegrees-motionDegrees);
+    const angleDifferenceDegrees=Math.min(rawDifference,360-rawDifference);
+    const relation=angleDifferenceDegrees<=alignedMaxDegrees?'aligned'
+      :angleDifferenceDegrees>=opposedMinDegrees?'opposed'
+      :angleDifferenceDegrees>=60&&angleDifferenceDegrees<=120?'transverse':'oblique';
+    return Object.freeze({available:true,ambiguous:false,relation,
+      axisDirectionCandidateDegrees:Number(axisDegrees.toFixed(2)),
+      relativeMotionDirectionDegrees:Number(motionDegrees.toFixed(2)),
+      angleDifferenceDegrees:Number(angleDifferenceDegrees.toFixed(2)),
+      shapeAxisStable:true,relativeMotionStable:true,rotationCompensated:true,
+      facingDirectionAvailable:false,worldMotionVerified:false,canGuideMovement:false,
+      requiresVisualReview:true,
+      reason:'هذه مقارنة هندسية بين محور شكل المؤشر والإزاحة النسبية المرصودة فقط؛ لا تثبت أن المحور يمثل مقدمة اللاعب أو أن الحركة تعكس اتجاه المواجهة.'});
+  }
+
+
   function trackChromaticCandidatesAcrossFrames(frameResults,{
     minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75
   }={}){
@@ -1287,5 +1329,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
