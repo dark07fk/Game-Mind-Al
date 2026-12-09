@@ -681,6 +681,17 @@
       if (!result.accepted || result.dispatched !== true) {
         throw new Error('لم يؤكد موصل Android قبول الإيماءة: ' + (result.reason || 'dispatch_not_confirmed'));
       }
+      if (typeof provider.waitForGestureCompletion !== 'function') {
+        throw new Error('لا تتوفر متابعة اكتمال إيماءة Android؛ أُلغي تسلسل الأوامر');
+      }
+      const gestureOutcome = await provider.waitForGestureCompletion({ signal });
+      if (!gestureOutcome || gestureOutcome.completed !== true || gestureOutcome.status !== 'completed') {
+        lastActionFeedback = {
+          status: 'gesture_' + (gestureOutcome?.status || 'unconfirmed'),
+          detail: 'لم تكتمل إيماءة Android؛ أُوقف إرسال الأوامر التالية'
+        };
+        throw new Error(lastActionFeedback.detail);
+      }
     };
     const verifyAction = async (action, { signal, observation } = {}) => {
       // Verification must use a frame captured strictly after the observation that produced the action.
