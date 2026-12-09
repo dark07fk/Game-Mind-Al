@@ -33,6 +33,7 @@ class GameMindJsBridge(
     private val engine: InferenceEngine,
     private val frameProvider: () -> String? = { null },
     private val frameTimestampProvider: () -> Long? = { null },
+    private val ocrFrameSnapshotProvider: () -> Pair<String, Long>? = { null },
     private val visionReadyProvider: () -> Boolean = { false },
     private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
@@ -138,8 +139,10 @@ class GameMindJsBridge(
             rejectOcr(requestId.take(80), "معرف طلب OCR غير صالح")
             return
         }
-        val encoded = frameProvider()
-        if (encoded.isNullOrBlank()) {
+        val snapshot = ocrFrameSnapshotProvider()
+        val encoded = snapshot?.first ?: frameProvider()
+        val capturedAtMs = snapshot?.second ?: frameTimestampProvider()
+        if (encoded.isNullOrBlank() || capturedAtMs == null) {
             rejectOcr(requestId, "لا توجد صورة شاشة حديثة")
             return
         }
@@ -186,6 +189,7 @@ class GameMindJsBridge(
                                 .put("lines", lines)
                                 .put("script", result.script)
                                 .put("provider", selectedBackend.name)
+                                .put("capturedAtMs", capturedAtMs)
                                 .put("textOrder", result.textOrder)
                                 .toString()
                             dispatch("_resolveOCR", payload)
