@@ -285,6 +285,7 @@ class GameMindJsBridge(
         } catch (_: Exception) { false }
         val job = scope.launch {
             var arabicBackend: PaddleArabicOcrBackend? = null
+            var backendRegistered = false
             try {
                 check(isInstallContextCurrent()) { "OCR install session is no longer current" }
                 val models = ocrInstallMutex.withLock {
@@ -300,6 +301,7 @@ class GameMindJsBridge(
                     arabicBackend.close()
                     error("تعذر تسجيل محرك OCR العربي")
                 }
+                backendRegistered = true
                 check(isInstallContextCurrent()) { "OCR install session is no longer current" }
                 val payload = JSONObject()
                     .put("id", requestId)
@@ -315,10 +317,12 @@ class GameMindJsBridge(
                 dispatch("_resolveArabicOcrInstall", payload, ::isInstallContextCurrent)
             } catch (_: CancellationException) {
                 // Activity teardown cancels the request; the installer removes partial files.
-                arabicBackend?.close()
+                if (backendRegistered) arabicBackend?.let(::unregisterOcrBackend)
+                else arabicBackend?.close()
             } catch (_: Exception) {
                 if (!isInstallContextCurrent()) {
-                    arabicBackend?.close()
+                    if (backendRegistered) arabicBackend?.let(::unregisterOcrBackend)
+                    else arabicBackend?.close()
                 } else {
                     rejectArabicOcrInstall(requestId, "تعذر تنزيل ملفات OCR العربي أو التحقق منها") {
                         isInstallContextCurrent()
@@ -365,6 +369,20 @@ class GameMindJsBridge(
             } else false
         }
         if (shouldClose) backend.close()
+    }
+
+    private fun unregisterOcrBackend(backend: GameMindOcrBackend) {
+        val removed = synchronized(ocrLifecycleLock) {
+            synchronized(ocrBackends) {
+                if (ocrBackends[backend.name] !== backend) return@synchronized false
+                ocrBackends.remove(backend.name)
+                if (activeOcrBackend === backend) {
+                    activeOcrBackend = ocrBackends.values.firstOrNull() ?: ocrBackend
+                }
+                true
+            }
+        }
+        if (removed) retireOcrBackend(backend)
     }
 
     /** Registers an additional native OCR backend before exposing it to the WebView. */
