@@ -201,7 +201,7 @@
     });
   }
 
-  function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {}, onObservation = () => {}, onWorldTransform = () => {} } = {}) {
+  function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {}, onObservation = () => {}, onWorldTransform = () => {}, onMapIdentityConfirmed = () => {} } = {}) {
     let overlay = null;
     let calibrationSessionCleanup = null;
     let points = {};
@@ -255,6 +255,8 @@
         '<label>المنطقة <input data-map-region type="text" autocomplete="off" placeholder="أدخل المنطقة الظاهرة"></label>' +
         '<label>الطابق <input data-map-floor type="text" autocomplete="off" placeholder="مثلاً Ground"></label>' +
         '<p>اقتراح المنطقة من OCR يحتاج مراجعتك؛ الطابق لا يُستنتج تلقائياً.</p>' +
+        '<button type="button" data-confirm-current-map>أؤكد أن هذه الهوية تطابق الخريطة الظاهرة الآن</button>' +
+        '<p data-current-map-confirmation aria-live="polite">يلزم تأكيدك اليدوي لهوية الخريطة الحالية قبل استعادة أي معايرة محفوظة.</p>' +
         '<button type="button" data-suggest-map-identity>اقتراح المنطقة من نص الشاشة</button>' +
         '<button type="button" data-apply-map-identity disabled>تأكيد الاقتراح وتعبئة المنطقة</button>' +
         '<p data-map-identity-status aria-live="polite">لم يتم تحليل هوية المنطقة.</p>' +
@@ -355,9 +357,22 @@
       const sameTrackingIdentity = (left,right) => Boolean(left && right &&
         left.mapId===right.mapId && left.region===right.region && left.floor===right.floor);
       const invalidateWorldTransform = () => {
+        onMapIdentityConfirmed(null);
+        const confirmationStatus=overlay.querySelector('[data-current-map-confirmation]');
+        if(confirmationStatus)confirmationStatus.textContent='أُلغِي تأكيد هوية الخريطة؛ أكّدها مجدداً بعد مراجعة الشاشة.';
         onWorldTransform(null,null);
         const worldStatus = overlay.querySelector('[data-world-status]');
         if (worldStatus) worldStatus.textContent = 'تغيّرت هوية الخريطة؛ أُبطلت معايرة العالم السابقة. أعد معايرتها لهذه الهوية.';
+      };
+      const confirmCurrentMapButton=overlay.querySelector('[data-confirm-current-map]');
+      confirmCurrentMapButton.onclick=()=>{
+        const identity=readTrackingIdentity();
+        if(!identity.mapId||!identity.region||!identity.floor){
+          overlay.querySelector('[data-current-map-confirmation]').textContent='أدخل معرّف الخريطة والمنطقة والطابق أولاً.';
+          onMapIdentityConfirmed(null);return;
+        }
+        onMapIdentityConfirmed(identity);
+        overlay.querySelector('[data-current-map-confirmation]').textContent='تم تسجيل تأكيدك اليدوي لهذه الهوية في الجلسة الحالية فقط.';
       };
       ['[data-map-id]','[data-map-region]','[data-map-floor]'].forEach(selector => {
         const field = overlay.querySelector(selector);
