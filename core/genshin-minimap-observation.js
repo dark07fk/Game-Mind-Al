@@ -1246,8 +1246,24 @@
     const clean=anchors.map((anchor,index)=>{
       const mini=point(anchor?.minimap,'إحداثيات الخريطة المصغرة للنقطة '+(index+1));
       if(!Number.isFinite(anchor.world?.x)||!Number.isFinite(anchor.world?.y))throw new TypeError('إحداثيات العالم للنقطة '+(index+1)+' غير صالحة.');
-      return {mini,world:{x:anchor.world.x,y:anchor.world.y}};
+      const provenance=anchor.provenance;
+      const provenanceValid=provenance&&provenance.kind==='user_confirmed_reference'&&
+        typeof provenance.referenceId==='string'&&provenance.referenceId.trim().length>0&&
+        provenance.referenceId.trim().length<=180&&provenance.confirmedByUser===true&&
+        Number.isFinite(provenance.confirmedAtMs)&&provenance.confirmedAtMs>0;
+      return {mini,world:{x:anchor.world.x,y:anchor.world.y},
+        provenance:provenanceValid?{
+          kind:'user_confirmed_reference',referenceId:provenance.referenceId.trim(),
+          confirmedAtMs:provenance.confirmedAtMs,confirmedByUser:true
+        }:null};
     });
+    const provenanceComplete=clean.every(anchor=>anchor.provenance!==null);
+    const provenanceReferences=Object.freeze(clean.map((anchor,index)=>Object.freeze({
+      anchorIndex:index,available:anchor.provenance!==null,
+      kind:anchor.provenance?.kind||'missing_or_invalid',
+      referenceId:anchor.provenance?.referenceId||null,
+      confirmedAtMs:anchor.provenance?.confirmedAtMs??null
+    })));
     const uniqueCoordinates=(values,key)=>new Set(values.map(anchor=>
       anchor[key].x.toPrecision(12)+','+anchor[key].y.toPrecision(12))).size;
     if(uniqueCoordinates(clean,'mini')!==clean.length)
@@ -1309,6 +1325,8 @@
       mapId:mapId.trim(),region:region.trim(),floor:floor.trim(),
       coefficients:Object.freeze({x:Object.freeze(x),y:Object.freeze(y)}),
       anchorCount:clean.length,validationAnchorCount:residuals.length,
+      provenanceComplete,provenanceStatus:provenanceComplete?'user_attested_all_anchors':'unverified_missing_anchor_sources',
+      provenanceReferences,
       geometry:Object.freeze(geometry),
       worldGeometry:Object.freeze(worldGeometry),
       maxValidationResidual:maxResidual,meanValidationResidual:meanResidual,
@@ -1476,6 +1494,10 @@
     if(!transform?.coefficients||typeof transform.mapId!=='string'||!transform.mapId.trim()||
       typeof transform.region!=='string'||!transform.region.trim()||
       typeof transform.floor!=='string'||!transform.floor.trim())return reject('لا توجد معايرة عالمية مكتملة لهوية الخريطة والمنطقة والطابق.');
+    if(transform.provenanceComplete!==true||transform.provenanceStatus!=='user_attested_all_anchors'||
+      !Array.isArray(transform.provenanceReferences)||transform.provenanceReferences.length!==transform.anchorCount||
+      transform.provenanceReferences.some(reference=>reference.available!==true))
+      return reject('مصدر نقطة معايرة واحدة أو أكثر غير موثق بتأكيد المستخدم؛ أعد إدخال المراجع وتأكيدها قبل إسقاط الإحداثيات.');
     if(typeof observation.mapId!=='string'||!observation.mapId.trim()||
       typeof observation.region!=='string'||!observation.region.trim()||
       typeof observation.floor!=='string'||!observation.floor.trim())return reject('بيانات هوية الخريطة والمنطقة والطابق غير موجودة في الرصد؛ لا يمكن التحقق من توافق المعايرة.');
