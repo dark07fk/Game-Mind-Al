@@ -68,7 +68,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, safeDuration))
             .build()
-        return dispatchGesture(gesture, null, null)
+        return dispatchGestureGuarded(gesture)
     }
 
     /**
