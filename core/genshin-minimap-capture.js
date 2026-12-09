@@ -29,8 +29,9 @@
       const snapshot=await waitForNewSnapshot(getFrameSnapshot,previous,{timeoutMs});
       previous=snapshot.capturedAtMs;
       const imageData=await decodeImageData(snapshot.dataUrl);
-      if(!imageData||!Number.isFinite(imageData.width)||imageData.width<=0||
-        !Number.isFinite(imageData.height)||imageData.height<=0)
+      if(!imageData||!Number.isInteger(imageData.width)||imageData.width<=0||
+        !Number.isInteger(imageData.height)||imageData.height<=0||!imageData.data||
+        imageData.data.length!==imageData.width*imageData.height*4)
         throw new Error('أبعاد صورة أحد الإطارات غير صالحة.');
       const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
       const chromaticDetection=typeof observationApi.findChromaticMarkerCandidates==='function'
