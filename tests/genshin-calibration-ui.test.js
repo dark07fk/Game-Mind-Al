@@ -560,6 +560,9 @@ test('passes only the latest same-frame detector corroboration from calibration 
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
  assert.ok(ui.includes('latestTrackingResult.detectorCorroboration'));
  assert.ok(ui.includes('latestDetectorCorroboration.frameCapturedAtMs===latestTrackingResult.latestCapturedAtMs'));
+ assert.ok(ui.includes('selectedMarkerDistance<=0.012'));
+ assert.ok(ui.includes('selectedMarkerMatch:latestDetectorCorroboration.available===true'));
+ assert.ok(ui.includes('لم يثبت أن المرشح المختار يدوياً هو المرشح نفسه'));
  assert.ok(ui.includes('detectorCorroboration,'));
  assert.ok(html.includes('const markerCorroboration=orientationDiagnostics?.detectorCorroboration'));
  assert.ok(html.includes('markerCorroboration.frameCapturedAtMs===frameCapturedAtMs'));
