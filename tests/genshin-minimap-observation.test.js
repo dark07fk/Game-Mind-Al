@@ -42,6 +42,34 @@ test('rejects stale or invalid frame timestamps',()=>{
   }
 });
 
+test('requires current catalog markers to match every imported world-calibration anchor',()=>{
+  const {calibrateWorldTransform,validateTransformCatalogSnapshot,projectPlayerPosition}=require('../core/genshin-minimap-observation');
+  const markers=[
+    {id:'ref-a',mapId:7,region:'Mondstadt',floor:'Ground',x:0,y:0},
+    {id:'ref-b',mapId:7,region:'Mondstadt',floor:'Ground',x:100,y:0},
+    {id:'ref-c',mapId:7,region:'Mondstadt',floor:'Ground',x:0,y:100},
+    {id:'ref-d',mapId:7,region:'Mondstadt',floor:'Ground',x:100,y:100}
+  ];
+  const anchors=markers.map((marker,index)=>({
+    minimap:{x:index%2,y:index>1?1:0},world:{x:marker.x,y:marker.y},
+    provenance:{kind:'user_confirmed_reference',referenceId:marker.id,
+      source:'imported_genshin_map_catalog',catalogMarkerId:marker.id,
+      sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}
+  }));
+  const transform=calibrateWorldTransform({mapId:'7',region:'Mondstadt',floor:'Ground',anchors});
+  assert.equal(transform.catalogAnchorSnapshot.length,4);
+  assert.equal(validateTransformCatalogSnapshot(transform,markers).valid,true);
+  const changed=markers.map((item,index)=>index===1?{...item,x:101}:item);
+  assert.equal(validateTransformCatalogSnapshot(transform,changed).valid,false);
+  assert.equal(validateTransformCatalogSnapshot(transform,markers.slice(1)).valid,false);
+  const observation=buildObservation({
+    rect:rectangle({x:0,y:0},{x:1,y:1}),playerMarker:{x:0.5,y:0.5},
+    frameCapturedAtMs:9000,mapId:'7',region:'Mondstadt',floor:'Ground',nowMs:9500
+  });
+  assert.equal(projectPlayerPosition(observation,transform,{nowMs:9500}).available,false);
+  assert.equal(projectPlayerPosition(observation,transform,{nowMs:9500,catalogMarkers:markers}).available,true);
+  assert.equal(projectPlayerPosition(observation,transform,{nowMs:9500,catalogMarkers:changed}).available,false);
+});
 test('calibrates minimap-to-world affine transform with an independent validation anchor',()=>{
   const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
   const transform=calibrateWorldTransform({
