@@ -44,7 +44,7 @@ test('retries observation when the screen changes during OCR and returns a match
     recognitions += 1;
     return { text: 'PLAY', script: 'latin', lines: [] };
   };
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
   });
   const observation = await runtime.getAdapter().observe();
@@ -59,7 +59,7 @@ test('rejects an observation if the screen keeps changing during OCR', async () 
   provider.recognizeLatestFrame = async () => ({
     text: 'PLAY', script: 'latin', lines: []
   });
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
   });
   await assert.rejects(
@@ -89,7 +89,7 @@ test('combines OCR and multimodal vision only when enabled and keeps one matchin
     visionCalls += 1;
     return 'تظهر أيقونة القائمة في أعلى الشاشة';
   };
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
     isInputArmed:()=>false, useVision:true
   });
@@ -110,7 +110,7 @@ test('reads the explicit vision toggle for each new observation', async () => {
     visionCalls += 1;
     return 'وصف مرئي محلي';
   };
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
     isInputArmed:()=>false, useVision:()=>enabled
   });
@@ -129,7 +129,7 @@ test('fails closed if projector readiness is lost during vision inference', asyn
     checks += 1;
     return checks === 1;
   };
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
     isInputArmed:()=>true, useVision:true
   });
@@ -143,7 +143,7 @@ test('fails closed if projector readiness is lost during vision inference', asyn
 test('fails closed when the native projector is not loaded even if the vision API exists', async () => {
   const provider = makeProvider();
   provider.isVisionReady = () => false;
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
     isInputArmed:()=>true, useVision:true
   });
@@ -156,7 +156,7 @@ test('fails closed when the native projector is not loaded even if the vision AP
 test('fails closed when multimodal vision is requested but unavailable', async () => {
   const provider = makeProvider();
   delete provider.analyzeLatestFrame;
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
     isInputArmed:()=>false, useVision:true
   });
@@ -175,7 +175,7 @@ test('parses JSON plans including fenced model output', () => {
 
 test('allows a harmless wait while device input is disarmed', async () => {
   const provider = makeProvider({ plan: '{"type":"wait","durationMs":300}' });
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false,
     maxActionsPerSession:1
   });
@@ -187,7 +187,7 @@ test('allows a harmless wait while device input is disarmed', async () => {
 
 test('allows a calibrated interact tap only when OCR finds a visible choice', async () => {
   const provider = makeProvider();
-  const runtime = createGameMindAgentRuntime({ provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true, maxActionsPerSession: 1 });
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective', provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true, maxActionsPerSession: 1 });
   const result = await runtime.start();
   assert.equal(result.state, 'stopped');
   assert.equal(result.reason, 'action_limit');
@@ -196,7 +196,7 @@ test('allows a calibrated interact tap only when OCR finds a visible choice', as
 
 test('rejects a tap outside every recognized OCR box', async () => {
   const provider = makeProvider({ plan: '{"type":"move_vector","x":4,"y":0}' });
-  const runtime = createGameMindAgentRuntime({ provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true });
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective', provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true });
   const result = await runtime.start();
   assert.equal(result.state, 'error');
   assert.match(result.reason, /غير صالحة/);
@@ -205,7 +205,7 @@ test('rejects a tap outside every recognized OCR box', async () => {
 
 test('does not continue if Android refuses to dispatch the selected-game action', async () => {
   const provider = makeProvider({ accepted: false });
-  const runtime = createGameMindAgentRuntime({ provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true, maxActionsPerSession: 1 });
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective', provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true, maxActionsPerSession: 1 });
   const result = await runtime.start();
   assert.equal(result.state, 'error');
   assert.match(result.reason, /رفض محول اللمس/);
@@ -214,7 +214,7 @@ test('does not continue if Android refuses to dispatch the selected-game action'
 test('stops safely when no current screen frame exists', async () => {
   const provider = makeProvider();
   provider.getLatestFrameDataUrl = () => null;
-  const runtime = createGameMindAgentRuntime({ provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true });
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective', provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true });
   const result = await runtime.start();
   assert.equal(result.state, 'error');
   assert.match(result.reason, /لا توجد صورة شاشة/);
@@ -222,7 +222,7 @@ test('stops safely when no current screen frame exists', async () => {
 
 test('refuses calibrated input when the explicit arming gate is closed', async () => {
   const provider = makeProvider();
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
   });
   const result = await runtime.start();
@@ -233,7 +233,7 @@ test('refuses calibrated input when the explicit arming gate is closed', async (
 
 test('refuses to dispatch when calibration is missing', async () => {
   const provider = makeProvider();
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>null, isInputArmed:()=>true, maxActionsPerSession:1
   });
   const result = await runtime.start();
@@ -243,7 +243,7 @@ test('refuses to dispatch when calibration is missing', async () => {
 
 test('blocks movement vectors until multimodal visual perception is connected', async () => {
   const provider = makeProvider({ plan: '{"type":"move_vector","x":1,"y":0}' });
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true,
     maxActionsPerSession:1
   });
@@ -254,7 +254,7 @@ test('blocks movement vectors until multimodal visual perception is connected', 
 
 test('blocks combat buttons when OCR-only perception cannot verify the scene', async () => {
   const provider = makeProvider({ plan: '{"type":"tap_button","button":"attack"}' });
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
   });
   const result = await runtime.start();
@@ -263,7 +263,7 @@ test('blocks combat buttons when OCR-only perception cannot verify the scene', a
 });
 
 test('exposes the active Genshin pipeline through the generic adapter contract', () => {
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider: makeProvider(), touchActions,
     getCalibration:()=>calibration, isInputArmed:()=>false
   });
@@ -277,7 +277,7 @@ test('exposes the active Genshin pipeline through the generic adapter contract',
 
 test('allows only short calibrated movement when visual scene analysis is available', async () => {
   const provider = makeProvider();
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
     isInputArmed:()=>true, useVision:true
   });
@@ -291,7 +291,7 @@ test('allows only short calibrated movement when visual scene analysis is availa
 
 test('allows only bounded short camera drags with visual scene analysis', async () => {
   const provider = makeProvider();
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
     isInputArmed:()=>true, useVision:true
   });
@@ -306,7 +306,7 @@ test('allows only bounded short camera drags with visual scene analysis', async 
 
 test('keeps combat actions disabled until dedicated combat validation exists', async () => {
   const provider = makeProvider();
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
     isInputArmed:()=>true, useVision:true
   });
@@ -318,7 +318,7 @@ test('keeps combat actions disabled until dedicated combat validation exists', a
 
 test('يتحقق من بقاء إطار الشاشة والتحكم بعد الإجراء قبل التخطيط التالي', async () => {
   const provider = makeProvider();
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
     isInputArmed:()=>true, maxActionsPerSession:1
   });
@@ -334,7 +334,7 @@ test('classifies post-action OCR feedback without treating text change as object
   const provider = makeProvider();
   let ocrText = 'PLAY';
   provider.recognizeLatestFrame = async () => ({ text: ocrText, script: 'latin', lines: [] });
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
   });
   const adapter = runtime.getAdapter();
@@ -360,7 +360,7 @@ test('fails post-action feedback closed when OCR and captured frame do not match
   ];
   let frameReads = 0;
   provider.getLatestFrameDataUrl = () => frames[frameReads++] || frames[frames.length - 1];
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
   });
   const adapter = runtime.getAdapter();
@@ -390,7 +390,7 @@ test('does not infer a menu or dialogue from ambiguous words', () => {
 
 test('does not accept Genshin goal completion without provider verification', async () => {
   const provider = makeProvider({ plan: '{"done":true}' });
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
   });
   const rejected = await runtime.start();
@@ -399,7 +399,7 @@ test('does not accept Genshin goal completion without provider verification', as
 
   const verifiedProvider = makeProvider({ plan: '{"done":true}' });
   verifiedProvider.verifyGoalCompletion = async ({ goal }) => goal.length > 0;
-  const verifiedRuntime = createGameMindAgentRuntime({
+  const verifiedRuntime = createGameMindAgentRuntime({ goal: 'test objective',
     provider:verifiedProvider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
   });
   const accepted = await verifiedRuntime.start();
@@ -412,7 +412,7 @@ test('exposes explicit OCR scene state to perception and blocks device input dur
   provider.recognizeLatestFrame = async () => ({
     text:'Loading...', script:'latin', lines:[{text:'Loading...', normalizedBox:{left:0.1,top:0.1,right:0.4,bottom:0.2}}]
   });
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
   });
   const adapter = runtime.getAdapter();
@@ -426,7 +426,7 @@ test('exposes explicit OCR scene state to perception and blocks device input dur
 
 test('accepts an explicit session goal before start and locks it while running', async () => {
   const provider = makeProvider({ plan: '{"type":"wait","durationMs":1000}' });
-  const runtime = createGameMindAgentRuntime({
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
   });
   assert.equal(runtime.setGoal('أكمل المهمة الحالية'), true);
