@@ -136,7 +136,7 @@
         '<strong data-step></strong><span data-progress></span>' +
         '<div class="gm-calibration-image-wrap"><img alt="إطار شاشة اللعبة للمعايرة"></div>' +
         '<p data-status aria-live="polite">اضغط النقطة المطلوبة على الصورة.</p>' +
-        '<div data-marker-preview style="position:relative;display:none"><img data-marker-image alt="معاينة إطار الخريطة" style="width:100%;display:block"><span data-marker-dot style="position:absolute;width:18px;height:18px;border:3px solid #00e6ce;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></span></div>' +
+        '<div data-marker-preview style="position:relative;display:none"><img data-marker-image alt="معاينة إطار الخريطة" style="width:100%;display:block"><span data-marker-dot style="position:absolute;width:18px;height:18px;border:3px solid #00e6ce;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></span><span data-chromatic-dot aria-label="مرشح ملون غير معروف النوع" style="position:absolute;width:22px;height:22px;border:3px dashed #ffb84d;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;display:none"></span></div>' +
         '<pre data-marker-diagnostics aria-live="polite" style="white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px"></pre>' +
         '<fieldset data-catalog-overlay><legend>مقارنة مرشحات الخريطة مع فهرس العلامات</legend>' +
         '<p>اختر نوع العلامة بنفسك. النتائج تقارب مكاني غير مؤكد ولا تتعرف على الأيقونات.</p>' +
@@ -290,6 +290,14 @@
           preview.style.display = 'block';
           dot.style.left = (trackedMarker.center.x*100)+'%';
           dot.style.top = (trackedMarker.center.y*100)+'%';
+          const chromaticDot = overlay.querySelector('[data-chromatic-dot]');
+          if (result.chromaticTracking?.available) {
+            chromaticDot.style.left = (result.chromaticTracking.center.x*100)+'%';
+            chromaticDot.style.top = (result.chromaticTracking.center.y*100)+'%';
+            chromaticDot.style.display = 'block';
+          } else {
+            chromaticDot.style.display = 'none';
+          }
           confirmButton.disabled = false;
           showMessage('مرشح بصري ثابت عبر 3 إطارات. راجع الدائرة ثم أكّد يدوياً إذا كانت على مؤشر اللاعب.');
         } catch (error) {
