@@ -210,9 +210,8 @@ test('الإيقاف المؤقت أثناء التحقق ينتظر استئن�
 
 
 test('after pausing during an in-flight action, waits for completion then re-observes without verifying or reusing the old plan',async()=>{
- let finishExecution,observations=0,plans=0,verifications=0;
+ let finishExecution,finishExecutionStarted,observations=0,plans=0,verifications=0;
  const executionStarted=new Promise(resolve=>{finishExecutionStarted=resolve;});
- let finishExecutionStarted;
  const agent=createGameAgent({
   observe:async()=>({frameVersion:++observations}),
   perceive:async value=>value,
