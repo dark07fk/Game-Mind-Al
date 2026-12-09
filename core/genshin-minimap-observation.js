@@ -1295,6 +1295,9 @@
       !Array.isArray(bright)||!bright.length||!Array.isArray(chromatic)||!chromatic.length||
       bright.some(c=>!valid(c))||chromatic.some(c=>!valid(c)))
       return reject('يلزم وجود مرشحات صالحة من كاشفي السطوع واللون في الإطار نفسه.');
+    if((Number.isFinite(brightResult.frameCapturedAtMs)&&brightResult.frameCapturedAtMs!==brightFrameCapturedAtMs)||
+      (Number.isFinite(chromaticResult.frameCapturedAtMs)&&chromaticResult.frameCapturedAtMs!==chromaticFrameCapturedAtMs))
+      return reject('توقيت الإطار المرفق بنتيجة أحد الكاشفين لا يطابق توقيت المطابقة؛ أُلغيت النتيجة.');
     const pairs=[];
     for(let bi=0;bi<bright.length;bi++)for(let ci=0;ci<chromatic.length;ci++){
       const distance=Math.hypot(bright[bi].center.x-chromatic[ci].center.x,
@@ -1303,8 +1306,8 @@
     }
     pairs.sort((a,b)=>a.distance-b.distance);
     if(!pairs.length)return reject('لم يتطابق أي مرشح ساطع مع مرشح ملون ضمن هامش الموقع المحدد.');
-    if(pairs.length>1&&pairs[1].distance-pairs[0].distance<=ambiguityMargin)
-      return reject('توجد مطابقات متقاطعة متقاربة؛ لا يمكن تحديد المرشح المشترك دون التباس.');
+    if(pairs.length!==1)
+      return Object.freeze({...reject('توجد عدة أزواج متوافقة بين الكاشفين؛ لا يمكن اختيار موقع واحد دون افتراض هوية غير مثبتة.'),matchingPairCount:pairs.length});
     const match=pairs[0];
     if(pairs.some(pair=>pair!==match&&(pair.brightIndex===match.brightIndex||pair.chromaticIndex===match.chromaticIndex)))
       return reject('يتنافس أكثر من مرشح من أحد الكاشفين على المرشح المقابل؛ أُلغيت المطابقة.');
