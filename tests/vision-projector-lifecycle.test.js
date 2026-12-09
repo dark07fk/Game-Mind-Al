@@ -18,6 +18,14 @@ const mtmdPatch = fs.readFileSync(
   path.join(root, 'scripts/apply-llama-mtmd-patch.sh'),
   'utf8'
 );
+const capture = fs.readFileSync(
+  path.join(root, 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+  'utf8'
+);
+const bridge = fs.readFileSync(
+  path.join(root, 'android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt'),
+  'utf8'
+);
 
 test('loading a new text model invalidates the previously loaded projector', () => {
   const loadModel = manager.indexOf('activeEngine.loadModel(modelFile.absolutePath)');
@@ -261,4 +269,13 @@ test('display geometry changes disarm gameplay input before reading or resizing 
   assert.ok(disarm >= 0 && invalidateFrame > disarm);
   assert.ok(readMetrics > invalidateFrame && resize > readMetrics);
   assert.ok(block.includes('stopCapture()'));
+});
+
+
+test('captured frame monotonic timestamp is exposed through the native JavaScript bridge', () => {
+  assert.ok(capture.includes('fun latestFrameCapturedAtMs(): Long?'));
+  assert.ok(capture.includes('return frame.capturedAtMs'));
+  assert.ok(bridge.includes('fun latestFrameCapturedAtMs(): Long?'));
+  assert.ok(bridge.includes('frameTimestampProvider()'));
+  assert.ok(activity.includes('frameTimestampProvider = { captureService?.latestFrameCapturedAtMs() }'));
 });
