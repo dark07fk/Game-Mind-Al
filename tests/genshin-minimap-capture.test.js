@@ -17,6 +17,7 @@ function observationApi(){
     analyzeChromaticCandidateSequence(frames,{nowCapturedAtMs,minFrames}){
       assert.equal(frames.length,minFrames);
       assert.deepEqual(frames.map(x=>x.capturedAtMs),[100,200,300]);
+      assert.deepEqual(frames.map(x=>[x.imageWidth,x.imageHeight]),[[1,1],[1,1],[1,1]]);
       assert.equal(nowCapturedAtMs,300);
       return {available:true,stable:true,framesObserved:3,maxObservedColorDelta:2,maxObservedAspectDelta:0.1,
         iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false};
@@ -65,6 +66,17 @@ test('rejects duplicate timestamps instead of reusing a captured frame',async()=
   }),/إطار شاشة أحدث/);
 });
 
+
+test('rejects frame sequences when captured screen dimensions change',async()=>{
+  const stamps=[100,200,300];
+  const sizes=[{width:100,height:100},{width:100,height:100},{width:120,height:100}];
+  await assert.rejects(()=>analyzeRecentFrames({
+    getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+    decodeImageData:async()=>({...sizes.shift(),data:new Uint8ClampedArray(4)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:observationApi()
+  }),/تغيّر حجم إطارات الشاشة/);
+});
 
 test('returns per-frame diagnostics even when no stable marker can be tracked',async()=>{
   const stamps=[100,200,300,300];
