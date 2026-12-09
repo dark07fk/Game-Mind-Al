@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, summarizeEnemyCombatSequence, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -1484,6 +1484,38 @@ test('enemy combat assessment keeps OCR counts and calibrated enemy bars unverif
   assert.equal(noEvidence.verified,false);
 });
 
+
+
+test('combat wave signals require explicit bounded OCR labels', () => {
+  const visible = classifyCombatWaveSignal('Wave 2/3');
+  assert.equal(visible.status,'wave_signal_visible');
+  assert.equal(visible.wave,2);
+  assert.equal(visible.totalWaves,3);
+  assert.equal(visible.verified,false);
+  assert.equal(visible.canConfirmChallengeCompletion,false);
+
+  assert.equal(classifyCombatWaveSignal('Wave 4/3').status,'wave_signal_not_visible');
+  assert.equal(classifyCombatWaveSignal('الموجة 1/2').wave,1);
+});
+
+test('enemy sequence reports wave transitions without claiming challenge completion', () => {
+  const sequence = summarizeEnemyCombatSequence([
+    {capturedAtMs:1000,lines:[{text:'Wave 1/3'}]},
+    {capturedAtMs:1200,lines:[{text:'Wave 1/3'}]},
+    {capturedAtMs:1400,lines:[{text:'Wave 2/3'}]}
+  ]);
+  assert.equal(sequence.waveAssessment.status,'wave_progression_signal');
+  assert.equal(sequence.waveAssessment.progressionObserved,true);
+  assert.equal(sequence.waveAssessment.verified,false);
+  assert.equal(sequence.waveAssessment.canConfirmChallengeCompletion,false);
+
+  const missing = summarizeEnemyCombatSequence([
+    {capturedAtMs:1000,lines:[{text:'Wave 1/3'}]},
+    {capturedAtMs:1200,lines:[]},
+    {capturedAtMs:1400,lines:[{text:'Wave 1/3'}]}
+  ]);
+  assert.equal(missing.waveAssessment.status,'wave_signal_temporarily_missing');
+});
 
 test('enemy count sequence requires the same OCR count across three ordered frames', () => {
   const frames = [1000, 1200, 1400].map(capturedAtMs => ({
