@@ -323,25 +323,9 @@
       document.body.appendChild(overlay);
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        const currentViewport={
-          width:window.innerWidth,height:window.innerHeight,
-          orientationType:window.screen?.orientation?.type||'',
-          orientationAngle:Number.isFinite(window.screen?.orientation?.angle)
-            ?window.screen.orientation.angle
-            :(Number.isFinite(window.orientation)?window.orientation:null)
-        };
-        const savedCompatibility=assessSavedCalibrationContext(saved,{
-          mapIdentity:saved?.mapIdentity,viewport:currentViewport
-        });
-        if(savedCompatibility.compatible){
-          if(Array.isArray(saved.healthBars))
-            overlay.querySelector('[data-health-bars-json]').value=JSON.stringify(saved.healthBars,null,2);
-          overlay.querySelector('[data-map-id]').value=saved.mapIdentity.mapId;
-          overlay.querySelector('[data-map-region]').value=saved.mapIdentity.region;
-          overlay.querySelector('[data-map-floor]').value=saved.mapIdentity.floor;
-        }else if(saved){
+        if(saved){
           const savedStatus=overlay.querySelector('[data-status]');
-          if(savedStatus)savedStatus.textContent=savedCompatibility.reason+' لن تُستعاد بيانات المعايرة القديمة.';
+          if(savedStatus)savedStatus.textContent='توجد معايرة سابقة، لكن لم تُستعد هويتها أو نقاطها. أدخل هوية الخريطة الظاهرة حالياً وأكّدها يدوياً قبل أي استخدام.';
         }
       } catch (_) {}
       const img = overlay.querySelector('img');
