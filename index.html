@@ -1204,6 +1204,22 @@
     };
     window.getActiveGenshinCalibration=()=>{const calibration=genshinCalibrationUi.load();const currentRatio=window.innerWidth/window.innerHeight;return window.innerWidth>window.innerHeight&&calibration&&Number.isFinite(calibration.viewportAspectRatio)&&Math.abs(calibration.viewportAspectRatio-currentRatio)<=0.015?calibration:null;};
     window.getGenshinCalibration=()=>window.getActiveGenshinCalibration();
+    window.projectLatestGenshinPlayerPosition=transform=>{
+      const observation=window.latestGenshinMinimapObservation;
+      const calibration=window.getActiveGenshinCalibration();
+      const bridge=window.GameMindAndroid;
+      const api=window.GameMindGenshinMinimapObservation;
+      if(!observation)return {available:false,reason:'لا يوجد رصد حديث لمؤشر اللاعب.'};
+      if(!calibration||!calibration.mapIdentity)return {available:false,reason:'معايرة الشاشة لا تحتوي على هوية خريطة مكتملة.'};
+      if(!transform||transform.mapId!==calibration.mapIdentity.mapId||
+        transform.region!==calibration.mapIdentity.region||transform.floor!==calibration.mapIdentity.floor)
+        return {available:false,reason:'هوية التحويل العالمي لا تطابق هوية المعايرة الحالية.'};
+      if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
+        return {available:false,reason:'مصدر توقيت إطارات Android غير متاح.'};
+      const nowMs=Number(bridge.latestFrameCapturedAtMs());
+      if(!Number.isFinite(nowMs))return {available:false,reason:'طابع الإطار الحالي غير صالح.'};
+      return api.projectPlayerPosition(observation,transform,{nowMs,maxAgeMs:1500});
+    };
 
     window.executeCalibratedGenshinAction=action=>{
       const calibration=window.getActiveGenshinCalibration();
