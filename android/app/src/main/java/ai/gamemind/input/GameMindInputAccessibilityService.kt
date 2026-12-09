@@ -82,6 +82,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             if (!isTargetGameActive() || !gestureInFlight.compareAndSet(false, true)) {
                 return@synchronized false
             }
+            lastGestureOutcome.set("pending")
             val accepted = try {
                 dispatchGesture(gesture, object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
@@ -98,9 +99,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
                 gestureInFlight.set(false)
                 false
             }
-            if (accepted) {
-                lastGestureOutcome.set("pending")
-            } else {
+            if (!accepted) {
                 lastGestureOutcome.set("rejected")
                 gestureInFlight.set(false)
             }
