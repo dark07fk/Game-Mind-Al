@@ -748,7 +748,7 @@
         useVision:()=>gameMindAgentVisionEnabled,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status})),
         onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress})),
-        onInputDisarm:()=>{gameMindInputArmed=false;},
+        onInputDisarm:()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);},
         onPerception:perception=>{
           const controlSummary=document.getElementById('genshinCombatControlSummary');
           const controlList=document.getElementById('genshinCombatControlList');
@@ -977,11 +977,13 @@
       window.selectGameMindNativeOcrBackend=name=>nativeProvider?nativeProvider.selectOcrBackend(name):false;
       window.armGameMindInput=()=>{
         if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
+        if(!nativeProvider?.setGameInputEnabled(true))throw new Error('موصل التحكم غير جاهز؛ أعد الاتصال بالنموذج');
         gameMindInputArmed=true;
         return true;
       };
       window.disarmGameMindInput=()=>{
         gameMindInputArmed=false;
+        nativeProvider?.setGameInputEnabled(false);
         return true;
       };
       window.startGameMindAgent=()=>{
@@ -995,7 +997,7 @@
       };
       window.pauseGameMindAgent=()=>gameplayAgent?gameplayAgent.pause():false;
       window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
-      window.stopGameMindAgent=()=>{gameMindInputArmed=false;const voiceStop=voiceSession?voiceSession.cancel():Promise.resolve();const agentStop=gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});return Promise.all([Promise.resolve(agentStop),Promise.resolve(voiceStop)]).then(([result])=>result);};
+      window.stopGameMindAgent=()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);const voiceStop=voiceSession?voiceSession.cancel():Promise.resolve();const agentStop=gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});return Promise.all([Promise.resolve(agentStop),Promise.resolve(voiceStop)]).then(([result])=>result);};
       return true;
     };
     const nativeArabicTtsRequests=new Map();
