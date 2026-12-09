@@ -1246,8 +1246,8 @@
         status.textContent='موقع اللاعب غير متاح: '+(result.reason||'يلزم رصد ومعايرة صالحان.')+' لا يوجد تحكم حركي من هذه النتيجة.';
         return result;
       }
-      status.textContent='موضع اللاعب المقدّر على خريطة العالم: X='+result.position.x.toFixed(2)+
-        '، Y='+result.position.y.toFixed(2)+' · المصدر: معايرة نقاط المستخدم · عرض تشخيصي فقط، لا يوجّه الحركة.';
+      status.textContent='إسقاط هندسي غير مؤكّد لموضع المؤشر: X='+result.x.toFixed(2)+
+        '، Y='+result.y.toFixed(2)+' · المصدر: معايرة نقاط المستخدم · ليس موقعاً موثوقاً ولا يوجّه الحركة.';
       return result;
     };
 
