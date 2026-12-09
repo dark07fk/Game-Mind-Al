@@ -43,6 +43,22 @@ test('rejects missing or excessive minimap rotation estimates during calibration
   assert.equal(rotated.stable,false);
 });
 
+
+test('rejects calibration rotation estimates with a timestamp gap or ambiguous result',()=>{
+ const gap=validateCalibrationRotationStability([
+  {available:true,rotationDegrees:0.1,fromCapturedAtMs:100,toCapturedAtMs:200},
+  {available:true,rotationDegrees:0.1,fromCapturedAtMs:201,toCapturedAtMs:300}
+ ]);
+ assert.equal(gap.available,false);
+ assert.equal(gap.stable,false);
+ const ambiguous=validateCalibrationRotationStability([
+  {available:true,ambiguous:true,rotationDegrees:0.1,fromCapturedAtMs:100,toCapturedAtMs:200},
+  {available:true,rotationDegrees:0.1,fromCapturedAtMs:200,toCapturedAtMs:300}
+ ]);
+ assert.equal(ambiguous.available,false);
+ assert.equal(ambiguous.stable,false);
+});
+
 test('converts full-screen taps into minimap-local normalized coordinates', () => {
   assert.deepEqual(
     normalizePointWithinRect({x:0.875,y:0.17},{left:0.78,top:0.06,right:0.97,bottom:0.28}),
