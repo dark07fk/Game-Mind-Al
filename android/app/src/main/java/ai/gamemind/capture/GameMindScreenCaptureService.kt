@@ -218,6 +218,8 @@ class GameMindScreenCaptureService : Service() {
     private fun createImageReader(width: Int, height: Int): ImageReader {
         return ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).also { reader ->
             reader.setOnImageAvailableListener({ source ->
+                // Ignore callbacks queued by an ImageReader that was replaced during rotation.
+                if (source !== imageReader) return@setOnImageAvailableListener
                 val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
                 var padded: Bitmap? = null
                 var frame: Bitmap? = null
@@ -240,7 +242,10 @@ class GameMindScreenCaptureService : Service() {
                     frame = croppedFrame
                     val output = ByteArrayOutputStream()
                     croppedFrame.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
-                    latestFrame = CapturedFrame(output.toByteArray(), SystemClock.elapsedRealtime())
+                    // Re-check ownership before publishing; never resurrect a frame from an old reader.
+                    if (source === imageReader) {
+                        latestFrame = CapturedFrame(output.toByteArray(), SystemClock.elapsedRealtime())
+                    }
                 } catch (_: Exception) {
                     // A malformed/transient frame is ignored; the next frame may succeed.
                 } finally {
