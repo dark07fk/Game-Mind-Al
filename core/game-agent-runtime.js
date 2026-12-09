@@ -698,10 +698,22 @@
       // A stable but old frame is not evidence that the game reacted.
       if (action.type !== 'wait' && !isInputArmed()) return false;
       const observedAt = Number(observation?.frameCapturedAtMs);
-      const capturedAtBeforeOcr = Number(provider.getLatestFrameCapturedAtMs?.());
-      if (!Number.isFinite(observedAt) || !Number.isFinite(capturedAtBeforeOcr) ||
-          capturedAtBeforeOcr <= observedAt) {
-        lastActionFeedback = { status: 'stale_frame', detail: 'لم تصل صورة جديدة بعد الإجراء؛ لا يمكن تأكيد استجابة اللعبة' };
+      if (!Number.isFinite(observedAt)) {
+        lastActionFeedback = { status: 'stale_frame', detail: 'وقت صورة الملاحظة غير صالح؛ لا يمكن تأكيد استجابة اللعبة' };
+        return false;
+      }
+      // Screen capture can arrive slightly after the Android gesture callback.
+      // Wait briefly for a genuinely newer frame instead of failing on the first read.
+      const frameWaitStartedAt = Date.now();
+      let capturedAtBeforeOcr = Number(provider.getLatestFrameCapturedAtMs?.());
+      while ((!Number.isFinite(capturedAtBeforeOcr) || capturedAtBeforeOcr <= observedAt) &&
+          Date.now() - frameWaitStartedAt < 2500) {
+        if (signal?.aborted) return false;
+        await new Promise(resolve => setTimeout(resolve, 100));
+        capturedAtBeforeOcr = Number(provider.getLatestFrameCapturedAtMs?.());
+      }
+      if (!Number.isFinite(capturedAtBeforeOcr) || capturedAtBeforeOcr <= observedAt) {
+        lastActionFeedback = { status: 'stale_frame', detail: 'لم تصل صورة أحدث خلال مهلة التحقق؛ لا يمكن تأكيد استجابة اللعبة' };
         return false;
       }
       const frameBeforeOcr = provider.getLatestFrameDataUrl();
