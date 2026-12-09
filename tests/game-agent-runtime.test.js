@@ -531,6 +531,8 @@ test('adds exact map marker candidates to perception as non-authoritative contex
   await runtime.getAdapter().plan(perception);
   assert.match(prompt,/نتائج فهرس الخريطة.*مرشّحات بحث فقط/);
   assert.match(prompt,/لا تختَر نقطة انتقال ولا تتحرك نحو مرشّح اعتماداً على الفهرس وحده/);
+  assert.match(prompt,/positionAssessment.*verified:true.*canGuideMovement:true/);
+  assert.match(prompt,/calibrated_minimap/);
 });
 
 test('grounds gameplay planning and completion claims in current visible evidence', async () => {
