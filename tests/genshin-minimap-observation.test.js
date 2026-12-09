@@ -2013,3 +2013,20 @@ test('requires exact frame timestamps for translation, rotation, and scale compe
   assert.equal(assessMarkerMotionRelativeToBackground(frames,translation,
     {backgroundScale:missingScaleTime}).available,false);
 });
+
+
+test('preserves distinct frame indexes when the same candidate object is reused',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate={center:{x:0.4,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10};
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate]},
+  {capturedAtMs:200,candidates:[candidate]},
+  {capturedAtMs:300,candidates:[candidate]}
+ ]);
+ assert.equal(result.available,true);
+ assert.equal(result.tracks[0].status,'persistent');
+ assert.deepEqual(result.tracks[0].frameObservations.map(item=>item.frameIndex),[0,1,2]);
+ assert.deepEqual(result.tracks[0].frameObservations.map(item=>item.capturedAtMs),[100,200,300]);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
