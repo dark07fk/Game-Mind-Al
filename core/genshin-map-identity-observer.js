@@ -83,7 +83,7 @@
     return {available:true,confirmed:false,candidate:unique[0],
       reason:'اقتراح الطابق مستخرج من بيانات المواقع المستوردة وOCR؛ يحتاج تأكيد المستخدم.'};
   }
-  function analyzeIdentitySequence(frames,{regions=[],floorRecords=[],currentIdentity={},nowCapturedAtMs,maxAgeMs=1500,minFrames=3,requireRegion=true}={}){
+  function analyzeIdentitySequence(frames,{regions=[],floorRecords=[],currentIdentity={},nowCapturedAtMs,maxAgeMs=1500,minFrames=3,requireRegion=true,requireRegionEveryFrame=false,requireFloorEveryFrame=false}={}){
     if(!Array.isArray(frames)||!Number.isInteger(minFrames)||minFrames<2||frames.length<minFrames)
       return {available:false,reason:'يلزم توفر عدد كافٍ من إطارات OCR المتتابعة.'};
     const selected=frames.slice(-minFrames);
@@ -97,6 +97,8 @@
        nowCapturedAtMs-selected[0].capturedAtMs>maxAgeMs)
       return {available:false,reason:'إطارات OCR قديمة أو غير متزامنة.'};
     const regionResults=selected.map(frame=>suggestRegionFromOcr(frame.ocr,regions));
+    if(requireRegionEveryFrame&&regionResults.some(result=>!result.available||result.ambiguous))
+      return {available:false,reason:'لم تتأكد هوية المنطقة في كل إطار من الإطارات الثلاثة؛ أعد الالتقاط بعد ثبات المشهد.'};
     if(regionResults.some(result=>result.ambiguous))
       return {available:false,reason:'إطار واحد على الأقل يحتوي أسماء مناطق متعارضة.'};
     const regionIds=regionResults.filter(result=>result.available).map(result=>result.candidate.mapId);
@@ -123,6 +125,8 @@
       return {available:false,reason:'نص OCR يشير إلى منطقة مختلفة عن المنطقة المختارة؛ راجع المنطقة أولاً.'};
     const regionSuggestion={available:true,confirmed:false,candidate:regionCandidate};
     const floorResults=selected.map(frame=>suggestFloorFromOcr(frame.ocr,floorRecords));
+    if(requireFloorEveryFrame&&floorResults.some(result=>!result.available||result.ambiguous))
+      return {available:false,reason:'لم تتأكد هوية الطابق في كل إطار من الإطارات الثلاثة؛ أعد الالتقاط بعد ثبات المشهد.'};
     if(floorResults.some(result=>result.ambiguous))
       return {available:false,reason:'إطار واحد على الأقل يحتوي أسماء طوابق متعارضة.'};
     const floorNames=floorResults.filter(result=>result.available).map(result=>result.candidate.floor);
