@@ -26,7 +26,7 @@
     if (!objective || !evidence) return false;
     const categories = [
       {
-        goal: /\b(?:quest|mission)\b|مهمه/,
+        goal: /\b(?:quest|mission)\b|مهم(?:ة|ه)/,
         markers: ['quest completed', 'mission completed', 'تم إكمال المهمة', 'اكتملت المهمة', 'اكتملت المهمه']
       },
       {
