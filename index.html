@@ -752,10 +752,7 @@
       speakExplicitly:async text=>{
         if(!window.GameMindArabicTts||typeof window.GameMindArabicTts.speak!=="function")throw new Error("محرك النطق المحلي غير متاح.");
         const requestId="tts_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
-        const pending=new Promise((resolve,reject)=>{
-          const waiters=nativeArabicTtsRequests.get(requestId)||[];
-          waiters.push({resolve,reject});nativeArabicTtsRequests.set(requestId,waiters);
-        });
+        const pending=new Promise((resolve,reject)=>nativeArabicTtsRequests.set(requestId,{resolve,reject}));
         window.GameMindArabicTts.speak(requestId,text);
         await pending;
       },
@@ -765,7 +762,12 @@
       let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
       const pending=nativeVoiceCaptureRequests.get(data.requestId);
       const status=document.getElementById("voiceCaptureStatus");
-      if(data.event==="processing"){voiceCaptureProcessing=true;if(status)status.textContent="جارٍ التعرف على الكلام محلياً...";return;}
+      if(data.event==="processing"){
+        voiceCaptureProcessing=true;
+        if(voiceSession)voiceSession.markTranscriptPending();
+        if(status)status.textContent="جارٍ التعرف على الكلام محلياً...";
+        return;
+      }
       if(data.event==="limit"){if(status)status.textContent="وصل التسجيل إلى الحد الأقصى (20 ثانية)؛ جارٍ استخراج النص.";return;}
       if(data.event==="started"){
         voiceCaptureStartPending=false;
