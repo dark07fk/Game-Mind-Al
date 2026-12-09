@@ -40,6 +40,7 @@ class GameMindJsBridge(
         { _, _, _, _, _ -> false },
     private val gestureOutcomeProvider: () -> String = { "service_unavailable" },
     private val inputReadyProvider: () -> Boolean = { false },
+    private val inputDisarmProvider: () -> Unit = {},
     private val accessibilitySnapshot: () -> String = { JSONObject().put("available", false).toString() },
     private val accessibilityClick: (String) -> String = { JSONObject().put("success", false).toString() },
     private val ocrBackend: GameMindOcrBackend = MlKitLatinOcrBackend(),
@@ -95,6 +96,13 @@ class GameMindJsBridge(
     fun isInputReady(): Boolean {
         if (closed.get()) return false
         return try { inputReadyProvider() } catch (_: Exception) { false }
+    }
+
+    /** Revokes the native accessibility package grant, not only the JavaScript gate. */
+    @JavascriptInterface
+    fun disarmInput() {
+        if (closed.get()) return
+        try { inputDisarmProvider() } catch (_: Exception) { /* remain fail-closed */ }
     }
 
     /** Device ABI and process bitness for selecting compatible optional native runtimes. */
