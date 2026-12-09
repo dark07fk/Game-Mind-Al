@@ -718,7 +718,7 @@
       window.setGenshinTaskSteps=()=>{
         if(!gameplayAgent)return false;
         const field=document.getElementById('genshinTaskStepsInput');
-        const steps=(field?.value||'').split(/\\r?\\n/).map(value=>value.trim()).filter(Boolean);
+        const steps=(field?.value||'').split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
         const result=gameplayAgent.setTaskSteps(steps);
         const status=document.getElementById('genshinTaskStepsSummary');
         if(status)status.textContent=result.available
