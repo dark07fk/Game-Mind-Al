@@ -1240,6 +1240,39 @@
   }
 
 
+  function convexHull(points){
+    const sorted=points.map(p=>({x:p.x,y:p.y})).sort((a,b)=>a.x-b.x||a.y-b.y);
+    const cross=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
+    const lower=[];
+    for(const p of sorted){
+      while(lower.length>=2&&cross(lower[lower.length-2],lower[lower.length-1],p)<=1e-12)lower.pop();
+      lower.push(p);
+    }
+    const upper=[];
+    for(let i=sorted.length-1;i>=0;i--){
+      const p=sorted[i];
+      while(upper.length>=2&&cross(upper[upper.length-2],upper[upper.length-1],p)<=1e-12)upper.pop();
+      upper.push(p);
+    }
+    lower.pop();upper.pop();
+    return lower.concat(upper);
+  }
+
+  function pointInsideConvexHull(value,hull,epsilon=1e-9){
+    if(!value||!Number.isFinite(value.x)||!Number.isFinite(value.y)||!Array.isArray(hull)||hull.length<3)return false;
+    let sign=0;
+    for(let i=0;i<hull.length;i++){
+      const a=hull[i],b=hull[(i+1)%hull.length];
+      const cross=(b.x-a.x)*(value.y-a.y)-(b.y-a.y)*(value.x-a.x);
+      if(Math.abs(cross)<=epsilon)continue;
+      const current=Math.sign(cross);
+      if(sign&&current!==sign)return false;
+      sign=current;
+    }
+    return sign!==0;
+  }
+
+
   function assessCalibrationSnapshotStability(snapshots,{
     minFrames=3,maxPointDrift=0.008,maxSnapshotGapMs=1500
   }={}){
@@ -1376,6 +1409,9 @@
       return {minX,maxX,minY,maxY,majorVariance:major,minorVariance:minor,
         coverageRatio:major>0?minor/major:0};
     };
+    const calibrationHull=convexHull(clean.map(anchor=>anchor.mini));
+    if(calibrationHull.length<3)
+      throw new RangeError('نقاط المعايرة لا تحيط بمساحة ثنائية الأبعاد كافية.');
     const geometry=spread(clean);
     if(geometry.maxX-geometry.minX<0.25||geometry.maxY-geometry.minY<0.25||
       geometry.minorVariance<1e-4||geometry.coverageRatio<0.01) {
@@ -1418,6 +1454,7 @@
         ...item,withinTolerance:item.residual<=tolerance
       }))),
       geometry:Object.freeze(geometry),
+      calibrationHull:Object.freeze(calibrationHull.map(p=>Object.freeze(p))),
       worldGeometry:Object.freeze(worldGeometry),
       maxValidationResidual:maxResidual,meanValidationResidual:meanResidual,
       tolerance
@@ -1596,7 +1633,10 @@
       observation.floor.trim()!==transform.floor.trim())return reject('هوية الخريطة أو المنطقة أو الطابق في الرصد لا تطابق المعايرة.');
     if(!Number.isFinite(observation.frameCapturedAtMs)||!Number.isFinite(nowMs)||
       nowMs<observation.frameCapturedAtMs||nowMs-observation.frameCapturedAtMs>maxAgeMs)return reject('رصد المؤشر قديم.');
-    const p=observation.minimapRelativePoint,cx=transform.coefficients.x,cy=transform.coefficients.y;
+    const p=observation.minimapRelativePoint;
+    if(!pointInsideConvexHull(p,transform.calibrationHull))
+      return reject('موضع المؤشر خارج المساحة المحاطة بنقاط المعايرة؛ لا يمكن الاعتماد على استقراء التحويل خارجها.');
+    const cx=transform.coefficients.x,cy=transform.coefficients.y;
     const world={x:cx[0]*p.x+cx[1]*p.y+cx[2],y:cy[0]*p.x+cy[1]*p.y+cy[2]};
     if(!Number.isFinite(world.x)||!Number.isFinite(world.y))return reject('تعذر تحويل موضع المؤشر.');
     return {
