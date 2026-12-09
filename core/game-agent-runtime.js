@@ -232,7 +232,7 @@
       }
       if(total<width)continue;
       const fillRatio=matched/total;
-      bars.push({role:region.role,fillRatio:Number(fillRatio.toFixed(3)),
+      bars.push({role:region.role,colorCoverage:Number(fillRatio.toFixed(3)),
         sampledPixels:total,matchedPixels:matched,verified:false,
         interpretation:'تقريب لوجود اللون داخل منطقة معايرة؛ ليس نسبة صحة مؤكدة.'});
     }
