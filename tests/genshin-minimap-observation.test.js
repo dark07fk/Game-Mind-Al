@@ -1581,10 +1581,10 @@ test('rejects collinear world reference coordinates even when minimap anchors co
 test('requires a user-confirmed source reference for every world calibration anchor',()=>{
   const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
   const anchors=[
-    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-a',confirmedByUser:true,confirmedAtMs:9000}},
-    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-b',confirmedByUser:true,confirmedAtMs:9000}},
-    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-c',confirmedByUser:true,confirmedAtMs:9000}},
-    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-d',confirmedByUser:true,confirmedAtMs:9000}}
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-a',source:'imported_genshin_map_catalog',catalogMarkerId:'map-ref-a',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-b',source:'imported_genshin_map_catalog',catalogMarkerId:'map-ref-b',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-c',source:'imported_genshin_map_catalog',catalogMarkerId:'map-ref-c',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'map-ref-d',source:'imported_genshin_map_catalog',catalogMarkerId:'map-ref-d',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}}
   ];
   const complete=calibrateWorldTransform({mapId:'m',region:'A',floor:'Ground',anchors});
   assert.equal(complete.provenanceComplete,true);
@@ -1631,4 +1631,24 @@ test('preserves imported catalog marker provenance on calibration anchors',()=>{
   assert.equal(result.provenanceReferences.every(item=>
     item.source==='imported_genshin_map_catalog'&&item.sourceVerified===true&&
     item.catalogMarkerId===item.referenceId),true);
+});
+
+
+test('does not mark user-supplied references as catalog-verified calibration provenance',()=>{
+  const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'a',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'b',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'c',confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'d',confirmedByUser:true,confirmedAtMs:9000}}
+  ];
+  const transform=calibrateWorldTransform({mapId:'m',region:'A',floor:'Ground',anchors});
+  assert.equal(transform.provenanceComplete,false);
+  assert.equal(transform.provenanceStatus,'unverified_missing_anchor_sources');
+  assert.equal(transform.provenanceReferences.every(item=>item.available===false),true);
+  const observation=buildObservation({rect:rectangle({x:0,y:0},{x:1,y:1}),
+    playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:9000,mapId:'m',region:'A',floor:'Ground',nowMs:9500});
+  const projected=projectPlayerPosition(observation,transform,{nowMs:9500});
+  assert.equal(projected.available,false);
+  assert.equal(projected.canGuideMovement,false);
 });
