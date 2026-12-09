@@ -62,3 +62,13 @@ test('native input is revoked before asynchronous JS agent shutdown on stop, gam
     assert.ok(disarm >= 0 && shutdown > disarm);
   }
 });
+
+
+test('accessibility input rejects overlapping gestures until Android completes or cancels the active gesture', () => {
+  const service = fs.readFileSync(path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/input/GameMindInputAccessibilityService.kt'), 'utf8');
+  assert.ok(service.includes('gestureInFlight.compareAndSet(false, true)'));
+  assert.ok(service.includes('override fun onCompleted(gestureDescription: GestureDescription?)'));
+  assert.ok(service.includes('override fun onCancelled(gestureDescription: GestureDescription?)'));
+  assert.ok(service.includes('if (!accepted) gestureInFlight.set(false)'));
+  assert.ok(service.includes('synchronized(gestureLock)'));
+});
