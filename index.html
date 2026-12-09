@@ -621,7 +621,7 @@
         gameName:'Genshin Impact',
         goal:document.getElementById('genshinAgentGoal')?.value.trim()||'',
         touchActions:GameMindGenshinTouch,
-        getCalibration:()=>genshinCalibrationUi.load(),
+        getCalibration:getActiveGenshinCalibration,
         isInputArmed:()=>gameMindInputArmed,
         useVision:()=>gameMindAgentVisionEnabled,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status}))
