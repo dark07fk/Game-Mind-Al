@@ -234,6 +234,28 @@ function createNativeModelProvider({
     }
     return false;
   }
+  async function waitForGestureCompletion({ timeoutMs = 5000, pollMs = 50, signal } = {}) {
+    if (disposed || typeof nativeApi.getGestureOutcome !== 'function') {
+      return { completed: false, status: 'outcome_unavailable' };
+    }
+    if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 15000 ||
+        !Number.isInteger(pollMs) || pollMs < 10 || pollMs > 500) {
+      return { completed: false, status: 'invalid_wait_options' };
+    }
+    const startedAt = Date.now();
+    while (Date.now() - startedAt <= timeoutMs) {
+      if (disposed) return { completed: false, status: 'provider_disposed' };
+      if (signal?.aborted) return { completed: false, status: 'aborted' };
+      let status;
+      try { status = nativeApi.getGestureOutcome(); } catch { status = 'outcome_unavailable'; }
+      if (status === 'completed') return { completed: true, status };
+      if (status === 'cancelled' || status === 'rejected' || status === 'service_unavailable' ||
+          status === 'outcome_unavailable') return { completed: false, status };
+      await new Promise(resolve => setTimeout(resolve, pollMs));
+    }
+    return { completed: false, status: 'timeout' };
+  }
+
   function isVisionReady() {
     if (disposed) return false;
     if (typeof nativeApi.isVisionProjectorReady !== 'function') return false;
@@ -264,7 +286,7 @@ function createNativeModelProvider({
   }
 
   return { generateText, recognizeLatestFrame, analyzeLatestFrame, installArabicOcrModels,
-    listOcrBackends, selectOcrBackend, executeGameAction, getLatestFrameDataUrl, isVisionReady, dispose };
+    listOcrBackends, selectOcrBackend, executeGameAction, waitForGestureCompletion, getLatestFrameDataUrl, isVisionReady, dispose };
 }
 return { createNativeModelProvider };
 });
