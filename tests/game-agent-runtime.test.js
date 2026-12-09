@@ -491,6 +491,27 @@ test('does not infer a menu or dialogue from ambiguous words', () => {
 });
 
 
+test('grounds gameplay planning and completion claims in current visible evidence', async () => {
+  const provider = makeProvider({plan:'{"type":"wait","durationMs":500}'});
+  let capturedPrompt = '';
+  provider.generateText = async prompt => {
+    capturedPrompt = prompt;
+    return '{"type":"wait","durationMs":500}';
+  };
+  const runtime = createGameMindAgentRuntime({
+    goal:'افتح نقطة انتقال ظاهرة',
+    provider, touchActions, getCalibration:()=>calibration,
+    isInputArmed:()=>false
+  });
+  const adapter = runtime.getAdapter();
+  const observation = await adapter.observe();
+  const perception = await adapter.perceive(observation);
+  await adapter.plan(perception);
+  assert.match(capturedPrompt,/اربط الهدف بعلامة مرئية حالية/);
+  assert.match(capturedPrompt,/لا تُرجع done:true لمجرد تغير النص أو المشهد/);
+  assert.match(capturedPrompt,/استخدم ما يظهر في الإطار الحالي فقط/);
+});
+
 test('does not accept Genshin goal completion without provider verification', async () => {
   const provider = makeProvider({ plan: '{"done":true}' });
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
