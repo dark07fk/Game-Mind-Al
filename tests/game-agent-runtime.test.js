@@ -597,6 +597,7 @@ test('drops catalog results if the live frame changes while the lookup is pendin
  const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
   getCalibration:()=>({...calibration,mapIdentity:{mapId:1,region:'Mondstadt',floor:'Surface'}}),
   isInputArmed:()=>false});
+ runtime.setTaskSteps(['Find the chest']);
  const observation={frame:'data:image/jpeg;base64,ZmFrZQ==',frameCapturedAtMs:100,
   ocr:{text:'Chest',lines:[]},vision:'',visionReady:false};
  const perception=await runtime.getAdapter().perceive(observation);
