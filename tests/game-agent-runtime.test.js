@@ -242,6 +242,52 @@ test('rejects a tap outside every recognized OCR box', async () => {
   assert.equal(provider.actions.length, 0);
 });
 
+test('does not repeat a dispatched action when post-action OCR fails', async () => {
+  const provider = makeProvider();
+  let recognitionCount = 0;
+  provider.recognizeLatestFrame = async () => {
+    recognitionCount += 1;
+    if (recognitionCount === 2) throw new Error('OCR temporarily unavailable');
+    return { text:'PLAY', script:'latin', lines:[{
+      text:'PLAY',
+      normalizedBox:{left:0.2,top:0.2,right:0.8,bottom:0.8}
+    }] };
+  };
+  provider.executeGameAction = action => {
+    provider.actions.push(action);
+    provider.setCapturedAtMs(101);
+    return true;
+  };
+  const runtime = createGameMindAgentRuntime({
+    goal:'test objective', provider, touchActions,
+    getCalibration:()=>calibration, isInputArmed:()=>true,
+    maxActionsPerSession:3
+  });
+  const result = await runtime.start();
+  assert.equal(result.state,'error');
+  assert.match(result.reason,/OCR temporarily unavailable/);
+  assert.equal(provider.actions.length,1);
+  assert.equal(recognitionCount,2);
+});
+
+test('does not dispatch an action when the initial OCR observation fails', async () => {
+  const provider = makeProvider();
+  let recognitionCount = 0;
+  provider.recognizeLatestFrame = async () => {
+    recognitionCount += 1;
+    throw new Error('OCR unavailable');
+  };
+  const runtime = createGameMindAgentRuntime({
+    goal:'test objective', provider, touchActions,
+    getCalibration:()=>calibration, isInputArmed:()=>true
+  });
+  const result = await runtime.start();
+  assert.equal(result.state,'error');
+  assert.match(result.reason,/OCR unavailable/);
+  assert.equal(provider.actions.length,0);
+  assert.equal(recognitionCount,1);
+});
+
 test('does not continue if Android refuses to dispatch the selected-game action', async () => {
   const provider = makeProvider({ accepted: false });
   const runtime = createGameMindAgentRuntime({ goal: 'test objective', provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true, maxActionsPerSession: 1 });
