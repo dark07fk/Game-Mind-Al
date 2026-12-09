@@ -650,6 +650,42 @@ test('parses only bounded plain-text task step suggestions',()=>{
  assert.throws(()=>parseTaskStepSuggestions(JSON.stringify({steps:Array(13).fill('step')})));
 });
 
+test('grounds AI task suggestions in the same current OCR frame',async()=>{
+ const provider=makeProvider();
+ let prompt='';
+ provider.recognizeLatestFrame=async()=>({text:'Domain Entrance PLAY',lines:[]});
+ provider.generateText=async value=>{
+  prompt=value;
+  return '{"steps":["Inspect the visible entrance"]}';
+ };
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ const result=await runtime.suggestTaskSteps();
+ assert.equal(result.available,true);
+ assert.match(prompt,/مصدر السياق: OCR من الإطار الحالي/);
+ assert.match(prompt,/Domain Entrance PLAY/);
+ assert.match(prompt,/sceneState=/);
+ assert.equal(runtime.getTaskProgress().evidence.at(-1).source,'ai_planner_with_current_frame_ocr');
+ assert.equal(runtime.getTaskProgress().evidence.at(-1).capturedAtMs,100);
+});
+
+test('rejects AI task suggestions if the screen changes during OCR capture',async()=>{
+ const provider=makeProvider();
+ let frame='data:image/jpeg;base64,first';
+ provider.getLatestFrameDataUrl=()=>frame;
+ provider.recognizeLatestFrame=async()=>{
+  frame='data:image/jpeg;base64,second';
+  return {text:'PLAY',lines:[]};
+ };
+ provider.generateText=async()=> '{"steps":["Do something"]}';
+ const runtime=createGameMindAgentRuntime({goal:'Explore the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ const result=await runtime.suggestTaskSteps();
+ assert.equal(result.available,false);
+ assert.match(result.reason,/تغيرت الشاشة/);
+ assert.deepEqual(runtime.getTaskProgress().suggestedSteps,[]);
+});
+
 test('AI task suggestions remain unapproved until explicit user approval',async()=>{
  const provider=makeProvider();
  provider.generateText=async prompt=>{
