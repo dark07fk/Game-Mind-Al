@@ -1171,6 +1171,25 @@ test('rejects minimap rotation estimation on a textureless background',()=>{
 });
 
 
+
+test('rejects rotation estimates when textured patches are confined to one minimap corner',()=>{
+ const {estimateBackgroundRotation}=require('../core/genshin-minimap-observation');
+ const width=112,height=112,data=new Uint8ClampedArray(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4;
+  const textured=x<70&&y<70;
+  const v=textured?70+((Math.floor(x/3)*37+Math.floor(y/4)*53+Math.floor((x+y)/7)*19)%150):90;
+  data[i]=data[i+1]=data[i+2]=v;data[i+3]=255;
+ }
+ const result=estimateBackgroundRotation({width,height,data},{width,height,data},{
+  rect:{left:0.12,top:0.12,right:0.88,bottom:0.88},gridSize:3,patchRadius:2,
+  maxShiftPixels:2,minPatchMatches:3
+ });
+ assert.equal(result.available,false);
+ assert.equal(result.canGuideMovement,false);
+ assert.match(result.reason,/متجمعة/);
+});
+
 test('accepts only mutually aligned low-motion scale and rotation diagnostics as stable',()=>{
  const {assessBackgroundTransformStability}=require('../core/genshin-minimap-observation');
  const motion=[{available:true,fromFrame:1,toFrame:2,dx:1,dy:0}];
