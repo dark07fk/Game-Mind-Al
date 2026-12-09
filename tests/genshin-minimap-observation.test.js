@@ -1229,3 +1229,24 @@ test('rejects marker motion interpretation when background scale changes beyond 
   assert.equal(result.canGuideMovement,false);
   assert.match(result.reason,/تغير مقياس الخلفية/);
 });
+
+
+test('requires stable axis strength and meaningful polarity evidence for a shape-direction candidate',()=>{
+  const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
+  const weakAxis=[0,1,2].map(()=>({candidates:[{
+    orientationAxisDegrees:35,orientationAxisConfidence:0.04,
+    orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8
+  }]}));
+  const weakAxisResult=summarizeBrightMarkerOrientationAcrossFrames(weakAxis);
+  assert.equal(weakAxisResult.axisShapeReliable,false);
+  assert.equal(weakAxisResult.shapeDirectionCandidateAvailable,false);
+  assert.equal(weakAxisResult.facingDirectionAvailable,false);
+  const weakPolarity=[0,1,2].map(()=>({candidates:[{
+    orientationAxisDegrees:35,orientationAxisConfidence:0.8,
+    orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.1
+  }]}));
+  const weakPolarityResult=summarizeBrightMarkerOrientationAcrossFrames(weakPolarity);
+  assert.equal(weakPolarityResult.polarityEvidenceStrong,false);
+  assert.equal(weakPolarityResult.shapeDirectionCandidateAvailable,false);
+  assert.equal(weakPolarityResult.canGuideMovement,false);
+});
