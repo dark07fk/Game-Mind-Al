@@ -255,6 +255,33 @@ test('requires explicit user confirmation and still forbids movement guidance',(
 });
 
 
+test('asymmetric bright marker shapes produce opposite polarity hints without claiming facing direction',()=>{
+  const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
+  const makeImage=(mirrored)=>{
+    const width=24,height=20,data=new Uint8ClampedArray(width*height*4);
+    for(let x=0;x<=8;x++){
+      const half=Math.round(x*3/8);
+      for(let y=3-half;y<=3+half;y++){
+        const px=5+(mirrored?8-x:x),py=6+y;
+        const i=(py*width+px)*4;
+        data[i]=245;data[i+1]=245;data[i+2]=245;data[i+3]=255;
+      }
+    }
+    return {width,height,data};
+  };
+  const forward=findBrightMarkerCandidates(makeImage(false),{rect:{left:0,top:0,right:1,bottom:1}});
+  const mirrored=findBrightMarkerCandidates(makeImage(true),{rect:{left:0,top:0,right:1,bottom:1}});
+  assert.equal(forward.candidates.length,1);
+  assert.equal(mirrored.candidates.length,1);
+  assert.notEqual(forward.candidates[0].orientationPolarityHint,'indeterminate');
+  assert.notEqual(mirrored.candidates[0].orientationPolarityHint,'indeterminate');
+  assert.notEqual(forward.candidates[0].orientationPolarityHint,mirrored.candidates[0].orientationPolarityHint);
+  assert.equal(forward.candidates[0].facingDirectionAvailable,false);
+  assert.equal(mirrored.candidates[0].facingDirectionAvailable,false);
+  assert.equal(forward.canGuideMovement,false);
+  assert.equal(mirrored.canGuideMovement,false);
+});
+
 test('bright marker detection is confined to the calibrated minimap rectangle and returns whole-frame normalized coordinates',()=>{
   const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
   const width=40,height=30,data=new Uint8ClampedArray(width*height*4);
