@@ -865,6 +865,11 @@ class MainActivity : ComponentActivity() {
             gestureOutcomeProvider = {
                 GameMindInputAccessibilityService.getActiveGestureOutcome()
             },
+            inputReadyProvider = {
+                val selectedPackage = selectedGamePackage
+                selectedPackage != null &&
+                    GameMindInputAccessibilityService.isTargetGameActive(selectedPackage)
+            },
             accessibilitySnapshot = {
                 GameMindInputAccessibilityService.snapshotActiveGameElements()
             },
