@@ -1473,3 +1473,43 @@ test('still rejects marker color identity changes despite brightness normalizati
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('reports normalized shape and size drift while keeping conservative marker identity gates',()=>{
+ const {trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames}=
+   require('../core/genshin-minimap-observation');
+ const candidate=(x,aspectRatio,pixelArea)=>({center:{x,y:0.5},
+   meanColor:{r:210,g:80,b:50},aspectRatio,pixelArea});
+ const frames=[
+  {capturedAtMs:100,candidates:[candidate(0.40,1.0,100)]},
+  {capturedAtMs:200,candidates:[candidate(0.405,1.1,115)]},
+  {capturedAtMs:300,candidates:[candidate(0.41,1.05,110)]}
+ ];
+ const tracked=trackChromaticCandidatesAcrossFrames(frames);
+ assert.equal(tracked.available,true);
+ assert.equal(tracked.shapeConsistent,true);
+ assert.ok(Number.isFinite(tracked.shapeDriftScore));
+ assert.ok(Number.isFinite(tracked.normalizedAreaDrift));
+ assert.equal(tracked.playerIdentityVerified,false);
+ assert.equal(tracked.canGuideMovement,false);
+ const setResult=analyzeChromaticCandidateSetAcrossFrames(frames);
+ assert.equal(setResult.available,true);
+ assert.equal(setResult.tracks[0].shapeConsistent,true);
+ assert.ok(Number.isFinite(setResult.tracks[0].shapeDriftScore));
+ assert.equal(setResult.canGuideMovement,false);
+});
+
+test('marks shape and size drift beyond configured bounds as inconsistent',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=(x,aspectRatio,pixelArea)=>({center:{x,y:0.5},
+   meanColor:{r:210,g:80,b:50},aspectRatio,pixelArea});
+ const frames=[
+  {candidates:[candidate(0.40,1.0,100)]},
+  {candidates:[candidate(0.405,1.2,150)]},
+  {candidates:[candidate(0.41,1.0,100)]}
+ ];
+ const result=trackChromaticCandidatesAcrossFrames(frames,{maxAspectDelta:0.1,maxAreaRatioDelta:0.2});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/حدود/);
+ assert.equal(result.canGuideMovement,false);
+});
