@@ -519,6 +519,9 @@ test('connects the manual movement reference to the heading diagnostic without e
  const fs=require('node:fs');
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
  assert.ok(html.includes('api.assessUserGuidedHeadingReference'));
+ assert.ok(html.includes('window.assessLatestGenshinManualMovementReference'));
+ assert.ok(html.includes('api.assessWorldHeadingCandidate'));
+ assert.ok(html.includes('manualMovementHeadingAssessment'));
  assert.ok(html.includes('manualMovementHeadingAssessment'));
  assert.ok(html.includes('window.latestGenshinManualMovementReference'));
  assert.ok(html.includes('لا تثبت اتجاه المواجهة أو تسمح بالحركة'));
