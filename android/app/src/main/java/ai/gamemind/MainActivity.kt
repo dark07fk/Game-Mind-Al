@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
     private fun invalidateCaptureBinding(connection: ServiceConnection, message: String) {
         if (captureConnection !== connection) return
         GameMindInputAccessibilityService.disarmActiveService()
-        if (!activityDestroyed && !webView.isDestroyed) {
+        if (!activityDestroyed) {
             webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
         }
         val disconnectedService = captureService
