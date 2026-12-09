@@ -85,3 +85,39 @@ test('reports vision readiness only when Android confirms a loaded projector', (
   unavailable.dispose();
 });
 
+
+
+test('rejects all new asynchronous work after dispose and makes sync accessors inert', async () => {
+  const callbackTarget = {};
+  let generateCalls = 0;
+  let ocrCalls = 0;
+  const provider = createNativeModelProvider({
+    nativeApi: {
+      generate: () => { generateCalls += 1; },
+      recognizeLatestFrame: () => { ocrCalls += 1; },
+      analyzeLatestFrame: () => {},
+      installArabicOcrModels: () => {},
+      listOcrBackends: () => '["mlkit"]',
+      selectOcrBackend: () => true,
+      isVisionProjectorReady: () => true,
+      latestFrameBase64: () => 'ZmFrZQ=='
+    },
+    callbackTarget
+  });
+
+  provider.dispose();
+  provider.dispose();
+  await assert.rejects(provider.generateText('اختبار'), /موفر النموذج المحلي مغلق/);
+  await assert.rejects(provider.recognizeLatestFrame(), /موفر النموذج المحلي مغلق/);
+  await assert.rejects(provider.analyzeLatestFrame('حلل المشهد'), /موفر النموذج المحلي مغلق/);
+  await assert.rejects(provider.installArabicOcrModels(), /موفر النموذج المحلي مغلق/);
+  assert.deepEqual(provider.listOcrBackends(), []);
+  assert.equal(provider.selectOcrBackend('mlkit'), false);
+  assert.equal(provider.executeGameAction({ type: 'wait', durationMs: 100 }), false);
+  assert.equal(provider.isVisionReady(), false);
+  assert.equal(provider.getLatestFrameDataUrl(), null);
+  assert.equal(generateCalls, 0);
+  assert.equal(ocrCalls, 0);
+  assert.equal(callbackTarget._resolve, undefined);
+  assert.equal(callbackTarget._resolveOCR, undefined);
+});
