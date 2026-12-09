@@ -144,6 +144,11 @@
       return { accepted: false, reason: 'native_input_provider_unavailable', gestures: [] };
     }
     if (compiled.waitMs) return { accepted: true, waitMs: compiled.waitMs, dispatched: false };
+    // Android accepts only one in-flight accessibility gesture at a time.
+    // Reject malformed multi-gesture plans rather than partially dispatching them.
+    if (!Array.isArray(compiled.gestures) || compiled.gestures.length !== 1) {
+      return { accepted: false, reason: 'invalid_gesture_count', gestures: compiled.gestures || [], dispatched: false };
+    }
     const results = compiled.gestures.map(gesture => {
       if (gesture.type === 'tap') {
         return provider.executeGameAction({ type: 'tap', x: gesture.x, y: gesture.y });
