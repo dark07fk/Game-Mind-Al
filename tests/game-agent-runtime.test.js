@@ -33,6 +33,22 @@ function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', acce
   };
 }
 
+test('minimap identity assessment uses the Android monotonic frame clock', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    goal:'استكشف المنطقة',
+    provider,
+    touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'}}),
+    isInputArmed:()=>false
+  });
+  const observation = await runtime.getAdapter().observe();
+  const perception = await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.minimapIdentityAssessment.status,'calibrated_map_identity_available');
+  assert.equal(perception.minimapIdentityAssessment.verified,false);
+  assert.equal(perception.minimapIdentityAssessment.canGuideMovement,false);
+});
+
 test('retries observation when the screen changes during OCR and returns a matching frame', async () => {
   const provider = makeProvider();
   const frames = [
