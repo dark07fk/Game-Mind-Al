@@ -40,6 +40,28 @@
     };
   }
 
+  function validateCalibrationRotationStability(rotations,{maxRotationDegrees=0.75}={}) {
+    if(!Array.isArray(rotations)||rotations.length!==2||
+      !Number.isFinite(maxRotationDegrees)||maxRotationDegrees<0||maxRotationDegrees>5)
+      return {available:false,stable:false,canGuideMovement:false,reason:'تقديرات دوران اللقطات غير مكتملة أو إعداداتها غير صالحة.'};
+    for(let index=0;index<rotations.length;index++){
+      const item=rotations[index];
+      if(!item||item.available!==true||!Number.isFinite(item.rotationDegrees)||
+        !Number.isFinite(item.fromCapturedAtMs)||!Number.isFinite(item.toCapturedAtMs)||
+        item.toCapturedAtMs<=item.fromCapturedAtMs)
+        return {available:false,stable:false,canGuideMovement:false,pairIndex:index,
+          reason:'تعذر تقدير دوران الخريطة المصغّرة بين إحدى اللقطات؛ رُفضت المعايرة بدلاً من افتراض ثبات الاتجاه.'};
+      if(Math.abs(item.rotationDegrees)>maxRotationDegrees)
+        return {available:true,stable:false,canGuideMovement:false,pairIndex:index,
+          rotationDegrees:item.rotationDegrees,maxRotationDegrees,
+          reason:'تغيّر اتجاه الخريطة المصغّرة بين اللقطات؛ أعد المعايرة بعد ثبات اتجاهها.'};
+    }
+    return {available:true,stable:true,canGuideMovement:false,
+      rotations:rotations.map(item=>item.rotationDegrees),
+      maxRotationDegrees,
+      reason:'لم يُرصد دوران يتجاوز الحد بين لقطات المعايرة؛ هذا فحص اتساق نسبي ولا يثبت الاتجاه المطلق.'};
+  }
+
   function buildCalibration(points, viewportAspectRatio, mapIdentity, healthBars) {
     const controls = {};
     for (const name of ['attack', 'skill', 'burst', 'jump', 'interact', 'dash']) {
@@ -802,13 +824,34 @@
           if(!api||typeof api.assessCalibrationSnapshotStability!=='function')
             throw new Error('فاحص ثبات اللقطات غير متاح.');
           const result=api.assessCalibrationSnapshotStability(snapshots);
+          if(!result.available||!result.stable)throw new Error(result.reason||'لم تجتز النقاط فحص الاستقرار.');
+          const captureApi=window.GameMindGenshinMinimapCapture;
+          if(!captureApi||typeof captureApi.decodeDataUrlToImageData!=='function'||
+            typeof api.estimateBackgroundRotation!=='function')
+            throw new Error('فحص دوران الخريطة المصغّرة غير متاح؛ لا يمكن اعتماد المعايرة دون هذا الفحص.');
+          const miniTopLeft=points['minimap-top-left'];
+          const miniBottomRight=points['minimap-bottom-right'];
+          if(!miniTopLeft||!miniBottomRight)throw new Error('حدود الخريطة المصغّرة غير محددة لفحص الدوران.');
+          const rotationRect={left:miniTopLeft.x,top:miniTopLeft.y,
+            right:miniBottomRight.x,bottom:miniBottomRight.y};
+          const decoded=await Promise.all(snapshots.map(snapshot=>
+            captureApi.decodeDataUrlToImageData(snapshot.dataUrl)));
+          const rotations=[];
+          for(let index=1;index<decoded.length;index++){
+            const estimate=api.estimateBackgroundRotation(decoded[index-1],decoded[index],{rect:rotationRect});
+            rotations.push({...estimate,fromCapturedAtMs:snapshots[index-1].capturedAtMs,
+              toCapturedAtMs:snapshots[index].capturedAtMs});
+          }
+          const rotationReview=validateCalibrationRotationStability(rotations);
+          if(!rotationReview.available||!rotationReview.stable)
+            throw new Error(rotationReview.reason||'لم تجتز اللقطات فحص ثبات الدوران.');
           stabilityOutput.textContent=JSON.stringify({
             status:result.status||'rejected',stable:result.stable===true,
             framesObserved:result.framesObserved||0,referenceCount:result.referenceCount||0,
             maxObservedDrift:result.maxObservedDrift??null,maxPointDrift:result.maxPointDrift??null,
-            pointDiagnostics:result.pointDiagnostics||[],reason:result.reason
+            pointDiagnostics:result.pointDiagnostics||[],
+            rotationReview,reason:result.reason
           },null,2);
-          if(!result.available||!result.stable)throw new Error(result.reason||'لم تجتز النقاط فحص الاستقرار.');
           const meanByReference=new Map((result.pointDiagnostics||[]).map(item=>[item.referenceId,item.mean]));
           const anchorsFromCapturedFrames=reviewedWorldAnchors.map(anchor=>{
             const mean=meanByReference.get(anchor.provenance.referenceId);
@@ -977,5 +1020,5 @@
     return { open, close, load, clear };
   }
 
-  return { STEPS, pointFromClient, normalizePointWithinRect, buildCalibration, buildWorldTransform, createCalibrationUi };
+  return { STEPS, pointFromClient, normalizePointWithinRect, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
 });
