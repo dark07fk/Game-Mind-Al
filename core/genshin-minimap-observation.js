@@ -123,11 +123,27 @@
         const totalSpread=covarianceXX+covarianceYY;
         const axisConfidence=totalSpread>1e-9?eigenSpread/totalSpread:0;
         const orientationAxisDegrees=Number((((axisRadians*180/Math.PI)%180)+180)%180).toFixed(2);
+        const axisCos=Math.cos(axisRadians),axisSin=Math.sin(axisRadians);
+        let projectionThirdMoment=0;
+        for(const pixelIndex of queue){
+          const px=pixelIndex%width,py=Math.floor(pixelIndex/width);
+          const projection=(px-meanX)*axisCos+(py-meanY)*axisSin;
+          projectionThirdMoment+=projection*projection*projection;
+        }
+        const axisVariance=(covarianceXX*axisCos*axisCos+
+          2*covarianceXY*axisCos*axisSin+covarianceYY*axisSin*axisSin);
+        const axisSkewness=axisVariance>1e-9
+          ?(projectionThirdMoment/count)/Math.pow(axisVariance,1.5):0;
+        const polarityHint=Math.abs(axisSkewness)>=0.35
+          ?(axisSkewness>0?'positive_axis':'negative_axis'):'indeterminate';
         candidates.push({
           center:{x:(left+meanX+0.5)/imageData.width,y:(top+meanY+0.5)/imageData.height},
           pixelArea:count,aspectRatio:ratio,density,
           orientationAxisDegrees:Number(orientationAxisDegrees),
           orientationAxisConfidence:Number(axisConfidence.toFixed(3)),
+          orientationAxisSkewness:Number(axisSkewness.toFixed(3)),
+          orientationPolarityHint:polarityHint,
+          orientationPolarityConfidence:Number(Math.min(1,Math.abs(axisSkewness)/1.5).toFixed(3)),
           facingDirectionAvailable:false,orientationRequiresVisualReview:true,
           bounds:{left:left+minX,top:top+minY,right:left+maxX+1,bottom:top+maxY+1}
         });
