@@ -304,7 +304,7 @@ test('Nabra clears generated speech and temporary PCM chunks on every playback e
 test('stopping the gameplay agent also cancels active voice capture, pending transcript, or TTS', () => {
   const html = read('index.html');
   const start = html.indexOf('window.stopGameMindAgent=()=>');
-  const end = html.indexOf(';', start);
+  const end = html.indexOf('\n', start);
   assert.ok(start >= 0 && end > start);
   const stopBody = html.slice(start, end);
   assert.ok(stopBody.includes('voiceSession?voiceSession.cancel():Promise.resolve()'));
@@ -323,12 +323,12 @@ test('VoiceSession rejects starting TTS while recording and rejects capture whil
     captureStart: async () => { starts += 1; },
     speakExplicitly: () => new Promise(resolve => { finishSpeech = resolve; })
   });
-  await session.speak('اختبار');
+  await session.grantPermission(true);
+  const speaking = session.speak('اختبار');
   assert.equal(session.snapshot().state, STATE.SPEAKING);
   await assert.rejects(session.pressToTalk(), /جلسة الصوت مشغولة/);
   finishSpeech();
-  await new Promise(resolve => setImmediate(resolve));
-  await session.grantPermission(true);
+  await speaking;
   await session.pressToTalk();
   assert.equal(session.snapshot().state, STATE.RECORDING);
   await assert.rejects(session.speak('اختبار آخر'), /لا يمكن بدء النطق أثناء نشاط الصوت/);
