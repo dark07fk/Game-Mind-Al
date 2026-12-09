@@ -255,7 +255,7 @@
           return {available:false,reason:'تغير الهدف أثناء إنشاء الاقتراح؛ تم تجاهل النتيجة القديمة.'};
         const parsedSteps=parseTaskStepSuggestions(raw);
         const normalizeStep=value=>value.toLocaleLowerCase().normalize('NFKC')
-          .replace(/[\\p{P}\\p{S}]+/gu,' ').replace(/\\s+/g,' ').trim();
+          .replace(/[\p{P}\p{S}]+/gu,' ').replace(/\s+/g,' ').trim();
         const existingStepKeys=new Set(taskSteps.map(step=>normalizeStep(step.label)));
         const steps=parsedSteps.filter(step=>!existingStepKeys.has(normalizeStep(step)));
         suggestedTaskSteps=steps;
