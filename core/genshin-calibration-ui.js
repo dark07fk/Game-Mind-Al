@@ -236,8 +236,13 @@
           );
           if (!suggestion.available) throw new Error(suggestion.reason);
           pendingRegionSuggestion = suggestion;
+          const change = window.GenshinMapIdentityObserver.compareRegionIdentity({
+            mapId:overlay.querySelector('[data-map-id]').value,
+            region:overlay.querySelector('[data-map-region]').value
+          },suggestion);
           applyIdentityButton.disabled = false;
-          identityStatus.textContent = 'اقتراح OCR: ' + suggestion.candidate.region +
+          identityStatus.textContent = (change.changed ? 'تنبيه: يبدو أن المنطقة تغيّرت. ' : '') +
+            'اقتراح OCR: ' + suggestion.candidate.region +
             ' (المعرّف: ' + suggestion.candidate.mapId + '). راجع النص ثم اضغط تأكيد الاقتراح. لم يُحدد الطابق.';
         } catch (error) {
           identityStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح المنطقة.';
