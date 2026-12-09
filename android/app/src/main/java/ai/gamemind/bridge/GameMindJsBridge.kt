@@ -3,6 +3,7 @@ package ai.gamemind.bridge
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -493,7 +494,12 @@ class GameMindJsBridge(
                 (contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration) &&
                 (modelGeneration < 0L || modelContextGenerationProvider() == modelGeneration)
         } catch (_: Exception) { false }
-        if (!isVisionContextCurrent() || encoded.isNullOrBlank() || capturedAtMs == null) {
+        fun isVisionFrameFresh(): Boolean {
+            val captured = capturedAtMs ?: return false
+            val age = SystemClock.elapsedRealtime() - captured
+            return age in 0L..MAX_VISION_FRAME_AGE_MS
+        }
+        if (!isVisionContextCurrent() || encoded.isNullOrBlank() || !isVisionFrameFresh()) {
             rejectVision(requestId, "تغيرت جلسة التقاط الشاشة؛ أعد طلب تحليل إطار جديد")
             return
         }
@@ -533,8 +539,9 @@ class GameMindJsBridge(
             rejectVision(requestId, "أبعاد صورة الشاشة أو تنسيقها غير مدعومين")
             return
         }
-        if (!isVisionContextCurrent()) {
+        if (!isVisionContextCurrent() || !isVisionFrameFresh()) {
             image.fill(0)
+            rejectVision(requestId, "إطار الشاشة قديم؛ التقط إطاراً جديداً قبل تحليل الرؤية")
             return
         }
 
@@ -549,6 +556,9 @@ class GameMindJsBridge(
                     }
                     check(isVisionContextCurrent()) {
                         "Screen capture session changed before vision inference"
+                    }
+                    check(isVisionFrameFresh()) {
+                        "Screen frame became stale before vision inference"
                     }
                     engine.sendImagePrompt(prompt, image).collect { token ->
                         output.append(token)
@@ -670,6 +680,7 @@ class GameMindJsBridge(
         private const val MAX_PROMPT_CHARS = 12000
         private const val MAX_TEXT_OUTPUT_CHARS = 20000
         private const val MAX_VISION_PROMPT_CHARS = 6000
+        private const val MAX_VISION_FRAME_AGE_MS = 1_500L
         private const val MAX_VISION_OUTPUT_CHARS = 20000
         private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
         private const val MAX_VISION_IMAGE_DIMENSION = 8192
