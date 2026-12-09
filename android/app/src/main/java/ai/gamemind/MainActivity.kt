@@ -205,7 +205,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         modelManager = GameMindModelManager.getInstance(applicationContext)
-        modelEngine = modelManager.currentEngine()
+        // Activity recreation must re-check the process-wide engine's live state;
+        // a non-null engine reference alone does not mean a model is ready.
+        modelEngine = modelManager.currentEngine()?.takeIf {
+            it.state.value is InferenceEngine.State.ModelReady
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
