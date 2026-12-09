@@ -1713,13 +1713,48 @@
          maxDistance,nowMs:currentFrameCapturedAtMs,maxAgeMs:1500
        });
      };
-     window.renderGenshinPositionProjection=async()=>{
+     window.assessLatestGenshinManualMovementReference=()=>{
+      const observation=window.latestGenshinMinimapObservation;
+      const transform=window.latestGenshinWorldTransform;
+      const calibration=window.getActiveGenshinCalibration();
+      const api=window.GameMindGenshinMinimapObservation;
+      const reference=window.latestGenshinManualMovementReference;
+      if(!observation||!transform||!calibration?.mapIdentity||!reference||
+        !api||typeof api.assessWorldHeadingCandidate!=='function'||
+        typeof api.assessUserGuidedHeadingReference!=='function')
+        return {available:false,verified:false,canGuideMovement:false,
+          reason:'يلزم رصد اتجاه حديث ومعايرة عالمية ومرجع حركة مكتمل.'};
+      const diagnostics=observation.orientationDiagnostics;
+      if(!diagnostics||diagnostics.frameCapturedAtMs!==observation.frameCapturedAtMs||
+        diagnostics.frameCount<3)
+        return {available:false,verified:false,canGuideMovement:false,
+          reason:'لا توجد سلسلة اتجاه متزامنة من ثلاثة إطارات.'};
+      const candidate=api.assessWorldHeadingCandidate({
+        orientationSequence:diagnostics.brightOrientationSequence
+          ?{...diagnostics.brightOrientationSequence,frameCapturedAtMs:diagnostics.frameCapturedAtMs}:null,
+        transform,mapIdentity:calibration.mapIdentity,
+        frameCapturedAtMs:observation.frameCapturedAtMs
+      });
+      return api.assessUserGuidedHeadingReference({
+        worldHeadingCandidate:candidate,movementReference:reference,
+        mapIdentity:calibration.mapIdentity
+      });
+    };
+    window.renderGenshinPositionProjection=async()=>{
       const status=document.getElementById('genshinCalibrationStatus');
       if(!status)return {available:false,reason:'عنصر حالة المعايرة غير متاح.'};
       const result=await window.projectLatestGenshinPlayerPosition();
       if(!result.available){
-        status.textContent='موقع اللاعب غير متاح: '+(result.reason||'يلزم رصد ومعايرة صالحان.')+' لا يوجد تحكم حركي من هذه النتيجة.';
-        return result;
+        const movementDiagnostic=window.assessLatestGenshinManualMovementReference
+          ?window.assessLatestGenshinManualMovementReference():null;
+        const movementText=movementDiagnostic
+          ?' · مقارنة الحركة اليدوية: '+(movementDiagnostic.available
+            ?movementDiagnostic.alignment+' ('+movementDiagnostic.angleDifferenceDegrees+'°)'
+            :'غير متاحة: '+movementDiagnostic.reason)
+          :'';
+        status.textContent='موقع اللاعب غير متاح: '+(result.reason||'يلزم رصد ومعايرة صالحان.')+
+          movementText+' · لا يثبت التشخيص اتجاه المواجهة ولا يسمح بالحركة.';
+        return {...result,manualMovementHeadingAssessment:movementDiagnostic};
       }
       const headingDiagnostic=result.manualMovementHeadingAssessment;
       const headingText=headingDiagnostic
