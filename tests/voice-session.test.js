@@ -152,3 +152,27 @@ test('a transcript can only be submitted once while confirmation is pending', as
   await confirming;
   assert.equal(session.snapshot().state, STATE.IDLE);
 });
+
+
+test('revoking permission while microphone startup is pending stops the late capture exactly once', async () => {
+  let finishStart;
+  let stops = 0;
+  const session = createVoiceSession({
+    captureStart: () => new Promise(resolve => { finishStart = resolve; }),
+    captureStop: async () => { stops += 1; }
+  });
+
+  await session.grantPermission(true);
+  const starting = session.pressToTalk();
+  await Promise.resolve();
+  assert.equal(session.snapshot().state, STATE.STARTING);
+
+  await session.grantPermission(false);
+  assert.equal(session.snapshot().state, STATE.IDLE);
+  assert.equal(stops, 0);
+
+  finishStart();
+  await assert.rejects(starting, /سُحب/);
+  assert.equal(stops, 1);
+  assert.equal(session.snapshot().state, STATE.IDLE);
+});
