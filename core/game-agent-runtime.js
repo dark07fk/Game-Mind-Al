@@ -977,6 +977,7 @@
           }else healthBarAnalysis={status:'stale_frame_or_calibration',bars:[],verified:false};
         }catch(_){healthBarAnalysis={status:'image_decode_unavailable',bars:[],verified:false};}
       }
+      const combatControlSequence = await captureCombatControlSequence(provider, getCalibration());
       const perceptionResult = {
         sessionMemory:getSessionMemory(),
         text: observation.ocr.text || '',
@@ -991,8 +992,8 @@
         healthBarAnalysis,
         enemyCombatAssessment: assessEnemyCombatState(observation.ocr.text, healthBarAnalysis),
         calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
-        combatControlSequence: await captureCombatControlSequence(provider, getCalibration()),
-        enemyCombatSequence: null,
+        combatControlSequence,
+        enemyCombatSequence: combatControlSequence.enemySequenceAssessment || {status:'unavailable',verified:false,canGuideCombat:false},
         activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
         mapCandidates
       };
