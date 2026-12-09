@@ -1538,7 +1538,7 @@
     window.addEventListener('resize',invalidateMinimapObservationForViewportChange);
     window.addEventListener('orientationchange',invalidateMinimapObservationForViewportChange);
     window.getGenshinCalibration=()=>window.getActiveGenshinCalibration();
-    window.projectLatestGenshinPlayerPosition=(transform)=>{
+    window.projectLatestGenshinPlayerPosition=async(transform)=>{
       const observation=window.latestGenshinMinimapObservation;
       const calibration=window.getActiveGenshinCalibration();
       const bridge=window.GameMindAndroid;
@@ -1585,7 +1585,16 @@
         return {available:false,reason:'مصدر توقيت إطارات Android غير متاح.'};
       const nowMs=Number(bridge.latestFrameCapturedAtMs());
       if(!Number.isFinite(nowMs))return {available:false,reason:'طابع الإطار الحالي غير صالح.'};
-      return api.projectPlayerPosition(observation,transform,{nowMs,maxAgeMs:1500});
+      if(!api||typeof api.projectPlayerPosition!=='function')
+        return {available:false,reason:'محرك إسقاط موضع اللاعب غير متاح.'};
+      if(typeof window.getGenshinMapCatalogSnapshot!=='function')
+        return {available:false,reason:'مصدر فهرس الخرائط الحالي غير متاح؛ لن تُستخدم معايرة العالم المحفوظة.'};
+      const catalogSnapshot=await window.getGenshinMapCatalogSnapshot();
+      if(!catalogSnapshot||catalogSnapshot.available!==true||!Array.isArray(catalogSnapshot.markers))
+        return {available:false,reason:catalogSnapshot?.reason||'تعذرت قراءة فهرس الخرائط الحالي.'};
+      return api.projectPlayerPosition(observation,transform,{
+        nowMs,maxAgeMs:1500,catalogMarkers:catalogSnapshot.markers
+      });
     };
     window.compareLatestMinimapCatalogMarkers=({visualCandidates,temporalTracks,markers,confirmedType,maxDistance}={})=>{
        const observation=window.latestGenshinMinimapObservation;
@@ -1622,10 +1631,10 @@
          maxDistance,nowMs:currentFrameCapturedAtMs,maxAgeMs:1500
        });
      };
-     window.renderGenshinPositionProjection=()=>{
+     window.renderGenshinPositionProjection=async()=>{
       const status=document.getElementById('genshinCalibrationStatus');
       if(!status)return {available:false,reason:'عنصر حالة المعايرة غير متاح.'};
-      const result=window.projectLatestGenshinPlayerPosition();
+      const result=await window.projectLatestGenshinPlayerPosition();
       if(!result.available){
         status.textContent='موقع اللاعب غير متاح: '+(result.reason||'يلزم رصد ومعايرة صالحان.')+' لا يوجد تحكم حركي من هذه النتيجة.';
         return result;
