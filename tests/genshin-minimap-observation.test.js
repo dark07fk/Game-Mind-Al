@@ -54,7 +54,7 @@ test('calibrates minimap-to-world affine transform with an independent validatio
     ]
   });
   const rect=rectangle({x:0,y:0},{x:1,y:1});
-  const observation=buildObservation({rect,playerMarker:{x:0.25,y:0.75},frameCapturedAtMs:9000,nowMs:9500});
+  const observation=buildObservation({rect,playerMarker:{x:0.25,y:0.75},frameCapturedAtMs:9000,mapId:'teyvat-main',region:'Mondstadt',floor:'Ground',nowMs:9500});
   const projected=projectPlayerPosition(observation,transform,{nowMs:9500});
   assert.equal(projected.available,true);
   assert.equal(projected.x,25);
@@ -104,6 +104,54 @@ test('reports validation statistics for all independent calibration anchors',()=
   assert.equal(result.source,'user_calibrated_affine_map_leave_one_out');
 });
 
+
+test('requires explicit matching map, region and floor metadata before world projection',()=>{
+  const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
+  const transform=calibrateWorldTransform({mapId:'map-a',region:'Mondstadt',floor:'Ground',anchors:[
+    {minimap:{x:0,y:0},world:{x:0,y:0}},
+    {minimap:{x:1,y:0},world:{x:10,y:0}},
+    {minimap:{x:0,y:1},world:{x:0,y:10}},
+    {minimap:{x:1,y:1},world:{x:10,y:10}}
+  ]});
+  const base={rect:rectangle({x:0,y:0},{x:1,y:1}),playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,nowMs:1100};
+  const missing=buildObservation(base);
+  assert.equal(projectPlayerPosition(missing,transform,{nowMs:1100}).available,false);
+  for(const metadata of [
+    {mapId:'map-b',region:'Mondstadt',floor:'Ground'},
+    {mapId:'map-a',region:'Liyue',floor:'Ground'},
+    {mapId:'map-a',region:'Mondstadt',floor:'Upper'},
+  ]){
+    const observation=buildObservation({...base,...metadata});
+    const result=projectPlayerPosition(observation,transform,{nowMs:1100});
+    assert.equal(result.available,false);
+    assert.equal(result.canGuideMovement,false);
+  }
+  const matching=buildObservation({...base,mapId:'map-a',region:'Mondstadt',floor:'Ground'});
+  assert.equal(projectPlayerPosition(matching,transform,{nowMs:1100}).available,true);
+});
+
+test('rejects partial map identity metadata and incomplete transform identity',()=>{
+  const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
+  const rect=rectangle({x:0,y:0},{x:1,y:1});
+  const partial=buildObservation({rect,playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,mapId:'map-a',nowMs:1100});
+  assert.equal(partial.available,false);
+  assert.throws(()=>calibrateWorldTransform({mapId:'map-a',region:'Mondstadt',floor:' ',anchors:[
+    {minimap:{x:0,y:0},world:{x:0,y:0}},
+    {minimap:{x:1,y:0},world:{x:10,y:0}},
+    {minimap:{x:0,y:1},world:{x:0,y:10}},
+    {minimap:{x:1,y:1},world:{x:10,y:10}}
+  ]}),/هوية خريطة/);
+  const transform=calibrateWorldTransform({mapId:'map-a',region:'Mondstadt',floor:'Ground',anchors:[
+    {minimap:{x:0,y:0},world:{x:0,y:0}},
+    {minimap:{x:1,y:0},world:{x:10,y:0}},
+    {minimap:{x:0,y:1},world:{x:0,y:10}},
+    {minimap:{x:1,y:1},world:{x:10,y:10}}
+  ]});
+  const observation=buildObservation({...{rect,playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,nowMs:1100},mapId:'map-a',region:'Mondstadt',floor:'Ground'});
+  const malformed={...transform,floor:''};
+  assert.equal(projectPlayerPosition(observation,malformed,{nowMs:1100}).available,false);
+});
+
 test('rejects stale minimap observations during world projection',()=>{
   const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
   const transform=calibrateWorldTransform({mapId:'m',region:'A',anchors:[
@@ -112,7 +160,7 @@ test('rejects stale minimap observations during world projection',()=>{
     {minimap:{x:0,y:1},world:{x:0,y:10}},
     {minimap:{x:1,y:1},world:{x:10,y:10}}
   ]});
-  const observation=buildObservation({rect:rectangle({x:0,y:0},{x:1,y:1}),playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,nowMs:1100});
+  const observation=buildObservation({rect:rectangle({x:0,y:0},{x:1,y:1}),playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,mapId:'m',region:'A',floor:'Ground',nowMs:1100});
   const result=projectPlayerPosition(observation,transform,{nowMs:5000});
   assert.equal(result.available,false);
   assert.equal(result.canGuideMovement,false);
