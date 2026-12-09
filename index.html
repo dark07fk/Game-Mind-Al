@@ -464,6 +464,7 @@
   <script src="core/genshin-touch-actions.js"></script>
   <script src="core/genshin-calibration-ui.js"></script>
   <script src="core/genshin-minimap-observation.js"></script>
+  <script src="core/genshin-minimap-capture.js"></script>
   <script src="core/game-mind-core.js"></script>
   <script src="core/game-agent-core.js"></script>
   <script src="core/game-agent-runtime.js"></script>
@@ -1190,6 +1191,7 @@
     window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
     const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
+      getFrameSnapshot:()=>{const bridge=window.GameMindAndroid;if(!nativeProvider||!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')return null;const dataUrl=nativeProvider.getLatestFrameDataUrl();const capturedAtMs=Number(bridge.latestFrameCapturedAtMs());return dataUrl&&Number.isFinite(capturedAtMs)?{dataUrl,capturedAtMs}:null;},
       validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
       onSaved:()=>{document.getElementById('genshinCalibrationStatus').textContent='المعايرة محفوظة على هذا الجهاز.'}
     });
