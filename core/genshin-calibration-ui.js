@@ -366,7 +366,11 @@
               ? 'وسيط ' + rotationSummary.medianDegrees.toFixed(2) + '° ضمن ' +
                 rotationSummary.pairCount + ' مقارنات · المدى ' +
                 rotationSummary.minDegrees.toFixed(2) + '° إلى ' +
-                rotationSummary.maxDegrees.toFixed(2) + '° · ' +
+                rotationSummary.maxDegrees.toFixed(2) + '° · انحراف وسيط ' +
+                rotationSummary.medianAbsoluteDeviationDegrees.toFixed(2) + '° · ' +
+                (rotationSummary.directionConsistent
+                  ? 'اتجاه تغير متسق (' + rotationSummary.directionAgreement.toFixed(2) + ')'
+                  : 'اتجاه التغير غير متسق') + ' · ' +
                 (rotationSummary.stable ? 'استقرار نسبي' : 'لا يوجد استقرار كافٍ')
               : 'غير متاح · ' + rotationSummary.reason) +
               ' · لا يمثل اتجاه مواجهة اللاعب.'
