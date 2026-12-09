@@ -2197,3 +2197,21 @@ test('rejects ambiguous cross-detector marker matches instead of choosing a near
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('predicts chromatic marker recovery from elapsed frame time rather than frame count',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.20)]},
+  {capturedAtMs:200,candidates:[candidate(0.25)]},
+  {capturedAtMs:500,candidates:[]},
+  {capturedAtMs:800,candidates:[candidate(0.40)]}
+ ],{minFrames:4,maxDrift:0.2,maxGapFrames:1,maxRecoveryPredictionErrorRatio:0.75});
+ assert.equal(result.available,true);
+ assert.equal(result.counts.recovered,1);
+ assert.equal(result.tracks[0].status,'recovered');
+ assert.deepEqual(result.tracks[0].frameObservations.map(item=>item.frameIndex),[0,1,3]);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
