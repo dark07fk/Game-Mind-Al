@@ -118,7 +118,7 @@
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
-      frameCount:frames.length,canGuideMovement:false});
+      frameCount:frames.length,captureRestartCount:restartCount,canGuideMovement:false});
   }
 
   function decodeDataUrlToImageData(dataUrl){
