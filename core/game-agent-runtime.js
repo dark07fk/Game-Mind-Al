@@ -77,6 +77,8 @@
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const frameBefore = provider.getLatestFrameDataUrl();
         if (!frameBefore) throw new Error('لا توجد صورة شاشة؛ ابدأ مراقبة الشاشة أولاً');
+        // Bind this observation to the exact calibration active when perception begins.
+        const calibrationSnapshot = JSON.stringify(getCalibration());
         const ocr = await provider.recognizeLatestFrame({ signal });
         const frameAfterOcr = provider.getLatestFrameDataUrl();
         if (!frameAfterOcr) throw new Error('اختفت صورة الشاشة أثناء تحليل OCR؛ أعد المحاولة');
@@ -107,8 +109,11 @@
           if (!frameAfterVision) throw new Error('اختفت صورة الشاشة أثناء تحليل الرؤية؛ أعد المحاولة');
           if (frameAfterOcr !== frameAfterVision) continue;
         }
+        if (JSON.stringify(getCalibration()) !== calibrationSnapshot) {
+          throw new Error('تغيرت معايرة الشاشة أثناء الملاحظة؛ أعد قراءة المشهد قبل التخطيط');
+        }
         lastObservedOcrText = typeof ocr.text === 'string' ? ocr.text.trim() : '';
-        return { frame: frameAfterOcr, ocr, vision, visionReady };
+        return { frame: frameAfterOcr, ocr, vision, visionReady, calibrationSnapshot };
       }
       throw new Error('تغيرت الشاشة أثناء تحليل OCR أو الرؤية؛ أعد المحاولة للحصول على قراءة متطابقة');
     };
@@ -162,6 +167,10 @@
       const currentFrame = provider.getLatestFrameDataUrl();
       if (typeof currentFrame !== 'string' || currentFrame !== observation.frame) {
         throw new Error('تغيرت الشاشة بعد التخطيط؛ أُلغي الإجراء لإعادة الملاحظة');
+      }
+      if (typeof observation.calibrationSnapshot !== 'string' ||
+          JSON.stringify(getCalibration()) !== observation.calibrationSnapshot) {
+        throw new Error('تغيرت معايرة الشاشة بعد الملاحظة؛ أُلغي الإجراء لإعادة المعايرة');
       }
       if (!isInputArmed()) throw new Error('التحكم غير مسلح بموافقة المستخدم');
       if (signal && signal.aborted) throw new Error('تم إيقاف الوكيل قبل تنفيذ الإجراء');
