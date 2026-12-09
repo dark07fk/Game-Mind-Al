@@ -739,7 +739,7 @@
 
 
   function trackChromaticCandidatesAcrossFrames(frameResults,{
-    minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75
+    minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,maxFrameGapMs=750
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,matches:[],
       iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason});
@@ -747,9 +747,22 @@
       frameResults.length<minFrames||!Number.isFinite(maxDrift)||maxDrift<=0||
       !Number.isFinite(maxColorDistance)||maxColorDistance<=0||
       !Number.isFinite(maxAspectDelta)||maxAspectDelta<=0||
-      !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1)
+      !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1||
+      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0)
       return reject('عدد الإطارات أو حدود مقارنة اللون والشكل والحجم غير صالحة.');
     const frames=frameResults.slice(-minFrames);
+    const expectedCandidateCount=frames[0]?.candidates?.length;
+    if(!Number.isInteger(expectedCandidateCount)||expectedCandidateCount<1||
+      frames.some(frame=>!Array.isArray(frame?.candidates)||frame.candidates.length!==expectedCandidateCount))
+      return reject('تغير عدد المرشحات بين الإطارات؛ لا يمكن ضمان استمرار جميع المسارات دون فقد مرشح مشتبه به.');
+    const hasTimestamps=frames.some(frame=>frame&&frame.capturedAtMs!==undefined);
+    if(hasTimestamps){
+      if(frames.some(frame=>!Number.isFinite(frame?.capturedAtMs)))
+        return reject('توقيت بعض الإطارات مفقود؛ لا يمكن التحقق من استمرارية المسارات.');
+      for(let i=1;i<frames.length;i++)if(frames[i].capturedAtMs<=frames[i-1].capturedAtMs||
+        frames[i].capturedAtMs-frames[i-1].capturedAtMs>maxFrameGapMs)
+        return reject('الإطارات غير متصلة زمنياً أو الفاصل بينها كبير؛ أُلغيت مطابقة المرشحات.');
+    }
     const validCandidate=c=>c&&c.center&&Number.isFinite(c.center.x)&&Number.isFinite(c.center.y)&&
       c.center.x>=0&&c.center.x<=1&&c.center.y>=0&&c.center.y<=1&&
       c.meanColor&&['r','g','b'].every(k=>Number.isFinite(c.meanColor[k])&&c.meanColor[k]>=0&&c.meanColor[k]<=255)&&
@@ -793,6 +806,8 @@
           colors:[...track.colors,match.candidate.meanColor],aspects:[...track.aspects,match.candidate.aspectRatio],
           areas:[...track.areas,match.candidate.pixelArea],last:match.candidate});
       }
+      if(next.length!==tracks.length||claimed.size!==expectedCandidateCount)
+        return reject('لم تُطابق جميع المرشحات واحداً لواحد في الإطار؛ قد يكون أحد المسارات اختفى أو اختلط بآخر.');
       tracks=next;
       if(!tracks.length)return reject('لم يستمر أي مرشح متشابه مكانياً ولونياً وشكلياً بين الإطارات.');
     }
@@ -808,6 +823,7 @@
       return reject('تغيرت خصائص المرشح أكثر من الحدود؛ لا يمكن اعتباره مساراً مستقراً.');
     return Object.freeze({
       available:true,ambiguous:false,stable:true,framesObserved:minFrames,
+      candidatesTrackedPerFrame:expectedCandidateCount,allCandidatesTracked:true,
       center:Object.freeze({x:track.centers.reduce((s,p)=>s+p.x,0)/minFrames,
         y:track.centers.reduce((s,p)=>s+p.y,0)/minFrames}),
       maxObservedDrift,maxObservedColorDelta,maxObservedAspectDelta,maxObservedAreaRatioDelta,
