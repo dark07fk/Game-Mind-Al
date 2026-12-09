@@ -230,3 +230,23 @@ test('confirmed voice transcript is cleared from the review field after submissi
   const html = read('index.html');
   assert.ok(html.includes('await voiceSession.confirmTranscript(true);\n        document.getElementById("voiceTranscriptReview").value="";'));
 });
+
+test('VoiceSession confirms permission only after native capture start and cancels stale starts', async () => {
+  const { createVoiceSession, STATE } = require('../core/voice-session.js');
+  let cancelCount = 0;
+  const denied = createVoiceSession({ captureStart: async () => {} });
+  await assert.rejects(denied.pressToTalk(), /إذن الميكروفون/);
+  assert.equal(denied.snapshot().permissionGranted, false);
+  let finishStart;
+  const session = createVoiceSession({
+    captureStart: () => new Promise(resolve => { finishStart = resolve; }),
+    captureCancel: async () => { cancelCount += 1; }
+  });
+  await session.grantPermission(true);
+  const starting = session.pressToTalk();
+  await session.cancel();
+  finishStart();
+  await starting;
+  assert.equal(cancelCount, 1);
+  assert.equal(session.snapshot().state, STATE.IDLE);
+});
