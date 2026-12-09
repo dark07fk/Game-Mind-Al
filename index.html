@@ -434,6 +434,13 @@
           <b>سجل تقدم مهمة Genshin</b>
           <p class="manager-status" id="genshinTaskProgressSummary">لا توجد ملاحظات مسجلة لهذه الجلسة بعد.</p>
           <div class="manager-list" id="genshinTaskEvidenceList"><div class="empty">ستظهر الأدلة بعد بدء الملاحظة.</div></div>
+          <label class="manager-field" for="genshinSessionCheckpoint">نسخة جلسة احتياطية (اختيارية)</label>
+          <textarea class="manager-input" id="genshinSessionCheckpoint" rows="3" maxlength="30000" placeholder="صدّر نقطة الجلسة والصقها هنا عند الاستعادة لاحقاً"></textarea>
+          <div class="manager-actions">
+            <button class="small-btn" type="button" onclick="exportGenshinSessionCheckpoint()">تصدير نقطة الجلسة</button>
+            <button class="small-btn" type="button" onclick="restoreGenshinSessionCheckpoint()">استعادة نقطة الجلسة</button>
+          </div>
+          <p class="notice">لا تُحفظ هذه النسخة تلقائياً على الجهاز. احتفظ بها بنفسك. الأدلة المستعادة تاريخية ولا تثبت حالة اللعبة الحالية أو إكمال المهمة.</p>
         </section>
       </div>
       <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة Game-Mind-Al.</p></div>
@@ -699,6 +706,24 @@
       refreshGameMindAgents();
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
       window.getGenshinTaskProgress=()=>gameplayAgent?gameplayAgent.getTaskProgress():null;
+      window.exportGenshinSessionCheckpoint=()=>{
+        const field=document.getElementById('genshinSessionCheckpoint');
+        if(!gameplayAgent||!field)return false;
+        field.value=gameplayAgent.exportSessionCheckpoint();
+        const status=document.getElementById('agentManagerStatus');
+        if(status)status.textContent='تم إنشاء نقطة جلسة احتياطية؛ انسخها واحتفظ بها خارج التطبيق.';
+        return true;
+      };
+      window.restoreGenshinSessionCheckpoint=()=>{
+        const field=document.getElementById('genshinSessionCheckpoint');
+        if(!gameplayAgent||!field)return false;
+        const result=gameplayAgent.restoreSessionCheckpoint(field.value);
+        const status=document.getElementById('agentManagerStatus');
+        if(status)status.textContent=result.available
+          ?'استُعيدت '+result.restoredVisitedCount+' زيارة مؤكدة و'+result.historicalEvidenceCount+' أدلة تاريخية. يلزم فحص الشاشة الحالية من جديد.'
+          :'تعذرت الاستعادة: '+result.reason;
+        return result.available;
+      };
       window.inspectGameMindAccessibility=()=>{
         if(!window.GameMindAndroid||typeof window.GameMindAndroid.getVisibleAccessibilityElements!=='function')
           throw new Error('جسر Accessibility غير متصل');
