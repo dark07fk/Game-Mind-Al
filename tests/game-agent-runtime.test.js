@@ -1413,9 +1413,8 @@ test('captures distinct stable OCR frames before reporting persistent combat con
     getLatestFrameCapturedAtMs: () => frames[frameIndex],
     getLatestFrameDataUrl: () => 'frame-' + frameIndex,
     recognizeLatestFrame: async () => {
-      const index = frameIndex;
       const result = { lines:[{text:'Normal Attack',normalizedBox:{left:0.89,top:0.69,right:0.91,bottom:0.71}}] };
-      if(frameIndex<frames.length-1)frameIndex+=1;
+      if(frameIndex<frames.length-1)setTimeout(()=>{frameIndex+=1;},30);
       return result;
     }
   };
