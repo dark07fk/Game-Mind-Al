@@ -435,9 +435,20 @@
       if(values.length!==(patchRadius*2+1)**2)continue;
       mean/=values.length;
       const variance=values.reduce((sum,item)=>sum+(item[2]-mean)**2,0)/values.length;
-      if(variance>=36)patches.push({x,y,values,mean});
+      if(variance>=36)patches.push({x,y,gx,gy,values,mean});
     }
     if(patches.length<minPatchMatches)return reject('الخلفية لا تحتوي رقعاً ذات نسيج كافٍ لتقدير الدوران.');
+    const patchColumns=[...new Set(patches.map(patch=>patch.gx))];
+    const patchRows=[...new Set(patches.map(patch=>patch.gy))];
+    const horizontalCoverage=patchColumns.length>1
+      ?(Math.max(...patchColumns)-Math.min(...patchColumns))/(gridSize-1):0;
+    const verticalCoverage=patchRows.length>1
+      ?(Math.max(...patchRows)-Math.min(...patchRows))/(gridSize-1):0;
+    if(patchColumns.length<2||patchRows.length<2||
+      horizontalCoverage<0.45||verticalCoverage<0.45)
+      return {...reject('رقع الخلفية متجمعة في جزء محدود من الخريطة؛ قد تؤثر أيقونات أو عناصر واجهة ثابتة في التقدير.'),matchedPatches:patches.length,
+        horizontalCoverage:Number(horizontalCoverage.toFixed(3)),
+        verticalCoverage:Number(verticalCoverage.toFixed(3))};
     const candidates=[];
     for(let ai=0;ai<angleSteps;ai++){
       const degrees=minAngleDegrees+(maxAngleDegrees-minAngleDegrees)*ai/(angleSteps-1);
