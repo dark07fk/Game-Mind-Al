@@ -209,6 +209,34 @@ test('الإيقاف المؤقت أثناء التحقق ينتظر استئن�
 });
 
 
+test('after pausing during an in-flight action, waits for completion then re-observes without verifying or reusing the old plan',async()=>{
+ let finishExecution,observations=0,plans=0,verifications=0;
+ const executionStarted=new Promise(resolve=>{finishExecutionStarted=resolve;});
+ let finishExecutionStarted;
+ const agent=createGameAgent({
+  observe:async()=>({frameVersion:++observations}),
+  perceive:async value=>value,
+  plan:async()=> (++plans===1?{type:'tap',x:0.4,y:0.5}:{done:true}),
+  execute:async()=>{finishExecutionStarted();await new Promise(resolve=>{finishExecution=resolve;});},
+  verifyAction:async()=>{verifications++;return true;},
+  validateCompletion:async()=>true,
+  postActionDelayMs:0
+ });
+ const completion=agent.start();
+ await executionStarted;
+ assert.equal(agent.pause(),true);
+ finishExecution();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(agent.getStatus().state,STATES.PAUSED);
+ assert.equal(agent.resume(),true);
+ const result=await completion;
+ assert.equal(result.state,STATES.STOPPED);
+ assert.equal(observations,2);
+ assert.equal(plans,2);
+ assert.equal(verifications,0);
+ assert.equal(result.actionCount,1);
+});
+
 test('does not declare a goal complete without explicit completion evidence', async () => {
   const rejected = createGameAgent({
     observe: async () => ({}), perceive: async () => ({}),
