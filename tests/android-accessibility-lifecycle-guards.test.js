@@ -104,6 +104,18 @@ test('OCR results are discarded when capture or model generation changes', () =>
   assert.match(ocr, /if \(!closed\.get\(\) && callbackContextCurrent\) \{\s*rejectOcr\(requestId, "تعذر تحليل نصوص الشاشة"\)/);
 });
 
+test('vision inference rejects stale monotonic screen frames before decode and again before inference', () => {
+  const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
+  const vision = bridge.slice(bridge.indexOf('fun analyzeLatestFrame(prompt: String, requestId: String)'), bridge.indexOf('private fun resolveVision'));
+  assert.match(bridge, /import android\.os\.SystemClock/);
+  assert.match(vision, /MAX_VISION_FRAME_AGE_MS/);
+  assert.match(vision, /SystemClock\.elapsedRealtime\(\) - captured/);
+  assert.match(vision, /age in 0L\.\.MAX_VISION_FRAME_AGE_MS/);
+  assert.match(vision, /!isVisionContextCurrent\(\) \|\| encoded\.isNullOrBlank\(\) \|\| !isVisionFrameFresh\(\)/);
+  assert.match(vision, /!isVisionContextCurrent\(\) \|\| !isVisionFrameFresh\(\)/);
+  assert.match(vision, /check\(isVisionFrameFresh\(\)\)[\s\S]*?engine\.sendImagePrompt/);
+});
+
 test('vision inference is bound to one current screen-capture generation', () => {
   const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
   const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
