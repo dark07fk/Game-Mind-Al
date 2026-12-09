@@ -2,13 +2,34 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pointFromClient, normalizePointWithinRect, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
+const { pointFromClient, pointFromContainedImage, normalizePointWithinRect, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
 
 test('maps a screen tap to normalized image coordinates', () => {
   assert.deepEqual(
     pointFromClient(150, 75, { left: 100, top: 25, width: 200, height: 100 }),
     { x: 0.25, y: 0.5 }
   );
+});
+
+
+test('maps taps through centered contain letterboxing to source-image coordinates',()=>{
+ const rect={left:0,top:0,width:400,height:300};
+ assert.deepEqual(pointFromContainedImage(200,150,rect,1600,900),{x:0.5,y:0.5});
+ assert.deepEqual(pointFromContainedImage(100,150,rect,1600,900),{x:0.25,y:0.5});
+});
+
+test('rejects taps in empty contain letterbox margins',()=>{
+ assert.throws(
+  ()=>pointFromContainedImage(200,20,{left:0,top:0,width:400,height:300},1600,900),
+  /خارج مساحة الصورة الفعلية/
+ );
+});
+
+test('maps a non-letterboxed image without changing normalized tap coordinates',()=>{
+ assert.deepEqual(
+  pointFromContainedImage(150,75,{left:100,top:25,width:200,height:100},1600,800),
+  {x:0.25,y:0.5}
+ );
 });
 
 test('rejects calibration taps outside the image', () => {
