@@ -154,3 +154,21 @@ test('failed screen projection startup revokes any previously armed input', () =
   assert.ok(startupCatch > invalidStop);
   assert.ok(capture.indexOf('GameMindInputAccessibilityService.disarmActiveService()', startupCatch) > startupCatch);
 });
+
+
+test('manual capture stop revokes native input before releasing the capture frame', () => {
+  const stopStart = activity.indexOf('private fun stopScreenCapture()');
+  const stopEnd = activity.indexOf('\n    }', stopStart);
+  const stopBlock = activity.slice(stopStart, stopEnd);
+  assert.ok(stopStart >= 0);
+  assert.ok(stopBlock.indexOf('GameMindInputAccessibilityService.disarmActiveService()') >= 0);
+  assert.ok(stopBlock.indexOf('disarmActiveService()') < stopBlock.indexOf('captureService?.stopCapture()'));
+  assert.ok(stopBlock.includes('window.stopGameMindAgent && window.stopGameMindAgent()'));
+});
+
+test('capture service teardown disarms gameplay input before releasing resources', () => {
+  const destroy = capture.indexOf('override fun onDestroy()');
+  const cleanup = capture.indexOf('stopCapture()', destroy);
+  assert.ok(destroy >= 0);
+  assert.ok(capture.indexOf('GameMindInputAccessibilityService.disarmActiveService()', destroy) < cleanup);
+});
