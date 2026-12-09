@@ -360,6 +360,59 @@ test('rejects inconsistent marker-relative-background motion and missing backgro
   assert.equal(missing.cameraMotionSeparated,false);
 });
 
+test('compensates marker displacement for background rotation around the minimap center',()=>{
+  const {assessMarkerMotionRelativeToBackground}=require('../core/genshin-minimap-observation');
+  const radians=10*Math.PI/180;
+  const x=20,y=0;
+  const rotatedX=x*Math.cos(radians)-y*Math.sin(radians);
+  const rotatedY=x*Math.sin(radians)+y*Math.cos(radians);
+  const frames=[
+    {capturedAtMs:3000,imageWidth:100,imageHeight:100,candidates:[{center:{x:0.7,y:0.5}}]},
+    {capturedAtMs:3100,imageWidth:100,imageHeight:100,candidates:[{center:{x:(50+rotatedX)/100,y:(50+rotatedY)/100}}]},
+    {capturedAtMs:3200,imageWidth:100,imageHeight:100,candidates:[{center:{x:(50+20*Math.cos(2*radians))/100,y:(50+20*Math.sin(2*radians))/100}}]}
+  ];
+  const backgroundMotion=[
+    {available:true,dx:0,dy:0,fromCapturedAtMs:3000,toCapturedAtMs:3100},
+    {available:true,dx:0,dy:0,fromCapturedAtMs:3100,toCapturedAtMs:3200}
+  ];
+  const backgroundRotation=[
+    {available:true,rotationDegrees:10,dx:0,dy:0,fromCapturedAtMs:3000,toCapturedAtMs:3100},
+    {available:true,rotationDegrees:10,dx:0,dy:0,fromCapturedAtMs:3100,toCapturedAtMs:3200}
+  ];
+  const result=assessMarkerMotionRelativeToBackground(frames,backgroundMotion,{backgroundRotation});
+  assert.equal(result.available,true);
+  assert.equal(result.stable,true);
+  assert.equal(result.relativeMotionObserved,false);
+  assert.ok(result.meanRelativeMagnitudePixels<0.01);
+  assert.equal(result.cameraMotionSeparated,false);
+  assert.equal(result.worldMotionVerified,false);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects missing or time-mismatched background rotation during compensation',()=>{
+  const {assessMarkerMotionRelativeToBackground}=require('../core/genshin-minimap-observation');
+  const frames=[0,1,2].map(index=>({
+    capturedAtMs:4000+index*100,imageWidth:100,imageHeight:100,
+    candidates:[{center:{x:0.5,y:0.5}}]
+  }));
+  const translation=[0,1].map(index=>({
+    available:true,dx:0,dy:0,fromCapturedAtMs:4000+index*100,toCapturedAtMs:4100+index*100
+  }));
+  const missing=assessMarkerMotionRelativeToBackground(frames,translation,{
+    backgroundRotation:[{available:false},{available:false}]
+  });
+  assert.equal(missing.available,false);
+  assert.equal(missing.canGuideMovement,false);
+  const mismatched=assessMarkerMotionRelativeToBackground(frames,translation,{
+    backgroundRotation:[
+      {available:true,rotationDegrees:2,dx:0,dy:0,fromCapturedAtMs:3999,toCapturedAtMs:4100},
+      {available:true,rotationDegrees:2,dx:0,dy:0,fromCapturedAtMs:4100,toCapturedAtMs:4200}
+    ]
+  });
+  assert.equal(mismatched.available,false);
+  assert.equal(mismatched.ambiguous,true);
+});
+
 test('bright marker detection is confined to the calibrated minimap rectangle and returns whole-frame normalized coordinates',()=>{
   const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
   const width=40,height=30,data=new Uint8ClampedArray(width*height*4);
