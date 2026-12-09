@@ -282,6 +282,43 @@ test('asymmetric bright marker shapes produce opposite polarity hints without cl
   assert.equal(mirrored.canGuideMovement,false);
 });
 
+test('summarizes stable marker shape polarity across frames without inferring player heading',()=>{
+  const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
+  const frames=[0,1,2,3].map(offset=>({candidates:[{
+    orientationAxisDegrees:42+offset*1.5,
+    orientationPolarityHint:'positive_axis',
+    orientationPolarityConfidence:0.72+offset*0.03
+  }]}));
+  const result=summarizeBrightMarkerOrientationAcrossFrames(frames);
+  assert.equal(result.available,true);
+  assert.equal(result.stable,true);
+  assert.equal(result.framesObserved,3);
+  assert.equal(result.dominantPolarity,'positive_axis');
+  assert.equal(result.polarityStable,true);
+  assert.equal(result.facingDirectionAvailable,false);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects unstable marker polarity and ambiguous multi-candidate frames',()=>{
+  const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
+  const unstable=[
+    {candidates:[{orientationAxisDegrees:20,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]},
+    {candidates:[{orientationAxisDegrees:22,orientationPolarityHint:'negative_axis',orientationPolarityConfidence:0.8}]},
+    {candidates:[{orientationAxisDegrees:21,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]}
+  ];
+  const result=summarizeBrightMarkerOrientationAcrossFrames(unstable);
+  assert.equal(result.stable,false);
+  assert.equal(result.polarityStable,false);
+  assert.equal(result.canGuideMovement,false);
+  const ambiguous=summarizeBrightMarkerOrientationAcrossFrames([
+    ...unstable.slice(0,2),
+    {candidates:[unstable[2].candidates[0],unstable[2].candidates[0]]}
+  ]);
+  assert.equal(ambiguous.available,false);
+  assert.equal(ambiguous.ambiguous,true);
+  assert.equal(ambiguous.facingDirectionAvailable,false);
+});
+
 test('bright marker detection is confined to the calibrated minimap rectangle and returns whole-frame normalized coordinates',()=>{
   const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
   const width=40,height=30,data=new Uint8ClampedArray(width*height*4);
