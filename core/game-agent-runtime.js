@@ -188,13 +188,24 @@
             bottom: line.normalizedBox.bottom
           }
         }));
+      let mapCandidates=[];
+      if(typeof provider.getObjectiveMapCandidates==='function'){
+        try{
+          const found=await provider.getObjectiveMapCandidates({
+            goal:currentGoal,
+            visibleText:observation.ocr.text||''
+          });
+          if(Array.isArray(found))mapCandidates=found.slice(0,10);
+        }catch(_){mapCandidates=[];}
+      }
       return {
         text: observation.ocr.text || '',
         lines,
         script: observation.ocr.script || 'unknown',
         visual: typeof observation.vision === 'string' ? observation.vision : '',
         visionReady: observation.visionReady === true,
-        sceneState: classifyOcrSceneState('', observation.ocr.text)
+        sceneState: classifyOcrSceneState('', observation.ocr.text),
+        mapCandidates
       };
     };
     const plan = async (perception, { signal } = {}) => {
@@ -210,6 +221,7 @@
         'الهدف: ' + currentGoal,
         'قبل اختيار أي فعل، اربط الهدف بعلامة مرئية حالية من OCR أو الرؤية. اذكر في الخطة داخلياً ما الدليل المرئي الذي يبرر الفعل؛ إذا لم يوجد دليل واضح فاختر wait ولا تخترع موقعاً أو مهمة أو عنصراً.',
         'لا تُرجع done:true لمجرد تغير النص أو المشهد أو اختفاء عنصر؛ لا تعتبر الهدف مكتملاً إلا إذا ظهرت علامة واجهة صريحة ومباشرة تخص الهدف، وسيجري التحقق منها بشكل مستقل. إذا لم تستطع تحديد علامة اكتمال واضحة فاستمر بالملاحظة أو انتظر.',
+        'نتائج فهرس الخريطة (إن وجدت) هي مرشّحات بحث فقط وليست إثباتاً لموقع اللاعب أو لاتجاه الطريق. لا تختَر نقطة انتقال ولا تتحرك نحو مرشّح اعتماداً على الفهرس وحده؛ اشترط تطابق اسم ظاهر ودليلاً بصرياً مباشراً على موضع اللاعب والوجهة. إذا غاب الدليل فانتظر.',
         'لا تستنتج أسماء المهام أو نقاط الطريق أو عناصر العالم من المعرفة العامة وحدها؛ استخدم ما يظهر في الإطار الحالي فقط، وميّز بين النص المقروء والوصف البصري غير المؤكد.',
         'ملاحظات ما بعد الإجراء السابق (تغير نصي لا يثبت نجاح هدف اللعبة): ' + JSON.stringify(lastActionFeedback),
         'إذا كانت sceneState تساوي loading أو menu أو dialogue فلا تنفذ أي إدخال يغيّر اللعبة؛ أعد wait قصيراً ثم أعد الملاحظة. لا تفترض أن ظهور قائمة أو حوار يعني أن اختياراً مناسباً للهدف ظاهر.', 
