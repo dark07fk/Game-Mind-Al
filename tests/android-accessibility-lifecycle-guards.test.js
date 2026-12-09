@@ -121,3 +121,17 @@ test('queued native vision and OCR callbacks recheck session validity on the Web
   assert.match(bridge, /webView\.post \{[\s\S]*?runCatching\(isCurrent\)\.getOrDefault\(false\)\) return@post/);
   assert.match(bridge, /dispatch\("_resolveOCR", payload\) \{ callbackContextCurrent \}/);
 });
+
+test('model and projector replacement invalidate in-flight vision generations', () => {
+  const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const vision = bridge.slice(bridge.indexOf('fun analyzeLatestFrame(prompt: String, requestId: String)'), bridge.indexOf('private fun resolveVision'));
+  assert.match(bridge, /modelContextGenerationProvider: \(\) -> Long = \{ -1L \}/);
+  assert.match(activity, /@Volatile private var modelContextGeneration = 0L/);
+  assert.match(activity, /loadSelectedModel\(uri: android\.net\.Uri\) \{\s*modelContextGeneration \+= 1L/);
+  assert.match(activity, /loadSelectedVisionProjector\(uri: android\.net\.Uri\) \{\s*modelContextGeneration \+= 1L/);
+  assert.match(activity, /modelContextGenerationProvider = \{ modelContextGeneration \}/);
+  assert.match(vision, /val modelGeneration = try \{ modelContextGenerationProvider\(\) \}/);
+  assert.match(vision, /modelContextGenerationProvider\(\) == modelGeneration/);
+  assert.match(vision, /resolveVision\(requestId, output\.toString\(\)\) \{ isVisionContextCurrent\(\) \}/);
+});
