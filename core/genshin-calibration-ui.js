@@ -300,6 +300,16 @@
               ).join('\n')
             : 'تتبع المرشحات المتعددة غير متاح: ' +
               (multiCandidateTracking?.reason || 'لا توجد بيانات كافية.');
+          const backgroundMotionText = (result.backgroundMotion || []).map(item =>
+            'حركة الخلفية بين الإطارين ' + item.fromFrame + ' و' + item.toFrame + ': ' +
+            (item.available ? 'انتقال تقريبي (' + item.dx + ', ' + item.dy + ') بكسل · ' +
+              item.inlierPatches + '/' + item.matchedPatches + ' رقع متوافقة' : 'غير متاحة · ' + item.reason)
+          );
+          const backgroundScaleText = (result.backgroundScale || []).map(item =>
+            'مقياس الخلفية بين الإطارين ' + item.fromFrame + ' و' + item.toFrame + ': ' +
+            (item.available ? 'تغيّر تقريبي ×' + item.scale.toFixed(3) + ' · ' +
+              item.matchedPatches + ' رقع · خطأ ' + item.meanError : 'غير متاح · ' + item.reason)
+          );
           const chromaticTracking = result.chromaticTracking;
           const chromaticSummary = chromaticTracking
             ? 'استمرارية اللون والشكل: ' + (chromaticTracking.available
@@ -310,7 +320,7 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
-            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary +
+            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
