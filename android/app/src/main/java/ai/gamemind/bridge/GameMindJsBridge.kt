@@ -334,6 +334,9 @@ class GameMindJsBridge(
                 val output = StringBuilder()
                 inferenceMutex.withLock {
                     engine.sendUserPrompt(prompt).collect { token ->
+                        if (output.length + token.length > MAX_TEXT_OUTPUT_CHARS) {
+                            throw IllegalStateException("Text output exceeded its limit")
+                        }
                         output.append(token)
                     }
                 }
@@ -531,6 +534,7 @@ class GameMindJsBridge(
 
     companion object {
         private const val MAX_PROMPT_CHARS = 12000
+        private const val MAX_TEXT_OUTPUT_CHARS = 20000
         private const val MAX_VISION_PROMPT_CHARS = 6000
         private const val MAX_VISION_OUTPUT_CHARS = 20000
         private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
