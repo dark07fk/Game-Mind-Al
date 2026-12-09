@@ -86,14 +86,19 @@ test('screen capture bindings reject stale Activity callbacks and stop orphaned 
   assert.match(capture, /SystemClock\.elapsedRealtime\(\) - frame\.capturedAtMs > MAX_FRAME_AGE_MS/);
 });
 
-test('OCR results are discarded when their screen-capture generation changes', () => {
+test('OCR results are discarded when capture or model generation changes', () => {
   const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
   const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
   const ocr = bridge.slice(bridge.indexOf('fun recognizeLatestFrame(requestId: String)'), bridge.indexOf('fun installArabicOcrModels'));
   assert.match(bridge, /ocrContextGenerationProvider: \(\) -> Long = \{ -1L \}/);
+  assert.match(bridge, /modelContextGenerationProvider: \(\) -> Long = \{ -1L \}/);
   assert.match(activity, /ocrContextGenerationProvider = \{ captureBindingGeneration \}/);
+  assert.match(activity, /modelContextGenerationProvider = \{ modelContextGeneration \}/);
   assert.match(ocr, /val contextGeneration = try \{ ocrContextGenerationProvider\(\) \}/);
-  assert.match(ocr, /contextGeneration < 0L \|\| ocrContextGenerationProvider\(\) == contextGeneration/);
+  assert.match(ocr, /val modelGeneration = try \{ modelContextGenerationProvider\(\) \}/);
+  assert.match(ocr, /fun isOcrContextCurrent\(\): Boolean[\s\S]*?ocrContextGenerationProvider\(\) == contextGeneration[\s\S]*?modelContextGenerationProvider\(\) == modelGeneration/);
+  assert.match(ocr, /if \(!isOcrContextCurrent\(\) \|\| encoded\.isNullOrBlank\(\) \|\| capturedAtMs == null\)/);
+  assert.match(ocr, /val callbackContextCurrent = isOcrContextCurrent\(\)/);
   assert.match(ocr, /if \(!closed\.get\(\) && callbackContextCurrent\)/);
   assert.match(ocr, /\.put\("capturedAtMs", capturedAtMs\)/);
   assert.match(ocr, /if \(!closed\.get\(\) && callbackContextCurrent\) \{\s*rejectOcr\(requestId, "تعذر تحليل نصوص الشاشة"\)/);
