@@ -337,3 +337,43 @@ test('rejects catalog calibration anchors without source coordinates or complete
  assert.equal(matchCalibrationAnchorsToCatalog(markers,anchors,
   {mapId:1,region:'Mondstadt',floor:''}).available,false);
 });
+
+
+test('rejects distinct catalog references that conflict by sharing calibration coordinates',()=>{
+ const {matchCalibrationAnchorsToCatalog}=require('../core/genshin-map-catalog');
+ const markers=[
+  {id:'a',mapId:4,region:'Mondstadt',floor:'Surface',title:'A',x:0,y:0},
+  {id:'b',mapId:4,region:'Mondstadt',floor:'Surface',title:'B',x:100,y:0},
+  {id:'c',mapId:4,region:'Mondstadt',floor:'Surface',title:'C',x:0,y:100},
+  {id:'d',mapId:4,region:'Mondstadt',floor:'Surface',title:'D',x:100,y:100}
+ ];
+ const conflicting=markers.map((marker,index)=>index===3?({...marker,x:0,y:0}):marker);
+ const anchors=conflicting.map((marker,index)=>({referenceId:marker.id,
+  minimap:{x:index%2,y:index>1?1:0},world:{x:marker.x,y:marker.y}}));
+ const result=matchCalibrationAnchorsToCatalog(conflicting,anchors,
+  {mapId:4,region:'Mondstadt',floor:'Surface'});
+ assert.equal(result.available,false);
+ assert.equal(result.verified,false);
+ assert.equal(result.canGuideMovement,false);
+ assert.match(result.reason,/تعارض في مصدر الإحداثيات/);
+});
+
+test('reports coordinate conflict checks for unique catalog calibration references',()=>{
+ const {matchCalibrationAnchorsToCatalog}=require('../core/genshin-map-catalog');
+ const markers=[
+  {id:'a',mapId:4,region:'Mondstadt',floor:'Surface',title:'A',x:0,y:0},
+  {id:'b',mapId:4,region:'Mondstadt',floor:'Surface',title:'B',x:100,y:0},
+  {id:'c',mapId:4,region:'Mondstadt',floor:'Surface',title:'C',x:0,y:100},
+  {id:'d',mapId:4,region:'Mondstadt',floor:'Surface',title:'D',x:100,y:100}
+ ];
+ const anchors=markers.map((marker,index)=>({referenceId:marker.id,
+  minimap:{x:index%2,y:index>1?1:0},world:{x:marker.x,y:marker.y}}));
+ const result=matchCalibrationAnchorsToCatalog(markers,anchors,
+  {mapId:4,region:'Mondstadt',floor:'Surface'});
+ assert.equal(result.available,true);
+ assert.deepEqual(result.sourceConflictChecks,{
+  duplicateIdsRejected:true,duplicateCoordinatesRejected:true,
+  coordinateTolerance:1e-6,uniqueAnchorCoordinates:true
+ });
+ assert.equal(result.matches.every(match=>typeof match.type==='string'),true);
+});
