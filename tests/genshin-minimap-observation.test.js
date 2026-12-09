@@ -628,6 +628,47 @@ test('recovers the same minimap candidate after one missing frame without treati
  assert.equal(result.worldPositionVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+test('does not recover a candidate after a large color change during a one-frame gap',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=(x,color)=>({center:{x,y:0.3},meanColor:color,aspectRatio:1.1,pixelArea:12,density:0.75});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.2,{r:210,g:80,b:50})]},
+  {capturedAtMs:200,candidates:[]},
+  {capturedAtMs:300,candidates:[candidate(0.201,{r:150,g:170,b:190})]}
+ ]);
+ assert.equal(result.available,true);
+ assert.equal(result.counts.recovered,0);
+ assert.equal(result.tracks.filter(track=>track.status==='recovered').length,0);
+ assert.equal(result.canGuideMovement,false);
+});
+test('does not recover a candidate after a large size or aspect change during a one-frame gap',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=(area,aspect)=>({center:{x:0.2,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:aspect,pixelArea:area,density:0.75});
+ for(const returned of [candidate(30,1.1),candidate(12,1.8)]){
+  const result=analyzeChromaticCandidateSetAcrossFrames([
+   {capturedAtMs:100,candidates:[candidate(12,1.1)]},
+   {capturedAtMs:200,candidates:[]},
+   {capturedAtMs:300,candidates:[returned]}
+  ]);
+  assert.equal(result.available,true);
+  assert.equal(result.counts.recovered,0);
+  assert.equal(result.tracks.some(track=>track.status==='recovered'),false);
+  assert.equal(result.canGuideMovement,false);
+ }
+});
+test('recovers a candidate after a one-frame gap only when color, size, and shape remain close',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=(x,area)=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:area,density:0.75});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.2,12)]},
+  {capturedAtMs:200,candidates:[]},
+  {capturedAtMs:300,candidates:[candidate(0.201,13)]}
+ ]);
+ assert.equal(result.available,true);
+ assert.equal(result.counts.recovered,1);
+ assert.equal(result.tracks.find(track=>track.status==='recovered').maxObservedAreaRatioDelta<0.3,true);
+ assert.equal(result.canGuideMovement,false);
+});
 test('does not bridge a missing candidate when its return is ambiguous',()=>{
  const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
  const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12,density:0.75});
