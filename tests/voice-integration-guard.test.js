@@ -334,3 +334,28 @@ test('VoiceSession rejects starting TTS while recording and rejects capture whil
   await assert.rejects(session.speak('اختبار آخر'), /لا يمكن بدء النطق أثناء نشاط الصوت/);
   assert.equal(starts, 1);
 });
+
+
+test('Moonshine recognition and native recognizer release share one lifecycle mutex', () => {
+  const engine = read('android/app/src/sherpa/java/ai/gamemind/voice/SherpaArabicMoonshineEngine.kt');
+  const recognizeStart = engine.indexOf('suspend fun recognize(');
+  const releaseStart = engine.indexOf('suspend fun release()');
+  assert.ok(recognizeStart >= 0 && releaseStart > recognizeStart);
+  assert.match(engine.slice(recognizeStart, releaseStart), /engineMutex\.withLock/);
+  assert.match(engine.slice(releaseStart), /engineMutex\.withLock/);
+  assert.ok(engine.includes('stream.release()'));
+});
+
+test('Nabra speech generation is serialized and stop requests halt playback without freeing an active JNI model', () => {
+  const engine = read('android/app/src/sherpa/java/ai/gamemind/voice/SherpaArabicNabraEngine.kt');
+  assert.match(engine, /override suspend fun speak[\s\S]*?engineMutex\.withLock/);
+  assert.ok(engine.includes('stopRequested = true'));
+  assert.ok(engine.includes('activeTrack?.let'));
+  assert.match(engine, /finally\s*\{[\s\S]*?audio\.samples\.fill\(0f\)/);
+  const closeStart = engine.indexOf('override fun close()');
+  assert.ok(closeStart >= 0);
+  const closeBody = engine.slice(closeStart);
+  assert.ok(closeBody.includes('stop()'));
+  assert.ok(closeBody.includes('tts = null'));
+  assert.ok(!closeBody.includes('tts?.release()'));
+});
