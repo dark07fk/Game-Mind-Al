@@ -377,8 +377,15 @@
       if(d>maxDrift||color>maxColorDistance||aspect>maxAspectDelta||area>maxAreaRatioDelta)return Infinity;
       return d/maxDrift+color/maxColorDistance+aspect/maxAspectDelta+area/maxAreaRatioDelta;
     };
+    let previousTimestamp=-Infinity;
+    for(const frame of frames){
+      if(!Number.isFinite(frame.capturedAtMs)||frame.capturedAtMs<=previousTimestamp)
+        return reject('توقيت الإطارات غير متتابع؛ لا يمكن تصنيف الاستمرارية.');
+      previousTimestamp=frame.capturedAtMs;
+    }
     let nextId=1;
     let tracks=frames[0].candidates.map(candidate=>({id:nextId++,observations:[candidate],last:candidate,ambiguous:false}));
+    const allTracks=[...tracks];
     for(let fi=1;fi<frames.length;fi++){
       const candidates=frames[fi].candidates,claimed=new Set(),next=[];
       for(const track of tracks.filter(t=>t.lastFrame===undefined||t.lastFrame===fi-1)){
@@ -390,14 +397,18 @@
         const chosen=options[0];
         if(claimed.has(chosen.index))return reject('مرشح واحد يناسب أكثر من مسار؛ ظهرت مطابقة متداخلة.');
         claimed.add(chosen.index);
-        next.push({...track,observations:[...track.observations,chosen.candidate],
-          last:chosen.candidate,lastFrame:fi});
+        const updated={...track,observations:[...track.observations,chosen.candidate],
+          last:chosen.candidate,lastFrame:fi};
+        next.push(updated);
+        allTracks[allTracks.findIndex(item=>item.id===track.id)]=updated;
       }
-      for(let i=0;i<candidates.length;i++)if(!claimed.has(i))
-        next.push({id:nextId++,observations:[candidates[i]],last:candidates[i],lastFrame:fi});
+      for(let i=0;i<candidates.length;i++)if(!claimed.has(i)){
+        const created={id:nextId++,observations:[candidates[i]],last:candidates[i],lastFrame:fi};
+        next.push(created);allTracks.push(created);
+      }
       tracks=next;
     }
-    const summaries=tracks.map(track=>{
+    const summaries=allTracks.map(track=>{
       const count=track.observations.length,first=track.observations[0],last=track.observations[count-1];
       const maxDriftObserved=Math.max(...track.observations.map(item=>
         Math.hypot(item.center.x-first.center.x,item.center.y-first.center.y)));
