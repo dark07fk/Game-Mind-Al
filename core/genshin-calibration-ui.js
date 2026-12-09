@@ -352,8 +352,9 @@
 
           const relativeMotion = result.markerBackgroundMotion;
           const relativeMotionSummary = relativeMotion?.available
-            ? 'إزاحة المرشح نسبةً إلى الخلفية: ' +
-              (relativeMotion.stable ? 'متسقة' : 'متغيرة') + ' · X ' +
+            ? 'إزاحة المرشح نسبةً إلى الخلفية' +
+              (relativeMotion.rotationCompensated ? ' (مع تعويض دوران الخلفية)' : ' (دون تعويض الدوران)') +
+              ': ' + (relativeMotion.stable ? 'متسقة' : 'متغيرة') + ' · X ' +
               Number(relativeMotion.relativeDisplacementPixels.x).toFixed(1) + ' px · Y ' +
               Number(relativeMotion.relativeDisplacementPixels.y).toFixed(1) + ' px · مقدار ' +
               Number(relativeMotion.meanRelativeMagnitudePixels).toFixed(1) + ' px'
