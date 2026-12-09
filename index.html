@@ -433,6 +433,7 @@
         <section class="info-card" id="genshinCombatHealthPanel" aria-live="polite">
           <b>مراقبة أشرطة الصحة — Genshin</b>
           <p class="manager-status" id="genshinCombatHealthSummary">بانتظار ملاحظة إطار اللعبة. يلزم تحديد مناطق الأشرطة في المعايرة أولاً.</p>
+          <div class="manager-card" id="genshinCombatOcrHealthPanel"><b>إشارات الصحة من OCR</b><p class="manager-status" id="genshinCombatOcrHealthSummary">بانتظار قراءة نصية من الشاشة.</p><div class="manager-list" id="genshinCombatOcrHealthList"><div class="empty">لا توجد إشارات نصية بعد.</div></div><p class="notice">هذه نصوص تعرّف عليها OCR وليست قياساً مؤكداً للصحة؛ قد تكون غير دقيقة أو تخص عنصراً آخر في الواجهة.</p></div>
           <div class="manager-list" id="genshinCombatHealthList"><div class="empty">لا توجد قراءة حالية.</div></div>
           <p class="notice">النتائج تقديرات لامتداد اللون داخل مناطق حددتها يدوياً، وليست نسبة صحة مؤكدة ولا تُستخدم لاتخاذ إجراء تحكم تلقائي.</p>
         </section>
@@ -729,6 +730,26 @@
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status})),
         onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress})),
         onPerception:perception=>{
+          const ocrSummary=document.getElementById('genshinCombatOcrHealthSummary');
+          const ocrList=document.getElementById('genshinCombatOcrHealthList');
+          if(ocrSummary&&ocrList){
+            const signals=perception.combatStatusSignals||{status:'unknown',hpReadings:[],levelReadings:[],verified:false};
+            ocrSummary.textContent=signals.status==='explicit_hp_text_visible'?'عُثر على نص يشبه قيمة الصحة؛ القراءة غير مؤكدة.':signals.status==='combat_level_text_visible'?'عُثر على نص مستوى فقط؛ لا توجد قراءة صحة.':'لم يُعثر على نص صريح للصحة أو المستوى.';
+            ocrList.replaceChildren();
+            (signals.hpReadings||[]).forEach(reading=>{
+              const row=document.createElement('div');row.className='notice';
+              row.textContent='نص OCR: '+reading.text+' — القيمة المرصودة '+reading.value+(reading.unit==='percent'?'%':'')+' (غير مؤكدة)';
+              ocrList.appendChild(row);
+            });
+            (signals.levelReadings||[]).forEach(reading=>{
+              const row=document.createElement('div');row.className='notice';
+              row.textContent='نص OCR للمستوى: '+reading.text+' (ليس قياساً للصحة)';
+              ocrList.appendChild(row);
+            });
+            if(!(signals.hpReadings||[]).length&&!(signals.levelReadings||[]).length){
+              const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد إشارات OCR قابلة للعرض في هذا الإطار.';ocrList.appendChild(empty);
+            }
+          }
           const summary=document.getElementById('genshinCombatHealthSummary');
           const list=document.getElementById('genshinCombatHealthList');
           if(!summary||!list)return;
