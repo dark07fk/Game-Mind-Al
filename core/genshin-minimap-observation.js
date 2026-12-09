@@ -59,7 +59,7 @@
 
 
 
-  function findBrightMarkerCandidates(imageData,{rect,minArea=3,maxArea=90,brightness=205,maxCandidates=20}={}){
+  function findBrightMarkerCandidates(imageData,{rect,minArea=3,maxArea=90,brightness=205,maxColorSpread=48,minAlpha=181,minDensity=0.12,maxCandidates=20}={}){
     if(!imageData||!Number.isInteger(imageData.width)||!Number.isInteger(imageData.height)||
       imageData.width<1||imageData.height<1||!imageData.data||
       imageData.data.length!==imageData.width*imageData.height*4||
@@ -68,6 +68,9 @@
       rect.right<=rect.left||rect.bottom<=rect.top||
       !Number.isInteger(minArea)||!Number.isInteger(maxArea)||minArea<1||maxArea<minArea||
       !Number.isFinite(brightness)||brightness<0||brightness>255||
+      !Number.isFinite(maxColorSpread)||maxColorSpread<0||maxColorSpread>255||
+      !Number.isFinite(minAlpha)||minAlpha<0||minAlpha>255||
+      !Number.isFinite(minDensity)||minDensity<0||minDensity>1||
       !Number.isInteger(maxCandidates)||maxCandidates<1) {
       return {available:false,ambiguous:true,candidates:[],reason:'بيانات صورة الخريطة أو حدودها غير صالحة.'};
     }
@@ -81,7 +84,7 @@
     const isBright=(x,y)=>{
       const i=((top+y)*imageData.width+left+x)*4;
       const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
-      return a>180&&r>=brightness&&g>=brightness&&b>=brightness&&Math.max(r,g,b)-Math.min(r,g,b)<=48;
+      return a>=minAlpha&&r>=brightness&&g>=brightness&&b>=brightness&&Math.max(r,g,b)-Math.min(r,g,b)<=maxColorSpread;
     };
     for(let sy=0;sy<height&&candidates.length<maxCandidates;sy++){
       for(let sx=0;sx<width&&candidates.length<maxCandidates;sx++){
@@ -101,10 +104,12 @@
         }
         if(count<minArea||count>maxArea)continue;
         const boxW=maxX-minX+1,boxH=maxY-minY+1,ratio=boxW/boxH;
-        if(ratio<0.45||ratio>2.2)continue;
+        const density=count/(boxW*boxH);
+        if(ratio<0.45||ratio>2.2||density<minDensity)continue;
         candidates.push({
           center:{x:(left+sumX/count+0.5)/imageData.width,y:(top+sumY/count+0.5)/imageData.height},
-          pixelArea:count,bounds:{left:left+minX,top:top+minY,right:left+maxX+1,bottom:top+maxY+1}
+          pixelArea:count,aspectRatio:ratio,density,
+          bounds:{left:left+minX,top:top+minY,right:left+maxX+1,bottom:top+maxY+1}
         });
       }
     }
