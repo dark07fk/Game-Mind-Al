@@ -110,8 +110,9 @@
   }
 
   function assessMinimapIdentity(identity, frameCapturedAtMs, nowMs=Date.now()) {
-    const validIdentity=!!identity&&typeof identity==='object'&&
-      Number.isInteger(identity.mapId)&&identity.mapId>=0&&
+    const validMapId=Number.isInteger(identity?.mapId)&&identity.mapId>=0||
+      typeof identity?.mapId==='string'&&identity.mapId.trim().length>0;
+    const validIdentity=!!identity&&typeof identity==='object'&&validMapId&&
       typeof identity.region==='string'&&identity.region.trim().length>0&&
       typeof identity.floor==='string'&&identity.floor.trim().length>0;
     const validFrame=Number.isFinite(frameCapturedAtMs)&&frameCapturedAtMs>0&&
@@ -847,10 +848,13 @@
       const calibration=getCalibration();
       const identity=calibration&&calibration.mapIdentity;
       if(!identity||typeof identity!=='object')return null;
+      const mapId=Number.isInteger(identity.mapId)&&identity.mapId>=0
+        ?identity.mapId
+        :typeof identity.mapId==='string'&&identity.mapId.trim()?identity.mapId.trim():null;
       return {
-        mapId:Number.isInteger(identity.mapId)?identity.mapId:null,
-        region:typeof identity.region==='string'?identity.region:'',
-        floor:typeof identity.floor==='string'?identity.floor:''
+        mapId,
+        region:typeof identity.region==='string'?identity.region.trim():'',
+        floor:typeof identity.floor==='string'?identity.floor.trim():''
       };
     };
     const exportSessionCheckpoint = () => JSON.stringify({
