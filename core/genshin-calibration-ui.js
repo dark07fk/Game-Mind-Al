@@ -360,6 +360,13 @@
               Number(relativeMotion.meanRelativeMagnitudePixels).toFixed(1) + ' px'
             : 'إزاحة المرشح نسبةً إلى الخلفية غير متاحة: ' +
               (relativeMotion?.reason || 'لا توجد بيانات كافية.');
+          const shapeMotionRelation = result.markerShapeMotionRelation;
+          const shapeMotionRelationLabels = {aligned:'متوافق زاويّاً',opposed:'متعاكس زاويّاً',transverse:'متعامد تقريباً',oblique:'مائل'};
+          const shapeMotionRelationSummary = shapeMotionRelation?.available
+            ? 'مقارنة محور الشكل بالحركة: ' + (shapeMotionRelationLabels[shapeMotionRelation.relation] || 'غير محسومة') +
+              ' · فرق الزاوية ' + Number(shapeMotionRelation.angleDifferenceDegrees).toFixed(1) + '°'
+            : 'مقارنة محور الشكل بالحركة غير متاحة: ' + (shapeMotionRelation?.reason || 'لا توجد بيانات كافية.');
+          const shapeMotionRelationCaveat = 'التوافق الزاوي لا يثبت اتجاه مواجهة الشخصية ولا يسمح بتوجيه الحركة.';
           const multiCandidateTracking = result.multiCandidateTracking;
           const trackStatusText = {persistent:'مستمر',recovered:'مستعاد بعد اختفاء إطار',intermittent:'متقطع',transient:'عابر'};
           const multiTrackSummary = multiCandidateTracking?.available
@@ -435,7 +442,7 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
-            '\\n\\n' + candidateSummary + '\\n' + brightAxisSummary + '\\n' + brightSequenceSummary + '\\n' + relativeMotionSummary + '\\n' + brightAxisCaveat + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + transformPatternSummary + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
+            '\\n\\n' + candidateSummary + '\\n' + brightAxisSummary + '\\n' + brightSequenceSummary + '\\n' + relativeMotionSummary + '\\n' + shapeMotionRelationSummary + '\\n' + shapeMotionRelationCaveat + '\\n' + brightAxisCaveat + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + transformPatternSummary + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
