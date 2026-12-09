@@ -907,7 +907,8 @@
   function analyzeChromaticCandidateSetAcrossFrames(frameResults,{
     minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,
     ambiguityScoreMargin=0.05,maxGapFrames=1,
-    maxRecoveryColorDistance=24,maxRecoveryAspectDelta=0.25,maxRecoveryAreaRatioDelta=0.3
+    maxRecoveryColorDistance=24,maxRecoveryAspectDelta=0.25,maxRecoveryAreaRatioDelta=0.3,
+    maxFrameGapMs=750
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,tracks:[],
       iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason});
@@ -920,8 +921,9 @@
       !Number.isInteger(maxGapFrames)||maxGapFrames<0||maxGapFrames>1||
       !Number.isFinite(maxRecoveryColorDistance)||maxRecoveryColorDistance<=0||
       !Number.isFinite(maxRecoveryAspectDelta)||maxRecoveryAspectDelta<=0||
-      !Number.isFinite(maxRecoveryAreaRatioDelta)||maxRecoveryAreaRatioDelta<=0||maxRecoveryAreaRatioDelta>1)
-      return reject('عدد الإطارات أو حدود استعادة المرشحات غير صالحة.');
+      !Number.isFinite(maxRecoveryAreaRatioDelta)||maxRecoveryAreaRatioDelta<=0||maxRecoveryAreaRatioDelta>1||
+      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0)
+      return reject('عدد الإطارات أو حدود استعادة المرشحات أو الفاصل الزمني غير صالحة.');
     const frames=frameResults.slice(-minFrames);
     const dimensions=frames.map(frame=>[frame?.imageWidth,frame?.imageHeight]);
     const hasDimensions=dimensions.some(([width,height])=>Number.isFinite(width)||Number.isFinite(height));
@@ -956,6 +958,8 @@
     for(const frame of frames){
       if(!Number.isFinite(frame.capturedAtMs)||frame.capturedAtMs<=previousTimestamp)
         return reject('توقيت الإطارات غير متتابع؛ لا يمكن تصنيف الاستمرارية.');
+      if(previousTimestamp!==-Infinity&&frame.capturedAtMs-previousTimestamp>maxFrameGapMs)
+        return reject('الفاصل الزمني بين الإطارات أكبر من الحد؛ لا يمكن اعتبار المرشحات متصلة.');
       previousTimestamp=frame.capturedAtMs;
     }
     let nextId=1;
