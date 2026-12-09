@@ -141,6 +141,33 @@ test('aborts pending native generation and ignores its late callback', async () 
 });
 
 
+test('blocks native game input until explicitly armed and immediately after disarming',()=>{
+ let taps=0,swipes=0;
+ const provider=createNativeModelProvider({nativeApi:{
+  tap:()=>{taps++;return true;},
+  swipe:()=>{swipes++;return true;}
+ },callbackTarget:{}});
+ assert.equal(provider.executeGameAction({type:'tap',x:0.5,y:0.5}),false);
+ assert.equal(provider.executeGameAction({type:'swipe',startX:0.2,startY:0.2,endX:0.8,endY:0.8,durationMs:180}),false);
+ assert.equal(provider.setGameInputEnabled(true),true);
+ assert.equal(provider.executeGameAction({type:'tap',x:0.5,y:0.5}),true);
+ assert.equal(provider.setGameInputEnabled(false),false);
+ assert.equal(provider.executeGameAction({type:'tap',x:0.5,y:0.5}),false);
+ assert.equal(taps,1);
+ assert.equal(swipes,0);
+ provider.dispose();
+});
+test('continues observing an already accepted gesture after the agent aborts',async()=>{
+ let status='pending';
+ const controller=new AbortController();
+ const provider=createNativeModelProvider({nativeApi:{getGestureOutcome:()=>status},callbackTarget:{}});
+ const pending=provider.waitForGestureCompletion({timeoutMs:1000,pollMs:10,signal:controller.signal});
+ controller.abort();
+ setTimeout(()=>{status='completed';},30);
+ assert.deepEqual(await pending,{completed:true,status:'completed'});
+ provider.dispose();
+});
+
 test('waits until Android confirms gesture completion', async () => {
   let status = 'pending';
   const provider = createNativeModelProvider({
