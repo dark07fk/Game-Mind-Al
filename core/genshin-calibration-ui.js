@@ -340,6 +340,16 @@
                 ' (' + Number(item.orientationPolarityConfidence).toFixed(2) + ')').join(' | ')
             : 'لا تتوفر محاور شكلية لمرشحات ساطعة في الإطار الأخير.';
           const brightAxisCaveat = 'قطبية الشكل مجرد قرينة هندسية؛ لا تحدد مقدمة اللاعب أو اتجاه مواجهته.';
+          const brightSequence = result.brightOrientationSequence;
+          const brightSequenceSummary = brightSequence?.available
+            ? 'ثبات شكل المؤشر عبر ' + brightSequence.framesObserved + ' إطارات: ' +
+              (brightSequence.stable ? 'متسق' : 'غير مستقر') + ' · محور ' +
+              Number(brightSequence.axisMeanDegrees).toFixed(1) + '° · أقصى انحراف ' +
+              Number(brightSequence.axisDeviationDegrees).toFixed(1) + '° · اتفاق القطبية ' +
+              Number(brightSequence.polarityAgreement).toFixed(2)
+            : 'ثبات شكل المؤشر عبر الإطارات غير متاح: ' +
+              (brightSequence?.reason || 'لا توجد بيانات كافية.');
+
           const multiCandidateTracking = result.multiCandidateTracking;
           const trackStatusText = {persistent:'مستمر',recovered:'مستعاد بعد اختفاء إطار',intermittent:'متقطع',transient:'عابر'};
           const multiTrackSummary = multiCandidateTracking?.available
@@ -415,7 +425,7 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
-            '\\n\\n' + candidateSummary + '\\n' + brightAxisSummary + '\\n' + brightAxisCaveat + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + transformPatternSummary + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
+            '\\n\\n' + candidateSummary + '\\n' + brightAxisSummary + '\\n' + brightSequenceSummary + '\\n' + brightAxisCaveat + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + transformPatternSummary + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
