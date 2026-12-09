@@ -257,7 +257,8 @@
         <div class="info-card" style="margin-top:10px">
           <strong>مراجعة تطابق موضع اللاعب مع الفهرس</strong>
           <p class="notice">الصق إسقاطاً مكانياً سابقاً بصيغة JSON لمراجعته مع العلامة المحددة. هذه مقارنة وصفية غير مؤكدة ولا تسمح بالتنقل الآلي.</p>
-          <textarea id="genshinWaypointPlayerProjection" class="manager-input" rows="4" spellcheck="false" placeholder='{"available":true,"verified":false,"canGuideMovement":false,"source":"manually_selected_marker_with_calibrated_transform","mapId":"4","region":"Mondstadt","floor":"Surface","x":25,"y":40,"capturedAtMs":9000}'></textarea>
+          <p class="notice" id="genshinWaypointSelectedInfo" aria-live="polite">حدد علامة من الخريطة لعرض بياناتها.</p>
+          <textarea id="genshinWaypointPlayerProjection" class="manager-input" rows="4" spellcheck="false" placeholder="ألصق كائن JSON الناتج من projectPlayerPosition، مع بيانات available وsource وmapId وregion وfloor وx وy وcapturedAtMs."></textarea>
           <button class="small-btn" type="button" onclick="window.reviewSelectedGenshinWaypointProjection&&window.reviewSelectedGenshinWaypointProjection()">مراجعة العلامة المحددة</button>
           <p class="notice" id="genshinWaypointProjectionResult" role="status" aria-live="polite">لم تُجرَ مقارنة بعد.</p>
         </div>
