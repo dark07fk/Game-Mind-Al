@@ -17,15 +17,17 @@ test('Genshin gameplay loop uses original OCR output without localization rewrit
   assert.doesNotMatch(recognizer, /GenshinLiveOcrTranslation|translateGenshinContent|translateOcrResult/);
 });
 
-test('Genshin goal completion is checked against fresh stable OCR and explicit category markers', () => {
+test('Genshin goal completion requires fresh OCR and stable active-game accessibility evidence', () => {
   const connect = html.indexOf('gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({');
   const end = html.indexOf('const genshinAdapter=gameplayAgent.getAdapter()', connect);
-  const block = html.slice(connect, end);
+  const verify = html.slice(connect, end);
   assert.ok(connect >= 0 && end > connect);
-  assert.match(block, /verifyGoalCompletion:async \({goal,observation}\)=>/);
-  assert.match(block, /capturedAtBefore<=observation\.frameCapturedAtMs/);
-  assert.match(block, /frameBefore!==frameAfter\|\|capturedAtBefore!==capturedAtAfter/);
-  assert.match(block, /hasExplicitGoalCompletionEvidence\(goal,completionOcr\?\.text\|\|''\)/);
+  assert.match(verify, /verifyGoalCompletion:async \\({goal,observation}\\)=>/);
+  assert.match(verify, /capturedAtBefore<=observation\\.frameCapturedAtMs/);
+  assert.match(verify, /getVisibleAccessibilityElements\\(\\)/);
+  assert.match(verify, /extractVisibleAccessibilityText\\(accessibilityBefore\\)/);
+  assert.match(verify, /accessibilityBefore!==accessibilityAfter/);
+  assert.match(verify, /hasExplicitGoalCompletionEvidence\\(goal,combinedEvidence\\)/);
 });
 
 test('Genshin gameplay adapter advertises vision-gated movement and camera capabilities', () => {
