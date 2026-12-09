@@ -671,6 +671,19 @@ test('AI task suggestions remain unapproved until explicit user approval',async(
  assert.ok(runtime.getTaskProgress().evidence.some(item=>item.type==='task_steps_approved'));
 });
 
+test('discards an AI suggestion that returns after the goal changes',async()=>{
+ let resolveGeneration;
+ const provider=makeProvider();
+ provider.generateText=()=>new Promise(resolve=>{resolveGeneration=resolve;});
+ const runtime=createGameMindAgentRuntime({goal:'Explore the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ const pending=runtime.suggestTaskSteps();
+ runtime.setGoal('Find a waypoint');
+ resolveGeneration('{"steps":["Reach the waypoint"]}');
+ const result=await pending;
+ assert.equal(result.available,false);
+ assert.deepEqual(runtime.getTaskProgress().suggestedSteps,[]);
+});
 test('clears AI step suggestions when the goal changes',async()=>{
  const provider=makeProvider();
  provider.generateText=async()=>'{"steps":["Find the entrance"]}';
