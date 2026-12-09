@@ -22,6 +22,11 @@ function createNativeModelProvider({
   const pendingOcr = new Map();
   const pendingOcrInstall = new Map();
   const pendingVision = new Map();
+  let disposed = false;
+
+  function rejectIfDisposed() {
+    return disposed ? Promise.reject(new Error('موفر النموذج المحلي مغلق')) : null;
+  }
 
   function settle(serialized, failed) {
     let result;
@@ -100,6 +105,8 @@ function createNativeModelProvider({
   }
 
   function generateText(prompt) {
+    const closed = rejectIfDisposed();
+    if (closed) return closed;
     if (typeof prompt !== 'string' || !prompt.trim()) return Promise.reject(new TypeError('النص المطلوب توليده فارغ'));
     if (prompt.length > 12000) return Promise.reject(new RangeError('تجاوز الطلب الحد المسموح به'));
     let id;
@@ -112,6 +119,8 @@ function createNativeModelProvider({
   }
 
   function recognizeLatestFrame() {
+    const closed = rejectIfDisposed();
+    if (closed) return closed;
     if (typeof nativeApi.recognizeLatestFrame !== 'function') return Promise.reject(new Error('ميزة تحليل نصوص الشاشة غير متاحة'));
     let id;
     try { id = createId([pending, pendingOcr, pendingOcrInstall, pendingVision]); } catch (error) { return Promise.reject(error); }
@@ -123,6 +132,8 @@ function createNativeModelProvider({
   }
 
   function analyzeLatestFrame(prompt) {
+    const closed = rejectIfDisposed();
+    if (closed) return closed;
     if (typeof prompt !== 'string' || !prompt.trim()) return Promise.reject(new TypeError('تعليمات تحليل الصورة فارغة'));
     if (prompt.length > 6000) return Promise.reject(new RangeError('تعليمات تحليل الصورة طويلة أكثر من الحد المسموح'));
     if (typeof nativeApi.analyzeLatestFrame !== 'function') return Promise.reject(new Error('مسار الرؤية متعدد الوسائط غير مدمج في Android بعد'));
@@ -136,6 +147,8 @@ function createNativeModelProvider({
   }
 
   function installArabicOcrModels() {
+    const closed = rejectIfDisposed();
+    if (closed) return closed;
     if (typeof nativeApi.installArabicOcrModels !== 'function') return Promise.reject(new Error('تنزيل نماذج OCR العربي غير متاح'));
     let id;
     try { id = createId([pending, pendingOcr, pendingOcrInstall, pendingVision]); } catch (error) { return Promise.reject(error); }
@@ -147,14 +160,17 @@ function createNativeModelProvider({
   }
 
   function listOcrBackends() {
+    if (disposed) return [];
     if (typeof nativeApi.listOcrBackends !== 'function') return [];
     try { const names = JSON.parse(nativeApi.listOcrBackends()); return Array.isArray(names) && names.every(name => typeof name === 'string' && name.length > 0 && name.length <= 80) ? names : []; } catch { return []; }
   }
   function selectOcrBackend(name) {
+    if (disposed) return false;
     if (typeof name !== 'string' || !name || name.length > 80 || typeof nativeApi.selectOcrBackend !== 'function' || !listOcrBackends().includes(name)) return false;
     return nativeApi.selectOcrBackend(name) === true;
   }
   function executeGameAction(action) {
+    if (disposed) return false;
     if (!action || typeof action !== 'object') return false;
     if (action.type === 'wait') return Number.isInteger(action.durationMs) && action.durationMs >= 0 && action.durationMs <= 1000;
     if (action.type === 'tap') {
@@ -169,17 +185,21 @@ function createNativeModelProvider({
     return false;
   }
   function isVisionReady() {
+    if (disposed) return false;
     if (typeof nativeApi.isVisionProjectorReady !== 'function') return false;
     try { return nativeApi.isVisionProjectorReady() === true; } catch { return false; }
   }
 
   function getLatestFrameDataUrl() {
+    if (disposed) return null;
     if (typeof nativeApi.latestFrameBase64 !== 'function') return null;
     const encoded = nativeApi.latestFrameBase64();
     return typeof encoded === 'string' && encoded ? `data:image/jpeg;base64,${encoded}` : null;
   }
 
   function dispose() {
+    if (disposed) return;
+    disposed = true;
     const groups = [
       [pendingOcr, 'تم إغلاق موفر تحليل الشاشة'],
       [pendingOcrInstall, 'تم إغلاق موفر تنزيل OCR العربي'],
