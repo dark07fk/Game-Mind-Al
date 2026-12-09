@@ -694,19 +694,14 @@
     };
     window.speakArabicTtsSample=async function(){
       const status=document.getElementById("voiceTtsPlaybackStatus");
-      if(!window.GameMindArabicTts||typeof window.GameMindArabicTts.speak!=="function"){
-        status.textContent="محرك النطق غير متاح في هذا البناء؛ يلزم تضمين Sherpa-ONNX.";return;
-      }
-      const requestId="tts_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      if(!voiceSession){status.textContent="مدير جلسة الصوت غير متاح.";return;}
       status.textContent="جارٍ تجهيز محرك النطق المحلي...";
-      try{
-        const promise=new Promise((resolve,reject)=>nativeArabicTtsRequests.set(requestId,{resolve,reject}));
-        window.GameMindArabicTts.speak(requestId,"مرحباً، هذا اختبار للنطق باللغة العربية الفصحى.");
-        await promise;status.textContent="اكتمل اختبار النطق المحلي.";
-      }catch(error){status.textContent="تعذر النطق: "+error.message;}
+      try{await voiceSession.speak("مرحباً، هذا اختبار للنطق باللغة العربية الفصحى.");status.textContent="اكتمل اختبار النطق المحلي.";}
+      catch(error){status.textContent="تعذر النطق: "+error.message;}
     };
-    window.stopArabicTts=function(){
-      if(window.GameMindArabicTts&&typeof window.GameMindArabicTts.stop==="function")window.GameMindArabicTts.stop();
+    window.stopArabicTts=async function(){
+      if(voiceSession&&voiceSession.snapshot().state===voiceSession.STATE.SPEAKING)await voiceSession.stop();
+      else if(window.GameMindArabicTts&&typeof window.GameMindArabicTts.stop==="function")window.GameMindArabicTts.stop();
       document.getElementById("voiceTtsPlaybackStatus").textContent="تم طلب إيقاف النطق.";
     };
     const nativeVoiceCaptureRequests=new Map();
@@ -716,6 +711,56 @@
     let voiceCaptureStopPending=false;
     let voiceCaptureCancelPending=false;
     let voiceCaptureProcessing=false;
+    let activeVoiceSessionRequestId=null;
+    const voiceSession=window.GameMindVoiceSession&&window.GameMindVoiceSession.createVoiceSession({
+      onEvent:event=>{
+        const status=document.getElementById("voiceCaptureStatus");
+        if(event.event==="capture-starting"&&status)status.textContent="جارٍ بدء التسجيل...";
+        if(event.event==="capture-stopping"&&status)status.textContent="جارٍ إيقاف التسجيل والتعرف على الكلام...";
+        if(event.event==="transcript-ready"&&status)status.textContent="اكتمل التعرف المحلي. راجع النص قبل إرساله.";
+        if(event.event==="capture-error"&&status)status.textContent=event.message||"تعذر التسجيل.";
+      },
+      captureStart:async()=>{
+        const requestId="vrec_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+        activeVoiceSessionRequestId=requestId;
+        pendingNativeVoiceCaptureId=requestId;
+        const pending=createNativeVoiceCaptureRequest(requestId);
+        window.GameMindVoiceCapture.start(requestId);
+        const result=await pending;
+        if(!result||result.event!=="started")throw new Error(result&&result.error||"لم يبدأ التسجيل.");
+      },
+      captureStop:async()=>{
+        const requestId=activeVoiceSessionRequestId||activeNativeVoiceCaptureId;
+        if(!requestId)throw new Error("لا يوجد تسجيل نشط.");
+        const pending=createNativeVoiceCaptureRequest(requestId);
+        window.GameMindVoiceCapture.stop(requestId);
+        const result=await pending;
+        if(!result||result.event!=="transcript")throw new Error(result&&result.error||"لم يكتمل استخراج النص.");
+      },
+      captureCancel:async()=>{
+        const requestId=activeVoiceSessionRequestId||activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId;
+        if(!requestId)return;
+        const pending=createNativeVoiceCaptureRequest(requestId);
+        window.GameMindVoiceCapture.cancel(requestId);
+        await pending;
+      },
+      submitConfirmedText:async text=>{
+        if(!nativeProvider)throw new Error("حمّل نموذج GGUF المحلي أولاً؛ النص لم يُرسل.");
+        const response=await nativeProvider.generateText(text);
+        document.getElementById("voiceAiResponse").textContent=response||"لم يُرجع النموذج نصاً.";
+      },
+      speakExplicitly:async text=>{
+        if(!window.GameMindArabicTts||typeof window.GameMindArabicTts.speak!=="function")throw new Error("محرك النطق المحلي غير متاح.");
+        const requestId="tts_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+        const pending=new Promise((resolve,reject)=>{
+          const waiters=nativeArabicTtsRequests.get(requestId)||[];
+          waiters.push({resolve,reject});nativeArabicTtsRequests.set(requestId,waiters);
+        });
+        window.GameMindArabicTts.speak(requestId,text);
+        await pending;
+      },
+      stopSpeech:async()=>{if(window.GameMindArabicTts&&typeof window.GameMindArabicTts.stop==="function")window.GameMindArabicTts.stop();}
+    });
     window._onGameMindVoiceCaptureEvent=function(payload){
       let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
       const pending=nativeVoiceCaptureRequests.get(data.requestId);
@@ -734,6 +779,10 @@
         return;
       }
       if(data.event==="transcript"){
+        if(voiceSession&&activeVoiceSessionRequestId===data.requestId){
+          try{voiceSession.receiveTranscript(data.transcript||"");}
+          catch(error){if(status)status.textContent=error.message;}
+        }
         voiceCaptureStopPending=false;
         voiceCaptureCancelPending=false;
         voiceCaptureProcessing=false;
@@ -749,6 +798,7 @@
         return;
       }
       if(data.event==="cancelled"){
+        if(activeVoiceSessionRequestId===data.requestId)activeVoiceSessionRequestId=null;
         voiceCaptureStartPending=false;
         voiceCaptureStopPending=false;
         voiceCaptureCancelPending=false;
@@ -763,6 +813,8 @@
         return;
       }
       if(data.event==="error"){
+        if(activeVoiceSessionRequestId===data.requestId)activeVoiceSessionRequestId=null;
+        if((data.error||"").includes("إذن الميكروفون")&&voiceSession)voiceSession.grantPermission(false).catch(()=>{});
         voiceCaptureStartPending=false;
         voiceCaptureStopPending=false;
         voiceCaptureCancelPending=false;
@@ -786,70 +838,40 @@
     window.startArabicVoiceCapture=async function(){
       const status=document.getElementById("voiceCaptureStatus");
       const startButton=document.getElementById("voiceCaptureStart");
-      if(voiceCaptureStartPending||activeNativeVoiceCaptureId)return false;
-      if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.start!=="function"){
-        status.textContent="ميزة التسجيل تتطلب تطبيق Android.";
-        return false;
-      }
-      voiceCaptureStartPending=true;
-      startButton.disabled=true;
       const cancelButton=document.getElementById("voiceCaptureCancel");
-      cancelButton.disabled=false;
-      const requestId="vrec_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
-      pendingNativeVoiceCaptureId=requestId;
-      status.textContent="جارٍ تجهيز التسجيل وطلب الإذن عند الحاجة...";
+      if(!voiceSession){status.textContent="مدير جلسة الصوت غير متاح.";return false;}
+      if(voiceCaptureStartPending||activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId)return false;
+      if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.start!=="function"){
+        status.textContent="ميزة التسجيل تتطلب تطبيق Android.";return false;
+      }
+      voiceCaptureStartPending=true;startButton.disabled=true;cancelButton.disabled=false;
       try{
-        const pending=createNativeVoiceCaptureRequest(requestId);
-        window.GameMindVoiceCapture.start(requestId);
-        const result=await pending;
-        return result&&result.event==="started";
+        await voiceSession.grantPermission(true);
+        await voiceSession.pressToTalk();
+        return voiceSession.snapshot().state===voiceSession.STATE.RECORDING;
       }catch(error){status.textContent=error.message;return false;}
       finally{
         voiceCaptureStartPending=false;
-        if(pendingNativeVoiceCaptureId===requestId)pendingNativeVoiceCaptureId=null;
-        if(!activeNativeVoiceCaptureId)startButton.disabled=false;
-        if(!activeNativeVoiceCaptureId)cancelButton.disabled=true;
+        if(!activeNativeVoiceCaptureId&&!pendingNativeVoiceCaptureId){startButton.disabled=false;cancelButton.disabled=true;}
       }
     };
     window.stopArabicVoiceCapture=async function(){
-      const status=document.getElementById("voiceCaptureStatus");
-      const stopButton=document.getElementById("voiceCaptureStop");
-      if(voiceCaptureStopPending||voiceCaptureCancelPending)return false;
-      if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.stop!=="function")return false;
-      const requestId=activeNativeVoiceCaptureId;
-      if(!requestId){status.textContent="لا يوجد تسجيل نشط لإيقافه.";return false;}
+      if(!voiceSession||voiceCaptureStopPending||voiceCaptureCancelPending)return false;
+      if(voiceSession.snapshot().state!==voiceSession.STATE.RECORDING)return false;
       voiceCaptureStopPending=true;
-      stopButton.disabled=true;
-      status.textContent="جارٍ إيقاف التسجيل...";
-      try{
-        const pending=createNativeVoiceCaptureRequest(requestId);
-        window.GameMindVoiceCapture.stop(requestId);
-        await pending;
-        return true;
-      }catch(error){status.textContent=error.message;return false;}
-      finally{
-        voiceCaptureStopPending=false;
-        if(activeNativeVoiceCaptureId===requestId&&!voiceCaptureCancelPending)stopButton.disabled=false;
-      }
+      document.getElementById("voiceCaptureStop").disabled=true;
+      try{await voiceSession.release();return voiceSession.snapshot().state===voiceSession.STATE.READY;}
+      catch(error){document.getElementById("voiceCaptureStatus").textContent=error.message;return false;}
+      finally{voiceCaptureStopPending=false;}
     };
     window.cancelArabicVoiceCapture=async function(){
-      const cancelButton=document.getElementById("voiceCaptureCancel");
-      if(voiceCaptureCancelPending||(voiceCaptureStopPending&&!voiceCaptureProcessing))return false;
-      if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.cancel!=="function")return false;
-      const requestId=activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId;
-      if(!requestId)return false;
-      voiceCaptureCancelPending=true;
-      cancelButton.disabled=true;
-      try{
-        const pending=createNativeVoiceCaptureRequest(requestId);
-        window.GameMindVoiceCapture.cancel(requestId);
-        await pending;
-        return true;
-      }catch(error){document.getElementById("voiceCaptureStatus").textContent=error.message;return false;}
-      finally{
-        voiceCaptureCancelPending=false;
-        if(activeNativeVoiceCaptureId===requestId&&!voiceCaptureStopPending)cancelButton.disabled=false;
-      }
+      if(!voiceSession||voiceCaptureCancelPending)return false;
+      const state=voiceSession.snapshot().state;
+      if(state!==voiceSession.STATE.STARTING&&state!==voiceSession.STATE.RECORDING&&state!==voiceSession.STATE.TRANSCRIPT_PENDING)return false;
+      voiceCaptureCancelPending=true;document.getElementById("voiceCaptureCancel").disabled=true;
+      try{await voiceSession.cancel();activeVoiceSessionRequestId=null;return true;}
+      catch(error){document.getElementById("voiceCaptureStatus").textContent=error.message;return false;}
+      finally{voiceCaptureCancelPending=false;}
     };
     window.clearArabicVoiceTranscript=function(){
       document.getElementById("voiceTranscriptReview").value="";
@@ -859,15 +881,14 @@
     window.confirmArabicVoiceTranscript=async function(){
       const text=document.getElementById("voiceTranscriptReview").value.trim();
       const status=document.getElementById("voiceAiResponse");
-      if(!text||text.length>1200){status.textContent="أدخل نصاً صالحاً للمراجعة أولاً.";return false;}
-      if(!nativeProvider){status.textContent="حمّل نموذج GGUF المحلي أولاً؛ النص لم يُرسل.";return false;}
+      if(!voiceSession||!text||text.length>1200){status.textContent="أدخل نصاً صالحاً للمراجعة أولاً.";return false;}
       const button=document.getElementById("voiceTranscriptConfirm");
       button.disabled=true;status.textContent="تم التأكيد؛ جارٍ إرسال النص إلى النموذج المحلي...";
       try{
-        const response=await nativeProvider.generateText(text);
-        status.textContent=response||"لم يُرجع النموذج نصاً.";
+        voiceSession.setReviewedTranscript(text);
+        await voiceSession.confirmTranscript(true);
         return true;
-      }catch(error){status.textContent="تعذر التوليد المحلي: "+error.message;return false;}
+      }catch(error){status.textContent="تعذر التأكيد: "+error.message;return false;}
       finally{button.disabled=false;}
     };
     document.getElementById("voiceTranscriptReview").addEventListener("input",function(){
