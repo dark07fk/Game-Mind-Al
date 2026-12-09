@@ -1631,6 +1631,9 @@ test('preserves imported catalog marker provenance on calibration anchors',()=>{
   assert.equal(result.provenanceReferences.every(item=>
     item.source==='imported_genshin_map_catalog'&&item.sourceVerified===true&&
     item.catalogMarkerId===item.referenceId),true);
+  assert.equal(result.validationResiduals.length,4);
+  assert.equal(result.validationResiduals.every(item=>
+    item.withinTolerance===true&&item.referenceId===item.catalogMarkerId),true);
 });
 
 
