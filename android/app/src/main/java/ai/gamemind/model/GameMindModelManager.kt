@@ -38,11 +38,27 @@ class GameMindModelManager private constructor(context: Context) {
     @Volatile
     private var activeProjectorFile: File? = null
 
+    /**
+     * Removes abandoned imports left by a process interruption while preserving
+     * the model and projector currently referenced by this process.
+     * Called only while loadMutex is held.
+     */
+    private fun cleanupAbandonedImports(directory: File) {
+        val activeFiles = setOfNotNull(activeModelFile?.canonicalPath, activeProjectorFile?.canonicalPath)
+        directory.listFiles()?.forEach { file ->
+            val isManagedImport = file.name.matches(Regex("(model|mmproj)-[A-Fa-f0-9-]+\\.gguf"))
+            if (isManagedImport && runCatching { file.canonicalPath !in activeFiles }.getOrDefault(false)) {
+                runCatching { file.delete() }
+            }
+        }
+    }
+
     suspend fun loadFromUri(uri: Uri): InferenceEngine = loadMutex.withLock {
         withContext(Dispatchers.IO) {
             val modelsDirectory = File(appContext.filesDir, "models").apply {
                 if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد النماذج")
             }
+            cleanupAbandonedImports(modelsDirectory)
             val modelFile = File(modelsDirectory, "model-" + UUID.randomUUID() + ".gguf")
 
             try {
@@ -127,6 +143,7 @@ class GameMindModelManager private constructor(context: Context) {
             val modelsDirectory = File(appContext.filesDir, "models").apply {
                 if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد النماذج")
             }
+            cleanupAbandonedImports(modelsDirectory)
             val candidate = File(modelsDirectory, "mmproj-" + UUID.randomUUID() + ".gguf")
             try {
                 val input = appContext.contentResolver.openInputStream(uri)
