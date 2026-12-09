@@ -144,18 +144,18 @@
 
   function classifyCombatUiState(ocrText) {
     const normalize = value => typeof value === 'string'
-      ? value.toLocaleLowerCase().replace(/[\\s\\u200f\\u200e]+/g, ' ').trim()
+      ? value.toLocaleLowerCase().replace(/[\s\u200f\u200e]+/g, ' ').trim()
       : '';
     const lines = (typeof ocrText === 'string' ? ocrText : '')
-      .split(/[\\n\\r]+/).map(normalize).filter(Boolean);
+      .split(/[\n\r]+/).map(normalize).filter(Boolean);
     const has = patterns => lines.some(line => patterns.some(pattern => pattern.test(line)));
     if (has([
       /^(?:challenge completed|opponents defeated|all opponents defeated|ley line disorder|challenge failed)$/,
       /^(?:اكتمل التحدي|تمت هزيمة جميع الخصوم|هُزم جميع الخصوم|فشل التحدي)$/
     ])) return { status:'combat_result_screen', confidence:'explicit_text', verified:false };
     if (has([
-      /^(?:defeat all opponents|defeat the opponents|remaining opponents:?\\s*\\d+|wave \\d+\\s*\\/\\s*\\d+)$/,
-      /^(?:اهزم جميع الخصوم|اقض على جميع الخصوم|الخصوم المتبقون:?\\s*\\d+|الموجة \\d+\\s*\\/\\s*\\d+)$/
+      /^(?:defeat all opponents|defeat the opponents|remaining opponents:?\s*\d+|wave \d+\s*\/\s*\d+)$/,
+      /^(?:اهزم جميع الخصوم|اقض على جميع الخصوم|الخصوم المتبقون:?\s*\d+|الموجة \d+\s*\/\s*\d+)$/
     ])) return { status:'combat_objective_visible', confidence:'explicit_text', verified:false };
     if (has([
       /^(?:retry|leave domain|claim reward|continue challenge)$/,
@@ -889,5 +889,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
