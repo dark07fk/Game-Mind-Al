@@ -254,6 +254,13 @@
         </div>
         <canvas id="genshinMapCanvas" aria-label="خريطة Genshin التفاعلية" style="display:block;width:100%;height:420px;border:1px solid var(--line);border-radius:14px;touch-action:none;background:#1b2720"></canvas>
         <p class="notice" id="genshinMapSelected" aria-live="polite">اضغط على علامة لعرض معلوماتها.</p>
+        <div class="info-card" style="margin-top:10px">
+          <strong>مراجعة تطابق موضع اللاعب مع الفهرس</strong>
+          <p class="notice">الصق إسقاطاً مكانياً سابقاً بصيغة JSON لمراجعته مع العلامة المحددة. هذه مقارنة وصفية غير مؤكدة ولا تسمح بالتنقل الآلي.</p>
+          <textarea id="genshinWaypointPlayerProjection" class="manager-input" rows="4" spellcheck="false" placeholder='{"available":true,"verified":false,"canGuideMovement":false,"source":"manually_selected_marker_with_calibrated_transform","mapId":"4","region":"Mondstadt","floor":"Surface","x":25,"y":40,"capturedAtMs":9000}'></textarea>
+          <button class="small-btn" type="button" onclick="window.reviewSelectedGenshinWaypointProjection&&window.reviewSelectedGenshinWaypointProjection()">مراجعة العلامة المحددة</button>
+          <p class="notice" id="genshinWaypointProjectionResult" role="status" aria-live="polite">لم تُجرَ مقارنة بعد.</p>
+        </div>
         <div id="genshinMarkerStatusControls" style="display:none;gap:8px;flex-wrap:wrap;margin:8px 0">
           <button class="small-btn" id="genshinMarkerStatusDone" type="button" onclick="window.setSelectedGenshinMarkerStatus&&window.setSelectedGenshinMarkerStatus('done')">تسجيل: تم العثور عليه</button>
           <button class="small-btn" id="genshinMarkerStatusPending" type="button" onclick="window.setSelectedGenshinMarkerStatus&&window.setSelectedGenshinMarkerStatus('pending')">إعادة إلى غير مكتمل</button>
