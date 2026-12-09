@@ -377,3 +377,17 @@ test('invalidates pending minimap work when the calibration session closes',()=>
  assert.ok(source.includes('if(!calibrationSessionClosed&&sessionGenerationAtAnalysisStart===calibrationSessionGeneration)'));
  assert.ok(source.includes('if(!calibrationSessionClosed&&sessionGenerationAtStart===calibrationSessionGeneration)'));
 });
+
+
+test('ignores late OCR, floor lookup, anchor review, and calibration capture results after close',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(source.includes('const ensureSession=()=>{if(!isCalibrationSessionCurrent(sessionGenerationAtCaptureStart))'));
+ assert.ok(source.includes('if(!isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart))return;'));
+ assert.ok(source.includes('if(!isCalibrationSessionCurrent(sessionGenerationAtFloorStart))return;'));
+ assert.ok(source.includes('if(!isCalibrationSessionCurrent(sessionGenerationAtReviewStart))return;'));
+ assert.ok(source.includes('if(!isCalibrationSessionCurrent(sessionGenerationAtCaptureStart)&&'));
+ assert.ok(source.includes('ensureStabilitySession();'));
+ assert.ok(source.includes('captureGenerationAtStabilityStart!==calibrationCaptureGeneration'));
+ assert.ok(source.includes('if(isCalibrationSessionCurrent(sessionGenerationAtReviewStart))'));
+});
