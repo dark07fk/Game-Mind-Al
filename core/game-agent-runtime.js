@@ -168,6 +168,7 @@
 
     let lastActionFeedback = { status: 'none', detail: 'لم ينفذ الوكيل إجراءً بعد' };
     let lastObservedOcrText = '';
+    let lastGestureCompletedAtMs = null;
     let currentGoal = typeof goal === 'string' ? goal.trim() : '';
     const visitedMapCandidateIds = new Set();
     let latestMapCandidateIds = new Set();
@@ -697,6 +698,8 @@
         };
         throw new Error(lastActionFeedback.detail);
       }
+      // The native callback confirms gesture completion; require a frame captured after this point.
+      lastGestureCompletedAtMs = Date.now();
     };
     const verifyAction = async (action, { signal, observation } = {}) => {
       // Verification must use a frame captured strictly after the observation that produced the action.
@@ -709,16 +712,18 @@
       }
       // Screen capture can arrive slightly after the Android gesture callback.
       // Wait briefly for a genuinely newer frame instead of failing on the first read.
+      const requiredAfterMs = action.type === 'wait' || !Number.isFinite(lastGestureCompletedAtMs)
+        ? observedAt : Math.max(observedAt, lastGestureCompletedAtMs);
       const frameWaitStartedAt = Date.now();
       let capturedAtBeforeOcr = Number(provider.getLatestFrameCapturedAtMs?.());
-      while ((!Number.isFinite(capturedAtBeforeOcr) || capturedAtBeforeOcr <= observedAt) &&
+      while ((!Number.isFinite(capturedAtBeforeOcr) || capturedAtBeforeOcr <= requiredAfterMs) &&
           Date.now() - frameWaitStartedAt < 2500) {
         if (signal?.aborted) return false;
         await new Promise(resolve => setTimeout(resolve, 100));
         capturedAtBeforeOcr = Number(provider.getLatestFrameCapturedAtMs?.());
       }
-      if (!Number.isFinite(capturedAtBeforeOcr) || capturedAtBeforeOcr <= observedAt) {
-        lastActionFeedback = { status: 'stale_frame', detail: 'لم تصل صورة أحدث خلال مهلة التحقق؛ لا يمكن تأكيد استجابة اللعبة' };
+      if (!Number.isFinite(capturedAtBeforeOcr) || capturedAtBeforeOcr <= requiredAfterMs) {
+        lastActionFeedback = { status: 'stale_frame', detail: 'لم تصل صورة ملتقطة بعد اكتمال الإيماءة خلال مهلة التحقق؛ لا يمكن تأكيد استجابة اللعبة' };
         return false;
       }
       const frameBeforeOcr = provider.getLatestFrameDataUrl();
@@ -734,7 +739,7 @@
       const capturedAtAfterOcr = Number(provider.getLatestFrameCapturedAtMs?.());
       if (typeof frameAfterOcr !== 'string' || !frameAfterOcr.startsWith('data:image/') ||
           frameAfterOcr.length <= 20 || frameBeforeOcr !== frameAfterOcr ||
-          !Number.isFinite(capturedAtAfterOcr) || capturedAtAfterOcr <= observedAt ||
+          !Number.isFinite(capturedAtAfterOcr) || capturedAtAfterOcr <= requiredAfterMs ||
           capturedAtAfterOcr !== capturedAtBeforeOcr) return false;
       if (!afterOcr || typeof afterOcr.text !== 'string' || !Array.isArray(afterOcr.lines)) return false;
       const beforeText = typeof lastObservedOcrText === 'string' ? lastObservedOcrText : '';
