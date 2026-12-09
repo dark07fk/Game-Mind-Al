@@ -775,6 +775,11 @@
             const enemy=perception.enemyCombatAssessment||{status:'enemy_state_unknown',opponentCount:null,countReadings:[],enemyBarSignals:[],verified:false};
             const enemyLabels={enemy_count_signal_visible:'ظهر نص يشير إلى عدد الخصوم، لكنه غير مؤكد.',ambiguous_enemy_count:'توجد قراءات متعارضة لعدد الخصوم.',enemy_bar_region_observed:'رُصدت منطقة شريط معايرة للخصم دون إثبات هويته.',enemy_state_unknown:'لا توجد مؤشرات كافية عن حالة الخصوم.'};
             enemySummary.textContent=(enemyLabels[enemy.status]||'حالة الخصوم: '+enemy.status)+'؛ لا توجيه قتالي تلقائي.';
+            const minimap=perception.minimapIdentityAssessment||{status:'unavailable',reason:'لم يتوفر تقييم هوية الخريطة.'};
+            const minimapLabels={map_identity_incomplete:'هوية الخريطة غير مكتملة؛ يلزم تحديد الخريطة والمنطقة والطابق.',minimap_frame_stale_or_invalid:'إطار الخريطة قديم أو غير صالح؛ أُهمل.',calibrated_map_identity_available:'هوية المعايرة متاحة، لكنها لا تثبت موقع اللاعب ولا تسمح بالحركة.',unavailable:'تقييم هوية الخريطة غير متاح.'};
+            const minimapRow=document.createElement('div');minimapRow.className='notice';
+            minimapRow.textContent='الخريطة المصغّرة: '+(minimapLabels[minimap.status]||minimap.status)+' '+(minimap.reason||'')+' — الحركة غير مفعّلة.';
+            enemyList.appendChild(minimapRow);
             const sequence=perception.enemyCombatSequence||{status:'unavailable',framesUsed:0,opponentCount:null,verified:false};
             enemyList.replaceChildren();
             const sceneState=perception.sceneState||'unknown';
