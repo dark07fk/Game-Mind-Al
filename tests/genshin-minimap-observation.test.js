@@ -944,3 +944,41 @@ test('rejects minimap rotation estimation on a textureless background',()=>{
  assert.equal(result.available,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('accepts only mutually aligned low-motion scale and rotation diagnostics as stable',()=>{
+ const {assessBackgroundTransformStability}=require('../core/genshin-minimap-observation');
+ const motion=[{available:true,fromFrame:1,toFrame:2,dx:1,dy:0}];
+ const scale=[{available:true,fromFrame:1,toFrame:2,scale:1.005}];
+ const rotation=[{available:true,fromFrame:1,toFrame:2,rotationDegrees:0.5}];
+ const result=assessBackgroundTransformStability(motion,scale,rotation);
+ assert.equal(result.available,true);
+ assert.equal(result.stable,true);
+ assert.equal(result.canInferPlayerPosition,false);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('blocks spatial inference when any background transform is unstable or ambiguous',()=>{
+ const {assessBackgroundTransformStability}=require('../core/genshin-minimap-observation');
+ const motion=[{available:true,fromFrame:1,toFrame:2,dx:8,dy:0}];
+ const scale=[{available:true,fromFrame:1,toFrame:2,scale:1.01}];
+ const rotation=[{available:true,fromFrame:1,toFrame:2,rotationDegrees:0.2}];
+ const unstable=assessBackgroundTransformStability(motion,scale,rotation);
+ assert.equal(unstable.available,true);
+ assert.equal(unstable.stable,false);
+ assert.equal(unstable.canInferPlayerPosition,false);
+ const missing=assessBackgroundTransformStability(motion,[{available:false}],rotation);
+ assert.equal(missing.available,false);
+ assert.equal(missing.canGuideMovement,false);
+});
+
+test('rejects transform diagnostics that refer to different frame pairs',()=>{
+ const {assessBackgroundTransformStability}=require('../core/genshin-minimap-observation');
+ const result=assessBackgroundTransformStability(
+  [{available:true,fromFrame:1,toFrame:2,dx:0,dy:0}],
+  [{available:true,fromFrame:2,toFrame:3,scale:1}],
+  [{available:true,fromFrame:1,toFrame:2,rotationDegrees:0}]
+ );
+ assert.equal(result.available,false);
+ assert.equal(result.canInferPlayerPosition,false);
+});
