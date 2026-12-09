@@ -386,3 +386,19 @@ test('does not infer a menu or dialogue from ambiguous words', () => {
   assert.equal(classifyOcrSceneState('PLAY', 'Talk'), 'text_changed');
   assert.equal(classifyOcrSceneState('PLAY', 'Loading screen background'), 'text_changed');
 });
+
+\ntest('exposes explicit OCR scene state to perception and blocks device input during loading', async () => {
+  const provider = makeProvider();
+  provider.recognizeLatestFrame = async () => ({
+    text:'Loading...', script:'latin', lines:[{text:'Loading...', normalizedBox:{left:0.1,top:0.1,right:0.4,bottom:0.2}}]
+  });
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
+  });
+  const adapter = runtime.getAdapter();
+  const observation = await adapter.observe();
+  const perception = await adapter.perceive(observation);
+  assert.equal(perception.sceneState, 'loading');
+  assert.equal(await adapter.validateAction({type:'tap_button',button:'interact'},{perception}), false);
+  assert.equal(await adapter.validateAction({type:'wait',durationMs:500},{perception}), true);
+});
