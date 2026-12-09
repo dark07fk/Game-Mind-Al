@@ -63,6 +63,18 @@ test('returns only exact title matches for objective and visible screen evidence
   assert.deepEqual(store.findObjectiveCandidates({goal:'Complete The Outlander Who Caught the Wind',region:'Liyue'}),[]);
 });
 
+test('rejects catalog title matches that occur only inside a larger OCR or goal token',()=>{
+  const store=createGenshinMapCatalogStore();
+  store.importData(doc([
+    {id:'short-title',type:'other',region:'Mondstadt',title:'Windrise'},
+    {id:'long-title',type:'other',region:'Mondstadt',title:'Windrise Statue'}
+  ]));
+  assert.deepEqual(store.findObjectiveCandidates({goal:'Visit Windrisesomething'}),[]);
+  assert.deepEqual(store.findObjectiveCandidates({visibleText:'WindriseStatue'}),[]);
+  const exact=store.findObjectiveCandidates({visibleText:'Location: Windrise Statue!'});
+  assert.deepEqual(exact.map(item=>item.marker.id),['long-title']);
+});
+
 test('normalizes Arabic punctuation and diacritics without enabling automatic navigation',()=>{
   const store=createGenshinMapCatalogStore();
   store.importData(doc([{id:'arabic-marker',type:'world_quest',region:'Sumeru',title:'ساعي الريح',x:7,y:9}]));
