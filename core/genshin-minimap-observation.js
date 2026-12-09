@@ -390,7 +390,7 @@
       previousTimestamp=frame.capturedAtMs;
     }
     let nextId=1;
-    let tracks=frames[0].candidates.map(candidate=>({id:nextId++,observations:[candidate],last:candidate,lastFrameIndex:0,ambiguous:false}));
+    let tracks=frames[0].candidates.map(candidate=>({id:nextId++,observations:[candidate],last:candidate,lastFrame:0,lastFrameIndex:0,ambiguous:false}));
     const allTracks=[...tracks];
     for(let fi=1;fi<frames.length;fi++){
       const candidates=frames[fi].candidates,claimed=new Set(),next=[];
@@ -426,8 +426,10 @@
       const observedFrameIndexes=track.observations.map(candidate=>
         frames.findIndex(frame=>frame.candidates.includes(candidate)));
       const missingFrames=Math.max(0,minFrames-count);
+      const gaps=observedFrameIndexes.slice(1).map((frameIndex,index)=>frameIndex-observedFrameIndexes[index]-1);
       const status=count===minFrames?'persistent':
-        count===minFrames-1&&missingFrames===1&&observedFrameIndexes[observedFrameIndexes.length-1]===minFrames-1
+        count===minFrames-1&&missingFrames===1&&observedFrameIndexes[0]===0&&
+        observedFrameIndexes[observedFrameIndexes.length-1]===minFrames-1&&gaps.reduce((sum,gap)=>sum+gap,0)===1
           ?'recovered':count===1?'transient':'intermittent';
       const frameObservations=Object.freeze(track.observations.map((candidate,index)=>Object.freeze({
         frameIndex:frames.findIndex(frame=>frame.candidates.includes(candidate)),
@@ -685,12 +687,17 @@
       !Number.isFinite(maxAgeMs)||maxAgeMs<=0||
       !Number.isFinite(maxCatalogDrift)||maxCatalogDrift<=0||maxCatalogDrift>0.1)
       return reject('بيانات المسارات أو حدود حركة الخريطة غير صالحة للتحقق الزمني.');
-    const persistent=tracks.filter(track=>track&&track.status==='persistent'&&
-      Array.isArray(track.frameObservations)&&track.frameObservations.length>=minFrames);
-    if(!persistent.length)return reject('لا توجد مسارات مستمرة مع سجل إطارات كامل.');
-    const timestamps=persistent[0].frameObservations.slice(0,minFrames).map(item=>item.capturedAtMs);
-    if(timestamps.some((time,index)=>!Number.isFinite(time)||(index>0&&time<=timestamps[index-1])))
-      return reject('توقيتات سجل المرشح غير متتابعة.');
+    const persistent=tracks.filter(track=>track&&
+      (track.status==='persistent'||track.status==='recovered')&&
+      Array.isArray(track.frameObservations)&&track.frameObservations.length>=minFrames-1);
+    if(!persistent.length)return reject('لا توجد مسارات مستمرة أو مستعادة مع سجل إطارات كافٍ.');
+    const primaryObservations=persistent[0].frameObservations.slice(0,minFrames);
+    const timestamps=primaryObservations.map(item=>item.capturedAtMs);
+    if(primaryObservations[0]?.frameIndex!==0||
+      primaryObservations[primaryObservations.length-1]?.frameIndex!==minFrames-1||
+      timestamps.some((time,index)=>!Number.isFinite(time)||(index>0&&time<=timestamps[index-1]))||
+      (minFrames-timestamps.length)>1)
+      return reject('توقيتات أو تغطية سجل المرشح غير كافية للتحقق الزمني.');
     if(nowMs<timestamps[timestamps.length-1]||nowMs-timestamps[0]>maxAgeMs)
       return reject('تسلسل المرشح قديم؛ أعد التقاط الإطارات قبل المقارنة.');
     const matches=[];
@@ -698,15 +705,21 @@
       const observations=track.frameObservations.slice(0,minFrames);
       if(Number.isFinite(track.maxObservedDrift)&&track.maxObservedDrift>maxCatalogDrift)
         return reject('تحرك المرشح أكثر من الحد المسموح بين الإطارات؛ قد تكون الخريطة المصغرة تحركت أو تغيّر منظورها.');
-      if(observations.length!==minFrames||observations.some((item,index)=>
-        item.frameIndex!==index||item.capturedAtMs!==timestamps[index]||
-        !item.center||!Number.isFinite(item.center.x)||!Number.isFinite(item.center.y)))
-        return reject('سجل أحد المسارات لا يحتوي الإطارات المتطابقة بالترتيب نفسه.');
+      const indexes=observations.map(item=>item.frameIndex);
+      const times=observations.map(item=>item.capturedAtMs);
+      const gaps=indexes.slice(1).map((frameIndex,index)=>frameIndex-indexes[index]-1);
+      if(observations.length<minFrames-1||observations.length>minFrames||
+        indexes[0]!==0||indexes[indexes.length-1]!==minFrames-1||
+        gaps.some(gap=>gap<0||gap>1)||gaps.reduce((sum,gap)=>sum+gap,0)>1||
+        times.some((time,index)=>!Number.isFinite(time)||(index>0&&time<=times[index-1]))||
+        nowMs<times[times.length-1]||nowMs-times[0]>maxAgeMs||
+        observations.some(item=>!item.center||!Number.isFinite(item.center.x)||!Number.isFinite(item.center.y)))
+        return reject('سجل أحد المسارات ناقص أو توقيته غير متتابع؛ لا يمكن وصل المرشح عبر فجوة بأمان.');
       const frameMatches=[];
       for(const item of observations){
         const comparison=associateMinimapBlobsWithCatalog({
           visualCandidates:[{center:item.center}],markers,minimapRect,transform,confirmedType,
-          frameCapturedAtMs:item.capturedAtMs,currentFrameCapturedAtMs:item.capturedAtMs,
+          frameCapturedAtMs:item.capturedAtMs,currentFrameCapturedAtMs:nowMs,
           maxDistance,ambiguityMargin,nowMs,maxAgeMs
         });
         if(!comparison.available||comparison.ambiguous||
@@ -729,6 +742,7 @@
       return reject('مساران بصريان مختلفان يشيران إلى علامة الفهرس نفسها؛ النتيجة ملتبسة.');
     return Object.freeze({available:true,ambiguous:false,matches:Object.freeze(matches.map(match=>Object.freeze(match))),
       temporalConsistencyVerified:true,framesObserved:minFrames,frameTimestamps:Object.freeze(timestamps),
+      recoveredTracks:matches.filter(match=>match.framesMatched<minFrames).length,
       typeIdentityVerified:false,worldPositionVerified:false,requiresUserConfirmation:true,
       canGuideMovement:false,source:'multi_frame_temporal_spatial_catalog_consistency',
       reason:'تكرر التقارب الهندسي مع العلامة نفسها عبر الإطارات؛ يظل اقتراحاً غير مؤكد ولا يثبت نوع الأيقونة أو هوية الموقع.'});
