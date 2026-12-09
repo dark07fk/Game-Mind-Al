@@ -1388,7 +1388,14 @@
       window.latestGenshinMinimapObservation=null;
       document.getElementById('genshinCalibrationStatus').textContent='تم مسح المعايرة ونقاط العالم والرصد.';
     };
-    window.getActiveGenshinCalibration=()=>{const calibration=genshinCalibrationUi.load();const currentRatio=window.innerWidth/window.innerHeight;return window.innerWidth>window.innerHeight&&calibration&&Number.isFinite(calibration.viewportAspectRatio)&&Math.abs(calibration.viewportAspectRatio-currentRatio)<=0.015?calibration:null;};
+    window.getActiveGenshinCalibration=()=>{const calibration=genshinCalibrationUi.load();const currentRatio=window.innerWidth/window.innerHeight;return window.innerWidth>window.innerHeight&&calibration&&calibration.orientation==='landscape'&&Number.isFinite(calibration.viewportAspectRatio)&&calibration.viewportAspectRatio>1&&Math.abs(calibration.viewportAspectRatio-currentRatio)<=0.015?calibration:null;};
+    const invalidateMinimapObservationForViewportChange=()=>{
+      if(window.getActiveGenshinCalibration())return;
+      window.latestGenshinMinimapObservation=null;
+      window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection();
+    };
+    window.addEventListener('resize',invalidateMinimapObservationForViewportChange);
+    window.addEventListener('orientationchange',invalidateMinimapObservationForViewportChange);
     window.getGenshinCalibration=()=>window.getActiveGenshinCalibration();
     window.projectLatestGenshinPlayerPosition=(transform)=>{
       const observation=window.latestGenshinMinimapObservation;
