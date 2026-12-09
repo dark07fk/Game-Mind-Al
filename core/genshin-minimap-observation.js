@@ -1248,6 +1248,12 @@
       if(!Number.isFinite(anchor.world?.x)||!Number.isFinite(anchor.world?.y))throw new TypeError('إحداثيات العالم للنقطة '+(index+1)+' غير صالحة.');
       return {mini,world:{x:anchor.world.x,y:anchor.world.y}};
     });
+    const uniqueCoordinates=(values,key)=>new Set(values.map(anchor=>
+      anchor[key].x.toPrecision(12)+','+anchor[key].y.toPrecision(12))).size;
+    if(uniqueCoordinates(clean,'mini')!==clean.length)
+      throw new RangeError('توجد نقاط خريطة مصغّرة مكررة؛ استخدم نقاطاً مرجعية مستقلة.');
+    if(uniqueCoordinates(clean,'world')!==clean.length)
+      throw new RangeError('توجد إحداثيات عالم مكررة؛ تحقق من مطابقة كل نقطة مرجعية.');
     const fit=training=>{
       const sums=training.reduce((acc,a)=>{
         const u=a.mini.x,v=a.mini.y,wX=a.world.x,wY=a.world.y;
@@ -1280,6 +1286,11 @@
       geometry.minorVariance<1e-4||geometry.coverageRatio<0.01) {
       throw new RangeError('نقاط المعايرة متقاربة أو شبه خطية؛ وزّعها على مساحة أوسع من الخريطة المصغرة.');
     }
+    const worldGeometry=spread(clean.map(anchor=>({mini:anchor.world})));
+    if(worldGeometry.maxX-worldGeometry.minX<1e-6||worldGeometry.maxY-worldGeometry.minY<1e-6||
+      worldGeometry.minorVariance<1e-10||worldGeometry.coverageRatio<0.01) {
+      throw new RangeError('إحداثيات العالم متقاربة أو شبه خطية؛ تحقق من توزيع النقاط ومصدرها.');
+    }
     const residuals=[];
     for(let omitted=0;omitted<clean.length;omitted++){
       const training=clean.filter((_,index)=>index!==omitted);
@@ -1299,6 +1310,7 @@
       coefficients:Object.freeze({x:Object.freeze(x),y:Object.freeze(y)}),
       anchorCount:clean.length,validationAnchorCount:residuals.length,
       geometry:Object.freeze(geometry),
+      worldGeometry:Object.freeze(worldGeometry),
       maxValidationResidual:maxResidual,meanValidationResidual:meanResidual,
       tolerance
     });
