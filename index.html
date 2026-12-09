@@ -623,7 +623,22 @@
           getObjectiveMapCandidates:async ({goal,visibleText})=>{
             const lookup=window.findGenshinObjectiveMapCandidates;
             if(typeof lookup!=='function')return [];
-            try{return await lookup({goal,visibleText,limit:10});}catch(_){return [];}
+            try{
+              const candidates=await lookup({goal,visibleText,limit:10});
+              if(!Array.isArray(candidates))return [];
+              const bridge=window.GameMindAndroid;
+              let playerPosition=null;
+              if(bridge&&typeof bridge.getVerifiedPlayerMapPosition==='function'){
+                try{playerPosition=bridge.getVerifiedPlayerMapPosition();}catch(_){playerPosition=null;}
+              }
+              const assess=window.assessGenshinWaypointFromPlayerPosition;
+              return candidates.map(candidate=>({
+                ...candidate,
+                positionAssessment:typeof assess==='function'
+                  ?assess(candidate,playerPosition)
+                  :{verified:false,canGuideMovement:false,reason:'أداة تقييم موقع اللاعب غير متاحة'}
+              }));
+            }catch(_){return [];}
           },
           verifyGoalCompletion:async ({goal,observation})=>{
             const bridge=window.GameMindAndroid;
