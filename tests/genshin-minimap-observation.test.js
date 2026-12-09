@@ -216,3 +216,32 @@ test('rejects an oversized connected bright component without splitting its pixe
   assert.equal(result.candidates.length,0);
   assert.equal(result.canGuideMovement,false);
 });
+
+
+test('supports calibrated color tolerance without assuming every player marker is white',()=>{
+  const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
+  const width=24,height=20,data=new Uint8ClampedArray(width*height*4);
+  for(let y=8;y<11;y++)for(let x=10;x<13;x++){
+    const i=(y*width+x)*4;data[i]=245;data[i+1]=220;data[i+2]=205;data[i+3]=255;
+  }
+  const rect={left:0,top:0,right:1,bottom:1};
+  const strict=findBrightMarkerCandidates({width,height,data},{rect});
+  assert.equal(strict.candidates.length,0);
+  const tuned=findBrightMarkerCandidates({width,height,data},{rect,maxColorSpread:48});
+  assert.equal(tuned.candidates.length,1);
+  assert.ok(tuned.candidates[0].density>0.9);
+  assert.ok(tuned.candidates[0].aspectRatio>0.9);
+  assert.equal(tuned.playerIdentityVerified,false);
+  assert.equal(tuned.canGuideMovement,false);
+});
+
+test('rejects invalid calibrated detector thresholds',()=>{
+  const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
+  const width=12,height=12,data=new Uint8ClampedArray(width*height*4);
+  const result=findBrightMarkerCandidates({width,height,data},{
+    rect:{left:0,top:0,right:1,bottom:1},maxColorSpread:300
+  });
+  assert.equal(result.available,false);
+  assert.equal(result.ambiguous,true);
+  assert.equal(result.canGuideMovement,false);
+});
