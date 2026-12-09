@@ -337,6 +337,25 @@ test('blocks movement vectors until multimodal visual perception is connected', 
   assert.equal(provider.actions.length, 0);
 });
 
+test('allows interaction only for a standalone visible choice, not incidental text', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    goal:'Talk to the visible character',
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
+  });
+  const validate = runtime.getAdapter().validateAction;
+  const line = text => ({text,normalizedBox:{left:0.1,top:0.1,right:0.8,bottom:0.2}});
+  assert.equal(await validate({type:'tap_button',button:'interact'},{
+    perception:{sceneState:'unknown',lines:[line('The next quest says Talk to Katheryne')]}
+  }),false);
+  assert.equal(await validate({type:'tap_button',button:'interact'},{
+    perception:{sceneState:'unknown',lines:[line('Talk to Katheryne')]}
+  }),true);
+  assert.equal(await validate({type:'tap_button',button:'interact'},{
+    perception:{sceneState:'unknown',lines:[line('تحدث مع كاثرين')]}
+  }),true);
+});
+
 test('blocks combat buttons when OCR-only perception cannot verify the scene', async () => {
   const provider = makeProvider({ plan: '{"type":"tap_button","button":"attack"}' });
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
