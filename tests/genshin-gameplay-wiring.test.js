@@ -18,9 +18,9 @@ test('Genshin gameplay loop uses original OCR output without localization rewrit
 });
 
 test('Genshin planner receives map candidates only through the bounded catalog lookup', () => {
-  assert.match(html,/getObjectiveMapCandidates:async \\({goal,visibleText}\\)=>/);
+  assert.match(html,/getObjectiveMapCandidates:async \({goal,visibleText}\)=>/);
   assert.match(html,/findGenshinObjectiveMapCandidates/);
-  assert.match(html,/lookup\\({goal,visibleText,limit:10}\\)/);
+  assert.match(html,/lookup\({goal,visibleText,limit:10}\)/);
 });
 
 test('Genshin goal completion requires fresh OCR and stable active-game accessibility evidence', () => {
