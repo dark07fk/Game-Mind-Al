@@ -87,8 +87,9 @@ class PaddleArabicOcrBackend(
                         }
                         ocr.recognize(bitmap)
                     }
+                    val gameMindResult = toGameMindResult(result, bitmap.width, bitmap.height)
                     if (callbackDelivered.compareAndSet(false, true)) {
-                        onSuccess(toGameMindResult(result, bitmap.width, bitmap.height))
+                        onSuccess(gameMindResult)
                     }
                 } catch (cancelled: CancellationException) {
                     deliverFailure(IllegalStateException("تم إلغاء تحليل OCR", cancelled))
