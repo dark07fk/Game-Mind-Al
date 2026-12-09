@@ -26,7 +26,7 @@
     return { x, y };
   }
 
-  function buildCalibration(points, viewportAspectRatio) {
+  function buildCalibration(points, viewportAspectRatio, mapIdentity) {
     const controls = {};
     for (const name of ['attack', 'skill', 'burst', 'jump', 'interact', 'dash']) {
       if (!points[name]) throw new Error('لم يتم تحديد جميع الأزرار');
@@ -41,7 +41,17 @@
       }
       zones[name] = { left: a.x, top: a.y, right: b.x, bottom: b.y };
     }
-    return { version: 1, orientation: 'landscape', controls, zones, viewportAspectRatio: Number.isFinite(viewportAspectRatio) && viewportAspectRatio > 1 ? viewportAspectRatio : null, savedAt: new Date().toISOString() };
+    const identity = mapIdentity || {};
+    const hasIdentity = identity.mapId !== undefined || identity.region !== undefined || identity.floor !== undefined;
+    if (hasIdentity && ['mapId', 'region', 'floor'].some(key =>
+      typeof identity[key] !== 'string' || !identity[key].trim())) {
+      throw new Error('لتحديد هوية الخريطة يجب إدخال المعرّف والمنطقة والطابق جميعاً.');
+    }
+    return { version: 1, orientation: 'landscape', controls, zones,
+      ...(hasIdentity ? { mapIdentity: {
+        mapId: identity.mapId.trim(), region: identity.region.trim(), floor: identity.floor.trim()
+      } } : {}),
+      viewportAspectRatio: Number.isFinite(viewportAspectRatio) && viewportAspectRatio > 1 ? viewportAspectRatio : null, savedAt: new Date().toISOString() };
   }
 
   function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {} } = {}) {
@@ -87,6 +97,11 @@
       overlay.innerHTML = '<div class="gm-calibration-panel" role="dialog" aria-modal="true">' +
         '<h2>معايرة أزرار Genshin</h2>' +
         '<p>اضغط على مراكز الأزرار وحدود المناطق الظاهرة في صورة لعبتك. لا تستخدم مواقع تقديرية.</p>' +
+        '<fieldset data-map-identity><legend>هوية الخريطة (مطلوبة قبل إسقاط إحداثيات العالم)</legend>' +
+        '<label>معرّف الخريطة <input data-map-id type="text" autocomplete="off" placeholder="أدخل معرّفاً موثقاً"></label>' +
+        '<label>المنطقة <input data-map-region type="text" autocomplete="off" placeholder="أدخل المنطقة الظاهرة"></label>' +
+        '<label>الطابق <input data-map-floor type="text" autocomplete="off" placeholder="مثلاً Ground"></label>' +
+        '<p>لا تكتب قيمة تخمينية. هذه الحقول لا تكتشف الهوية تلقائياً.</p></fieldset>' +
         '<strong data-step></strong><span data-progress></span>' +
         '<div class="gm-calibration-image-wrap"><img alt="إطار شاشة اللعبة للمعايرة"></div>' +
         '<p data-status aria-live="polite">اضغط النقطة المطلوبة على الصورة.</p>' +
@@ -172,7 +187,11 @@
       overlay.querySelector('[data-save]').onclick = () => {
         try {
           if (Object.keys(points).length !== STEPS.length) throw new Error('أكمل تحديد النقاط الاثنتي عشرة، بما فيها حدود الخريطة المصغّرة.');
-          const calibration = buildCalibration(points, window.innerWidth / window.innerHeight);
+          const calibration = buildCalibration(points, window.innerWidth / window.innerHeight, {
+            mapId: overlay.querySelector('[data-map-id]').value,
+            region: overlay.querySelector('[data-map-region]').value,
+            floor: overlay.querySelector('[data-map-floor]').value
+          });
           if (typeof validateCalibration === 'function' && !validateCalibration(calibration)) {
             throw new Error('فشل التحقق من بيانات المعايرة.');
           }
