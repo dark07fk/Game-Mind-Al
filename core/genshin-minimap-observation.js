@@ -1263,6 +1263,10 @@
           sourceVerified:catalogProvenanceValid
         }:null};
     });
+    const catalogReferenceIds=clean.map(anchor=>anchor.provenance?.catalogMarkerId)
+      .filter(value=>typeof value==='string'&&value.length>0);
+    if(new Set(catalogReferenceIds).size!==catalogReferenceIds.length)
+      throw new RangeError('تكرر معرّف مرجع من فهرس الخرائط بين نقاط المعايرة؛ يجب أن تستخدم كل نقطة مرجعاً مستقلاً.');
     const provenanceComplete=clean.every(anchor=>anchor.provenance!==null&&
       anchor.provenance.source==='imported_genshin_map_catalog'&&
       anchor.provenance.sourceVerified===true&&
