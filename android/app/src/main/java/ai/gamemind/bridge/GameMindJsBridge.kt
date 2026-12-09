@@ -295,10 +295,11 @@ class GameMindJsBridge(
                 check(isInstallContextCurrent()) { "OCR install session is no longer current" }
                 val compatibility = ArabicOcrModelCompatibility.inspect(models)
                 check(isInstallContextCurrent()) { "OCR install session is no longer current" }
-                arabicBackend = PaddleArabicOcrBackend(webView.context.applicationContext, models)
+                val backend = PaddleArabicOcrBackend(webView.context.applicationContext, models)
+                arabicBackend = backend
                 check(isInstallContextCurrent()) { "OCR install session is no longer current" }
-                if (!registerOcrBackend(arabicBackend)) {
-                    arabicBackend.close()
+                if (!registerOcrBackend(backend)) {
+                    backend.close()
                     error("تعذر تسجيل محرك OCR العربي")
                 }
                 backendRegistered = true
