@@ -1170,7 +1170,17 @@
       try {
         const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
         if(!value|| (validateCalibration&&!validateCalibration(value)))return null;
-        const compatibility=assessSavedCalibrationContext(value,context);
+        const currentContext=context||{
+          mapIdentity:value.mapIdentity,
+          viewport:{
+            width:window.innerWidth,height:window.innerHeight,
+            orientationType:window.screen?.orientation?.type||'',
+            orientationAngle:Number.isFinite(window.screen?.orientation?.angle)
+              ?window.screen.orientation.angle
+              :(Number.isFinite(window.orientation)?window.orientation:null)
+          }
+        };
+        const compatibility=assessSavedCalibrationContext(value,currentContext);
         return compatibility.compatible?value:null;
       } catch (_) { return null; }
     }
