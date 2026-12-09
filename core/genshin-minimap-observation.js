@@ -391,7 +391,7 @@
 
   function estimateBackgroundRotation(previousImageData,currentImageData,{
     rect={left:0,top:0,right:1,bottom:1},gridSize=3,patchRadius=2,
-    maxShiftPixels=4,minPatchMatches=5,angleSteps=9,minAngleDegrees=-8,maxAngleDegrees=8,
+    maxShiftPixels=4,minPatchMatches=5,angleSteps=25,minAngleDegrees=-6,maxAngleDegrees=6,
     maxMeanError=22,minScoreMargin=0.25
   }={}){
     const reject=reason=>({available:false,ambiguous:true,rotationDegrees:0,dx:0,dy:0,
@@ -406,7 +406,7 @@
       !Number.isInteger(patchRadius)||patchRadius<1||patchRadius>5||
       !Number.isInteger(maxShiftPixels)||maxShiftPixels<0||maxShiftPixels>12||
       !Number.isInteger(minPatchMatches)||minPatchMatches<3||
-      !Number.isInteger(angleSteps)||angleSteps<3||angleSteps>25||
+      !Number.isInteger(angleSteps)||angleSteps<3||angleSteps>41||
       !Number.isFinite(minAngleDegrees)||!Number.isFinite(maxAngleDegrees)||
       minAngleDegrees< -20||maxAngleDegrees>20||minAngleDegrees>=maxAngleDegrees||
       !Number.isFinite(maxMeanError)||maxMeanError<=0||
@@ -463,12 +463,21 @@
     const best=candidates[0],second=best&&candidates.find(item=>
       Math.abs(item.rotationDegrees-best.rotationDegrees)>1.1||
       Math.hypot(item.dx-best.dx,item.dy-best.dy)>1);
+    const angularResolution=(maxAngleDegrees-minAngleDegrees)/(angleSteps-1);
+    const atSearchBoundary=!!best&&(
+      best.rotationDegrees<=minAngleDegrees+angularResolution*0.51||
+      best.rotationDegrees>=maxAngleDegrees-angularResolution*0.51);
     if(!best||best.error>maxMeanError||!second||second.error-best.error<minScoreMargin)
       return {...reject('تقدير الدوران ملتبس أو لا يملك أفضلية كافية على البدائل.'),matchedPatches:patches.length,
-        bestMeanError:best?.error??null};
+        bestMeanError:best?.error??null,angularResolution:Number(angularResolution.toFixed(3))};
+    if(atSearchBoundary)
+      return {...reject('وصل أفضل تقدير إلى حد مجال البحث؛ قد يكون الدوران أكبر من المجال القابل للقياس، لذلك رُفضت النتيجة.'),matchedPatches:patches.length,
+        bestMeanError:Number(best.error.toFixed(3)),candidateRotationDegrees:Number(best.rotationDegrees.toFixed(2)),
+        angularResolution:Number(angularResolution.toFixed(3)),searchRange:{minAngleDegrees,maxAngleDegrees}};
     return Object.freeze({available:true,ambiguous:false,
       rotationDegrees:Number(best.rotationDegrees.toFixed(2)),dx:best.dx,dy:best.dy,
       matchedPatches:patches.length,meanError:Number(best.error.toFixed(3)),
+      angularResolution:Number(angularResolution.toFixed(3)),searchRange:Object.freeze({minAngleDegrees,maxAngleDegrees}),
       backgroundRotationVerified:false,canGuideMovement:false,
       source:'grid_patch_rotation_estimate',
       reason:'تقدير تقريبي لدوران خلفية الخريطة فقط؛ غير معتمد ولا يوجّه الحركة.'});
