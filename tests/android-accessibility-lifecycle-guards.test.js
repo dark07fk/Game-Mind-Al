@@ -1,0 +1,40 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
+
+test('Accessibility service clears the armed target across disconnect and fresh connection', () => {
+  const service = read('android/app/src/main/java/ai/gamemind/input/GameMindInputAccessibilityService.kt');
+  assert.match(service, /override fun onServiceConnected\(\)[\s\S]*?targetGamePackage = null[\s\S]*?activeService = this/);
+  assert.match(service, /override fun onUnbind\(intent: Intent\?\)[\s\S]*?targetGamePackage = null[\s\S]*?activeService = null/);
+  assert.match(service, /override fun onRebind\(intent: Intent\?\)[\s\S]*?targetGamePackage = null[\s\S]*?activeService = this/);
+  assert.match(service, /override fun onInterrupt\(\)[\s\S]*?disarm\(\)/);
+  assert.match(service, /override fun onDestroy\(\)[\s\S]*?targetGamePackage = null[\s\S]*?activeService = null/);
+});
+
+test('JavaScript revokes its input gate after Accessibility readiness disappears', () => {
+  const page = read('index.html');
+  assert.match(page, /let inputReadinessMonitor=null/);
+  assert.match(page, /setInterval\(\(\)=>[\s\S]*?isInputReady\?\.\(\)===true[\s\S]*?gameMindInputArmed=false[\s\S]*?setGameInputEnabled\(false\)[\s\S]*?disarmInput\?\.\(\)[\s\S]*?gameplayAgent\?\.stop\?\.\(\)/);
+  assert.match(page, /startInputReadinessMonitor\(\)/);
+  assert.match(page, /nativeProviderGeneration\+\+/);
+  assert.match(page, /generation!==nativeProviderGeneration\|\|provider!==nativeProvider/);
+  assert.match(page, /window\.armGameMindInput=\(\)=>\{[\s\S]*?isInputReady\?\.\(\)!==true[\s\S]*?getActiveGenshinCalibration\(\)[\s\S]*?setGameInputEnabled\(true\)[\s\S]*?startInputReadinessMonitor\(\)/);
+  assert.match(page, /window\.disarmGameMindInput=\(\)=>\{[\s\S]*?stopInputReadinessMonitor\(\)[\s\S]*?setGameInputEnabled\(false\)/);
+});
+
+test('native WebView bridge rechecks Accessibility immediately before each touch dispatch', () => {
+  const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
+  const tap = bridge.slice(bridge.indexOf('fun tap('), bridge.indexOf('fun swipe('));
+  const swipe = bridge.slice(bridge.indexOf('fun swipe('), bridge.indexOf('fun getGestureOutcome('));
+  for (const method of [tap, swipe]) {
+    assert.match(method, /if \(!isInputReady\(\)\)/);
+    assert.match(method, /inputDisarmProvider\(\)/);
+    assert.match(method, /return false/);
+  }
+});
