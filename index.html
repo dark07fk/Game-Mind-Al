@@ -1419,7 +1419,33 @@
       if(!Number.isFinite(nowMs))return {available:false,reason:'طابع الإطار الحالي غير صالح.'};
       return api.projectPlayerPosition(observation,transform,{nowMs,maxAgeMs:1500});
     };
-    window.renderGenshinPositionProjection=()=>{
+    window.compareLatestMinimapCatalogMarkers=({visualCandidates,markers,maxDistance}={})=>{
+       const observation=window.latestGenshinMinimapObservation;
+       const transform=window.latestGenshinWorldTransform;
+       const calibration=window.getActiveGenshinCalibration();
+       const bridge=window.GameMindAndroid;
+       const api=window.GameMindGenshinMinimapObservation;
+       if(!observation||!transform||!calibration?.mapIdentity)
+         return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
+           reason:'يلزم رصد خريطة مصغرة ومعايرة وهوية خريطة مكتملة.'};
+       if(transform.mapId!==calibration.mapIdentity.mapId||
+         transform.region!==calibration.mapIdentity.region||transform.floor!==calibration.mapIdentity.floor)
+         return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
+           reason:'هوية التحويل لا تطابق هوية المعايرة الحالية.'};
+       if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
+         return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
+           reason:'مصدر توقيت إطار Android غير متاح.'};
+       const currentFrameCapturedAtMs=Number(bridge.latestFrameCapturedAtMs());
+       if(!api||typeof api.associateMinimapBlobsWithCatalog!=='function')
+         return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
+           reason:'مقارنة العلامات البصرية غير متاحة.'};
+       return api.associateMinimapBlobsWithCatalog({
+         visualCandidates,markers,minimapRect:observation.minimapRect,transform,
+         frameCapturedAtMs:observation.frameCapturedAtMs,currentFrameCapturedAtMs,
+         maxDistance,nowMs:currentFrameCapturedAtMs,maxAgeMs:1500
+       });
+     };
+     window.renderGenshinPositionProjection=()=>{
       const status=document.getElementById('genshinCalibrationStatus');
       if(!status)return {available:false,reason:'عنصر حالة المعايرة غير متاح.'};
       const result=window.projectLatestGenshinPlayerPosition();
