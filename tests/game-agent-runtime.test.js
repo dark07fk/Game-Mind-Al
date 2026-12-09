@@ -524,7 +524,7 @@ test('adds exact map marker candidates to perception as non-authoritative contex
   const observation=await runtime.getAdapter().observe();
   const perception=await runtime.getAdapter().perceive(observation);
   assert.deepEqual(received,{goal:'Reach Windrise Statue',parentGoal:'Reach Windrise Statue',
-    stepId:null,stepLabel:null,visibleText:'PLAY'});
+    stepId:null,stepLabel:null,mapIdentity:null,frameCapturedAtMs:100,visibleText:'PLAY'});
   assert.equal(perception.mapCandidates.length,1);
   assert.equal(perception.mapCandidates[0].autoNavigationAllowed,false);
   let prompt='';
@@ -587,6 +587,22 @@ test('records an empty current step search instead of retaining stale map candid
  assert.equal(latest.stepId,'step-1');
  assert.deepEqual(latest.markerIds,[]);
  assert.match(latest.summary,/لم تظهر مرشحات/);
+});
+
+test('drops catalog results if the live frame changes while the lookup is pending',async()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ provider.getObjectiveMapCandidates=async()=>{provider.setCapturedAtMs(101);return [
+  {marker:{id:'stale-marker',title:'Chest'},evidence:{goalTitleMatch:true}}
+ ];};
+ const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
+  getCalibration:()=>({...calibration,mapIdentity:{mapId:1,region:'Mondstadt',floor:'Surface'}}),
+  isInputArmed:()=>false});
+ const observation={frame:'data:image/jpeg;base64,ZmFrZQ==',frameCapturedAtMs:100,
+  ocr:{text:'Chest',lines:[]},vision:'',visionReady:false};
+ const perception=await runtime.getAdapter().perceive(observation);
+ assert.deepEqual(perception.mapCandidates,[]);
+ const latest=[...runtime.getTaskProgress().evidence].reverse().find(item=>item.type==='step_map_candidates');
+ assert.deepEqual(latest.markerIds,[]);
 });
 
 test('moves map candidate search to the next unverified task substep',async()=>{
