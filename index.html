@@ -786,6 +786,11 @@
             const waveRow=document.createElement('div');waveRow.className='notice';
             waveRow.textContent='موجات القتال: '+(waveLabels[wave.status]||wave.status);
             enemyList.appendChild(waveRow);
+            const completion=perception.combatCompletionEvidence||{status:'no_completion_evidence',evidence:{}};
+            const completionLabels={result_screen_candidate_needs_user_review:'مؤشرات شاشة نتائج محتملة؛ يلزم مراجعتك يدوياً.',result_text_only_unconfirmed:'ظهر نص نتائج دون إشارة مستقلة كافية.',result_choice_only_unconfirmed:'ظهرت خيارات نتائج فقط؛ لا تثبت اكتمال التحدي.',combat_end_indicators_unconfirmed:'ظهرت مؤشرات نهاية محتملة فقط؛ لا تثبت اكتمال التحدي.',no_completion_evidence:'لا توجد أدلة كافية على اكتمال التحدي.'};
+            const completionRow=document.createElement('div');completionRow.className='notice';
+            completionRow.textContent='تقييم نهاية التحدي: '+(completionLabels[completion.status]||completion.status)+' — غير مؤكد، ولا توجد اختيارات تلقائية.';
+            enemyList.appendChild(completionRow);
             (enemy.countReadings||[]).forEach(reading=>{
               const row=document.createElement('div');row.className='notice';
               row.textContent='OCR: '+reading.text+' — العدد المقروء '+reading.count+' (غير مؤكد)';
