@@ -651,8 +651,13 @@
       stopInputReadinessMonitor();
       const generation=nativeProviderGeneration;
       const provider=nativeProvider;
-      inputReadinessMonitor=setInterval(()=>{
-        if(generation!==nativeProviderGeneration||provider!==nativeProvider){stopInputReadinessMonitor();return;}
+      let monitorId=null;
+      monitorId=setInterval(()=>{
+        if(generation!==nativeProviderGeneration||provider!==nativeProvider){
+          clearInterval(monitorId);
+          if(inputReadinessMonitor===monitorId)inputReadinessMonitor=null;
+          return;
+        }
         if(!gameMindInputArmed)return;
         let ready=false;
         try{ready=window.GameMindAndroid?.isInputReady?.()===true;}catch(_){}
@@ -660,10 +665,12 @@
           gameMindInputArmed=false;
           provider?.setGameInputEnabled(false);
           try{window.GameMindAndroid?.disarmInput?.();}catch(_){}
-          stopInputReadinessMonitor();
+          if(inputReadinessMonitor===monitorId)stopInputReadinessMonitor();
+          else clearInterval(monitorId);
           try{gameplayAgent?.stop?.();}catch(_){}
         }
       },250);
+      inputReadinessMonitor=monitorId;
     };
     window.setGameMindAgentVisionEnabled=function(enabled){
       gameMindAgentVisionEnabled=enabled===true;
