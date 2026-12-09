@@ -1536,6 +1536,10 @@
       typeof transform.region!=='string'||!transform.region.trim()||
       typeof transform.floor!=='string'||!transform.floor.trim())
       return reject('تتطلب المقارنة معايرة عالمية وهوية خريطة مكتملة.');
+    if(transform.provenanceComplete===true){
+      const catalogCheck=validateTransformCatalogSnapshot(transform,markers);
+      if(!catalogCheck.valid)return reject(catalogCheck.reason);
+    }
     if(!Number.isFinite(maxDistance)||maxDistance<=0)
       return reject('يجب تحديد حد مسافة معايرة صريح قبل مقارنة العلامات.');
     if(!Number.isFinite(ambiguityMargin)||ambiguityMargin<0||ambiguityMargin>maxDistance)
