@@ -321,10 +321,9 @@ class GameMindJsBridge(
                 if (backendRegistered) arabicBackend?.let(::unregisterOcrBackend)
                 else arabicBackend?.close()
             } catch (_: Exception) {
-                if (!isInstallContextCurrent()) {
-                    if (backendRegistered) arabicBackend?.let(::unregisterOcrBackend)
-                    else arabicBackend?.close()
-                } else {
+                if (backendRegistered) arabicBackend?.let(::unregisterOcrBackend)
+                else arabicBackend?.close()
+                if (isInstallContextCurrent()) {
                     rejectArabicOcrInstall(requestId, "تعذر تنزيل ملفات OCR العربي أو التحقق منها") {
                         isInstallContextCurrent()
                     }
