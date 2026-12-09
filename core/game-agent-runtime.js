@@ -127,7 +127,8 @@
         lines,
         script: observation.ocr.script || 'unknown',
         visual: typeof observation.vision === 'string' ? observation.vision : '',
-        visionReady: observation.visionReady === true
+        visionReady: observation.visionReady === true,
+        sceneState: classifyOcrSceneState('', observation.ocr.text)
       };
     };
     const plan = async perception => {
@@ -142,6 +143,7 @@
         'اللعبة: ' + gameName,
         'الهدف: ' + goal,
         'ملاحظات ما بعد الإجراء السابق (تغير نصي لا يثبت نجاح هدف اللعبة): ' + JSON.stringify(lastActionFeedback),
+        'إذا كانت sceneState تساوي loading فلا تنفذ أي إدخال؛ أعد wait قصيراً ثم أعد الملاحظة. حالات dialogue وmenu لا تثبت وحدها أن خياراً مناسباً ظاهر.', 
         'حالة OCR والرؤية: ' + JSON.stringify(perception)
       ].join('\n');
       return parsePlan(await provider.generateText(prompt));
@@ -192,6 +194,7 @@
         return Number.isInteger(action.durationMs) && action.durationMs >= 0 && action.durationMs <= 1000;
       }
       if (!isInputArmed()) return false;
+      if (context.perception.sceneState === 'loading') return false;
       if (action.type === 'tap_button') {
         if (action.button !== 'interact') return false;
         const visibleChoice = /\b(play|talk|continue|confirm|interact)\b|ابدأ|تحدث|متابعة|تأكيد|تفاعل/i;
