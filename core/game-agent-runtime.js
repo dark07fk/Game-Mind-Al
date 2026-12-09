@@ -182,16 +182,18 @@
         !Number.isFinite(ambiguityMargin) || ambiguityMargin < 0 || ambiguityMargin >= maxDistance) {
       return { status:'unavailable', matches:[], verified:false, canDispatch:false };
     }
-    const matches = [];
+    const candidates = [];
     for (const line of ocrLines) {
       if (!line || typeof line.text !== 'string' || !line.normalizedBox) continue;
       const box = line.normalizedBox;
       if (![box.left,box.top,box.right,box.bottom].every(Number.isFinite) ||
+          box.left < 0 || box.top < 0 || box.right > 1 || box.bottom > 1 ||
           box.right <= box.left || box.bottom <= box.top) continue;
       const label = labels.find(item => item.patterns.some(pattern => pattern.test(line.text.trim())));
       if (!label) continue;
       const point = calibration.controls[label.control];
-      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) ||
+          point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) continue;
       const center = { x:(box.left+box.right)/2, y:(box.top+box.bottom)/2 };
       const distance = Math.hypot(center.x-point.x,center.y-point.y);
       if (distance > maxDistance) continue;
@@ -200,12 +202,22 @@
           Number.isFinite(value.x) && Number.isFinite(value.y))
         .map(([name,value]) => ({control:name,distance:Math.hypot(center.x-value.x,center.y-value.y)}))
         .sort((a,b)=>a.distance-b.distance);
-      const ambiguous = alternatives.length>0 && distance+ambiguityMargin>=alternatives[0].distance;
-      matches.push({ control:label.control, text:line.text, distance,
-        status:ambiguous?'ambiguous':'label_near_calibrated_point',
+      const competingControl = alternatives[0] && distance+ambiguityMargin>=alternatives[0].distance
+        ? alternatives[0].control : null;
+      candidates.push({ control:label.control, text:line.text, distance,
+        competingControl, status:competingControl?'ambiguous':'label_near_calibrated_point',
+        ambiguityReason:competingControl?'near_another_calibrated_control':null,
         verified:false, canDispatch:false });
     }
-    return { status:matches.length?'candidates_found':'no_matching_labels',
+    const counts = new Map();
+    for (const item of candidates) counts.set(item.control,(counts.get(item.control)||0)+1);
+    const matches = candidates.map(item => {
+      if (counts.get(item.control)>1) return { ...item, status:'ambiguous',
+        ambiguityReason:'multiple_ocr_labels_for_same_control' };
+      return item;
+    });
+    const ambiguousCount = matches.filter(item=>item.status==='ambiguous').length;
+    return { status:matches.length?(ambiguousCount?'ambiguous_candidates':'candidates_found'):'no_matching_labels',
       matches, verified:false, canDispatch:false };
   }
 
