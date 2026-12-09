@@ -21,7 +21,8 @@
     if(typeof decodeImageData!=='function'||!observationApi||
       typeof observationApi.findBrightMarkerCandidates!=='function'||
       typeof observationApi.analyzeMarkerFrameSequence!=='function'||
-      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||\n      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0)
+      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0)
       throw new TypeError('مدخلات تحليل الخريطة المصغّرة غير مكتملة.');
     const frames=[];
     let previous=-1;
@@ -36,7 +37,9 @@
       const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
       const chromaticDetection=typeof observationApi.findChromaticMarkerCandidates==='function'
         ?observationApi.findChromaticMarkerCandidates(imageData,{rect}):null;
-      if(frames.length&&snapshot.capturedAtMs-frames[frames.length-1].capturedAtMs>maxFrameGapMs)\n        throw new Error('فُقدت إطارات أو طال الفاصل الزمني؛ أُلغيت المقارنة وأُعيد ضبط الالتقاط.');\n      frames.push({...detection,chromaticDetection,imageData,capturedAtMs:snapshot.capturedAtMs,
+      if(frames.length&&snapshot.capturedAtMs-frames[frames.length-1].capturedAtMs>maxFrameGapMs)
+        throw new Error('فُقدت إطارات أو طال الفاصل الزمني؛ أُلغيت المقارنة وأُعيد ضبط الالتقاط.');
+      frames.push({...detection,chromaticDetection,imageData,capturedAtMs:snapshot.capturedAtMs,
         imageWidth:imageData.width,imageHeight:imageData.height});
     }
     const dimensions=new Set(frames.map(frame=>frame.imageWidth+'x'+frame.imageHeight));
