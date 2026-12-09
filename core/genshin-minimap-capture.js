@@ -1,0 +1,63 @@
+'use strict';
+
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.GameMindGenshinMinimapCapture=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  async function waitForNewSnapshot(getFrameSnapshot,afterTimestamp,{timeoutMs=4000,pollMs=100}={}){
+    if(typeof getFrameSnapshot!=='function'||!Number.isFinite(afterTimestamp))throw new TypeError('مصدر الإطارات أو الطابع الزمني غير صالح.');
+    const deadline=Date.now()+timeoutMs;
+    while(Date.now()<deadline){
+      const snapshot=await getFrameSnapshot();
+      if(snapshot&&typeof snapshot.dataUrl==='string'&&snapshot.dataUrl.startsWith('data:image/')&&
+        Number.isFinite(snapshot.capturedAtMs)&&snapshot.capturedAtMs>afterTimestamp)return snapshot;
+      await new Promise(resolve=>setTimeout(resolve,pollMs));
+    }
+    throw new Error('لم يصل إطار شاشة أحدث خلال المهلة.');
+  }
+
+  async function analyzeRecentFrames({getFrameSnapshot,decodeImageData,rect,observationApi,minFrames=3,timeoutMs=4000}={}){
+    if(typeof decodeImageData!=='function'||!observationApi||
+      typeof observationApi.findBrightMarkerCandidates!=='function'||
+      typeof observationApi.analyzeMarkerFrameSequence!=='function'||
+      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite))
+      throw new TypeError('مدخلات تحليل الخريطة المصغّرة غير مكتملة.');
+    const frames=[];
+    let previous=-1;
+    for(let i=0;i<minFrames;i++){
+      const snapshot=await waitForNewSnapshot(getFrameSnapshot,previous,{timeoutMs});
+      previous=snapshot.capturedAtMs;
+      const imageData=await decodeImageData(snapshot.dataUrl);
+      const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
+      frames.push({...detection,capturedAtMs:snapshot.capturedAtMs});
+    }
+    const latest=await getFrameSnapshot();
+    if(!latest||!Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs<previous)
+      throw new Error('تعذر التحقق من توقيت أحدث إطار.');
+    const tracking=observationApi.analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:latest.capturedAtMs,minFrames});
+    return Object.freeze({tracking,previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
+      frameCount:frames.length,canGuideMovement:false});
+  }
+
+  function decodeDataUrlToImageData(dataUrl){
+    return new Promise((resolve,reject)=>{
+      if(typeof Image==='undefined'||typeof document==='undefined'){reject(new Error('فك الصور يتطلب WebView.'));return;}
+      const image=new Image();
+      image.onload=()=>{
+        try{
+          const canvas=document.createElement('canvas');
+          canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+          const context=canvas.getContext('2d',{willReadFrequently:true});
+          if(!context)throw new Error('تعذر إنشاء مساحة تحليل الصورة.');
+          context.drawImage(image,0,0);
+          resolve(context.getImageData(0,0,canvas.width,canvas.height));
+        }catch(error){reject(error);}
+      };
+      image.onerror=()=>reject(new Error('تعذر فك صورة إطار الشاشة.'));
+      image.src=dataUrl;
+    });
+  }
+
+  return {waitForNewSnapshot,analyzeRecentFrames,decodeDataUrlToImageData};
+});
