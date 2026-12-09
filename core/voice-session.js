@@ -12,9 +12,10 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   if(!permissionGranted){
    generation++;
    const previous=state;
-   if(previous===STATE.RECORDING){try{await captureStop();}finally{transcript='';state=STATE.IDLE;emit('capture-cancelled',{reason:'permission-revoked'});}}
-   else if(previous===STATE.STARTING){transcript='';state=STATE.IDLE;emit('capture-cancelled',{reason:'permission-revoked'});}
-   else if(previous===STATE.TRANSCRIPT_PENDING||previous===STATE.READY||previous===STATE.CONFIRMING){transcript='';state=STATE.IDLE;emit('transcript-discarded',{reason:'permission-revoked'});}
+   if(previous===STATE.STARTING||previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING){
+    try{await captureCancel();}finally{transcript='';state=STATE.IDLE;emit('capture-cancelled',{reason:'permission-revoked'});}
+   }
+   else if(previous===STATE.READY||previous===STATE.CONFIRMING){transcript='';state=STATE.IDLE;emit('transcript-discarded',{reason:'permission-revoked'});}
   }
   emit('permission',{granted:permissionGranted});return snapshot();
  }
