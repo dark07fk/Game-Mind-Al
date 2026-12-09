@@ -2,7 +2,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.GameMindVoiceSession=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 const STATE=Object.freeze({IDLE:'idle',STARTING:'starting',RECORDING:'recording',TRANSCRIPT_PENDING:'transcript_pending',READY:'ready',CONFIRMING:'confirming',SPEAKING:'speaking',ERROR:'error'});
 const MAX_TRANSCRIPT_CHARS=1200;
-function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>{},submitConfirmedText=()=>{},speakExplicitly=()=>{},stopSpeech=()=>{}}={}){
+function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>{},captureCancel=()=>{},submitConfirmedText=()=>{},speakExplicitly=()=>{},stopSpeech=()=>{}}={}){
  let state=STATE.IDLE,permissionGranted=false,transcript='',lastError=null,generation=0;
  function emit(event,extra={}){onEvent({event,state,...extra});}
  function snapshot(){return Object.freeze({state,permissionGranted,transcript,lastError});}
@@ -63,6 +63,15 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   try{await speakExplicitly(text.trim());if(token!==generation)return snapshot();state=STATE.IDLE;emit('speech-finished');return snapshot();}
   catch(error){if(token===generation){state=STATE.ERROR;lastError=String(error&&error.message||error);emit('speech-error',{message:lastError});}throw error;}
  }
+ async function cancel(){
+  const previous=state;
+  generation++;
+  if(previous===STATE.STARTING||previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING){
+   try{await captureCancel();}catch(_){}
+  }
+  if(previous===STATE.SPEAKING){try{await stopSpeech();}catch(_){}}
+  transcript='';state=STATE.IDLE;emit('stopped',{cancelled:true});return snapshot();
+ }
  async function stop(){
   const previous=state;
   generation++;
@@ -70,7 +79,7 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   if(previous===STATE.SPEAKING){try{await stopSpeech();}catch(_){}}
   transcript='';state=STATE.IDLE;emit('stopped');return snapshot();
  }
- return Object.freeze({snapshot,grantPermission,pressToTalk,release,receiveTranscript,confirmTranscript,speak,stop,STATE});
+ return Object.freeze({snapshot,grantPermission,pressToTalk,release,receiveTranscript,confirmTranscript,speak,stop,cancel,STATE});
 }
 return {createVoiceSession,STATE,MAX_TRANSCRIPT_CHARS};
 });
