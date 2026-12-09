@@ -151,3 +151,32 @@ test('rejects unstable or ambiguous candidate sequences',()=>{
   assert.equal(ambiguous.available,false);
   assert.equal(ambiguous.canGuideMovement,false);
 });
+
+
+test('analyzes only fresh, strictly newer frame timestamps before marker tracking',()=>{
+  const {analyzeMarkerFrameSequence}=require('../core/genshin-minimap-observation');
+  const frames=[1000,1100,1200].map((capturedAtMs,i)=>({
+    capturedAtMs,candidates:[{center:{x:0.4+i*0.001,y:0.6}}]
+  }));
+  const result=analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:1300});
+  assert.equal(result.available,true);
+  assert.equal(result.framesObserved,3);
+  assert.equal(result.playerIdentityVerified,false);
+  assert.equal(result.canGuideMovement,false);
+  assert.equal(analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:3000}).available,false);
+  assert.equal(analyzeMarkerFrameSequence([frames[0],frames[0],frames[2]],{nowCapturedAtMs:1300}).available,false);
+});
+
+test('requires explicit user confirmation and still forbids movement guidance',()=>{
+  const {analyzeMarkerFrameSequence,confirmTrackedPlayerMarker}=require('../core/genshin-minimap-observation');
+  const frames=[1000,1100,1200].map((capturedAtMs,i)=>({
+    capturedAtMs,candidates:[{center:{x:0.4+i*0.001,y:0.6}}]
+  }));
+  const tracking=analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:1300});
+  const pending=confirmTrackedPlayerMarker(tracking);
+  assert.equal(pending.available,false);
+  const confirmed=confirmTrackedPlayerMarker(tracking,{userConfirmed:true});
+  assert.equal(confirmed.available,true);
+  assert.equal(confirmed.playerIdentityVerified,true);
+  assert.equal(confirmed.canGuideMovement,false);
+});
