@@ -1604,3 +1604,25 @@ test('scene classification does not convert ambiguous text or completion text in
   assert.equal(classifyOcrSceneState('', 'The reward is mentioned in a tutorial'), 'unknown');
   assert.equal(classifyOcrSceneState('', 'Explore the world'), 'unknown');
 });
+
+
+test('minimap identity readiness requires calibrated map, region, floor, and a fresh frame', () => {
+  const { assessMinimapIdentity } = require('../core/game-agent-runtime');
+  const now = 5000;
+  const missing = assessMinimapIdentity(null, 4900, now);
+  assert.equal(missing.status, 'map_identity_incomplete');
+  assert.equal(missing.canGuideMovement, false);
+
+  const incomplete = assessMinimapIdentity({ mapId: 2, region: 'Mondstadt', floor: '' }, 4900, now);
+  assert.equal(incomplete.status, 'map_identity_incomplete');
+
+  const stale = assessMinimapIdentity({ mapId: 2, region: 'Mondstadt', floor: 'surface' }, 3000, now);
+  assert.equal(stale.status, 'minimap_frame_stale_or_invalid');
+  assert.equal(stale.canGuideMovement, false);
+
+  const ready = assessMinimapIdentity({ mapId: 2, region: ' Mondstadt ', floor: 'surface' }, 4900, now);
+  assert.equal(ready.status, 'calibrated_map_identity_available');
+  assert.equal(ready.region, 'Mondstadt');
+  assert.equal(ready.verified, false);
+  assert.equal(ready.canGuideMovement, false);
+});
