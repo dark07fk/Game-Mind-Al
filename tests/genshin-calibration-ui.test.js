@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pointFromClient, pointFromContainedImage, normalizePointWithinRect, sameCalibrationViewport, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
+const { pointFromClient, pointFromContainedImage, normalizePointWithinRect, assessSavedCalibrationContext, sameCalibrationViewport, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
 
 test('maps a screen tap to normalized image coordinates', () => {
   assert.deepEqual(
@@ -69,6 +69,27 @@ test('cancels stale asynchronous capture work after calibration state invalidati
  assert.ok(ui.includes("['[data-map-id]','[data-map-region]','[data-map-floor]'].forEach(selector=>"));
  assert.ok(ui.includes('const clearWorldAnchorReview=()=>{'));
  assert.ok(ui.includes('clearStabilityReview();'));
+});
+
+
+test('accepts saved calibration only for the exact map identity and viewport signature',()=>{
+ const calibration={
+  version:1,orientation:'landscape',
+  mapIdentity:{mapId:'map-a',region:'Mondstadt',floor:'Ground'},
+  viewportAspectRatio:16/9,
+  viewport:{width:1920,height:1080,orientationType:'landscape-primary',orientationAngle:90}
+ };
+ const context={mapIdentity:{...calibration.mapIdentity},
+  viewport:{...calibration.viewport}};
+ assert.equal(assessSavedCalibrationContext(calibration,context).compatible,true);
+ assert.equal(assessSavedCalibrationContext(calibration,{...context,
+  mapIdentity:{...context.mapIdentity,region:'Liyue'}}).compatible,false);
+ assert.equal(assessSavedCalibrationContext(calibration,{...context,
+  viewport:{...context.viewport,width:1600}}).compatible,false);
+ assert.equal(assessSavedCalibrationContext(calibration,{...context,
+  viewport:{...context.viewport,orientationAngle:0}}).compatible,false);
+ assert.equal(assessSavedCalibrationContext({...calibration,viewport:null},context).compatible,false);
+ assert.equal(assessSavedCalibrationContext(calibration,{}).compatible,false);
 });
 
 test('invalidates calibration viewport when dimensions or orientation change',()=>{
