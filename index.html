@@ -696,7 +696,11 @@
       const status=document.getElementById("voiceTtsPlaybackStatus");
       if(!voiceSession){status.textContent="مدير جلسة الصوت غير متاح.";return;}
       status.textContent="جارٍ تجهيز محرك النطق المحلي...";
-      try{await voiceSession.speak("مرحباً، هذا اختبار للنطق باللغة العربية الفصحى.");status.textContent="اكتمل اختبار النطق المحلي.";}
+      try{
+        if(voiceSession.snapshot().state===voiceSession.STATE.ERROR)await voiceSession.stop();
+        await voiceSession.speak("مرحباً، هذا اختبار للنطق باللغة العربية الفصحى.");
+        status.textContent="اكتمل اختبار النطق المحلي.";
+      }
       catch(error){status.textContent="تعذر النطق: "+error.message;}
     };
     window.stopArabicTts=async function(){
@@ -848,6 +852,7 @@
       }
       voiceCaptureStartPending=true;startButton.disabled=true;cancelButton.disabled=false;
       try{
+        if(voiceSession.snapshot().state===voiceSession.STATE.ERROR)await voiceSession.stop();
         await voiceSession.grantPermission(true);
         await voiceSession.pressToTalk();
         return voiceSession.snapshot().state===voiceSession.STATE.RECORDING;
