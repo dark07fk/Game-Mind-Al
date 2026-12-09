@@ -55,6 +55,16 @@
     };
   }
 
+  function validateCalibrationImageBinding(frame,image) {
+    if(!frame||typeof frame.dataUrl!=='string'||!frame.dataUrl.startsWith('data:image/')||
+      !image||image.complete!==true||!Number.isFinite(image.naturalWidth)||image.naturalWidth<=0||
+      !Number.isFinite(image.naturalHeight)||image.naturalHeight<=0||
+      image.src!==frame.dataUrl||(image.currentSrc&&image.currentSrc!==frame.dataUrl))
+      return {available:false,stable:false,reason:'الصورة المعروضة ليست الصورة نفسها المرتبطة بتوقيت لقطة المعايرة، أو لم يكتمل تحميلها.'};
+    return {available:true,stable:true,width:image.naturalWidth,height:image.naturalHeight,
+      reason:'مصدر الصورة المعروضة مطابق لبيانات لقطة المعايرة.'};
+  }
+
   function validateCalibrationFrameDimensions(current,expected=null) {
     const valid=value=>value&&Number.isInteger(value.width)&&value.width>0&&
       Number.isInteger(value.height)&&value.height>0;
@@ -803,10 +813,9 @@
             activeCalibrationAnchorIndex>=reviewedWorldAnchors.length)return;
           if(!sameTrackingIdentity(calibrationCaptureIdentity,readTrackingIdentity()))
             throw new Error('تغيّرت هوية الخريطة أثناء التقاط النقاط؛ ألغِ المجموعة وابدأ من جديد.');
-          if(!captureCalibrationImage.complete||captureCalibrationImage.naturalWidth<=0||
-            captureCalibrationImage.naturalHeight<=0)
-            throw new Error('لم تكتمل معاينة صورة الشاشة بعد؛ انتظر ظهورها ثم حاول مجدداً.');
-          const dimensions={width:captureCalibrationImage.naturalWidth,height:captureCalibrationImage.naturalHeight};
+          const imageBinding=validateCalibrationImageBinding(activeCalibrationFrame,captureCalibrationImage);
+          if(!imageBinding.available)throw new Error(imageBinding.reason);
+          const dimensions={width:imageBinding.width,height:imageBinding.height};
           const dimensionReview=validateCalibrationFrameDimensions(dimensions,calibrationCaptureDimensions);
           if(!dimensionReview.available||!dimensionReview.stable)throw new Error(dimensionReview.reason);
           if(!calibrationCaptureDimensions)calibrationCaptureDimensions=dimensions;
@@ -860,6 +869,9 @@
             throw new Error('فاحص ثبات اللقطات غير متاح.');
           const result=api.assessCalibrationSnapshotStability(snapshots);
           if(!result.available||!result.stable)throw new Error(result.reason||'لم تجتز النقاط فحص الاستقرار.');
+          if(!Array.isArray(result.frameTimestamps)||result.frameTimestamps.length!==snapshots.length||
+            result.frameTimestamps.some((timestamp,index)=>timestamp!==snapshots[index].capturedAtMs))
+            throw new Error('توقيتات فحص الاستقرار لا تطابق توقيتات الصور التي سُجلت عليها النقاط.');
           const captureApi=window.GameMindGenshinMinimapCapture;
           if(!captureApi||typeof captureApi.decodeDataUrlToImageData!=='function'||
             typeof api.estimateBackgroundRotation!=='function')
@@ -1062,5 +1074,5 @@
     return { open, close, load, clear };
   }
 
-  return { STEPS, pointFromClient, pointFromContainedImage, normalizePointWithinRect, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
+  return { STEPS, pointFromClient, pointFromContainedImage, normalizePointWithinRect, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
 });
