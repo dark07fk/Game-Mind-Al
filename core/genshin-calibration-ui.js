@@ -54,7 +54,26 @@
       viewportAspectRatio: Number.isFinite(viewportAspectRatio) && viewportAspectRatio > 1 ? viewportAspectRatio : null, savedAt: new Date().toISOString() };
   }
 
-  function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {}, onObservation = () => {} } = {}) {
+  function buildWorldTransform(anchors, mapIdentity, observationApi) {
+    if (!mapIdentity || ['mapId','region','floor'].some(key =>
+      typeof mapIdentity[key] !== 'string' || !mapIdentity[key].trim())) {
+      throw new Error('هوية الخريطة غير مكتملة؛ أدخل المعرّف والمنطقة والطابق.');
+    }
+    if (!observationApi || typeof observationApi.calibrateWorldTransform !== 'function') {
+      throw new Error('محرك معايرة إحداثيات العالم غير متاح.');
+    }
+    if (!Array.isArray(anchors) || anchors.length < 4) {
+      throw new Error('أدخل أربع نقاط مرجعية موثقة على الأقل.');
+    }
+    return observationApi.calibrateWorldTransform({
+      mapId:mapIdentity.mapId.trim(),
+      region:mapIdentity.region.trim(),
+      floor:mapIdentity.floor.trim(),
+      anchors
+    });
+  }
+
+  function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {}, onObservation = () => {}, onWorldTransform = () => {} } = {}) {
     let overlay = null;
     let points = {};
     let stepIndex = 0;
@@ -102,6 +121,11 @@
         '<label>المنطقة <input data-map-region type="text" autocomplete="off" placeholder="أدخل المنطقة الظاهرة"></label>' +
         '<label>الطابق <input data-map-floor type="text" autocomplete="off" placeholder="مثلاً Ground"></label>' +
         '<p>لا تكتب قيمة تخمينية. هذه الحقول لا تكتشف الهوية تلقائياً.</p></fieldset>' +
+        '<fieldset data-world-calibration><legend>معايرة إحداثيات العالم (اختيارية)</legend>' +
+        '<p>أدخل أربع نقاط أو أكثر من مواقع متطابقة على الخريطة المصغّرة والخريطة العالمية. لا تستخدم إحداثيات تقديرية.</p>' +
+        '<textarea data-world-anchors rows="7" spellcheck="false" placeholder=\'[{"minimap":{"x":0.2,"y":0.3},"world":{"x":100,"y":200}}, ...]\'></textarea>' +
+        '<button type="button" data-calibrate-world>تحقق وحفظ تحويل العالم</button>' +
+        '<p data-world-status aria-live="polite">لم تُعاير إحداثيات العالم بعد.</p></fieldset>' +
         '<strong data-step></strong><span data-progress></span>' +
         '<div class="gm-calibration-image-wrap"><img alt="إطار شاشة اللعبة للمعايرة"></div>' +
         '<p data-status aria-live="polite">اضغط النقطة المطلوبة على الصورة.</p>' +
@@ -189,6 +213,25 @@
           showMessage(error && error.message ? error.message : 'تعذر تحليل الخريطة المصغّرة.');
         } finally { analyzeButton.disabled = false; }
       };
+      overlay.querySelector('[data-calibrate-world]').onclick = () => {
+        const status = overlay.querySelector('[data-world-status]');
+        try {
+          const raw = overlay.querySelector('[data-world-anchors]').value;
+          const anchors = JSON.parse(raw);
+          const identity = {
+            mapId:overlay.querySelector('[data-map-id]').value,
+            region:overlay.querySelector('[data-map-region]').value,
+            floor:overlay.querySelector('[data-map-floor]').value
+          };
+          const transform = buildWorldTransform(anchors,identity,window.GameMindGenshinMinimapObservation);
+          onWorldTransform(transform,anchors);
+          status.textContent = 'نجحت المعايرة: ' + transform.anchorCount + ' نقاط؛ أكبر خطأ تحقق ' +
+            transform.maxValidationResidual.toFixed(3) + ' من وحدات الإحداثيات المدخلة. لم يتم تفعيل الحركة.';
+        } catch (error) {
+          status.textContent = error && error.message ? error.message : 'تعذرت معايرة إحداثيات العالم.';
+        }
+      };
+
       confirmButton.onclick = () => {
         const api = window.GameMindGenshinMinimapObservation;
         const confirmed = api.confirmTrackedPlayerMarker(trackedMarker,{userConfirmed:true});
@@ -251,5 +294,5 @@
     return { open, close, load, clear };
   }
 
-  return { STEPS, pointFromClient, buildCalibration, createCalibrationUi };
+  return { STEPS, pointFromClient, buildCalibration, buildWorldTransform, createCalibrationUi };
 });
