@@ -300,6 +300,77 @@
     });
   }
 
+  function associateMinimapBlobsWithCatalog({
+    visualCandidates,markers,minimapRect,transform,
+    frameCapturedAtMs,currentFrameCapturedAtMs,maxDistance,nowMs=Date.now(),maxAgeMs=1500
+  }={}){
+    const reject=reason=>({available:false,ambiguous:true,matches:[],requiresUserConfirmation:true,
+      worldPositionVerified:false,canGuideMovement:false,reason});
+    if(!Array.isArray(visualCandidates)||!visualCandidates.length||
+      !Array.isArray(markers)||!markers.length)return reject('لا توجد مرشحات بصرية أو علامات فهرس كافية للمقارنة.');
+    if(!minimapRect||![minimapRect.left,minimapRect.top,minimapRect.right,minimapRect.bottom].every(Number.isFinite)||
+      minimapRect.left<0||minimapRect.top<0||minimapRect.right>1||minimapRect.bottom>1||
+      minimapRect.right<=minimapRect.left||minimapRect.bottom<=minimapRect.top)
+      return reject('حدود الخريطة المصغرة غير صالحة.');
+    if(!transform?.coefficients||typeof transform.mapId!=='string'||!transform.mapId.trim()||
+      typeof transform.region!=='string'||!transform.region.trim()||
+      typeof transform.floor!=='string'||!transform.floor.trim())
+      return reject('تتطلب المقارنة معايرة عالمية وهوية خريطة مكتملة.');
+    if(!Number.isFinite(maxDistance)||maxDistance<=0)
+      return reject('يجب تحديد حد مسافة معايرة صريح قبل مقارنة العلامات.');
+    if(!Number.isFinite(frameCapturedAtMs)||!Number.isFinite(currentFrameCapturedAtMs)||
+      !Number.isFinite(nowMs)||currentFrameCapturedAtMs!==frameCapturedAtMs||
+      nowMs<frameCapturedAtMs||nowMs-frameCapturedAtMs>maxAgeMs)
+      return reject('إطار الخريطة المصغرة قديم أو استُبدل أثناء المقارنة.');
+    const cx=transform.coefficients.x,cy=transform.coefficients.y;
+    if(!Array.isArray(cx)||cx.length!==3||!Array.isArray(cy)||cy.length!==3||
+      !cx.every(Number.isFinite)||!cy.every(Number.isFinite))
+      return reject('معاملات التحويل الجغرافي غير صالحة.');
+    const eligible=markers.filter(marker=>marker&&Number.isFinite(marker.x)&&Number.isFinite(marker.y)&&
+      Number.isInteger(marker.mapId)&&String(marker.mapId)===transform.mapId&&
+      marker.region===transform.region&&(marker.floor||'')===transform.floor);
+    if(!eligible.length)return reject('لا توجد علامات فهرس تطابق هوية الخريطة والمنطقة والطابق.');
+    const projected=[];
+    for(let index=0;index<visualCandidates.length;index++){
+      const center=visualCandidates[index]?.center;
+      if(!center||!Number.isFinite(center.x)||!Number.isFinite(center.y)||
+        center.x<minimapRect.left||center.x>minimapRect.right||
+        center.y<minimapRect.top||center.y>minimapRect.bottom)
+        return reject('أحد المرشحات البصرية خارج حدود الخريطة المصغرة أو غير صالح.');
+      const x=(center.x-minimapRect.left)/(minimapRect.right-minimapRect.left);
+      const y=(center.y-minimapRect.top)/(minimapRect.bottom-minimapRect.top);
+      projected.push({index,world:{x:cx[0]*x+cx[1]*y+cx[2],y:cy[0]*x+cy[1]*y+cy[2]}});
+    }
+    const matches=projected.map(item=>{
+      const nearby=eligible.map(marker=>({marker,distance:Math.hypot(
+        marker.x-item.world.x,marker.y-item.world.y
+      )})).filter(entry=>entry.distance<=maxDistance).sort((a,b)=>a.distance-b.distance);
+      if(!nearby.length)return {candidateIndex:item.index,status:'no_spatial_match',
+        reason:'لا توجد علامة فهرس ضمن حد المسافة المحدد.'};
+      if(nearby.length>1&&Math.abs(nearby[0].distance-nearby[1].distance)<1e-6)
+        return {candidateIndex:item.index,status:'ambiguous',reason:'علامتان متقاربتان بالمسافة نفسها.'};
+      return {candidateIndex:item.index,markerId:nearby[0].marker.id,
+        distance:nearby[0].distance,status:'spatial_match_unverified',
+        reason:'تقارب هندسي بين مرشح بكسلي وعلامة فهرس؛ لا يثبت أن الأيقونة أو الموقع متطابقان.'};
+    });
+    const claimed=new Map();
+    for(const match of matches)if(match.markerId){
+      claimed.set(match.markerId,(claimed.get(match.markerId)||0)+1);
+    }
+    for(const match of matches)if(match.markerId&&claimed.get(match.markerId)>1){
+      match.status='ambiguous';
+      match.reason='أكثر من مرشح بصري يرتبط بعلامة الفهرس نفسها.';
+    }
+    return Object.freeze({
+      available:true,ambiguous:matches.some(match=>match.status==='ambiguous'),
+      matches:Object.freeze(matches.map(match=>Object.freeze(match))),
+      frameCapturedAtMs,requiresUserConfirmation:true,
+      worldPositionVerified:false,canGuideMovement:false,
+      source:'minimap_blob_to_catalog_spatial_comparison',
+      reason:'هذه مقارنة مكانية تقريبية وليست تعرّفاً بصرياً على شكل الأيقونة أو إثباتاً لهوية الموقع.'
+    });
+  }
+
   function projectPlayerPosition(observation,transform,{nowMs=Date.now(),maxAgeMs=1500}={}){
     const reject=reason=>({available:false,verified:false,canGuideMovement:false,reason});
     if(!observation?.available||observation.source!=='manually_calibrated_minimap_pixels'||
@@ -327,5 +398,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,projectPlayerPosition};
 });
