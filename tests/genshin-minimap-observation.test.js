@@ -1348,3 +1348,32 @@ test('rejects close marker matches without a sufficient best-match score margin'
  assert.match(result.reason,/هامش كافٍ/);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('uses a unique global assignment when local nearest matches conflict',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=(x,r)=>({center:{x,y:0.5},meanColor:{r,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const frames=[
+  {candidates:[make(0.20,200),make(0.24,100)]},
+  {candidates:[make(0.215,100),make(0.225,200)]},
+  {candidates:[make(0.23,200),make(0.21,100)]}
+ ];
+ const result=trackChromaticCandidatesAcrossFrames(frames,{maxDrift:0.08,minMatchScoreMargin:0.01});
+ assert.equal(result.available,true);
+ assert.equal(result.allCandidatesTracked,true);
+ assert.equal(result.candidatesTrackedPerFrame,2);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+test('rejects crossing marker paths when multiple global assignments are near tied',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=x=>({center:{x,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const frames=[
+  {candidates:[make(0.40),make(0.60)]},
+  {candidates:[make(0.49),make(0.51)]},
+  {candidates:[make(0.40),make(0.60)]}
+ ];
+ const result=trackChromaticCandidatesAcrossFrames(frames,{maxDrift:0.2,minMatchScoreMargin:0.15});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/توزيعات كاملة متقاربة/);
+});
