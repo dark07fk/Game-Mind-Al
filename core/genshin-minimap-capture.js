@@ -126,6 +126,9 @@
         index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
         aspectRatio:candidate.aspectRatio,orientationAxisDegrees:candidate.orientationAxisDegrees,
         orientationAxisConfidence:candidate.orientationAxisConfidence,
+        orientationAxisSkewness:candidate.orientationAxisSkewness,
+        orientationPolarityHint:candidate.orientationPolarityHint,
+        orientationPolarityConfidence:candidate.orientationPolarityConfidence,
         facingDirectionAvailable:false,orientationRequiresVisualReview:true
       })): [];
     const backgroundRotation=typeof observationApi.estimateBackgroundRotation==='function'
