@@ -17,6 +17,12 @@ test('Genshin gameplay loop uses original OCR output without localization rewrit
   assert.doesNotMatch(recognizer, /GenshinLiveOcrTranslation|translateGenshinContent|translateOcrResult/);
 });
 
+test('Genshin planner receives map candidates only through the bounded catalog lookup', () => {
+  assert.match(html,/getObjectiveMapCandidates:async \\({goal,visibleText}\\)=>/);
+  assert.match(html,/findGenshinObjectiveMapCandidates/);
+  assert.match(html,/lookup\\({goal,visibleText,limit:10}\\)/);
+});
+
 test('Genshin goal completion requires fresh OCR and stable active-game accessibility evidence', () => {
   const connect = html.indexOf('gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({');
   const end = html.indexOf('const genshinAdapter=gameplayAgent.getAdapter()', connect);
