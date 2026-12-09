@@ -287,3 +287,53 @@ test('reports region map and floor identity checks independently for manual revi
   assert.equal(result.autoNavigationAllowed,false);
  }
 });
+
+
+test('matches calibration anchors only to exact imported catalog references and full map identity',()=>{
+ const {matchCalibrationAnchorsToCatalog}=require('../core/genshin-map-catalog');
+ const markers=[
+  {id:'ref-a',type:'waypoint',mapId:4,region:'Mondstadt',floor:'Surface',title:'A',x:0,y:0},
+  {id:'ref-b',type:'waypoint',mapId:4,region:'Mondstadt',floor:'Surface',title:'B',x:100,y:0},
+  {id:'ref-c',type:'chest',mapId:4,region:'Mondstadt',floor:'Surface',title:'C',x:0,y:100},
+  {id:'ref-d',type:'statue',mapId:4,region:'Mondstadt',floor:'Surface',title:'D',x:100,y:100}
+ ];
+ const anchors=markers.map((marker,index)=>({referenceId:marker.id,
+  minimap:{x:index%2,y:index>1?1:0},world:{x:marker.x,y:marker.y}}));
+ const result=matchCalibrationAnchorsToCatalog(markers,anchors,{mapId:'4',region:'Mondstadt',floor:'Surface'});
+ assert.equal(result.available,true);
+ assert.equal(result.verified,false);
+ assert.equal(result.canGuideMovement,false);
+ assert.equal(result.matches.length,4);
+ assert.equal(result.matches[0].sourceVerified,true);
+ const cases=[
+  {anchors:anchors.map((a,i)=>i===0?{...a,referenceId:'not-in-catalog'}:a)},
+  {anchors:anchors.map((a,i)=>i===1?{...a,world:{x:101,y:0}}:a)},
+  {anchors:anchors.map((a,i)=>i===2?{...a,referenceId:'ref-a'}:a)},
+  {mapId:'5'},
+  {region:'Liyue'},
+  {floor:'Underground'}
+ ];
+ for(const item of cases){
+  const checked=matchCalibrationAnchorsToCatalog(markers,item.anchors||anchors,{
+   mapId:item.mapId||'4',region:item.region||'Mondstadt',floor:item.floor||'Surface'
+  });
+  assert.equal(checked.available,false);
+  assert.equal(checked.canGuideMovement,false);
+ }
+});
+
+test('rejects catalog calibration anchors without source coordinates or complete floor identity',()=>{
+ const {matchCalibrationAnchorsToCatalog}=require('../core/genshin-map-catalog');
+ const markers=[
+  {id:'a',mapId:1,region:'Mondstadt',floor:'Surface',title:'A',x:0,y:0},
+  {id:'b',mapId:1,region:'Mondstadt',floor:'Surface',title:'B',x:100,y:0},
+  {id:'c',mapId:1,region:'Mondstadt',floor:'Surface',title:'C',x:0,y:100},
+  {id:'d',mapId:1,region:'Mondstadt',floor:'Surface',title:'D',x:100,y:100}
+ ];
+ const anchors=markers.map((m,i)=>({referenceId:m.id,minimap:{x:i%2,y:i>1?1:0},world:{x:m.x,y:m.y}}));
+ const missingCoordinate=markers.map((m,i)=>i===2?({...m,x:undefined}):m);
+ assert.equal(matchCalibrationAnchorsToCatalog(missingCoordinate,anchors,
+  {mapId:1,region:'Mondstadt',floor:'Surface'}).available,false);
+ assert.equal(matchCalibrationAnchorsToCatalog(markers,anchors,
+  {mapId:1,region:'Mondstadt',floor:''}).available,false);
+});
