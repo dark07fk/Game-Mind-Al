@@ -24,7 +24,7 @@
     return { x, y };
   }
 
-  function buildCalibration(points) {
+  function buildCalibration(points, viewportAspectRatio) {
     const controls = {};
     for (const name of ['attack', 'skill', 'burst', 'jump', 'interact', 'dash']) {
       if (!points[name]) throw new Error('لم يتم تحديد جميع الأزرار');
@@ -39,7 +39,7 @@
       }
       zones[name] = { left: a.x, top: a.y, right: b.x, bottom: b.y };
     }
-    return { version: 1, orientation: 'landscape', controls, zones, savedAt: new Date().toISOString() };
+    return { version: 1, orientation: 'landscape', controls, zones, viewportAspectRatio: Number.isFinite(viewportAspectRatio) && viewportAspectRatio > 1 ? viewportAspectRatio : null, savedAt: new Date().toISOString() };
   }
 
   function createCalibrationUi({ getFrame, validateCalibration, onSaved = () => {} } = {}) {
@@ -113,7 +113,7 @@
       overlay.querySelector('[data-save]').onclick = () => {
         try {
           if (Object.keys(points).length !== STEPS.length) throw new Error('أكمل تحديد النقاط العشر أولاً.');
-          const calibration = buildCalibration(points);
+          const calibration = buildCalibration(points, window.innerWidth / window.innerHeight);
           if (typeof validateCalibration === 'function' && !validateCalibration(calibration)) {
             throw new Error('فشل التحقق من بيانات المعايرة.');
           }
