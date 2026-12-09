@@ -7,6 +7,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
 const STATES = Object.freeze({
   STOPPED: 'stopped',
+  STOPPING: 'stopping',
   RUNNING: 'running',
   PAUSED: 'paused',
   ERROR: 'error'
@@ -266,8 +267,8 @@ function createGameAgent({
   }
 
   function stop() {
-    if (state === STATES.STOPPED) return loopPromise || Promise.resolve({ state, reason, actionCount });
-    setState(STATES.STOPPED, 'user_stopped');
+    if (state === STATES.STOPPED || state === STATES.STOPPING) return loopPromise || Promise.resolve({ state, reason, actionCount });
+    setState(STATES.STOPPING, 'user_stopping');
     controller?.abort();
     if (resumeWaiter) resumeWaiter();
     return loopPromise || Promise.resolve({ state, reason, actionCount });
