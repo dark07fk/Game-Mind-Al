@@ -38,7 +38,7 @@ test('switching the selected game stops the previous agent and disarms old input
   assert.ok(picker >= 0 && next > picker);
   const selection = activity.slice(picker, next);
   assert.ok(selection.includes('window.stopGameMindAgent && window.stopGameMindAgent()'));
-  assert.ok(selection.indexOf('window.stopGameMindAgent') < selection.indexOf('disarmActiveService()'));
+  assert.ok(selection.indexOf('disarmActiveService()') < selection.indexOf('window.stopGameMindAgent'));
   assert.ok(selection.includes('cancelPendingAgentStart()'));
 });
 
@@ -71,4 +71,22 @@ test('accessibility input rejects overlapping gestures until Android completes o
   assert.ok(service.includes('override fun onCancelled(gestureDescription: GestureDescription?)'));
   assert.ok(service.includes('if (!accepted) gestureInFlight.set(false)'));
   assert.ok(service.includes('synchronized(gestureLock)'));
+});
+
+
+test('normalized tap and swipe coordinates use the current real display dimensions', () => {
+  const activity = fs.readFileSync(path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/MainActivity.kt'), 'utf8');
+  const tapStart = activity.indexOf('tapDispatcher = { x, y ->');
+  const swipeStart = activity.indexOf('swipeDispatcher = { startX, startY, endX, endY, duration ->');
+  const tapBlock = activity.slice(tapStart, activity.indexOf('swipeDispatcher =', tapStart));
+  const swipeBlock = activity.slice(swipeStart, activity.indexOf('accessibilitySnapshot =', swipeStart));
+  assert.ok(tapStart >= 0 && swipeStart > tapStart);
+  assert.ok(tapBlock.includes('windowManager.defaultDisplay.getRealMetrics(metrics)'));
+  assert.ok(tapBlock.includes('x * (metrics.widthPixels - 1).coerceAtLeast(1)'));
+  assert.ok(tapBlock.includes('y * (metrics.heightPixels - 1).coerceAtLeast(1)'));
+  assert.ok(swipeBlock.includes('windowManager.defaultDisplay.getRealMetrics(metrics)'));
+  assert.ok(swipeBlock.includes('startX * maxX, startY * maxY'));
+  assert.ok(swipeBlock.includes('endX * maxX, endY * maxY'));
+  assert.ok(swipeBlock.includes('metrics.widthPixels - 1'));
+  assert.ok(swipeBlock.includes('metrics.heightPixels - 1'));
 });
