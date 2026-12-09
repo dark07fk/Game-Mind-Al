@@ -28,7 +28,7 @@ test('converts official points and preserves map coordinates',()=>{
   assert.equal(result.version,1);
   assert.equal(result.markers.length,5);
   assert.deepEqual(result.markers[0],{
-    id:'teyvat:10',type:'statue',region:'Mondstadt',
+    id:'teyvat:10',mapId:2,type:'statue',region:'Mondstadt',
     title:'نقاط الانتقال / تمثال السبعة',x:12.5,y:-4
   });
   assert.equal(result.markers[1].title,'مقتنيات نادرة / عين الريح');
