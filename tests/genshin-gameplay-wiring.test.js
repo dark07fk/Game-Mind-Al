@@ -107,3 +107,24 @@ test('landscape calibration is unavailable to gameplay input after rotation to p
   assert.ok(html.includes('window.getGenshinCalibration=()=>window.getActiveGenshinCalibration()'));
   assert.ok(html.includes('window.executeCalibratedGenshinAction=action=>{\n      const calibration=window.getActiveGenshinCalibration();'));
 });
+
+
+test('game switching waits for gameplay agent and voice session shutdown before selecting the next game', () => {
+  const activity = fs.readFileSync(
+    path.join(__dirname, '..', 'android/app/src/main/java/ai/gamemind/MainActivity.kt'),
+    'utf8'
+  );
+  const start = activity.indexOf('private fun showGamePicker()');
+  const end = activity.indexOf('private fun launchSelectedGame()', start);
+  const picker = activity.slice(start, end);
+  const stopRequest = picker.indexOf('window.stopGameMindAgent()');
+  const callback = picker.indexOf(') { result ->', stopRequest);
+  const selection = picker.indexOf('selectedGamePackage = info.packageName');
+  const launch = picker.indexOf('launchSelectedGame()', selection);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(picker.includes('GameMindInputAccessibilityService.disarmActiveService()'));
+  assert.ok(stopRequest >= 0 && callback > stopRequest);
+  assert.ok(selection > callback && launch > selection);
+  assert.ok(picker.includes('if (result != "true")'));
+  assert.ok(picker.includes('لم يتم تبديل اللعبة'));
+});
