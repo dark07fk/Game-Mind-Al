@@ -959,9 +959,16 @@
       const previous=track.observations[track.observations.length-2];
       let predictionError=0;
       if(previous&&Number.isInteger(previousIndex)&&track.lastFrame>previousIndex){
-        const span=track.lastFrame-previousIndex,steps=frameIndex-track.lastFrame;
-        const predicted={x:last.center.x+(last.center.x-previous.center.x)/span*steps,
-          y:last.center.y+(last.center.y-previous.center.y)/span*steps};
+        const previousTime=frames[previousIndex]?.capturedAtMs;
+        const lastTime=frames[track.lastFrame]?.capturedAtMs;
+        const currentTime=frames[frameIndex]?.capturedAtMs;
+        const observedDuration=lastTime-previousTime;
+        const predictionDuration=currentTime-lastTime;
+        if(!Number.isFinite(observedDuration)||observedDuration<=0||
+          !Number.isFinite(predictionDuration)||predictionDuration<=0)return Infinity;
+        const timeRatio=predictionDuration/observedDuration;
+        const predicted={x:last.center.x+(last.center.x-previous.center.x)*timeRatio,
+          y:last.center.y+(last.center.y-previous.center.y)*timeRatio};
         predictionError=Math.hypot(candidate.center.x-predicted.x,candidate.center.y-predicted.y);
         if(frameIndex-track.lastFrame>1&&predictionError>maxDrift*maxRecoveryPredictionErrorRatio)
           return Infinity;
