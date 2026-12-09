@@ -66,6 +66,7 @@ function createGameAgent({
   plan,
   execute,
   validateAction = () => true,
+  validateCompletion = async () => true,
   verifyAction = () => true,
   onStateChange = () => {},
   maxActionsPerSession = 500,
@@ -76,8 +77,8 @@ function createGameAgent({
   for (const [name, fn] of Object.entries({ observe, perceive, plan, execute })) {
     if (typeof fn !== 'function') throw new TypeError(name + ' must be a function');
   }
-  if (typeof validateAction !== 'function' || typeof verifyAction !== 'function' ||
-      typeof onStateChange !== 'function') {
+  if (typeof validateAction !== 'function' || typeof validateCompletion !== 'function' ||
+      typeof verifyAction !== 'function' || typeof onStateChange !== 'function') {
     throw new TypeError('callbacks must be functions');
   }
   if (!Number.isInteger(postActionDelayMs) || postActionDelayMs < 0 || postActionDelayMs > 2000) {
@@ -133,6 +134,11 @@ function createGameAgent({
 
         if (signal.aborted || state === STATES.STOPPED) break;
         if (action && action.done === true) {
+          const completionVerified = await validateCompletion({ observation, perception, signal, actionCount });
+          if (signal.aborted) break;
+          if (completionVerified !== true) {
+            throw new Error('لا توجد أدلة موثوقة تؤكد اكتمال هدف اللعبة؛ لن أعلن اكتماله');
+          }
           setState(STATES.STOPPED, 'goal_reached');
           break;
         }
