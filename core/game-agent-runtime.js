@@ -274,8 +274,8 @@
   }
 
   function assessEnemyCombatState(ocrText, healthBarAnalysis) {
-    const lines=(typeof ocrText==='string'?ocrText:'').split(/[\\n\\r]+/).map(line=>line.trim()).filter(Boolean);
-    const countPattern=/^(?:remaining opponents|opponents remaining|الخصوم المتبقون|الخصوم المتبقية)\\s*[:：]?\\s*(\\d{1,2})$/i;
+    const lines=(typeof ocrText==='string'?ocrText:'').split(/[\n\r]+/).map(line=>line.trim()).filter(Boolean);
+    const countPattern=/^(?:remaining opponents|opponents remaining|الخصوم المتبقون|الخصوم المتبقية)\s*[:：]?\s*(\d{1,2})$/i;
     const readings=[];
     for(const line of lines){
       const match=line.match(countPattern);
@@ -285,8 +285,6 @@
     const uniqueCounts=[...new Set(readings.map(item=>item.count))];
     const enemyBars=healthBarAnalysis&&Array.isArray(healthBarAnalysis.bars)
       ?healthBarAnalysis.bars.filter(bar=>bar&&bar.role==='enemy'):[];
-    const countStatus=uniqueCounts.length===1?'explicit_count_text_unverified':
-      uniqueCounts.length>1?'conflicting_count_text':'count_not_visible';
     return {
       status:uniqueCounts.length===1?'enemy_count_signal_visible':
         uniqueCounts.length>1?'ambiguous_enemy_count':
@@ -299,7 +297,8 @@
         fillExtentEstimate:Number.isFinite(bar.fillExtentEstimate)?bar.fillExtentEstimate:null,
         fillExtentStatus:bar.fillExtentStatus||'unknown'
       })),
-      countStatus,
+      countStatus:uniqueCounts.length===1?'explicit_count_text_unverified':
+        uniqueCounts.length>1?'conflicting_count_text':'count_not_visible',
       verified:false,
       canGuideCombat:false,
       reason:'عدد الخصوم من OCR إشارة نصية غير مؤكدة؛ ومناطق أشرطة الخصوم معايرة يدوية ولا تثبت عدد الخصوم أو هويتهم أو حالتهم.'
@@ -315,7 +314,7 @@
     if(!ordered)return {status:'invalid_frame_sequence',framesUsed:frameResults.length,
       opponentCount:null,stableAcrossFrames:false,verified:false,canGuideCombat:false};
     const assessments=frameResults.map(frame=>{
-      const text=Array.isArray(frame.lines)?frame.lines.map(line=>line&&typeof line.text==='string'?line.text:'').join('\\n'):'';
+      const text=Array.isArray(frame.lines)?frame.lines.map(line=>line&&typeof line.text==='string'?line.text:'').join('\n'):'';
       return assessEnemyCombatState(text,{bars:[]});
     });
     const counts=assessments.map(item=>item.opponentCount);
@@ -325,8 +324,7 @@
       (allVisible&&!sameCount);
     return {
       status:sameCount?'count_signal_stable_across_frames':
-        conflicting?'count_signal_changed_or_conflicted':
-        'count_signal_not_persistent',
+        conflicting?'count_signal_changed_or_conflicted':'count_signal_not_persistent',
       opponentCount:sameCount?counts[0]:null,
       frameCounts:counts,
       framesUsed:frameResults.length,
