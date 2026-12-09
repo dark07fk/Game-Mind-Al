@@ -1263,9 +1263,15 @@
           sourceVerified:catalogProvenanceValid
         }:null};
     });
-    const provenanceComplete=clean.every(anchor=>anchor.provenance!==null);
+    const provenanceComplete=clean.every(anchor=>anchor.provenance!==null&&
+      anchor.provenance.source==='imported_genshin_map_catalog'&&
+      anchor.provenance.sourceVerified===true&&
+      typeof anchor.provenance.catalogMarkerId==='string'&&
+      anchor.provenance.catalogMarkerId===anchor.provenance.referenceId);
     const provenanceReferences=Object.freeze(clean.map((anchor,index)=>Object.freeze({
-      anchorIndex:index,available:anchor.provenance!==null,
+      anchorIndex:index,available:anchor.provenance!==null&&
+        anchor.provenance.source==='imported_genshin_map_catalog'&&anchor.provenance.sourceVerified===true&&
+        anchor.provenance.catalogMarkerId===anchor.provenance.referenceId,
       kind:anchor.provenance?.kind||'missing_or_invalid',
       referenceId:anchor.provenance?.referenceId||null,
       source:anchor.provenance?.source||null,
