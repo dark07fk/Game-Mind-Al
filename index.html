@@ -1313,6 +1313,17 @@
       const summary=document.getElementById("genshinTaskProgressSummary");
       const list=document.getElementById("genshinTaskEvidenceList");
       if(summary)summary.textContent="الهدف: "+(progress.goal||"غير محدد")+" · الحالة: "+(progress.completionVerified?"اكتمل بتحقق مستقل":"قيد التنفيذ / غير مؤكد")+" · ملاحظات: "+progress.observationCount+" · زيارات أكدها المستخدم: "+progress.confirmedVisitedCount+" · اقتراحات فهرس: "+progress.candidateSuggestionCount;
+      const suggestionsList=document.getElementById("genshinTaskSuggestionsList");
+      if(suggestionsList){
+        suggestionsList.innerHTML="";
+        (progress.suggestedSteps||[]).forEach((step,index)=>{
+          const row=document.createElement("div");row.className="notice";
+          const label=document.createElement("b");label.textContent=(index+1)+". "+step;
+          const state=document.createElement("p");state.textContent="اقتراح غير معتمد — يحتاج مراجعتك.";
+          row.append(label,state);suggestionsList.append(row);
+        });
+        if(!suggestionsList.children.length)suggestionsList.innerHTML='<div class="empty">لا توجد اقتراحات تنتظر المراجعة.</div>';
+      }
       const stepsList=document.getElementById("genshinTaskStepsList");
       const stepsSummary=document.getElementById("genshinTaskStepsSummary");
       if(stepsSummary)stepsSummary.textContent="الخطوات: "+(progress.stepCounts?.verified||0)+" موثقة مستقلاً من "+(progress.stepCounts?.total||0)+" · "+(progress.stepCounts?.userConfirmed||0)+" مؤكدة من المستخدم فقط.";
@@ -1332,7 +1343,7 @@
         (progress.evidence||[]).slice(-8).reverse().forEach(item=>{
           const row=document.createElement("div");row.className="notice";
           const label=document.createElement("b");
-          label.textContent=({observation:"ملاحظة OCR",map_candidates:"مرشحات خريطة غير مؤكدة",confirmed_visit:"زيارة أكدها المستخدم",completion_verified:"إكمال تحقق منه مستقلاً"})[item.type]||"دليل";
+          label.textContent=({observation:"ملاحظة OCR",map_candidates:"مرشحات خريطة غير مؤكدة",confirmed_visit:"زيارة أكدها المستخدم",completion_verified:"إكمال تحقق منه مستقلاً",task_steps_suggested:"اقتراح خطوات غير معتمد",task_steps_approved:"اعتماد المستخدم للخطوات",task_step_user_confirmed:"تأكيد المستخدم لخطوة",task_step_verified:"تحقق مستقل من خطوة"})[item.type]||"دليل";
           const detail=document.createElement("p");detail.textContent=(item.summary||"")+(item.capturedAtMs?" · إطار "+item.capturedAtMs:"");
           row.append(label,detail);list.append(row);
         });
