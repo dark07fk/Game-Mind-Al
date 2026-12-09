@@ -403,3 +403,13 @@ test('invalidates pending OCR identity suggestions when map identity changes',()
  assert.ok(source.includes('if(!floorSuggestionStillCurrent())return;'));
  assert.ok(source.includes('applyIdentityButton.disabled=true;\n        applyFloorButton.disabled=true;'));
 });
+
+
+test('binds each identity OCR result to its exact frame and requires per-frame map identity',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(source.includes('const requestedFrameCapturedAtMs=current;'));
+ assert.ok(source.includes('capturedAtMs !== requestedFrameCapturedAtMs'));
+ assert.ok(source.includes('requireRegionEveryFrame:true'));
+ assert.ok(source.includes('requireFloorEveryFrame:true'));
+});
