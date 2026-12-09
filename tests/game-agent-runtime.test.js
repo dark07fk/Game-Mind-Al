@@ -515,7 +515,7 @@ test('adds exact map marker candidates to perception as non-authoritative contex
   let received=null;
   provider.getObjectiveMapCandidates=async input=>{
     received=input;
-    return [{marker:{id:'m-1',title:'Windrise Statue'},evidence:{goalTitleMatch:true,screenTitleMatch:false},hasCoordinates:true,requiresScreenConfirmation:true,autoNavigationAllowed:false}];
+    return [{marker:{id:'m-1',title:'Windrise Statue'},evidence:{goalTitleMatch:true,screenTitleMatch:false},hasCoordinates:true,screenTitleVisible:false,requiresWorldPositionConfirmation:true,autoNavigationAllowed:false}];
   };
   const runtime=createGameMindAgentRuntime({
     goal:'Reach Windrise Statue',provider,touchActions,
