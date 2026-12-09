@@ -138,6 +138,16 @@
         '<p data-status aria-live="polite">اضغط النقطة المطلوبة على الصورة.</p>' +
         '<div data-marker-preview style="position:relative;display:none"><img data-marker-image alt="معاينة إطار الخريطة" style="width:100%;display:block"><span data-marker-dot style="position:absolute;width:18px;height:18px;border:3px solid #00e6ce;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></span></div>' +
         '<pre data-marker-diagnostics aria-live="polite" style="white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px"></pre>' +
+        '<fieldset data-catalog-overlay><legend>مقارنة مرشحات الخريطة مع فهرس العلامات</legend>' +
+        '<p>اختر نوع العلامة بنفسك. النتائج تقارب مكاني غير مؤكد ولا تتعرف على الأيقونات.</p>' +
+        '<label>نوع العلامة <select data-catalog-type>' +
+        '<option value="waypoint">نقطة انتقال</option><option value="statue">تمثال السبعة</option>' +
+        '<option value="chest">صندوق</option><option value="oculus">عين عنصرية</option>' +
+        '<option value="puzzle">لغز</option><option value="world_quest">مهمة عالمية</option>' +
+        '<option value="archon_quest">مهمة أرشون</option><option value="hidden_area">منطقة مخفية</option>' +
+        '</select></label>' +
+        '<button type="button" data-compare-catalog disabled>قارن مع فهرس المنطقة والطابق الحاليين</button>' +
+        '<pre data-catalog-results aria-live="polite" style="white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px"></pre></fieldset>' +
         '<button type="button" data-analyze-marker>تحليل مؤشر الخريطة عبر 3 إطارات</button><button type="button" data-confirm-marker disabled>تأكيد أنه مؤشر اللاعب</button>' +
         '<div class="gm-calibration-actions"><button type="button" data-back>السابق</button>' +
         '<button type="button" data-next>التالي</button><button type="button" data-save>حفظ المعايرة</button>' +
@@ -175,6 +185,51 @@
       let trackedMarker = null;
       let latestTrackingResult = null;
       let minimapRect = null;
+      const compareCatalogButton = overlay.querySelector('[data-compare-catalog]');
+      const catalogResults = overlay.querySelector('[data-catalog-results]');
+      const catalogType = overlay.querySelector('[data-catalog-type]');
+      compareCatalogButton.onclick = async () => {
+        compareCatalogButton.disabled = true;
+        catalogResults.textContent = 'جارٍ مقارنة المرشحات بالفهرس…';
+        try {
+          if (!latestTrackingResult || !latestTrackingResult.chromaticTracking?.available)
+            throw new Error('حلّل الإطارات أولاً؛ يلزم مسار مرشح ملون مستقر.');
+          if (typeof window.findGenshinMarkersByConfirmedType !== 'function' ||
+              typeof window.compareLatestMinimapCatalogMarkers !== 'function')
+            throw new Error('ربط فهرس العلامات غير متاح.');
+          const calibration = typeof window.getActiveGenshinCalibration === 'function'
+            ? window.getActiveGenshinCalibration() : null;
+          if (!calibration || !calibration.mapIdentity)
+            throw new Error('أكمل هوية الخريطة ومعايرتها أولاً.');
+          const identity = calibration.mapIdentity;
+          const catalog = await window.findGenshinMarkersByConfirmedType({
+            confirmedType:catalogType.value,region:identity.region,
+            mapId:Number(identity.mapId),floor:identity.floor,limit:100
+          });
+          if (!catalog || !catalog.available) throw new Error(catalog?.reason || 'تعذر قراءة فهرس العلامات.');
+          if (!catalog.candidates || !catalog.candidates.length)
+            throw new Error(catalog.reason || 'لا توجد علامات مطابقة في الفهرس.');
+          const comparison = window.compareLatestMinimapCatalogMarkers({
+            visualCandidates:[latestTrackingResult.chromaticTracking],
+            markers:catalog.candidates.map(item=>item.marker),
+            confirmedType:catalogType.value,maxDistance:2
+          });
+          const rows = (comparison.matches || []).map(match => {
+            if (match.status === 'spatial_match_unverified')
+              return 'مرشح بصري #' + (match.candidateIndex + 1) + ' ↔ ' + match.markerId +
+                ' · فرق هندسي ' + Number(match.distance).toFixed(2) + ' · غير مؤكد';
+            if (match.status === 'ambiguous')
+              return 'مرشح بصري #' + (match.candidateIndex + 1) + ' · ملتبس بين ' +
+                (match.nearestMarkerId || '؟') + ' و' + (match.alternativeMarkerId || '؟');
+            return 'مرشح بصري #' + (match.candidateIndex + 1) + ' · لا توجد مطابقة مكانية';
+          });
+          catalogResults.textContent = rows.join('\\n') +
+            '\\n\\n' + (comparison.reason || catalog.reason) +
+            '\\nلا يثبت هذا التطابق نوع الأيقونة أو هوية الموقع، ولا يسمح بتوجيه الحركة.';
+        } catch (error) {
+          catalogResults.textContent = error && error.message ? error.message : 'تعذرت مقارنة الفهرس.';
+        } finally { compareCatalogButton.disabled = false; }
+      };
       analyzeButton.onclick = async () => {
         trackedMarker = null;
         confirmButton.disabled = true;
@@ -224,6 +279,10 @@
           if (!result.tracking.available) throw new Error(result.tracking.reason || 'لم يثبت وجود مرشح واحد ثابت.');
           trackedMarker = result.tracking;
           latestTrackingResult = result;
+          compareCatalogButton.disabled = !result.chromaticTracking?.available;
+          catalogResults.textContent = result.chromaticTracking?.available
+            ? 'مرشح ملون متسق جاهز للمقارنة. نوع العلامة سيظل اختياراً يدوياً.'
+            : 'لا توجد نتيجة ملونة مستقرة للمقارنة مع الفهرس.';
           const preview = overlay.querySelector('[data-marker-preview]');
           const previewImage = overlay.querySelector('[data-marker-image]');
           const dot = overlay.querySelector('[data-marker-dot]');
