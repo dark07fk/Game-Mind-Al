@@ -638,7 +638,7 @@
             const frameAfter=nativeProvider.getLatestFrameDataUrl();
             const capturedAtAfter=Number(bridge.latestFrameCapturedAtMs());
             if(frameBefore!==frameAfter||capturedAtBefore!==capturedAtAfter||accessibilityBefore!==accessibilityAfter)return false;
-            const combinedEvidence=(completionOcr?.text||'')+'\\n'+visibleAccessibility;
+            const combinedEvidence=(completionOcr?.text||'')+'\n'+visibleAccessibility;
             return GameMindAgentRuntime.hasExplicitGoalCompletionEvidence(goal,combinedEvidence);
           }
         },
