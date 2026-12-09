@@ -1115,6 +1115,10 @@
       let orientationAssessment={status:'unavailable',available:false,shapeDirectionCandidateAvailable:false,
         facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,
         canGuideMovement:false,reason:'لا توجد أدلة اتجاه متعددة الإطارات مرتبطة بالملاحظة الحالية.'};
+      let headingAssessment={status:'unavailable',verified:false,canGuideMovement:false,
+        facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,
+        frameCapturedAtMs:observation.frameCapturedAtMs,
+        reason:'لا يوجد مرجع عالمي مستقل يثبت اتجاه مواجهة الشخصية.'};
       if(typeof provider.getMinimapPositionProjection==='function'){
         try{
           const projected=await provider.getMinimapPositionProjection({
@@ -1185,6 +1189,7 @@
         minimapIdentityAssessment: assessMinimapIdentity(getCurrentMapIdentity(), observation.frameCapturedAtMs, observation.frameCapturedAtMs),
         positionAssessment,
         orientationAssessment,
+        headingAssessment,
         combatUiState: classifyCombatUiState(observation.ocr.text),
         combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text)),
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
@@ -1220,7 +1225,7 @@
         'لا تُرجع done:true لمجرد تغير النص أو المشهد أو اختفاء عنصر؛ لا تعتبر الهدف مكتملاً إلا إذا ظهرت علامة واجهة صريحة ومباشرة تخص الهدف، وسيجري التحقق منها بشكل مستقل. إذا لم تستطع تحديد علامة اكتمال واضحة فاستمر بالملاحظة أو انتظر.',
         'نتائج فهرس الخريطة (إن وجدت) هي مرشّحات بحث فقط وليست إثباتاً لموقع اللاعب أو لاتجاه الطريق. لا تختَر نقطة انتقال ولا تتحرك نحو مرشّح اعتماداً على الفهرس وحده؛ اشترط تطابق اسم ظاهر ودليلاً بصرياً مباشراً على موضع اللاعب والوجهة.',
         'لا تستخدم اتجاه أو مسافة مرشّح إلا إذا احتوى positionAssessment على verified:true وcanGuideMovement:true؛ هذا يتطلب إحداثيات لاعب حديثة من calibrated_minimap، وثقة كافية، وتطابق mapId والمنطقة والطابق. لا تستنتج هذه البيانات من OCR أو التخمين. إذا غاب التقييم الموثق فانتظر ولا تتحرك.',
-        'لا تنفذ move_vector إلا إذا كان positionAssessment موثوقاً ومطابقاً لإطار الملاحظة وهوية الخريطة، واجتاز المدقق المستقل؛ وصف الرؤية وحده لا يثبت اتجاه اللاعب. غياب التقييم يعني الانتظار.',
+        'لا تنفذ move_vector إلا إذا كان positionAssessment موثوقاً ومطابقاً لإطار الملاحظة وهوية الخريطة، وكان headingAssessment يحتوي verified:true وcanGuideMovement:true وfacingDirectionAvailable:true وcameraRotationVerified:true وplayerIdentityVerified:true على إطار وهوية الخريطة نفسيهما، واجتاز المدقق المستقل. محور شكل المؤشر أو توافقه مع حركة نسبية لا يثبت اتجاه مواجهة اللاعب؛ غياب أي شرط يعني الانتظار.',
         'لا تستنتج أسماء المهام أو نقاط الطريق أو عناصر العالم من المعرفة العامة وحدها؛ استخدم ما يظهر في الإطار الحالي فقط، وميّز بين النص المقروء والوصف البصري غير المؤكد.',
         'ملاحظات ما بعد الإجراء السابق (تغير نصي لا يثبت نجاح هدف اللعبة): ' + JSON.stringify(lastActionFeedback),
         'إذا كانت sceneState تساوي loading أو menu أو dialogue فلا تنفذ أي إدخال يغيّر اللعبة؛ أعد wait قصيراً ثم أعد الملاحظة. لا تفترض أن ظهور قائمة أو حوار يعني أن اختياراً مناسباً للهدف ظاهر.', 
@@ -1350,12 +1355,20 @@
       }
       if (action.type === 'move_vector') {
         const position=context.perception.positionAssessment;
+        const heading=context.perception.headingAssessment;
         if (!position || position.verified !== true || position.canGuideMovement !== true ||
             !Number.isFinite(position.confidence) || position.confidence < 0.9 ||
             position.frameCapturedAtMs !== context.perception.frameCapturedAtMs ||
             position.mapId !== context.perception.minimapIdentityAssessment?.mapId ||
             position.region !== context.perception.minimapIdentityAssessment?.region ||
             position.floor !== context.perception.minimapIdentityAssessment?.floor) return false;
+        if (!heading || heading.verified !== true || heading.canGuideMovement !== true ||
+            heading.facingDirectionAvailable !== true || heading.cameraRotationVerified !== true ||
+            heading.playerIdentityVerified !== true ||
+            heading.frameCapturedAtMs !== context.perception.frameCapturedAtMs ||
+            heading.mapId !== context.perception.minimapIdentityAssessment?.mapId ||
+            heading.region !== context.perception.minimapIdentityAssessment?.region ||
+            heading.floor !== context.perception.minimapIdentityAssessment?.floor) return false;
         if (context.perception.visionReady !== true || typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
         if (!Number.isFinite(action.x) || !Number.isFinite(action.y) ||
             Math.abs(action.x) > 0.5 || Math.abs(action.y) > 0.5 ||
