@@ -607,7 +607,8 @@
     isInputArmed = () => false,
     useVision = false,
     onTaskProgressChange = () => {},
-    onPerception = () => {}
+    onPerception = () => {},
+    onInputDisarm = () => {}
   } = {}) {
     if (!touchActions || typeof touchActions.dispatch !== 'function' ||
         typeof getCalibration !== 'function' || typeof isInputArmed !== 'function' ||
@@ -977,7 +978,7 @@
         };
         lastTaskProgressText = currentProgressText;
         lastObservedOcrText = currentProgressText;
-        return { frame: frameAfterOcr, frameCapturedAtMs: capturedAtAfterOcr, ocr, vision, visionReady, calibrationSnapshot,
+        return { frame: frameAfterOcr, frameCapturedAtMs: capturedAtAfterOcr, observedAtWallClockMs: Date.now(), ocr, vision, visionReady, calibrationSnapshot,
           taskProgressSignal:{...lastTaskProgressSignal} };
       }
       throw new Error('تغيرت الشاشة أثناء تحليل OCR أو الرؤية؛ أعد المحاولة للحصول على قراءة متطابقة');
@@ -1158,6 +1159,14 @@
       if (!observation || typeof observation.frame !== 'string' ||
           !observation.frame.startsWith('data:image/') || observation.frame.length <= 20) {
         throw new Error('لا توجد صورة مرجعية صالحة مرتبطة بالخطة؛ أُلغي الإجراء');
+      }
+      // A frame that stopped updating during planning is not safe input evidence.
+      // Expire the observation and require the user to arm control again.
+      const observationAgeMs=Date.now()-Number(observation.observedAtWallClockMs);
+      if(!Number.isFinite(observationAgeMs)||observationAgeMs<0||observationAgeMs>1500){
+        try{onInputDisarm();}catch(_){}
+        lastActionFeedback={status:'stale_frame',detail:'انقطع تحديث إطار الشاشة أو تأخر التخطيط؛ أُوقف التحكم ويلزم تفعيله يدوياً بعد رصد جديد.'};
+        throw new Error(lastActionFeedback.detail);
       }
       // Planning may take seconds. Never dispatch an action if the live screen
       // changed after the OCR/vision observation used to produce that plan.
