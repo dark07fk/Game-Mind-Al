@@ -47,7 +47,7 @@
   function createGameMindAgentRuntime({
     provider,
     gameName = 'اللعبة المحددة',
-    goal = 'افهم واجهة اللعبة وتقدم بحذر نحو الهدف الظاهر',
+    goal = '',
     onStateChange = () => {},
     maxActionsPerSession = 25,
     touchActions,
