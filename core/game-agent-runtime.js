@@ -1111,7 +1111,9 @@
         visual: typeof observation.vision === 'string' ? observation.vision : '',
         visionReady: observation.visionReady === true,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
-        minimapIdentityAssessment: assessMinimapIdentity(getCurrentMapIdentity(), observation.frameCapturedAtMs),
+        // Frame timestamps come from Android elapsedRealtime, not the JS wall clock used by the helper default.
+        // The native capture provider already rejects frames older than its freshness window.
+        minimapIdentityAssessment: assessMinimapIdentity(getCurrentMapIdentity(), observation.frameCapturedAtMs, observation.frameCapturedAtMs),
         combatUiState: classifyCombatUiState(observation.ocr.text),
         combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text)),
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
