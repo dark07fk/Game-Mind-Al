@@ -1549,3 +1549,30 @@ test('does not mark a marker as recovered when it disappears at the end of the s
  assert.equal(result.tracks[0].status,'intermittent');
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects duplicate minimap or world anchor coordinates before fitting',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  const base=[
+    {minimap:{x:0,y:0},world:{x:0,y:0}},
+    {minimap:{x:1,y:0},world:{x:100,y:0}},
+    {minimap:{x:0,y:1},world:{x:0,y:100}},
+    {minimap:{x:1,y:1},world:{x:100,y:100}}
+  ];
+  assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
+    base[0],base[1],base[2],{...base[3],minimap:{x:0,y:0}}
+  ]}),/الخريطة المصغّرة مكررة/);
+  assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
+    base[0],base[1],base[2],{...base[3],world:{x:0,y:0}}
+  ]}),/إحداثيات عالم مكررة/);
+});
+
+test('rejects collinear world reference coordinates even when minimap anchors cover an area',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
+    {minimap:{x:0,y:0},world:{x:0,y:0}},
+    {minimap:{x:1,y:0},world:{x:10,y:10}},
+    {minimap:{x:0,y:1},world:{x:20,y:20}},
+    {minimap:{x:1,y:1},world:{x:30,y:30}}
+  ]}),/إحداثيات العالم متقاربة أو شبه خطية/);
+});
