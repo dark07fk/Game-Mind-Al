@@ -1017,3 +1017,35 @@ test('rejects incomplete or invalid frame dimensions before minimap tracking',()
  assert.equal(result.available,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects projected player position when map identity, floor, or frame freshness does not match', () => {
+  const { calibrateWorldTransform, buildObservation, projectPlayerPosition, rectangle } =
+    require('../core/genshin-minimap-observation');
+  const transform = calibrateWorldTransform({
+    mapId: 'teyvat-main', region: 'Mondstadt', floor: 'Ground',
+    anchors: [
+      { minimap: { x: 0, y: 0 }, world: { x: 0, y: 0 } },
+      { minimap: { x: 1, y: 0 }, world: { x: 100, y: 0 } },
+      { minimap: { x: 0, y: 1 }, world: { x: 0, y: 100 } },
+      { minimap: { x: 1, y: 1 }, world: { x: 100, y: 100 } }
+    ]
+  });
+  const rect = rectangle({ x: 0, y: 0 }, { x: 1, y: 1 });
+  const cases = [
+    { mapId: 'teyvat-main', region: 'Liyue', floor: 'Ground', capturedAt: 9000, now: 9500 },
+    { mapId: 'teyvat-main', region: 'Mondstadt', floor: 'Underground', capturedAt: 9000, now: 9500 },
+    { mapId: 'teyvat-main', region: 'Mondstadt', floor: 'Ground', capturedAt: 7000, now: 9500 },
+    { mapId: 'teyvat-main', region: 'Mondstadt', floor: 'Ground', capturedAt: 9600, now: 9500 }
+  ];
+  for (const item of cases) {
+    const observation = buildObservation({
+      rect, playerMarker: { x: 0.25, y: 0.75 }, frameCapturedAtMs: item.capturedAt,
+      mapId: item.mapId, region: item.region, floor: item.floor, nowMs: item.now
+    });
+    const projected = projectPlayerPosition(observation, transform, { nowMs: item.now });
+    assert.equal(projected.available, false);
+    assert.equal(projected.verified, false);
+    assert.equal(projected.canGuideMovement, false);
+  }
+});
