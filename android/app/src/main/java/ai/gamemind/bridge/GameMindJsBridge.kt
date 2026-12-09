@@ -206,6 +206,7 @@ class GameMindJsBridge(
         val selectedBackend = acquireActiveOcrBackend()
         if (selectedBackend == null) {
             if (!bitmap.isRecycled) bitmap.recycle()
+            rejectOcr(requestId, "محرك OCR غير متاح حالياً") { isOcrContextCurrent() }
             return
         }
         val completion = AtomicBoolean(false)
