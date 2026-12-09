@@ -170,9 +170,9 @@
 
   function classifyCombatStatusSignals(ocrText) {
     const lines = (typeof ocrText === 'string' ? ocrText : '')
-      .split(/[\\n\\r]+/).map(line=>line.trim()).filter(Boolean);
-    const hpPattern = /^(?:hp|health|الحياة|الصحة)\\s*[:：]?\\s*(\\d{1,3})(?:\\s*%)?$/i;
-    const levelPattern = /^(?:lv\\.?|level|مستوى)\\s*(\\d{1,3})$/i;
+      .split(/[\n\r]+/).map(line=>line.trim()).filter(Boolean);
+    const hpPattern = /^(?:hp|health|الحياة|الصحة)\s*[:：]?\s*(\d{1,3})(?:\s*%)?$/i;
+    const levelPattern = /^(?:lv\.?|level|مستوى)\s*(\d{1,3})$/i;
     const hpReadings = [];
     const levelReadings = [];
     for (const line of lines) {
