@@ -80,6 +80,50 @@ test('dispatches only calibrated gestures through the Android provider', () => {
   assert.deepEqual(calls, [{ type: 'tap', x: 0.9, y: 0.7 }]);
 });
 
+test('routes calibrated movement and camera gestures through the Android swipe provider', () => {
+  const calls = [];
+  const provider = {
+    executeGameAction(action) {
+      calls.push(action);
+      return true;
+    }
+  };
+
+  const movement = require('../core/genshin-touch-actions').dispatch(
+    { type: 'move_vector', x: 1, y: 0 },
+    calibration,
+    provider
+  );
+  const camera = require('../core/genshin-touch-actions').dispatch(
+    { type: 'camera_drag', dx: 0, dy: -1, durationMs: 250 },
+    calibration,
+    provider
+  );
+
+  assert.equal(movement.accepted, true);
+  assert.equal(camera.accepted, true);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map(action => action.type), ['swipe', 'swipe']);
+  assert.ok(calls.every(action =>
+    Number.isFinite(action.startX) && Number.isFinite(action.startY) &&
+    Number.isFinite(action.endX) && Number.isFinite(action.endY) &&
+    Number.isInteger(action.durationMs)
+  ));
+});
+
+test('reports rejected Android movement and camera gestures without claiming dispatch', () => {
+  const provider = { executeGameAction() { return false; } };
+  for (const action of [
+    { type: 'move_vector', x: 1, y: 0 },
+    { type: 'camera_drag', dx: 0, dy: -1, durationMs: 250 }
+  ]) {
+    const result = require('../core/genshin-touch-actions').dispatch(action, calibration, provider);
+    assert.equal(result.accepted, false);
+    assert.equal(result.dispatched, false);
+    assert.equal(result.reason, 'android_rejected_gesture');
+  }
+});
+
 test('does not dispatch without a valid calibration or native provider', () => {
   const api = require('../core/genshin-touch-actions');
   assert.equal(api.dispatch({ type: 'tap_button', button: 'attack' }, null, {}).accepted, false);
