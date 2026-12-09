@@ -543,3 +543,12 @@ test('labels marker confirmation as a user-attested candidate, not verified iden
  assert.ok(ui.includes('وضع علامة مرشح اللاعب (تأكيد يدوي)'));
  assert.ok(ui.includes('لم يتم التحقق آلياً من الهوية أو الاتجاه'));
 });
+
+
+test('shows same-frame detector corroboration as supporting evidence without verifying player identity',()=>{
+ const {source}=loadCalibrationUiSource();
+ assert.match(source,/detectorCorroborationSummary/);
+ assert.match(source,/توافق كاشفي السطوع واللون/);
+ assert.match(source,/هذا التوافق لا يثبت أن العلامة هي مؤشر اللاعب/);
+ assert.match(source,/detectorCorroboration\.filter\(item => item\?\.available === true && item\.corroborated === true\)/);
+});
