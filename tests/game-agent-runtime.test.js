@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, classifyCombatStatusSignals } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -564,6 +564,20 @@ test('classifies combat UI only from explicit OCR objective and result labels', 
   assert.equal(classifyCombatUiState('Switch Character').status,'combat_controls_visible');
   assert.equal(classifyCombatUiState('Bright red health bar').status,'unknown');
   assert.equal(classifyCombatUiState('Attack Skill Burst').status,'unknown');
+});
+
+test('reports explicit combat HP and level OCR without estimating health bars', () => {
+  const hp = classifyCombatStatusSignals('HP: 85%\\nLv. 90\\nEnemy');
+  assert.equal(hp.status,'explicit_hp_text_visible');
+  assert.deepEqual(hp.hpReadings.map(item=>item.value),[85]);
+  assert.deepEqual(hp.levelReadings.map(item=>item.level),[90]);
+  assert.equal(hp.healthEstimate,null);
+  assert.equal(hp.verified,false);
+  const levelOnly = classifyCombatStatusSignals('Level 88');
+  assert.equal(levelOnly.status,'combat_level_text_visible');
+  assert.equal(levelOnly.healthEstimate,null);
+  assert.equal(classifyCombatStatusSignals('Bright red health bar').status,'unknown');
+  assert.equal(classifyCombatStatusSignals('HP: 150%').status,'unknown');
 });
 
 test('matches OCR combat labels only near their calibrated control points', () => {
