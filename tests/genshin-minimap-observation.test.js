@@ -601,6 +601,51 @@ test('marks nearby catalog alternatives ambiguous within a configurable distance
  assert.equal(result.canGuideMovement,false);
 });
 
+test('requires the same catalog marker to remain nearest across three frames',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames,associateChromaticTracksWithCatalogAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12,density:0.75});
+ const tracking=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.2)]},
+  {capturedAtMs:200,candidates:[candidate(0.201)]},
+  {capturedAtMs:300,candidates:[candidate(0.202)]}
+ ]);
+ const result=associateChromaticTracksWithCatalogAcrossFrames({
+  tracks:tracking.tracks,confirmedType:'chest',
+  markers:[{id:'chest-1',type:'chest',x:20.1,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',coefficients:{x:[100,0,0],y:[0,100,0]}},
+  maxDistance:2,nowMs:350
+ });
+ assert.equal(result.available,true);
+ assert.equal(result.temporalConsistencyVerified,true);
+ assert.equal(result.matches[0].status,'temporal_spatial_match_unverified');
+ assert.equal(result.matches[0].framesMatched,3);
+ assert.equal(result.matches[0].markerId,'chest-1');
+ assert.equal(result.worldPositionVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+test('rejects catalog match when nearest marker changes between frames',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames,associateChromaticTracksWithCatalogAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12,density:0.75});
+ const tracking=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.2)]},
+  {capturedAtMs:200,candidates:[candidate(0.208)]},
+  {capturedAtMs:300,candidates:[candidate(0.209)]}
+ ]);
+ const result=associateChromaticTracksWithCatalogAcrossFrames({
+  tracks:tracking.tracks,confirmedType:'chest',
+  markers:[
+   {id:'chest-a',type:'chest',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'},
+   {id:'chest-b',type:'chest',x:20.9,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}
+  ],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',coefficients:{x:[100,0,0],y:[0,100,0]}},
+  maxDistance:2,ambiguityMargin:0.5,nowMs:350
+ });
+ assert.equal(result.available,false);
+ assert.match(result.reason,/تغيّرت/);
+ assert.equal(result.canGuideMovement,false);
+});
 test('rejects invalid ambiguity margins and stale catalog comparisons',()=>{
  const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
  const args={
