@@ -70,14 +70,14 @@
     let lastObservedOcrText = '';
     let currentGoal = typeof goal === 'string' ? goal.trim() : '';
 
-    const observe = async () => {
+    const observe = async ({ signal } = {}) => {
       // OCR and optional multimodal vision must describe one unchanged frame.
       // Native bridge calls capture the latest frame independently, so check
       // after each asynchronous stage and retry the whole observation once.
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const frameBefore = provider.getLatestFrameDataUrl();
         if (!frameBefore) throw new Error('لا توجد صورة شاشة؛ ابدأ مراقبة الشاشة أولاً');
-        const ocr = await provider.recognizeLatestFrame();
+        const ocr = await provider.recognizeLatestFrame({ signal });
         const frameAfterOcr = provider.getLatestFrameDataUrl();
         if (!frameAfterOcr) throw new Error('اختفت صورة الشاشة أثناء تحليل OCR؛ أعد المحاولة');
         if (frameBefore !== frameAfterOcr) continue;
@@ -94,7 +94,8 @@
             throw new Error('تحليل الرؤية متعدد الوسائط غير متاح في الموفر');
           }
           vision = await provider.analyzeLatestFrame(
-            'صف عناصر واجهة اللعبة والأيقونات والحالة المرئية بوضوح. لا تخمّن النصوص غير المقروءة ولا تقترح أي إجراء أو ضغط.'
+            'صف عناصر واجهة اللعبة والأيقونات والحالة المرئية بوضوح. لا تخمّن النصوص غير المقروءة ولا تقترح أي إجراء أو ضغط.',
+            { signal }
           );
           if (typeof vision !== 'string' || !vision.trim() || vision.length > 20000) {
             throw new Error('نتيجة تحليل الرؤية غير صالحة');
@@ -132,7 +133,7 @@
         sceneState: classifyOcrSceneState('', observation.ocr.text)
       };
     };
-    const plan = async perception => {
+    const plan = async (perception, { signal } = {}) => {
       const prompt = [
         'أنت وكيل يتحكم في لعبة على شاشة Android.',
         'استخدم وصف الرؤية متعدد الوسائط إن توفر لفهم الأيقونات وتخطيط المشهد، واستخدم OCR للنصوص ومربعاتها. لا تفترض عناصر غير ظاهرة ولا تتعامل مع وصف الرؤية كدليل على إحداثيات الضغط.',
@@ -147,7 +148,7 @@
         'إذا كانت sceneState تساوي loading فلا تنفذ أي إدخال؛ أعد wait قصيراً ثم أعد الملاحظة. حالات dialogue وmenu لا تثبت وحدها أن خياراً مناسباً ظاهر.', 
         'حالة OCR والرؤية: ' + JSON.stringify(perception)
       ].join('\n');
-      return parsePlan(await provider.generateText(prompt));
+      return parsePlan(await provider.generateText(prompt, { signal }));
     };
     const execute = async action => {
       if (action.type === 'wait') return;
@@ -155,7 +156,7 @@
       const result = touchActions.dispatch(action, getCalibration(), provider);
       if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
     };
-    const verifyAction = async action => {
+    const verifyAction = async (action, { signal } = {}) => {
       // Re-read OCR after the action and ensure it belongs to a stable captured frame.
       // Text change is only a feedback signal, never proof that the game objective succeeded.
       if (action.type !== 'wait' && !isInputArmed()) return false;
@@ -163,7 +164,7 @@
       if (typeof frameBeforeOcr !== 'string' || !frameBeforeOcr.startsWith('data:image/') || frameBeforeOcr.length <= 20) return false;
       let afterOcr;
       try {
-        afterOcr = await provider.recognizeLatestFrame();
+        afterOcr = await provider.recognizeLatestFrame({ signal });
       } catch (_) {
         lastActionFeedback = { status: 'inconclusive', detail: 'تعذر إعادة قراءة OCR بعد الإجراء' };
         return false;
