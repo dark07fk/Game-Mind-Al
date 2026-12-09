@@ -164,3 +164,15 @@ test('world calibration UI reviews each reference and requires an explicit check
   assert.ok(ui.includes('if(!reviewedWorldAnchors)'));
   assert.ok(ui.includes('calibrateWorldButton.disabled=true'));
 });
+
+
+test('requires imported catalog identity and coordinates before reviewing calibration anchor sources',()=>{
+  const fs=require('node:fs');
+  const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+  assert.ok(ui.includes('window.matchGenshinCalibrationAnchorsToCatalog'));
+  assert.ok(ui.includes('sourceCheck.available!==true'));
+  assert.ok(ui.includes('sourceCheck.matches?.length!==anchors.length'));
+  assert.ok(ui.includes('مطابق للفهرس المستورد'));
+  assert.ok(ui.includes("source:'imported_genshin_map_catalog'"));
+  assert.ok(ui.includes('sourceVerified:true'));
+});
