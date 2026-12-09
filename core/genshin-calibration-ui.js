@@ -720,6 +720,14 @@
               ? (backgroundStability.stable ? 'مستقرة ضمن الحدود التشخيصية' : 'غير مستقرة؛ تُمنع الاستنتاجات المكانية')
               : 'غير قابل للتقييم؛ تُمنع الاستنتاجات المكانية') + ' · ' + backgroundStability.reason
             : 'استقرار الخلفية غير متاح؛ لا تستنتج الموقع.';
+          const detectorCorroboration = Array.isArray(result.detectorCorroboration)
+            ? result.detectorCorroboration : [];
+          const corroboratedFrames = detectorCorroboration.filter(item => item?.available === true && item.corroborated === true).length;
+          const detectorCorroborationSummary = 'توافق كاشفي السطوع واللون: ' + corroboratedFrames + '/' + detectorCorroboration.length +
+            ' إطارات؛ ' + (corroboratedFrames === detectorCorroboration.length && detectorCorroboration.length > 0
+              ? 'اتفاق بصري متقاطع في كل الإطارات.'
+              : 'الاتفاق غير مكتمل أو ملتبس؛ لا تُستخدم النتيجة كإثبات لهوية اللاعب.') +
+            ' هذا التوافق لا يثبت أن العلامة هي مؤشر اللاعب.';
           const chromaticTracking = result.chromaticTracking;
           const chromaticSummary = chromaticTracking
             ? 'استمرارية اللون والشكل: ' + (chromaticTracking.available
@@ -730,7 +738,7 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
-            '\\n\\n' + candidateSummary + '\\n' + brightAxisSummary + '\\n' + brightSequenceSummary + '\\n' + relativeMotionSummary + '\\n' + shapeMotionRelationSummary + '\\n' + shapeMotionRelationCaveat + '\\n' + axisRotationSummary + '\\n' + axisRotationCaveat + '\\n' + brightAxisCaveat + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + transformPatternSummary + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
+            '\\n\\n' + candidateSummary + '\\n' + detectorCorroborationSummary + '\\n' + brightAxisSummary + '\\n' + brightSequenceSummary + '\\n' + relativeMotionSummary + '\\n' + shapeMotionRelationSummary + '\\n' + shapeMotionRelationCaveat + '\\n' + axisRotationSummary + '\\n' + axisRotationCaveat + '\\n' + brightAxisCaveat + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + transformPatternSummary + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
