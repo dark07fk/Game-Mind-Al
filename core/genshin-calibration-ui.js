@@ -112,6 +112,14 @@
         '<button type="button" data-next>التالي</button><button type="button" data-save>حفظ المعايرة</button>' +
         '<button type="button" data-close>إغلاق</button></div></div>';
       document.body.appendChild(overlay);
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && saved.mapIdentity) {
+          overlay.querySelector('[data-map-id]').value = saved.mapIdentity.mapId || '';
+          overlay.querySelector('[data-map-region]').value = saved.mapIdentity.region || '';
+          overlay.querySelector('[data-map-floor]').value = saved.mapIdentity.floor || '';
+        }
+      } catch (_) {}
       const img = overlay.querySelector('img');
       img.src = frame;
       img.addEventListener('click', event => {
