@@ -2132,3 +2132,18 @@ test('rejects multiple candidates competing for the same strongest chromatic tra
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('uses motion prediction to preserve chromatic track identity through a crossing',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=x=>({center:{x,y:0.5},meanColor:{r:210,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[make(0.20),make(0.40)]},
+  {capturedAtMs:200,candidates:[make(0.27),make(0.33)]},
+  {capturedAtMs:300,candidates:[make(0.24),make(0.36)]}
+ ],{maxDrift:0.2,ambiguityScoreMargin:0.01,predictionWeight:0.5});
+ assert.equal(result.available,true);
+ assert.deepEqual(result.tracks.map(track=>track.frameObservations.map(item=>item.center.x)),[[0.2,0.27,0.36],[0.4,0.33,0.24]]);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
