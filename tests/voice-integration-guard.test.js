@@ -30,6 +30,19 @@ test('voice stop and cancel reuse the active native capture request ID', () => {
   assert.ok(html.includes('if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;'));
 });
 
+test('voice capture prevents overlapping start/stop/cancel and allows cancellation during ASR', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('let voiceCaptureStartPending=false;'));
+  assert.ok(html.includes('let voiceCaptureStopPending=false;'));
+  assert.ok(html.includes('let voiceCaptureCancelPending=false;'));
+  assert.ok(html.includes('let voiceCaptureProcessing=false;'));
+  assert.ok(html.includes('if(voiceCaptureStartPending||activeNativeVoiceCaptureId)return false;'));
+  assert.ok(html.includes('if(voiceCaptureStopPending||voiceCaptureCancelPending)return false;'));
+  assert.ok(html.includes('voiceCaptureStopPending&&!voiceCaptureProcessing'));
+  assert.ok(html.includes('waiters.push({resolve,reject})'));
+  assert.ok(html.includes('pending.forEach(waiter=>waiter.resolve(data))'));
+});
+
 test('Android requests microphone permission from explicit start action', () => {
   const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
   const manifest = read('android/app/src/main/AndroidManifest.xml');
