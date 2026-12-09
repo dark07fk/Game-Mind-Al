@@ -232,7 +232,8 @@ test('Arabic OCR installation stops on stale model generations before publishing
   assert.match(install, /dispatch\("_resolveArabicOcrInstall", payload, ::isInstallContextCurrent\)/);
   assert.match(install, /if \(backendRegistered\) arabicBackend\?\.let\(::unregisterOcrBackend\)/);
   assert.match(bridge, /private fun unregisterOcrBackend\(backend: GameMindOcrBackend\)/);
-  assert.match(install, /if \(!isInstallContextCurrent\(\)\)[\s\S]*?rejectArabicOcrInstall/);
+  assert.match(install, /if \(isInstallContextCurrent\(\)\)[\s\S]*?rejectArabicOcrInstall/);
+  assert.match(install, /catch \(_:\s*Exception\)[\s\S]*?if \(backendRegistered\) arabicBackend\?\.let\(::unregisterOcrBackend\)[\s\S]*?if \(isInstallContextCurrent\(\)\)/);
   assert.match(installer, /isCurrent: \(\) -> Boolean = \{ true \}/);
   assert.match(installer, /suspend fun ensureCurrent\(\)[\s\S]*?currentCoroutineContext\(\)\.ensureActive\(\)[\s\S]*?check\(isCurrent\(\)\)/);
   assert.match(installer, /ensureCurrent: suspend \(\) -> Unit/);
