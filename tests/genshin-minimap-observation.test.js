@@ -2030,3 +2030,22 @@ test('preserves distinct frame indexes when the same candidate object is reused'
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('tracks a newly appearing chromatic candidate with explicit frame indexes',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.2)]},
+  {capturedAtMs:200,candidates:[candidate(0.2),candidate(0.7)]},
+  {capturedAtMs:300,candidates:[candidate(0.2),candidate(0.701)]}
+ ]);
+ assert.equal(result.available,true);
+ const lateTrack=result.tracks.find(track=>track.frameObservations[0].frameIndex===1);
+ assert.ok(lateTrack);
+ assert.equal(lateTrack.status,'intermittent');
+ assert.deepEqual(lateTrack.frameObservations.map(item=>item.frameIndex),[1,2]);
+ assert.deepEqual(lateTrack.frameObservations.map(item=>item.capturedAtMs),[200,300]);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
