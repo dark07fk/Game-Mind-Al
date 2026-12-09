@@ -350,7 +350,7 @@
 
   function analyzeChromaticCandidateSetAcrossFrames(frameResults,{
     minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,
-    ambiguityScoreMargin=0.05
+    ambiguityScoreMargin=0.05,maxGapFrames=1
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,tracks:[],
       iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason});
@@ -359,7 +359,8 @@
       !Number.isFinite(maxColorDistance)||maxColorDistance<=0||
       !Number.isFinite(maxAspectDelta)||maxAspectDelta<=0||
       !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1||
-      !Number.isFinite(ambiguityScoreMargin)||ambiguityScoreMargin<0)
+      !Number.isFinite(ambiguityScoreMargin)||ambiguityScoreMargin<0||
+      !Number.isInteger(maxGapFrames)||maxGapFrames<0||maxGapFrames>1)
       return reject('عدد الإطارات أو حدود مقارنة المرشحات المتعددة غير صالحة.');
     const frames=frameResults.slice(-minFrames);
     const dimensions=frames.map(frame=>[frame?.imageWidth,frame?.imageHeight]);
@@ -393,12 +394,16 @@
     const allTracks=[...tracks];
     for(let fi=1;fi<frames.length;fi++){
       const candidates=frames[fi].candidates,claimed=new Set(),next=[];
-      for(const track of tracks.filter(t=>t.lastFrame===undefined||t.lastFrame===fi-1)){
+      for(const track of tracks.filter(t=>
+        Number.isInteger(t.lastFrame)&&fi-t.lastFrame>=1&&fi-t.lastFrame<=maxGapFrames+1)){
         const options=candidates.map((candidate,index)=>({candidate,index,score:score(track.last,candidate)}))
           .filter(x=>Number.isFinite(x.score)).sort((a,b)=>a.score-b.score);
         if(options.length>1&&Math.abs(options[0].score-options[1].score)<=ambiguityScoreMargin)
           return reject('توجد مطابقتان متقاربتان لمسار واحد؛ لا يمكن فصل المرشحات بثقة.');
-        if(!options.length)continue;
+        if(!options.length){
+          if(fi-track.lastFrame<=maxGapFrames)next.push(track);
+          continue;
+        }
         const chosen=options[0];
         if(claimed.has(chosen.index))return reject('مرشح واحد يناسب أكثر من مسار؛ ظهرت مطابقة متداخلة.');
         claimed.add(chosen.index);
@@ -418,7 +423,12 @@
       const maxDriftObserved=Math.max(...track.observations.map(item=>
         Math.hypot(item.center.x-first.center.x,item.center.y-first.center.y)));
       const maxColorObserved=Math.max(...track.observations.map(item=>colorDistance(item.meanColor,first.meanColor)));
-      const status=count===minFrames?'persistent':count===1?'transient':'intermittent';
+      const observedFrameIndexes=track.observations.map(candidate=>
+        frames.findIndex(frame=>frame.candidates.includes(candidate)));
+      const missingFrames=Math.max(0,minFrames-count);
+      const status=count===minFrames?'persistent':
+        count===minFrames-1&&missingFrames===1&&observedFrameIndexes[observedFrameIndexes.length-1]===minFrames-1
+          ?'recovered':count===1?'transient':'intermittent';
       const frameObservations=Object.freeze(track.observations.map((candidate,index)=>Object.freeze({
         frameIndex:frames.findIndex(frame=>frame.candidates.includes(candidate)),
         capturedAtMs:frames.find(frame=>frame.candidates.includes(candidate))?.capturedAtMs??null,
@@ -431,13 +441,14 @@
         requiresUserConfirmation:true,playerIdentityVerified:false,canGuideMovement:false});
     });
     const counts={persistent:summaries.filter(x=>x.status==='persistent').length,
+      recovered:summaries.filter(x=>x.status==='recovered').length,
       intermittent:summaries.filter(x=>x.status==='intermittent').length,
       transient:summaries.filter(x=>x.status==='transient').length};
     return Object.freeze({available:true,ambiguous:false,stable:counts.persistent>0,
       framesObserved:minFrames,tracks:Object.freeze(summaries),counts:Object.freeze(counts),
       iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,
       source:'multi_candidate_cross_frame_spatial_color_shape_tracking',
-      reason:'صُنفت المسارات حسب عدد الإطارات التي ظهرت فيها فقط؛ لا يدل الاستمرار على نوع الأيقونة أو هوية اللاعب.'});
+      reason:'المسار المستعاد يعني ظهور المرشح قبل فجوة واحدة ثم عودته مع مطابقة وحيدة؛ لا يدل ذلك على نوع الأيقونة أو هوية اللاعب.'});
   }
 
   function analyzeChromaticCandidateSequence(frameResults,{
