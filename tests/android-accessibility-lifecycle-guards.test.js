@@ -243,3 +243,24 @@ test('Arabic OCR installation stops on stale model generations before publishing
   assert.match(installer, /ensureCurrent\(\)\s*\n\s*val count = input\.read\(buffer\)/);
   assert.match(installer, /ensureCurrent\(\)\s*\n\s*Files\.move\(/);
 });
+
+
+test('OCR backend replacement and bridge close defer disposal until active recognition releases its lease', () => {
+  const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
+  const acquire = bridge.slice(bridge.indexOf('private fun acquireActiveOcrBackend'), bridge.indexOf('private fun releaseOcrBackend'));
+  const release = bridge.slice(bridge.indexOf('private fun releaseOcrBackend'), bridge.indexOf('private fun retireOcrBackend'));
+  const retire = bridge.slice(bridge.indexOf('private fun retireOcrBackend'), bridge.indexOf('private fun unregisterOcrBackend'));
+  const recognize = bridge.slice(bridge.indexOf('fun recognizeLatestFrame(requestId: String)'), bridge.indexOf('fun installArabicOcrModels'));
+  const close = bridge.slice(bridge.indexOf('fun close()'), bridge.indexOf('companion object'));
+  assert.match(acquire, /synchronized\(ocrLifecycleLock\)[\s\S]*?activeOcrCalls\[backend\] = \(activeOcrCalls\[backend\] \?: 0\) \+ 1/);
+  assert.match(release, /activeOcrCalls\[backend\] \?: return@synchronized false/);
+  assert.match(release, /if \(shouldClose\) backend\.close\(\)/);
+  assert.match(retire, /retiredOcrBackends\.add\(backend\)[\s\S]*?\(activeOcrCalls\[backend\] \?: 0\) == 0/);
+  assert.match(recognize, /val selectedBackend = acquireActiveOcrBackend\(\)/);
+  assert.match(recognize, /val completion = AtomicBoolean\(false\)/);
+  assert.match(recognize, /if \(completion\.compareAndSet\(false, true\)\) releaseOcrBackend\(selectedBackend\)/);
+  assert.match(recognize, /onSuccess = \{ result ->[\s\S]*?finally \{\s*finishOcr\(\)/);
+  assert.match(recognize, /onFailure = \{\s*finishOcr\(\)/);
+  assert.match(close, /retiredOcrBackends\.addAll\(backends\)[\s\S]*?backends\.filter \{ \(activeOcrCalls\[it\] \?: 0\) == 0 \}/);
+  assert.match(close, /backendsToClose\.forEach \{ it\.close\(\) \}/);
+});
