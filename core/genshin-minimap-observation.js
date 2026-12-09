@@ -384,7 +384,7 @@
       previousTimestamp=frame.capturedAtMs;
     }
     let nextId=1;
-    let tracks=frames[0].candidates.map(candidate=>({id:nextId++,observations:[candidate],last:candidate,ambiguous:false}));
+    let tracks=frames[0].candidates.map(candidate=>({id:nextId++,observations:[candidate],last:candidate,lastFrameIndex:0,ambiguous:false}));
     const allTracks=[...tracks];
     for(let fi=1;fi<frames.length;fi++){
       const candidates=frames[fi].candidates,claimed=new Set(),next=[];
@@ -403,7 +403,7 @@
         allTracks[allTracks.findIndex(item=>item.id===track.id)]=updated;
       }
       for(let i=0;i<candidates.length;i++)if(!claimed.has(i)){
-        const created={id:nextId++,observations:[candidates[i]],last:candidates[i],lastFrame:fi};
+        const created={id:nextId++,observations:[candidates[i]],last:candidates[i],lastFrame:fi,lastFrameIndex:fi};
         next.push(created);allTracks.push(created);
       }
       tracks=next;
@@ -414,7 +414,7 @@
         Math.hypot(item.center.x-first.center.x,item.center.y-first.center.y)));
       const maxColorObserved=Math.max(...track.observations.map(item=>colorDistance(item.meanColor,first.meanColor)));
       const status=count===minFrames?'persistent':count===1?'transient':'intermittent';
-      return Object.freeze({id:track.id,status,framesObserved:count,firstCenter:Object.freeze({...first.center}),
+      return Object.freeze({id:track.id,status,framesObserved:count,lastFrameIndex:track.lastFrameIndex??0,firstCenter:Object.freeze({...first.center}),
         lastCenter:Object.freeze({...last.center}),maxObservedDrift:maxDriftObserved,
         maxObservedColorDelta:maxColorObserved,iconTypeRecognized:false,
         requiresUserConfirmation:true,playerIdentityVerified:false,canGuideMovement:false});
