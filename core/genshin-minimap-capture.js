@@ -35,7 +35,7 @@
       const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
       const chromaticDetection=typeof observationApi.findChromaticMarkerCandidates==='function'
         ?observationApi.findChromaticMarkerCandidates(imageData,{rect}):null;
-      frames.push({...detection,chromaticDetection,capturedAtMs:snapshot.capturedAtMs,
+      frames.push({...detection,chromaticDetection,imageData,capturedAtMs:snapshot.capturedAtMs,
         imageWidth:imageData.width,imageHeight:imageData.height});
     }
     const dimensions=new Set(frames.map(frame=>frame.imageWidth+'x'+frame.imageHeight));
@@ -44,6 +44,13 @@
     const latest=await getFrameSnapshot();
     if(!latest||!Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs<previous)
       throw new Error('تعذر التحقق من توقيت أحدث إطار.');
+    const backgroundMotion=typeof observationApi.estimateBackgroundTranslation==='function'
+      ?frames.slice(1).map((frame,index)=>Object.freeze({
+        fromFrame:index+1,toFrame:index+2,
+        fromCapturedAtMs:frames[index].capturedAtMs,toCapturedAtMs:frame.capturedAtMs,
+        ...observationApi.estimateBackgroundTranslation(frames[index].imageData,frame.imageData,{rect})
+      }))
+      :[];
     const tracking=observationApi.analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:latest.capturedAtMs,minFrames});
     const chromaticFrames=frames.map(frame=>({
       candidates:Array.isArray(frame.chromaticDetection?.candidates)?frame.chromaticDetection.candidates:[],
@@ -75,7 +82,7 @@
         index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
         aspectRatio:candidate.aspectRatio,meanColor:Object.freeze({...candidate.meanColor})
       })): [];
-    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,diagnostics,chromaticDiagnostics,
+    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
