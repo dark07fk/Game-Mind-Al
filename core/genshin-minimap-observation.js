@@ -1273,6 +1273,44 @@
   }
 
 
+  function corroborateMinimapMarkerDetectors({brightResult,chromaticResult,brightFrameCapturedAtMs,chromaticFrameCapturedAtMs,maxDistance=0.012,ambiguityMargin=0.002}={}){
+    const reject=reason=>Object.freeze({available:false,corroborated:false,playerIdentityVerified:false,canGuideMovement:false,reason});
+    if(!Number.isFinite(brightFrameCapturedAtMs)||brightFrameCapturedAtMs<=0||
+      !Number.isFinite(chromaticFrameCapturedAtMs)||chromaticFrameCapturedAtMs!==brightFrameCapturedAtMs)
+      return reject('تحليلا السطوع واللون لا يعودان إلى الإطار نفسه؛ أُلغيت المطابقة المتقاطعة.');
+    if(!Number.isFinite(maxDistance)||maxDistance<=0||maxDistance>0.1||
+      !Number.isFinite(ambiguityMargin)||ambiguityMargin<0||ambiguityMargin>maxDistance)
+      return reject('حدود المطابقة المتقاطعة غير صالحة.');
+    const bright=brightResult?.candidates,chromatic=chromaticResult?.candidates;
+    const valid=c=>c?.center&&Number.isFinite(c.center.x)&&Number.isFinite(c.center.y)&&
+      c.center.x>=0&&c.center.x<=1&&c.center.y>=0&&c.center.y<=1;
+    if(brightResult?.available!==true||chromaticResult?.available!==true||
+      !Array.isArray(bright)||!bright.length||!Array.isArray(chromatic)||!chromatic.length||
+      bright.some(c=>!valid(c))||chromatic.some(c=>!valid(c)))
+      return reject('يلزم وجود مرشحات صالحة من كاشفي السطوع واللون في الإطار نفسه.');
+    const pairs=[];
+    for(let bi=0;bi<bright.length;bi++)for(let ci=0;ci<chromatic.length;ci++){
+      const distance=Math.hypot(bright[bi].center.x-chromatic[ci].center.x,
+        bright[bi].center.y-chromatic[ci].center.y);
+      if(distance<=maxDistance)pairs.push({brightIndex:bi,chromaticIndex:ci,distance});
+    }
+    pairs.sort((a,b)=>a.distance-b.distance);
+    if(!pairs.length)return reject('لم يتطابق أي مرشح ساطع مع مرشح ملون ضمن هامش الموقع المحدد.');
+    if(pairs.length>1&&pairs[1].distance-pairs[0].distance<=ambiguityMargin)
+      return reject('توجد مطابقات متقاطعة متقاربة؛ لا يمكن تحديد المرشح المشترك دون التباس.');
+    const match=pairs[0];
+    if(pairs.some(pair=>pair!==match&&(pair.brightIndex===match.brightIndex||pair.chromaticIndex===match.chromaticIndex)))
+      return reject('يتنافس أكثر من مرشح من أحد الكاشفين على المرشح المقابل؛ أُلغيت المطابقة.');
+    return Object.freeze({available:true,corroborated:true,frameCapturedAtMs:brightFrameCapturedAtMs,
+      brightCandidateIndex:match.brightIndex,chromaticCandidateIndex:match.chromaticIndex,
+      center:Object.freeze({x:(bright[match.brightIndex].center.x+chromatic[match.chromaticIndex].center.x)/2,
+        y:(bright[match.brightIndex].center.y+chromatic[match.chromaticIndex].center.y)/2}),
+      normalizedDistance:Number(match.distance.toFixed(6)),
+      evidence:'same_frame_bright_and_chromatic_detector_agreement',
+      playerIdentityVerified:false,canGuideMovement:false,
+      reason:'اتفق كاشف السطوع وكاشف اللون على الموقع نفسه في الإطار ذاته؛ هذا يعزز وجود مرشح بصري مشترك لكنه لا يثبت أنه مؤشر اللاعب.'});
+  }
+
   function confirmTrackedPlayerMarker(tracking,{userConfirmed=false}={}){
     if(!tracking?.available||!tracking.stable||tracking.ambiguous||userConfirmed!==true){
       return {available:false,playerIdentityVerified:false,canGuideMovement:false,
@@ -1843,5 +1881,5 @@
     };
   }
 
-  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,corroborateMinimapMarkerDetectors,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
