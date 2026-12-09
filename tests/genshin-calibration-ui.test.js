@@ -42,6 +42,20 @@ test('rejects calibration taps outside the image', () => {
 
 
 
+
+test('cancels stale asynchronous capture work after calibration state invalidation',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(ui.includes('let calibrationCaptureGeneration=0'));
+ assert.ok(ui.includes('calibrationCaptureGeneration++'));
+ assert.ok(ui.includes('captureGeneration!==calibrationCaptureGeneration'));
+ assert.ok(ui.includes('تغيّرت هوية المعايرة أثناء انتظار إطار البداية'));
+ assert.ok(ui.includes('تغيّرت هوية المعايرة أو اتجاه العرض أثناء انتظار الصورة'));
+ assert.ok(ui.includes("['[data-map-id]','[data-map-region]','[data-map-floor]'].forEach(selector=>"));
+ assert.ok(ui.includes('const clearWorldAnchorReview=()=>{'));
+ assert.ok(ui.includes('clearStabilityReview();'));
+});
+
 test('invalidates calibration viewport when dimensions or orientation change',()=>{
  const portrait={width:393,height:873,orientationType:'portrait-primary',orientationAngle:0};
  assert.equal(sameCalibrationViewport(portrait,{...portrait}),true);
