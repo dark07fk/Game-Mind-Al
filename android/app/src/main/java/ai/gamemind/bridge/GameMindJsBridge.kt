@@ -242,7 +242,7 @@ class GameMindJsBridge(
                                 .put("capturedAtMs", capturedAtMs)
                                 .put("textOrder", result.textOrder)
                                 .toString()
-                            dispatch("_resolveOCR", payload)
+                            dispatch("_resolveOCR", payload) { callbackContextCurrent }
                         }
                     } finally {
                         finishOcr()
@@ -254,7 +254,7 @@ class GameMindJsBridge(
                         contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
                     } catch (_: Exception) { false }
                     if (!closed.get() && callbackContextCurrent) {
-                        rejectOcr(requestId, "تعذر تحليل نصوص الشاشة")
+                        rejectOcr(requestId, "تعذر تحليل نصوص الشاشة") { callbackContextCurrent }
                     }
                 }
             )
@@ -264,7 +264,7 @@ class GameMindJsBridge(
                 contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
             } catch (_: Exception) { false }
             if (!closed.get() && callbackContextCurrent) {
-                rejectOcr(requestId, "تعذر بدء تحليل الشاشة")
+                rejectOcr(requestId, "تعذر بدء تحليل الشاشة") { callbackContextCurrent }
             }
             if (!bitmap.isRecycled) bitmap.recycle()
         }
@@ -514,13 +514,13 @@ class GameMindJsBridge(
                     }
                 }
                 if (isVisionContextCurrent()) {
-                    resolveVision(requestId, output.toString())
+                    resolveVision(requestId, output.toString()) { isVisionContextCurrent() }
                 }
             } catch (_: CancellationException) {
                 // Activity teardown or explicit provider disposal cancels this request.
             } catch (_: Exception) {
                 if (isVisionContextCurrent()) {
-                    rejectVision(requestId, "تعذر تحليل صورة الشاشة؛ تحقق من تحميل mmproj وتوافقه مع النموذج")
+                    rejectVision(requestId, "تعذر تحليل صورة الشاشة؛ تحقق من تحميل mmproj وتوافقه مع النموذج") { isVisionContextCurrent() }
                 }
             } finally {
                 image.fill(0)
@@ -562,20 +562,20 @@ class GameMindJsBridge(
         }
     }
 
-    private fun resolveVision(id: String, text: String) {
-        dispatch("_resolveVision", JSONObject().put("id", id).put("text", text).toString())
+    private fun resolveVision(id: String, text: String, isCurrent: () -> Boolean = { true }) {
+        dispatch("_resolveVision", JSONObject().put("id", id).put("text", text).toString(), isCurrent)
     }
 
-    private fun rejectVision(id: String, message: String) {
-        dispatch("_rejectVision", JSONObject().put("id", id).put("error", message).toString())
+    private fun rejectVision(id: String, message: String, isCurrent: () -> Boolean = { true }) {
+        dispatch("_rejectVision", JSONObject().put("id", id).put("error", message).toString(), isCurrent)
     }
 
-    private fun rejectOcr(id: String, message: String) {
+    private fun rejectOcr(id: String, message: String, isCurrent: () -> Boolean = { true }) {
         val payload = JSONObject()
             .put("id", id)
             .put("error", message)
             .toString()
-        dispatch("_rejectOCR", payload)
+        dispatch("_rejectOCR", payload, isCurrent)
     }
 
     private fun resolve(id: String, text: String) {
@@ -594,11 +594,11 @@ class GameMindJsBridge(
         dispatch("_reject", payload)
     }
 
-    private fun dispatch(method: String, payload: String) {
-        if (closed.get()) return
+    private fun dispatch(method: String, payload: String, isCurrent: () -> Boolean = { true }) {
+        if (closed.get() || !runCatching(isCurrent).getOrDefault(false)) return
         val safelyQuotedPayload = JSONObject.quote(payload)
         webView.post {
-            if (closed.get()) return@post
+            if (closed.get() || !runCatching(isCurrent).getOrDefault(false)) return@post
             webView.evaluateJavascript(
                 "window.GameMindNativeBridge && " +
                     "window.GameMindNativeBridge.$method($safelyQuotedPayload)",
