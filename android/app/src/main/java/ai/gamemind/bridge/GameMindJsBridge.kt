@@ -184,13 +184,16 @@ class GameMindJsBridge(
             return
         }
         val contextGeneration = try { ocrContextGenerationProvider() } catch (_: Exception) { -1L }
+        val modelGeneration = try { modelContextGenerationProvider() } catch (_: Exception) { -1L }
+        fun isOcrContextCurrent(): Boolean = try {
+            !closed.get() &&
+                (contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration) &&
+                (modelGeneration < 0L || modelContextGenerationProvider() == modelGeneration)
+        } catch (_: Exception) { false }
         val snapshot = ocrFrameSnapshotProvider()
         val encoded = snapshot?.first ?: frameProvider()
         val capturedAtMs = snapshot?.second ?: frameTimestampProvider()
-        val contextStillCurrent = try {
-            contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
-        } catch (_: Exception) { false }
-        if (!contextStillCurrent || encoded.isNullOrBlank() || capturedAtMs == null) {
+        if (!isOcrContextCurrent() || encoded.isNullOrBlank() || capturedAtMs == null) {
             rejectOcr(requestId, "تغيرت جلسة التقاط الشاشة؛ أعد طلب تحليل إطار جديد")
             return
         }
@@ -214,9 +217,7 @@ class GameMindJsBridge(
                 bitmap,
                 onSuccess = { result ->
                     try {
-                        val callbackContextCurrent = try {
-                            contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
-                        } catch (_: Exception) { false }
+                        val callbackContextCurrent = isOcrContextCurrent()
                         if (!closed.get() && callbackContextCurrent) {
                             val lines = org.json.JSONArray()
                             result.lines.forEach { line ->
@@ -251,9 +252,7 @@ class GameMindJsBridge(
                 },
                 onFailure = {
                     finishOcr()
-                    val callbackContextCurrent = try {
-                        contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
-                    } catch (_: Exception) { false }
+                    val callbackContextCurrent = isOcrContextCurrent()
                     if (!closed.get() && callbackContextCurrent) {
                         rejectOcr(requestId, "تعذر تحليل نصوص الشاشة") { callbackContextCurrent }
                     }
@@ -261,9 +260,7 @@ class GameMindJsBridge(
             )
         } catch (_: Exception) {
             finishOcr()
-            val callbackContextCurrent = try {
-                contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration
-            } catch (_: Exception) { false }
+            val callbackContextCurrent = isOcrContextCurrent()
             if (!closed.get() && callbackContextCurrent) {
                 rejectOcr(requestId, "تعذر بدء تحليل الشاشة") { callbackContextCurrent }
             }
