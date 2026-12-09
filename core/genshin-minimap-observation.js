@@ -445,6 +445,45 @@
       reason:'تقدير تقريبي لدوران خلفية الخريطة فقط؛ غير معتمد ولا يوجّه الحركة.'});
   }
 
+
+  function assessBackgroundTransformStability(backgroundMotion,backgroundScale,backgroundRotation,{
+    maxTranslationPixels=2,maxScaleDelta=0.015,maxRotationDegrees=1.25
+  }={}){
+    const reject=(reason,details={})=>Object.freeze({available:false,stable:false,ambiguous:true,
+      canInferPlayerPosition:false,canGuideMovement:false,reason,...details});
+    if(!Array.isArray(backgroundMotion)||!Array.isArray(backgroundScale)||!Array.isArray(backgroundRotation)||
+      !Number.isFinite(maxTranslationPixels)||maxTranslationPixels<0||
+      !Number.isFinite(maxScaleDelta)||maxScaleDelta<0||maxScaleDelta>0.2||
+      !Number.isFinite(maxRotationDegrees)||maxRotationDegrees<0||maxRotationDegrees>20||
+      !backgroundMotion.length||backgroundMotion.length!==backgroundScale.length||
+      backgroundMotion.length!==backgroundRotation.length)
+      return reject('تشخيصات الحركة والمقياس والدوران غير مكتملة أو إعداداتها غير صالحة.');
+    const pairs=[];
+    for(let i=0;i<backgroundMotion.length;i++){
+      const motion=backgroundMotion[i],scale=backgroundScale[i],rotation=backgroundRotation[i];
+      if(!motion?.available||!scale?.available||!rotation?.available||
+        ![motion.dx,motion.dy,scale.scale,rotation.rotationDegrees].every(Number.isFinite))
+        return reject('تعذر تقدير أحد التحولات الثلاثة؛ تُمنع الاستنتاجات المكانية.',{pairIndex:i});
+      if(motion.fromFrame!==scale.fromFrame||motion.toFrame!==scale.toFrame||
+        motion.fromFrame!==rotation.fromFrame||motion.toFrame!==rotation.toFrame)
+        return reject('أرقام الإطارات لا تتطابق بين تقديرات التحول.',{pairIndex:i});
+      const translation=Math.hypot(motion.dx,motion.dy);
+      const scaleDelta=Math.abs(scale.scale-1);
+      const rotationMagnitude=Math.abs(rotation.rotationDegrees);
+      const stable=translation<=maxTranslationPixels&&scaleDelta<=maxScaleDelta&&
+        rotationMagnitude<=maxRotationDegrees;
+      pairs.push(Object.freeze({fromFrame:motion.fromFrame,toFrame:motion.toFrame,
+        translationPixels:Number(translation.toFixed(3)),scale:scale.scale,
+        scaleDelta:Number(scaleDelta.toFixed(4)),rotationDegrees:rotation.rotationDegrees,stable}));
+    }
+    const stable=pairs.every(pair=>pair.stable);
+    return Object.freeze({available:true,stable,ambiguous:false,
+      canInferPlayerPosition:false,canGuideMovement:false,pairs:Object.freeze(pairs),
+      reason:stable
+        ?'الخلفية مستقرة ضمن الحدود التشخيصية فقط؛ لا يثبت ذلك موقع اللاعب ولا يسمح بتوجيه الحركة.'
+        :'الخلفية متغيرة بين الإطارات؛ أوقف استنتاج الموقع حتى تتوفر إطارات مستقرة.'});
+  }
+
   function trackMarkerAcrossFrames(frameResults,{minFrames=3,maxDrift=0.025}={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,playerIdentityVerified:false,canGuideMovement:false,reason});
     if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
@@ -1021,5 +1060,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
