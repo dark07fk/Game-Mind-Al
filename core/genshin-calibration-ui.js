@@ -226,7 +226,9 @@
           };
           const transform = buildWorldTransform(anchors,identity,window.GameMindGenshinMinimapObservation);
           onWorldTransform(transform,anchors);
-          status.textContent = 'نجحت المعايرة: ' + transform.anchorCount + ' نقاط؛ أكبر خطأ تحقق ' +
+          status.textContent = 'نجحت المعايرة: ' + transform.anchorCount + ' نقاط؛ تغطية الخريطة X=' +
+            (transform.geometry.maxX-transform.geometry.minX).toFixed(2) + ' وY=' +
+            (transform.geometry.maxY-transform.geometry.minY).toFixed(2) + '؛ أكبر خطأ تحقق ' +
             transform.maxValidationResidual.toFixed(3) + ' من وحدات الإحداثيات المدخلة. لم يتم تفعيل الحركة.';
         } catch (error) {
           status.textContent = error && error.message ? error.message : 'تعذرت معايرة إحداثيات العالم.';
