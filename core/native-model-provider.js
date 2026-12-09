@@ -23,6 +23,7 @@ function createNativeModelProvider({
   const pendingOcrInstall = new Map();
   const pendingVision = new Map();
   let disposed = false;
+  let gameInputEnabled = false;
 
   function rejectIfDisposed() {
     return disposed ? Promise.reject(new Error('موفر النموذج المحلي مغلق')) : null;
@@ -219,15 +220,22 @@ function createNativeModelProvider({
     if (typeof name !== 'string' || !name || name.length > 80 || typeof nativeApi.selectOcrBackend !== 'function' || !listOcrBackends().includes(name)) return false;
     return nativeApi.selectOcrBackend(name) === true;
   }
+  function setGameInputEnabled(enabled) {
+    if(disposed)return false;
+    gameInputEnabled=enabled===true;
+    return gameInputEnabled;
+  }
   function executeGameAction(action) {
     if (disposed) return false;
     if (!action || typeof action !== 'object') return false;
     if (action.type === 'wait') return Number.isInteger(action.durationMs) && action.durationMs >= 0 && action.durationMs <= 1000;
     if (action.type === 'tap') {
+      if(!gameInputEnabled)return false;
       if (![action.x, action.y].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) return false;
       return typeof nativeApi.tap === 'function' && nativeApi.tap(action.x, action.y) === true;
     }
     if (action.type === 'swipe') {
+      if(!gameInputEnabled)return false;
       const values = [action.startX, action.startY, action.endX, action.endY];
       if (!values.every(value => Number.isFinite(value) && value >= 0 && value <= 1) || !Number.isInteger(action.durationMs) || action.durationMs < 100 || action.durationMs > 1000) return false;
       return typeof nativeApi.swipe === 'function' && nativeApi.swipe(action.startX, action.startY, action.endX, action.endY, action.durationMs) === true;
@@ -245,7 +253,7 @@ function createNativeModelProvider({
     const startedAt = Date.now();
     while (Date.now() - startedAt <= timeoutMs) {
       if (disposed) return { completed: false, status: 'provider_disposed' };
-      if (signal?.aborted) return { completed: false, status: 'aborted' };
+// Once Android has accepted a gesture, keep observing its terminal outcome even if the agent is stopped.
       let status;
       try { status = nativeApi.getGestureOutcome(); } catch { status = 'outcome_unavailable'; }
       if (status === 'completed') return { completed: true, status };
@@ -271,6 +279,7 @@ function createNativeModelProvider({
 
   function dispose() {
     if (disposed) return;
+    gameInputEnabled=false;
     disposed = true;
     const groups = [
       [pendingOcr, 'تم إغلاق موفر تحليل الشاشة'],
@@ -286,7 +295,7 @@ function createNativeModelProvider({
   }
 
   return { generateText, recognizeLatestFrame, analyzeLatestFrame, installArabicOcrModels,
-    listOcrBackends, selectOcrBackend, executeGameAction, waitForGestureCompletion, getLatestFrameDataUrl, isVisionReady, dispose };
+    listOcrBackends, selectOcrBackend, setGameInputEnabled, executeGameAction, waitForGestureCompletion, getLatestFrameDataUrl, isVisionReady, dispose };
 }
 return { createNativeModelProvider };
 });
