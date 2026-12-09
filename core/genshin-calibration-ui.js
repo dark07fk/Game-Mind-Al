@@ -123,7 +123,10 @@
         '<p>اقتراح المنطقة من OCR يحتاج مراجعتك؛ الطابق لا يُستنتج تلقائياً.</p>' +
         '<button type="button" data-suggest-map-identity>اقتراح المنطقة من نص الشاشة</button>' +
         '<button type="button" data-apply-map-identity disabled>تأكيد الاقتراح وتعبئة المنطقة</button>' +
-        '<p data-map-identity-status aria-live="polite">لم يتم تحليل هوية المنطقة.</p></fieldset>' +
+        '<p data-map-identity-status aria-live="polite">لم يتم تحليل هوية المنطقة.</p>' +
+        '<button type="button" data-suggest-map-floor>اقتراح الطابق من OCR والخرائط المستوردة</button>' +
+        '<button type="button" data-apply-map-floor disabled>تأكيد الاقتراح وتعبئة الطابق</button>' +
+        '<p data-map-floor-status aria-live="polite">لم يتم تحليل الطابق.</p></fieldset>' +
         '<fieldset data-world-calibration><legend>معايرة إحداثيات العالم (اختيارية)</legend>' +
         '<p>أدخل أربع نقاط أو أكثر من مواقع متطابقة على الخريطة المصغّرة والخريطة العالمية. لا تستخدم إحداثيات تقديرية.</p>' +
         '<p>minimap.x و minimap.y إحداثيان نسبيان للصورة الكاملة من 0 إلى 1، وworld.x و world.y من مصدر خريطة موثوق وبنفس نظام الوحدات لكل النقاط.</p>' +
@@ -258,6 +261,46 @@
         identityStatus.textContent = 'تم تأكيد المنطقة يدوياً. أدخل الطابق بنفسك؛ لم يتم تغييره.';
         applyIdentityButton.disabled = true;
         pendingRegionSuggestion = null;
+      };
+
+      let pendingFloorSuggestion = null;
+      const suggestFloorButton = overlay.querySelector('[data-suggest-map-floor]');
+      const applyFloorButton = overlay.querySelector('[data-apply-map-floor]');
+      const floorStatus = overlay.querySelector('[data-map-floor-status]');
+      suggestFloorButton.onclick = async () => {
+        suggestFloorButton.disabled = true;
+        applyFloorButton.disabled = true;
+        pendingFloorSuggestion = null;
+        try {
+          const regionId = overlay.querySelector('[data-map-region]').value.trim();
+          if (!regionId) throw new Error('أكد المنطقة أولاً.');
+          if (typeof window.recognizeGameMindScreen !== 'function' ||
+              typeof window.getGenshinCatalogFloorCandidates !== 'function' ||
+              !window.GenshinMapIdentityObserver) {
+            throw new Error('OCR أو فهرس الطوابق المستوردة غير متاح.');
+          }
+          const floorRecords = await window.getGenshinCatalogFloorCandidates(regionId);
+          if (!floorRecords.length) throw new Error('لا توجد طوابق مسجلة في فهرس المواقع لهذه المنطقة. استورد بيانات الخريطة أولاً.');
+          const ocr = await window.recognizeGameMindScreen();
+          const suggestion = window.GenshinMapIdentityObserver.suggestFloorFromOcr(ocr,floorRecords);
+          if (!suggestion.available) throw new Error(suggestion.reason);
+          pendingFloorSuggestion = suggestion;
+          applyFloorButton.disabled = false;
+          floorStatus.textContent = 'اقتراح الطابق من فهرس الخريطة: ' +
+            suggestion.candidate.floor + '. راجع النص ثم اضغط تأكيد الطابق.';
+        } catch (error) {
+          floorStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح الطابق.';
+        } finally { suggestFloorButton.disabled = false; }
+      };
+      applyFloorButton.onclick = () => {
+        const confirmed = window.GenshinMapIdentityObserver.confirmFloorSuggestion(
+          pendingFloorSuggestion,{userConfirmed:true}
+        );
+        if (!confirmed.available) { floorStatus.textContent = confirmed.reason; return; }
+        overlay.querySelector('[data-map-floor]').value = confirmed.floor;
+        floorStatus.textContent = 'تم تأكيد الطابق يدوياً اعتماداً على اقتراح OCR وبيانات الخريطة المستوردة.';
+        applyFloorButton.disabled = true;
+        pendingFloorSuggestion = null;
       };
 
       overlay.querySelector('[data-calibrate-world]').onclick = () => {
