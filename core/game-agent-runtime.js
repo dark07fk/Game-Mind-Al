@@ -187,6 +187,8 @@
       if (typeof entry.summary === 'string') item.summary = entry.summary.slice(0,240);
       if (Array.isArray(entry.markerIds)) item.markerIds = entry.markerIds
         .filter(id=>typeof id==='string'&&id.length<=120).slice(0,10);
+      if(typeof entry.stepId==='string')item.stepId=entry.stepId;
+      if(typeof entry.stepLabel==='string')item.stepLabel=entry.stepLabel.slice(0,160);
       taskEvidence.push(item);
       if (taskEvidence.length > 50) taskEvidence.shift();
       emitTaskProgress();
@@ -526,27 +528,44 @@
           }
         }));
       let mapCandidates=[];
+      const activeTaskStep=taskSteps.find(step=>step.status!=='verified')||null;
+      const mapSearchGoal=activeTaskStep?activeTaskStep.label:currentGoal;
       if(typeof provider.getObjectiveMapCandidates==='function'){
         try{
           const found=await provider.getObjectiveMapCandidates({
-            goal:currentGoal,
+            goal:mapSearchGoal,
+            parentGoal:currentGoal,
+            stepId:activeTaskStep?activeTaskStep.id:null,
+            stepLabel:activeTaskStep?activeTaskStep.label:null,
             visibleText:observation.ocr.text||''
           });
           if(Array.isArray(found))mapCandidates=found.slice(0,10);
         }catch(_){mapCandidates=[];}
       }
-      latestMapCandidateIds=new Set(mapCandidates
-        .map(candidate=>candidate&&candidate.marker&&candidate.marker.id)
-        .filter(id=>typeof id==='string'&&id.trim()&&id.length<=120));
+      mapCandidates=mapCandidates.filter(candidate=>candidate&&candidate.marker&&
+        typeof candidate.marker.id==='string'&&candidate.marker.id.trim()&&candidate.marker.id.length<=120)
+        .map(candidate=>{
+          const stepMatch=!!(activeTaskStep&&candidate.evidence&&candidate.evidence.goalTitleMatch===true);
+          return {...candidate,
+            taskStepId:stepMatch?activeTaskStep.id:null,
+            taskStepLabel:stepMatch?activeTaskStep.label:null,
+            taskStepMatch:stepMatch,
+            requiresWorldPositionConfirmation:true,
+            autoNavigationAllowed:false
+          };
+        });
+      latestMapCandidateIds=new Set(mapCandidates.map(candidate=>candidate.marker.id));
       const suggestedIds=Array.from(latestMapCandidateIds);
-      mapCandidates=mapCandidates.filter(candidate=>
-        !candidate||!candidate.marker||!visitedMapCandidateIds.has(candidate.marker.id));
+      mapCandidates=mapCandidates.filter(candidate=>!visitedMapCandidateIds.has(candidate.marker.id));
       const contextEntry={
         capturedAtMs:observation.frameCapturedAtMs,
         sceneState:classifyOcrSceneState('',observation.ocr.text||''),
         textSummary:(observation.ocr.text||'').trim().slice(0,240),
         visualSummary:(observation.vision||'').trim().slice(0,240),
         mapCandidateIds:suggestedIds.slice(0,10),
+        mapCandidateAssociations:mapCandidates.filter(candidate=>candidate.taskStepMatch).map(candidate=>({
+          markerId:candidate.marker.id,stepId:candidate.taskStepId,stepLabel:candidate.taskStepLabel
+        })).slice(0,10),
         progressSignal:observation.taskProgressSignal?{...observation.taskProgressSignal}:null
       };
       recentSessionContext.push(contextEntry);
@@ -571,6 +590,14 @@
         summary:'مرشحات خريطة؛ ليست دليلاً على الزيارة أو إكمال الهدف.',
         markerIds:suggestedIds
       });
+      const matchedStepCandidates=mapCandidates.filter(candidate=>candidate.taskStepMatch);
+      if(matchedStepCandidates.length)addTaskEvidence({
+        type:'step_map_candidates',source:'catalog_step_title_match',
+        capturedAtMs:observation.frameCapturedAtMs,
+        summary:'مرشحات تطابق عنوان الخطوة الفرعية نصياً؛ لا تثبت وجود الموقع أو زيارته.',
+        markerIds:matchedStepCandidates.map(candidate=>candidate.marker.id),
+        stepId:activeTaskStep.id,stepLabel:activeTaskStep.label
+      });
       return {
         sessionMemory:getSessionMemory(),
         text: observation.ocr.text || '',
@@ -579,6 +606,7 @@
         visual: typeof observation.vision === 'string' ? observation.vision : '',
         visionReady: observation.visionReady === true,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
+        activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
         mapCandidates
       };
     };
