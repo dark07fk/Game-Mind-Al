@@ -1331,6 +1331,30 @@ test('passes the agent AbortSignal into an in-flight OCR request', async () => {
 });
 
 
+test('requires manual re-arming and a fresh post-pause frame before resuming',async()=>{
+ const provider=makeProvider();
+ let armed=true,disarmed=0;
+ const runtime=createGameMindAgentRuntime({
+  goal:'test objective',provider,touchActions,getCalibration:()=>calibration,
+  isInputArmed:()=>armed,onInputDisarm:()=>{armed=false;disarmed++}
+ });
+ const originalNow=Date.now;let now=5000;Date.now=()=>now;
+ try{
+  const completion=runtime.start();
+  assert.equal(runtime.pause(),true);
+  assert.equal(armed,false);
+  assert.equal(disarmed,1);
+  assert.equal(runtime.resume(),false);
+  armed=true;
+  assert.equal(runtime.resume(),false);
+  provider.setCapturedAtMs(5001);now=5002;
+  assert.equal(runtime.resume(),true);
+  await runtime.stop();
+  const result=await completion;
+  assert.equal(result.state,'stopped');
+ }finally{Date.now=originalNow;}
+});
+
 test('disarms input and rejects dispatch when the observation frame becomes stale during planning',async()=>{
  const provider=makeProvider();
  let armed=true,disarmed=0;
