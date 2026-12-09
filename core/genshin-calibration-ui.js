@@ -193,6 +193,16 @@
       });
       const sameTrackingIdentity = (left,right) => Boolean(left && right &&
         left.mapId===right.mapId && left.region===right.region && left.floor===right.floor);
+      const invalidateWorldTransform = () => {
+        onWorldTransform(null,null);
+        const worldStatus = overlay.querySelector('[data-world-status]');
+        if (worldStatus) worldStatus.textContent = 'تغيّرت هوية الخريطة؛ أُبطلت معايرة العالم السابقة. أعد معايرتها لهذه الهوية.';
+      };
+      ['[data-map-id]','[data-map-region]','[data-map-floor]'].forEach(selector => {
+        const field = overlay.querySelector(selector);
+        field.addEventListener('input',invalidateWorldTransform);
+        field.addEventListener('change',invalidateWorldTransform);
+      });
       const compareCatalogButton = overlay.querySelector('[data-compare-catalog]');
       const catalogResults = overlay.querySelector('[data-catalog-results]');
       const catalogType = overlay.querySelector('[data-catalog-type]');
@@ -482,6 +492,7 @@
         if (!confirmed.available) { identityStatus.textContent = confirmed.reason; return; }
         overlay.querySelector('[data-map-id]').value = confirmed.mapId;
         overlay.querySelector('[data-map-region]').value = confirmed.region;
+        invalidateWorldTransform();
         identityStatus.textContent = 'تم تأكيد المنطقة يدوياً. أدخل الطابق بنفسك؛ لم يتم تغييره.';
         applyIdentityButton.disabled = true;
         pendingRegionSuggestion = null;
@@ -532,6 +543,7 @@
         );
         if (!confirmed.available) { floorStatus.textContent = confirmed.reason; return; }
         overlay.querySelector('[data-map-floor]').value = confirmed.floor;
+        invalidateWorldTransform();
         floorStatus.textContent = 'تم تأكيد الطابق يدوياً اعتماداً على اقتراح OCR وبيانات الخريطة المستوردة.';
         applyFloorButton.disabled = true;
         pendingFloorSuggestion = null;
@@ -542,11 +554,7 @@
         try {
           const raw = overlay.querySelector('[data-world-anchors]').value;
           const anchors = JSON.parse(raw);
-          const identity = {
-            mapId:overlay.querySelector('[data-map-id]').value,
-            region:overlay.querySelector('[data-map-region]').value,
-            floor:overlay.querySelector('[data-map-floor]').value
-          };
+          const identity = readTrackingIdentity();
           const transform = buildWorldTransform(anchors,identity,window.GameMindGenshinMinimapObservation);
           onWorldTransform(transform,anchors);
           status.textContent = 'نجحت المعايرة: ' + transform.anchorCount + ' نقاط؛ تغطية الخريطة X=' +
