@@ -250,3 +250,29 @@ test('VoiceSession confirms permission only after native capture start and cance
   assert.equal(cancelCount, 1);
   assert.equal(session.snapshot().state, STATE.IDLE);
 });
+
+test('revoking microphone permission cancels native capture without starting transcription', async () => {
+  const { createVoiceSession, STATE } = require('../core/voice-session.js');
+  let cancelled = 0;
+  let stopped = 0;
+  const session = createVoiceSession({
+    captureStart: async () => {},
+    captureStop: async () => { stopped += 1; },
+    captureCancel: async () => { cancelled += 1; }
+  });
+  await session.grantPermission(true);
+  await session.pressToTalk();
+  await session.grantPermission(false);
+  assert.equal(cancelled, 1);
+  assert.equal(stopped, 0);
+  assert.equal(session.snapshot().state, STATE.IDLE);
+  assert.equal(session.snapshot().permissionGranted, false);
+});
+
+test('Android permission is treated as granted only after native started event', () => {
+  const html = read('index.html');
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  assert.ok(html.includes('if(!result||result.event!=="started")throw new Error'));
+  assert.ok(html.indexOf('if(!result||result.event!=="started")throw new Error') < html.indexOf('await voiceSession.grantPermission(true)'));
+  assert.ok(activity.includes('if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)'));
+});
