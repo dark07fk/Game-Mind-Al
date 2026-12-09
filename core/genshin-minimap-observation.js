@@ -977,6 +977,7 @@
         backgroundDeltaPixels:Object.freeze({x:Number(item.backgroundDx.toFixed(2)),y:Number(item.backgroundDy.toFixed(2))}),
         relativeDeltaPixels:Object.freeze({x:Number(item.relativeDx.toFixed(2)),y:Number(item.relativeDy.toFixed(2))})
       }))),
+      rotationCompensated:Array.isArray(backgroundRotation)&&backgroundRotation.length>=minFrames-1,
       cameraMotionSeparated:false,worldMotionVerified:false,
       playerIdentityVerified:false,canGuideMovement:false,requiresVisualReview:true,
       reason:stable?'تم حساب إزاحة المرشح نسبةً إلى تقدير انتقال الخلفية؛ لا يثبت ذلك حركة الشخصية أو يفصل دوران الكاميرا بالكامل.'
