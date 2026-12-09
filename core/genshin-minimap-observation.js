@@ -28,7 +28,7 @@
     return !!rect&&p.x>=rect.left&&p.x<=rect.right&&p.y>=rect.top&&p.y<=rect.bottom;
   }
 
-  function buildObservation({rect,playerMarker,frameCapturedAtMs,nowMs=Date.now(),maxAgeMs=1500}={}){
+  function buildObservation({rect,playerMarker,frameCapturedAtMs,mapId,region,floor,nowMs=Date.now(),maxAgeMs=1500}={}){
     const reject=reason=>({available:false,worldPositionVerified:false,canGuideMovement:false,reason});
     if(!rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
       rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
@@ -40,6 +40,9 @@
       frameCapturedAtMs<=0||nowMs<frameCapturedAtMs||nowMs-frameCapturedAtMs>maxAgeMs){
       return reject('إطار الخريطة المصغرة قديم أو توقيته غير صالح');
     }
+    const hasMapMetadata=mapId!==undefined||region!==undefined||floor!==undefined;
+    if(hasMapMetadata&&(typeof mapId!=='string'||!mapId.trim()||typeof region!=='string'||!region.trim()||typeof floor!=='string'||!floor.trim()))
+      return reject('بيانات الخريطة والمنطقة والطابق يجب أن تكون مكتملة وصريحة.');
     const local={
       x:(marker.x-rect.left)/(rect.right-rect.left),
       y:(marker.y-rect.top)/(rect.bottom-rect.top)
@@ -51,6 +54,7 @@
       minimapRect:Object.freeze({...rect}),
       playerMarker:Object.freeze({...marker}),
       minimapRelativePoint:Object.freeze(local),
+      ...(hasMapMetadata?{mapId:mapId.trim(),region:region.trim(),floor:floor.trim()}:{}),
       worldPositionVerified:false,
       canGuideMovement:false,
       reason:'تم تحديد موضع المؤشر داخل صورة الخريطة المصغرة فقط؛ يلزم تحويل جغرافي مستقل قبل استخدام إحداثيات العالم.'
@@ -232,8 +236,8 @@
   }
 
   function calibrateWorldTransform({mapId,region,floor='Ground',anchors,tolerance=3}={}){
-    if((typeof mapId!=='string'&&typeof mapId!=='number')||String(mapId).trim()===''||
-      typeof region!=='string'||!region.trim()||!Array.isArray(anchors)||anchors.length<4||
+    if(typeof mapId!=='string'||!mapId.trim()||
+      typeof region!=='string'||!region.trim()||typeof floor!=='string'||!floor.trim()||!Array.isArray(anchors)||anchors.length<4||
       !Number.isFinite(tolerance)||tolerance<=0)throw new TypeError('تتطلب المعايرة هوية خريطة وأربع نقاط مرجعية على الأقل.');
     const clean=anchors.map((anchor,index)=>{
       const mini=point(anchor?.minimap,'إحداثيات الخريطة المصغرة للنقطة '+(index+1));
@@ -270,7 +274,7 @@
     const {x,y}=fit(clean);
     return Object.freeze({
       source:'user_calibrated_affine_map_leave_one_out',
-      mapId:String(mapId),region:region.trim(),floor:String(floor),
+      mapId:mapId.trim(),region:region.trim(),floor:floor.trim(),
       coefficients:Object.freeze({x:Object.freeze(x),y:Object.freeze(y)}),
       anchorCount:clean.length,validationAnchorCount:residuals.length,
       maxValidationResidual:maxResidual,meanValidationResidual:meanResidual,
@@ -282,7 +286,15 @@
     const reject=reason=>({available:false,verified:false,canGuideMovement:false,reason});
     if(!observation?.available||observation.source!=='manually_calibrated_minimap_pixels'||
       !observation.minimapRelativePoint)return reject('لا يوجد رصد صالح لموضع المؤشر.');
-    if(!transform?.coefficients||!transform.mapId||!transform.region)return reject('لا توجد معايرة عالمية صالحة.');
+    if(!transform?.coefficients||typeof transform.mapId!=='string'||!transform.mapId.trim()||
+      typeof transform.region!=='string'||!transform.region.trim()||
+      typeof transform.floor!=='string'||!transform.floor.trim())return reject('لا توجد معايرة عالمية مكتملة لهوية الخريطة والمنطقة والطابق.');
+    if(typeof observation.mapId!=='string'||!observation.mapId.trim()||
+      typeof observation.region!=='string'||!observation.region.trim()||
+      typeof observation.floor!=='string'||!observation.floor.trim())return reject('بيانات هوية الخريطة والمنطقة والطابق غير موجودة في الرصد؛ لا يمكن التحقق من توافق المعايرة.');
+    if(observation.mapId.trim()!==transform.mapId.trim()||
+      observation.region.trim()!==transform.region.trim()||
+      observation.floor.trim()!==transform.floor.trim())return reject('هوية الخريطة أو المنطقة أو الطابق في الرصد لا تطابق المعايرة.');
     if(!Number.isFinite(observation.frameCapturedAtMs)||!Number.isFinite(nowMs)||
       nowMs<observation.frameCapturedAtMs||nowMs-observation.frameCapturedAtMs>maxAgeMs)return reject('رصد المؤشر قديم.');
     const p=observation.minimapRelativePoint,cx=transform.coefficients.x,cy=transform.coefficients.y;
