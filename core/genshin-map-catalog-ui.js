@@ -165,6 +165,15 @@
           await store.list(),{confirmedType,region,mapId,floor,limit}
         );
       };
+      window.matchGenshinCalibrationAnchorsToCatalog=async(anchors,identity)=>{
+        if(!store||!window.GenshinMapCatalog||
+          typeof window.GenshinMapCatalog.matchCalibrationAnchorsToCatalog!=='function')
+          return {available:false,verified:false,canGuideMovement:false,
+            reason:'مطابقة مراجع المعايرة مع فهرس الخرائط غير متاحة.',matches:[]};
+        return window.GenshinMapCatalog.matchCalibrationAnchorsToCatalog(
+          await store.list(),anchors,identity||{}
+        );
+      };
       window.assessGenshinWaypointFromPlayerPosition=(candidate,playerPosition,options={})=>{
         if(!window.GenshinMapCatalog||typeof window.GenshinMapCatalog.assessPlayerRelativeWaypoint!=='function')
           return {verified:false,canGuideMovement:false,reason:'أداة التحقق من موقع اللاعب غير متاحة'};
