@@ -371,7 +371,9 @@
       let trackingIdentitySnapshot = null;
       let mapIdentityGeneration = 0;
       let pendingRegionSuggestion = null;
+      let pendingRegionSuggestionContext = null;
       let pendingFloorSuggestion = null;
+      let pendingFloorSuggestionContext = null;
       let markerAnalysisInFlight = false;
       let catalogComparisonInFlight = false;
       const readTrackingIdentity = () => ({
@@ -385,6 +387,8 @@
         mapIdentityGeneration++;
         pendingRegionSuggestion=null;
         pendingFloorSuggestion=null;
+        pendingRegionSuggestionContext=null;
+        pendingFloorSuggestionContext=null;
         applyIdentityButton.disabled=true;
         applyFloorButton.disabled=true;
         catalogResults.textContent='أُبطلت المقارنة السابقة بسبب تغيير هوية الخريطة.';
@@ -809,6 +813,7 @@
         suggestIdentityButton.disabled = true;
         applyIdentityButton.disabled = true;
         pendingRegionSuggestion = null;
+        pendingRegionSuggestionContext = null;
         try {
           if (typeof window.recognizeGameMindScreen !== 'function' ||
               !window.GenshinMapIdentityObserver || !window.GenshinRegions) {
@@ -826,6 +831,7 @@
           const suggestion = sequence.regionSuggestion;
           if(!suggestionStillCurrent())return;
           pendingRegionSuggestion = suggestion;
+          pendingRegionSuggestionContext={sessionGeneration:sessionGenerationAtSuggestionStart,identityGeneration:identityGenerationAtSuggestionStart,identity:identityAtSuggestionStart};
           const change = window.GenshinMapIdentityObserver.compareRegionIdentity({
             mapId:overlay.querySelector('[data-map-id]').value,
             region:overlay.querySelector('[data-map-region]').value
@@ -842,6 +848,11 @@
         }
       };
       applyIdentityButton.onclick = () => {
+        const context=pendingRegionSuggestionContext;
+        if(!context||!isCalibrationSessionCurrent(context.sessionGeneration)||context.identityGeneration!==mapIdentityGeneration||!sameTrackingIdentity(context.identity,readTrackingIdentity())){
+          pendingRegionSuggestion=null;pendingRegionSuggestionContext=null;applyIdentityButton.disabled=true;
+          identityStatus.textContent='انتهت صلاحية اقتراح المنطقة؛ أعد قراءة الإطارات الثلاثة.';return;
+        }
         const confirmed = window.GenshinMapIdentityObserver.confirmRegionSuggestion(
           pendingRegionSuggestion,{userConfirmed:true}
         );
@@ -852,6 +863,7 @@
         identityStatus.textContent = 'تم تأكيد المنطقة يدوياً. أدخل الطابق بنفسك؛ لم يتم تغييره.';
         applyIdentityButton.disabled = true;
         pendingRegionSuggestion = null;
+        pendingRegionSuggestionContext = null;
       };
 
       const suggestFloorButton = overlay.querySelector('[data-suggest-map-floor]');
@@ -865,6 +877,7 @@
         suggestFloorButton.disabled = true;
         applyFloorButton.disabled = true;
         pendingFloorSuggestion = null;
+        pendingFloorSuggestionContext = null;
         try {
           const regionId = overlay.querySelector('[data-map-region]').value.trim();
           if (!regionId) throw new Error('أكد المنطقة أولاً.');
@@ -888,6 +901,7 @@
           if (!suggestion.available) throw new Error(suggestion.reason);
           if(!floorSuggestionStillCurrent())return;
           pendingFloorSuggestion = suggestion;
+          pendingFloorSuggestionContext={sessionGeneration:sessionGenerationAtFloorStart,identityGeneration:identityGenerationAtFloorStart,identity:identityAtFloorStart};
           const floorChange = window.GenshinMapIdentityObserver.compareFloorIdentity(
             overlay.querySelector('[data-map-floor]').value,suggestion
           );
@@ -903,6 +917,11 @@
         }
       };
       applyFloorButton.onclick = () => {
+        const context=pendingFloorSuggestionContext;
+        if(!context||!isCalibrationSessionCurrent(context.sessionGeneration)||context.identityGeneration!==mapIdentityGeneration||!sameTrackingIdentity(context.identity,readTrackingIdentity())){
+          pendingFloorSuggestion=null;pendingFloorSuggestionContext=null;applyFloorButton.disabled=true;
+          floorStatus.textContent='انتهت صلاحية اقتراح الطابق؛ أعد قراءة الإطارات الثلاثة.';return;
+        }
         const confirmed = window.GenshinMapIdentityObserver.confirmFloorSuggestion(
           pendingFloorSuggestion,{userConfirmed:true}
         );
@@ -912,6 +931,7 @@
         floorStatus.textContent = 'تم تأكيد الطابق يدوياً اعتماداً على اقتراح OCR وبيانات الخريطة المستوردة.';
         applyFloorButton.disabled = true;
         pendingFloorSuggestion = null;
+        pendingFloorSuggestionContext = null;
       };
 
       const reviewWorldAnchorsButton=overlay.querySelector('[data-review-world-anchors]');
