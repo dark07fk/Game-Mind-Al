@@ -413,3 +413,16 @@ test('binds each identity OCR result to its exact frame and requires per-frame m
  assert.ok(source.includes('requireRegionEveryFrame:true'));
  assert.ok(source.includes('requireFloorEveryFrame:true'));
 });
+
+
+test('serializes region and floor OCR frame capture requests',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(source.includes('let identityOcrCaptureInFlight=false;'));
+ assert.ok(source.includes('if(identityOcrCaptureInFlight)'));
+ assert.ok(source.includes('identityOcrCaptureInFlight=true;'));
+ assert.ok(source.includes('return await captureIdentityOcrFramesUnlocked();'));
+ assert.ok(source.includes('identityOcrCaptureInFlight=false;'));
+ assert.ok(source.includes("suggestIdentityButton.disabled=true;"));
+ assert.ok(source.includes("suggestFloorButton.disabled=true;"));
+});
