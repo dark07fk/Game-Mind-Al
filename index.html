@@ -726,7 +726,13 @@
               Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs)return null;
             const result=await project();
             if(Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs)return null;
-            return result;
+            const observation=window.latestGenshinMinimapObservation;
+            const diagnostics=observation?.orientationDiagnostics;
+            const orientationDiagnostics=diagnostics&&
+              diagnostics.frameCapturedAtMs===frameCapturedAtMs&&
+              diagnostics.frameCount>=3
+              ?diagnostics:null;
+            return result?{...result,orientationDiagnostics}:result;
           },
           executeGameAction:nativeProvider.executeGameAction,
           getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs})=>{
