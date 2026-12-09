@@ -375,6 +375,17 @@
               : 'غير متاح · ' + rotationSummary.reason) +
               ' · لا يمثل اتجاه مواجهة اللاعب.'
             : 'ملخص دوران الخلفية غير متاح.';
+          const transformPatternLabels = {
+            within_diagnostic_limits:'ضمن حدود الاستقرار',
+            translation_dominant:'تغير انتقال الخلفية',
+            scale_dominant:'تغير مقياس الخلفية',
+            rotation_dominant:'تغير دوران الخلفية',
+            mixed_transform_change:'تغيرات مختلطة'
+          };
+          const transformPatternSummary = result.backgroundStability?.available
+            ? 'تمييز تغيرات الخلفية: ' + Object.entries(result.backgroundStability.patternCounts || {})
+                .map(([key,count]) => (transformPatternLabels[key] || key) + ': ' + count).join(' · ')
+            : 'تمييز تغيرات الخلفية غير متاح؛ لا تستنتج سبب الحركة.';
           const backgroundStability = result.backgroundStability;
           const backgroundStabilityText = backgroundStability
             ? 'استقرار الخلفية: ' + (backgroundStability.available
@@ -391,7 +402,7 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
-            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
+            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + transformPatternSummary + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
