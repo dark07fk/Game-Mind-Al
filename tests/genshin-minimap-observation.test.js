@@ -277,6 +277,25 @@ test('rejects unstable or ambiguous candidate sequences',()=>{
 });
 
 
+test('rejects marker tracking when a competing candidate disappears or a new candidate appears',()=>{
+  const {trackMarkerAcrossFrames}=require('../core/genshin-minimap-observation');
+  const competingCandidateDisappears=trackMarkerAcrossFrames([
+    {candidates:[{center:{x:0.2,y:0.5}},{center:{x:0.8,y:0.5}}]},
+    {candidates:[{center:{x:0.201,y:0.5}}]},
+    {candidates:[{center:{x:0.202,y:0.5}}]}
+  ]);
+  assert.equal(competingCandidateDisappears.available,false);
+  assert.equal(competingCandidateDisappears.playerIdentityVerified,false);
+  assert.equal(competingCandidateDisappears.canGuideMovement,false);
+  const newCandidateAppears=trackMarkerAcrossFrames([
+    {candidates:[{center:{x:0.2,y:0.5}}]},
+    {candidates:[{center:{x:0.201,y:0.5}},{center:{x:0.8,y:0.5}}]},
+    {candidates:[{center:{x:0.202,y:0.5}},{center:{x:0.801,y:0.5}}]}
+  ]);
+  assert.equal(newCandidateAppears.available,false);
+  assert.equal(newCandidateAppears.ambiguous,true);
+});
+
 test('analyzes only fresh, strictly newer frame timestamps before marker tracking',()=>{
   const {analyzeMarkerFrameSequence}=require('../core/genshin-minimap-observation');
   const frames=[1000,1100,1200].map((capturedAtMs,i)=>({
