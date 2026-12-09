@@ -434,6 +434,15 @@
           <b>سجل تقدم مهمة Genshin</b>
           <p class="manager-status" id="genshinTaskProgressSummary">لا توجد ملاحظات مسجلة لهذه الجلسة بعد.</p>
           <div class="manager-list" id="genshinTaskEvidenceList"><div class="empty">ستظهر الأدلة بعد بدء الملاحظة.</div></div>
+          <label class="manager-field" for="genshinTaskStepsInput">خطوات الهدف الفرعية (كل خطوة في سطر مستقل)</label>
+          <textarea class="manager-input" id="genshinTaskStepsInput" rows="3" maxlength="2200" placeholder="الوصول إلى المدخل&#10;إنجاز التحدي&#10;استلام المكافأة"></textarea>
+          <div class="manager-actions">
+            <button class="small-btn" type="button" onclick="setGenshinTaskSteps()">اعتماد الخطوات</button>
+            <button class="small-btn" type="button" onclick="confirmNextGenshinTaskStep()">تأكيد الخطوة الحالية</button>
+            <button class="small-btn" type="button" onclick="verifyNextGenshinTaskStep()">طلب تحقق مستقل</button>
+          </div>
+          <p class="notice" id="genshinTaskStepsSummary">الخطوات التي تؤكدها يدوياً لا تُحسب موثقة حتى يجتاز كل منها مدققاً مستقلاً.</p>
+          <div class="manager-list" id="genshinTaskStepsList"><div class="empty">لم تُحدد خطوات بعد.</div></div>
           <label class="manager-field" for="genshinSessionCheckpoint">نسخة جلسة احتياطية (اختيارية)</label>
           <textarea class="manager-input" id="genshinSessionCheckpoint" rows="3" maxlength="30000" placeholder="صدّر نقطة الجلسة والصقها هنا عند الاستعادة لاحقاً"></textarea>
           <div class="manager-actions">
@@ -706,6 +715,42 @@
       refreshGameMindAgents();
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
       window.getGenshinTaskProgress=()=>gameplayAgent?gameplayAgent.getTaskProgress():null;
+      window.setGenshinTaskSteps=()=>{
+        if(!gameplayAgent)return false;
+        const field=document.getElementById('genshinTaskStepsInput');
+        const steps=(field?.value||'').split(/\\r?\\n/).map(value=>value.trim()).filter(Boolean);
+        const result=gameplayAgent.setTaskSteps(steps);
+        const status=document.getElementById('genshinTaskStepsSummary');
+        if(status)status.textContent=result.available
+          ?'تم اعتماد '+result.total+' خطوات. كل خطوة تحتاج تأكيداً ثم تحققاً مستقلاً.'
+          :'تعذر اعتماد الخطوات: '+result.reason;
+        if(result.available)window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:gameplayAgent.getTaskProgress()}));
+        return result.available;
+      };
+      window.confirmNextGenshinTaskStep=()=>{
+        if(!gameplayAgent)return false;
+        const progress=gameplayAgent.getTaskProgress();
+        const step=progress.steps.find(item=>item.status!=='verified');
+        if(!step)return false;
+        const result=gameplayAgent.confirmTaskStep(step.id,{userConfirmed:true});
+        const status=document.getElementById('genshinTaskStepsSummary');
+        if(status)status.textContent=result.available
+          ?'تم تسجيل تأكيدك للخطوة: '+step.label+'؛ لم تصبح موثقة بعد.'
+          :'تعذر التأكيد: '+result.reason;
+        return result.available;
+      };
+      window.verifyNextGenshinTaskStep=async()=>{
+        if(!gameplayAgent)return false;
+        const progress=gameplayAgent.getTaskProgress();
+        const step=progress.steps.find(item=>item.status==='user_confirmed');
+        if(!step)return false;
+        const result=await gameplayAgent.verifyTaskStep(step.id,{userConfirmed:true});
+        const status=document.getElementById('genshinTaskStepsSummary');
+        if(status)status.textContent=result.available
+          ?'تم التحقق المستقل من الخطوة: '+step.label
+          :'لم يثبت إكمال الخطوة: '+result.reason;
+        return result.available;
+      };
       window.exportGenshinSessionCheckpoint=()=>{
         const field=document.getElementById('genshinSessionCheckpoint');
         if(!gameplayAgent||!field)return false;
@@ -1230,6 +1275,20 @@
       const summary=document.getElementById("genshinTaskProgressSummary");
       const list=document.getElementById("genshinTaskEvidenceList");
       if(summary)summary.textContent="الهدف: "+(progress.goal||"غير محدد")+" · الحالة: "+(progress.completionVerified?"اكتمل بتحقق مستقل":"قيد التنفيذ / غير مؤكد")+" · ملاحظات: "+progress.observationCount+" · زيارات أكدها المستخدم: "+progress.confirmedVisitedCount+" · اقتراحات فهرس: "+progress.candidateSuggestionCount;
+      const stepsList=document.getElementById("genshinTaskStepsList");
+      const stepsSummary=document.getElementById("genshinTaskStepsSummary");
+      if(stepsSummary)stepsSummary.textContent="الخطوات: "+(progress.stepCounts?.verified||0)+" موثقة مستقلاً من "+(progress.stepCounts?.total||0)+" · "+(progress.stepCounts?.userConfirmed||0)+" مؤكدة من المستخدم فقط.";
+      if(stepsList){
+        stepsList.innerHTML="";
+        (progress.steps||[]).forEach(step=>{
+          const row=document.createElement("div");row.className="notice";
+          const label=document.createElement("b");label.textContent=step.label;
+          const state=document.createElement("p");
+          state.textContent=({pending:"بانتظار التنفيذ",user_confirmed:"أكدها المستخدم؛ لم تُوثق",verified:"موثقة مستقلاً"})[step.status]||"غير معروفة";
+          row.append(label,state);stepsList.append(row);
+        });
+        if(!stepsList.children.length)stepsList.innerHTML='<div class="empty">لم تُحدد خطوات بعد.</div>';
+      }
       if(list){
         list.innerHTML="";
         (progress.evidence||[]).slice(-8).reverse().forEach(item=>{
