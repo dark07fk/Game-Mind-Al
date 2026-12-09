@@ -405,6 +405,22 @@ test('invalidates pending OCR identity suggestions when map identity changes',()
 });
 
 
+test('guards calibration persistence against closed sessions and changed map identity or viewport',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ const start=source.indexOf("overlay.querySelector('[data-save]').onclick");
+ const end=source.indexOf("      renderStep();",start);
+ const handler=source.slice(start,end);
+ assert.ok(handler.includes('const saveSessionGeneration=calibrationSessionGeneration;'));
+ assert.ok(handler.includes('const saveIdentity=readTrackingIdentity();'));
+ assert.ok(handler.includes('const saveViewport=readCalibrationViewportSignature();'));
+ assert.ok(handler.includes('isCalibrationSessionCurrent(saveSessionGeneration)'));
+ assert.ok(handler.includes('sameTrackingIdentity(saveIdentity,readTrackingIdentity())'));
+ assert.ok(handler.includes('sameCalibrationViewport(saveViewport,readCalibrationViewportSignature())'));
+ assert.ok(handler.indexOf('if(!saveStillCurrent())')<handler.indexOf('localStorage.setItem(STORAGE_KEY'));
+ assert.ok(handler.includes('لم يتم حفظ بيانات قديمة'));
+});
+
 test('requires current session and exact map identity before applying OCR region or floor suggestions',()=>{
  const fs=require('node:fs');
  const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
