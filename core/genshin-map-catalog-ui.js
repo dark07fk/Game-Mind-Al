@@ -170,6 +170,20 @@
           return {verified:false,canGuideMovement:false,reason:'أداة التحقق من موقع اللاعب غير متاحة'};
         return window.GenshinMapCatalog.assessPlayerRelativeWaypoint(candidate,playerPosition,options);
       };
+      window.reviewSelectedGenshinWaypointProjection=async function(){
+        const output=$('genshinWaypointProjectionResult');
+        try{
+          if(!selectedMarker)throw new Error('حدد علامة من الخريطة أولاً.');
+          const raw=$('genshinWaypointPlayerProjection').value;
+          const playerPosition=JSON.parse(raw);
+          const result=window.GenshinMapCatalog.assessProjectedWaypointCandidate(
+            {marker:selectedMarker},playerPosition,{maxAgeMs:1500}
+          );
+          output.textContent=result.available
+            ? 'مرشح مكاني غير مؤكد: '+result.distanceMapUnits.toFixed(2)+' وحدة خريطة · اتجاه تقريبي '+result.bearingDegrees.toFixed(1)+'° · يتطلب مراجعتك. لا يوجّه الحركة.'
+            : 'لم تُقبل المقارنة: '+result.reason;
+        }catch(error){output.textContent='تعذرت المراجعة: '+(error.message||'بيانات غير صالحة');}
+      };
       const state=await store.load();
       await render();
       status.textContent='قاعدة IndexedDB جاهزة · '+state.total+' موقع محفوظ.';
