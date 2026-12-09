@@ -857,7 +857,7 @@
       if(assignments.length>1){
         const margin=(assignments[1].score-assignments[0].score)/expectedCandidateCount;
         minimumAssignmentMargin=Math.min(minimumAssignmentMargin,margin);
-        if(margin<minMatchScoreMargin)
+        if(margin<=0||margin<minMatchScoreMargin)
           return reject('توجد توزيعات كاملة متقاربة للعلامات؛ احتمال تبديل المسارات قائم.',{
             assignmentScoreMargin:Number(margin.toFixed(4)),requiredMatchScoreMargin:minMatchScoreMargin
           });
