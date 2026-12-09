@@ -68,3 +68,20 @@ test('WebView recreation never restores an armed JavaScript session', () => {
   assert.match(destroy, /GameMindInputAccessibilityService\.disarmActiveService\(\)/);
   assert.match(destroy, /webView\.stopLoading\(\)[\s\S]*?webView\.loadUrl\("about:blank"\)[\s\S]*?webView\.destroy\(\)/);
 });
+
+test('screen capture bindings reject stale Activity callbacks and stop orphaned sessions', () => {
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const capture = read('android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt');
+  assert.match(activity, /captureBindingGeneration\+\+/);
+  assert.match(activity, /bindingGeneration == captureBindingGeneration/);
+  assert.match(activity, /captureConnection === this/);
+  assert.match(activity, /if \(!activityDestroyed \|\| !webView\.isDestroyed\)/);
+  assert.match(activity, /override fun onBindingDied[\s\S]*?invalidateCaptureBinding/);
+  assert.match(activity, /override fun onNullBinding[\s\S]*?invalidateCaptureBinding/);
+  assert.match(activity, /private fun invalidateCaptureBinding[\s\S]*?disarmedActiveService\(\)[\s\S]*?disconnectedService\?\.stopCapture\(\)[\s\S]*?stopService\(Intent\(this, GameMindScreenCaptureService::class\.java\)\)/);
+  assert.match(activity, /override fun onDestroy\(\)[\s\S]*?activityDestroyed = true[\s\S]*?captureBindingGeneration\+\+/);
+  assert.match(capture, /if \(source !== imageReader\) return@setOnImageAvailableListener/);
+  assert.match(capture, /if \(source === imageReader\)[\s\S]*?latestFrame = CapturedFrame/);
+  assert.match(capture, /fun stopCapture\(\)[\s\S]*?latestFrame = null/);
+  assert.match(capture, /SystemClock\.elapsedRealtime\(\) - frame\.capturedAtMs > MAX_FRAME_AGE_MS/);
+});
