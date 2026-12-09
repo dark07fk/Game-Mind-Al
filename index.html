@@ -710,6 +710,7 @@
       document.getElementById("voiceTtsPlaybackStatus").textContent="تم طلب إيقاف النطق.";
     };
     const nativeVoiceCaptureRequests=new Map();
+    let activeNativeVoiceCaptureId=null;
     window._onGameMindVoiceCaptureEvent=function(payload){
       let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
       const pending=nativeVoiceCaptureRequests.get(data.requestId);
@@ -717,6 +718,7 @@
       if(data.event==="processing"){if(status)status.textContent="جارٍ التعرف على الكلام محلياً...";return;}
       if(data.event==="limit"){if(status)status.textContent="وصل التسجيل إلى الحد الأقصى (20 ثانية)؛ جارٍ استخراج النص.";return;}
       if(data.event==="started"){
+        activeNativeVoiceCaptureId=data.requestId;
         if(status)status.textContent="التسجيل نشط — تحدث الآن، ثم اضغط إيقاف واستخراج النص.";
         document.getElementById("voiceCaptureStart").disabled=true;
         document.getElementById("voiceCaptureStop").disabled=false;
@@ -725,6 +727,7 @@
         return;
       }
       if(data.event==="transcript"){
+        if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
         if(status)status.textContent="اكتمل التعرف المحلي. راجع النص قبل إرساله.";
         document.getElementById("voiceTranscriptReview").value=data.transcript||"";
         document.getElementById("voiceTranscriptConfirm").disabled=!(data.transcript||"").trim();
@@ -735,6 +738,7 @@
         return;
       }
       if(data.event==="cancelled"){
+        if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
         if(status)status.textContent="تم إلغاء التسجيل ومسح الصوت المؤقت.";
         document.getElementById("voiceCaptureStart").disabled=false;
         document.getElementById("voiceCaptureStop").disabled=true;
@@ -743,6 +747,7 @@
         return;
       }
       if(data.event==="error"){
+        if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
         if(status)status.textContent=data.error||"تعذر تنفيذ عملية الصوت.";
         document.getElementById("voiceCaptureStart").disabled=false;
         document.getElementById("voiceCaptureStop").disabled=true;
@@ -771,7 +776,8 @@
     window.stopArabicVoiceCapture=async function(){
       const status=document.getElementById("voiceCaptureStatus");
       if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.stop!=="function")return false;
-      const requestId="vstop_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      const requestId=activeNativeVoiceCaptureId;
+      if(!requestId){status.textContent="لا يوجد تسجيل نشط لإيقافه.";return false;}
       status.textContent="جارٍ إيقاف التسجيل...";
       try{
         const pending=createNativeVoiceCaptureRequest(requestId);
@@ -782,7 +788,8 @@
     };
     window.cancelArabicVoiceCapture=async function(){
       if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.cancel!=="function")return false;
-      const requestId="vcancel_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      const requestId=activeNativeVoiceCaptureId;
+      if(!requestId)return false;
       try{
         const pending=createNativeVoiceCaptureRequest(requestId);
         window.GameMindVoiceCapture.cancel(requestId);
