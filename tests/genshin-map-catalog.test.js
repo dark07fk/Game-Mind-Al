@@ -51,11 +51,14 @@ test('returns only exact title matches for objective and visible screen evidence
   assert.deepEqual(byGoal.map(item=>item.marker.id),['quest-1']);
   assert.deepEqual(byGoal[0].evidence,{goalTitleMatch:true,screenTitleMatch:false});
   assert.equal(byGoal[0].hasCoordinates,true);
-  assert.equal(byGoal[0].requiresScreenConfirmation,true);
+  assert.equal(byGoal[0].screenTitleVisible,false);
+  assert.equal(byGoal[0].requiresWorldPositionConfirmation,true);
   assert.equal(byGoal[0].autoNavigationAllowed,false);
   const byScreen=store.findObjectiveCandidates({visibleText:'Quest: The Outlander Who Caught the Wind'});
   assert.deepEqual(byScreen.map(item=>item.marker.id),['quest-1']);
   assert.deepEqual(byScreen[0].evidence,{goalTitleMatch:false,screenTitleMatch:true});
+  assert.equal(byScreen[0].screenTitleVisible,true);
+  assert.equal(byScreen[0].requiresWorldPositionConfirmation,true);
   assert.deepEqual(store.findObjectiveCandidates({goal:'Explore the area',visibleText:'A quest is available'}),[]);
   assert.deepEqual(store.findObjectiveCandidates({goal:'Complete The Outlander Who Caught the Wind',region:'Liyue'}),[]);
 });
@@ -67,7 +70,7 @@ test('normalizes Arabic punctuation and diacritics without enabling automatic na
   assert.equal(matches.length,1);
   assert.equal(matches[0].evidence.goalTitleMatch,true);
   assert.equal(matches[0].autoNavigationAllowed,false);
-  assert.equal(matches[0].requiresScreenConfirmation,true);
+  assert.equal(matches[0].requiresWorldPositionConfirmation,true);
 });
 
 test('does not return map candidates without a complete exact marker title',()=>{
