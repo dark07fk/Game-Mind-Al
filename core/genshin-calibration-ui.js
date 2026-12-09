@@ -327,6 +327,14 @@
                 Number(item.center.x).toFixed(3) + ', ' +
                 Number(item.center.y).toFixed(3) + ')').join(' · ')
             : 'لا توجد مرشحات ملونة في آخر إطار محلل.';
+          const brightCandidates = Array.isArray(result.brightFrameCandidates)
+            ? result.brightFrameCandidates : [];
+          const brightAxisSummary = brightCandidates.length
+            ? 'محاور شكل المرشحات الساطعة (غير اتجاه مواجهة): ' +
+              brightCandidates.map(item => '#' + item.index + ' محور ' +
+                Number(item.orientationAxisDegrees).toFixed(1) + '° · تميّز ' +
+                Number(item.orientationAxisConfidence).toFixed(2)).join(' | ')
+            : 'لا تتوفر محاور شكلية لمرشحات ساطعة في الإطار الأخير.';
           const multiCandidateTracking = result.multiCandidateTracking;
           const trackStatusText = {persistent:'مستمر',recovered:'مستعاد بعد اختفاء إطار',intermittent:'متقطع',transient:'عابر'};
           const multiTrackSummary = multiCandidateTracking?.available
@@ -402,7 +410,7 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
-            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + transformPatternSummary + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
+            '\\n\\n' + candidateSummary + '\\n' + brightAxisSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + transformPatternSummary + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
