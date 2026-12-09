@@ -75,6 +75,33 @@ test('الإيقاف المؤقت يمنع تنفيذ الخطة حتى استئ
   assert.equal(plans, 2);
 });
 
+test('stop remains stopping until an already-started action settles',async()=>{
+ let finishExecution,executionStarted,verifications=0;
+ const started=new Promise(resolve=>{executionStarted=resolve;});
+ const agent=createGameAgent({
+  observe:async()=>({}),
+  perceive:async()=>({}),
+  plan:async()=>({type:'tap',x:0.5,y:0.5}),
+  execute:async()=>{executionStarted();await new Promise(resolve=>{finishExecution=resolve;});},
+  verifyAction:async()=>{verifications++;return true;},
+  postActionDelayMs:0
+ });
+ const running=agent.start();
+ await started;
+ const stopping=agent.stop();
+ assert.equal(agent.getStatus().state,STATES.STOPPING);
+ let settled=false;
+ stopping.then(()=>{settled=true;});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(settled,false);
+ finishExecution();
+ const result=await stopping;
+ await running;
+ assert.equal(result.state,STATES.STOPPED);
+ assert.equal(agent.getStatus().state,STATES.STOPPED);
+ assert.equal(verifications,0);
+});
+
 test('stops a stalled planner after the configured consecutive wait limit', async () => {
   let plans = 0;
   let executions = 0;
