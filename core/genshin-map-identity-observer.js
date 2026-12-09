@@ -31,6 +31,18 @@
     return {available:true,confirmed:false,candidate:unique[0],
       reason:'اقتراح مستخرج من نص OCR فقط؛ يجب أن يؤكده المستخدم، ولا يحدد الطابق.'};
   }
+  function compareRegionIdentity(currentIdentity,suggestion){
+    if(!suggestion||suggestion.available!==true||!suggestion.candidate)
+      return {available:false,changed:false,reason:'لا توجد هوية OCR مرشحة للمقارنة.'};
+    const currentMap=typeof currentIdentity?.mapId==='string'?currentIdentity.mapId.trim():'';
+    const currentRegion=typeof currentIdentity?.region==='string'?currentIdentity.region.trim():'';
+    if(!currentMap&&!currentRegion)return {available:true,changed:false,firstDetection:true,
+      candidate:suggestion.candidate,reason:'هذا أول اقتراح؛ لا توجد هوية سابقة للمقارنة.'};
+    const changed=currentMap!==suggestion.candidate.mapId||currentRegion!==suggestion.candidate.region;
+    return {available:true,changed,firstDetection:false,candidate:suggestion.candidate,
+      reason:changed?'اكتُشف اختلاف بين اقتراح OCR وهوية المنطقة الحالية؛ لا تُحدّث الهوية قبل التأكيد.':'اقتراح OCR يطابق هوية المنطقة الحالية.'};
+  }
+
   function confirmRegionSuggestion(suggestion,{userConfirmed=false}={}){
     if(!suggestion||suggestion.available!==true||!suggestion.candidate)
       return {available:false,reason:'لا يوجد اقتراح وحيد صالح لتأكيده.'};
@@ -39,5 +51,5 @@
       region:suggestion.candidate.region,floor:null,
       source:'user_confirmed_ocr_region_suggestion'};
   }
-  return {normalize,suggestRegionFromOcr,confirmRegionSuggestion};
+  return {normalize,suggestRegionFromOcr,compareRegionIdentity,confirmRegionSuggestion};
 });
