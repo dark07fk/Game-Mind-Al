@@ -328,4 +328,3 @@ test('Android gesture completion is exposed through the bridge and awaited by th
   assert.match(runtime, /await provider\.waitForGestureCompletion\(\{ signal \}\)/);
   assert.match(runtime, /gestureOutcome\.completed !== true/);
 });
-;
