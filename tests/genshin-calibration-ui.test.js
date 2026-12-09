@@ -348,3 +348,17 @@ test('requires imported catalog identity and coordinates before reviewing calibr
   assert.ok(ui.includes("source:'imported_genshin_map_catalog'"));
   assert.ok(ui.includes('sourceVerified:true'));
 });
+
+
+test('guards overlapping marker analysis and invalidates stale catalog comparisons',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(source.includes('let markerAnalysisInFlight = false;'));
+ assert.ok(source.includes('if(markerAnalysisInFlight)return;'));
+ assert.ok(source.includes('markerAnalysisInFlight=true;'));
+ assert.ok(source.includes('markerAnalysisInFlight=false; analyzeButton.disabled = false;'));
+ assert.ok(source.includes('let catalogComparisonInFlight = false;'));
+ assert.ok(source.includes('if(catalogComparisonInFlight)return;'));
+ assert.ok(source.includes('comparisonGenerationAtStart!==mapIdentityGeneration||trackingResultAtStart!==latestTrackingResult'));
+ assert.ok(source.includes('compareCatalogButton.disabled=currentTracks.length===0;'));
+});
