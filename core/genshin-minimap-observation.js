@@ -58,6 +58,69 @@
   }
 
 
+
+  function findBrightMarkerCandidates(imageData,{rect,minArea=3,maxArea=90,brightness=205,maxCandidates=20}={}){
+    if(!imageData||!Number.isInteger(imageData.width)||!Number.isInteger(imageData.height)||
+      imageData.width<1||imageData.height<1||!imageData.data||
+      imageData.data.length!==imageData.width*imageData.height*4||
+      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+      rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
+      rect.right<=rect.left||rect.bottom<=rect.top||
+      !Number.isInteger(minArea)||!Number.isInteger(maxArea)||minArea<1||maxArea<minArea||
+      !Number.isFinite(brightness)||brightness<0||brightness>255||
+      !Number.isInteger(maxCandidates)||maxCandidates<1) {
+      return {available:false,ambiguous:true,candidates:[],reason:'بيانات صورة الخريطة أو حدودها غير صالحة.'};
+    }
+    const left=Math.max(0,Math.floor(rect.left*imageData.width));
+    const top=Math.max(0,Math.floor(rect.top*imageData.height));
+    const right=Math.min(imageData.width,Math.ceil(rect.right*imageData.width));
+    const bottom=Math.min(imageData.height,Math.ceil(rect.bottom*imageData.height));
+    const width=right-left,height=bottom-top;
+    if(width<8||height<8)return {available:false,ambiguous:true,candidates:[],reason:'منطقة الخريطة المصغرة صغيرة جداً للتحليل.'};
+    const seen=new Uint8Array(width*height),data=imageData.data,candidates=[];
+    const isBright=(x,y)=>{
+      const i=((top+y)*imageData.width+left+x)*4;
+      const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
+      return a>180&&r>=brightness&&g>=brightness&&b>=brightness&&Math.max(r,g,b)-Math.min(r,g,b)<=48;
+    };
+    for(let sy=0;sy<height&&candidates.length<maxCandidates;sy++){
+      for(let sx=0;sx<width&&candidates.length<maxCandidates;sx++){
+        const start=sy*width+sx;
+        if(seen[start]||!isBright(sx,sy))continue;
+        const queue=[start];seen[start]=1;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,sumX=0,sumY=0;
+        while(head<queue.length&&count<=maxArea){
+          const index=queue[head++],x=index%width,y=Math.floor(index/width);
+          count++;sumX+=x;sumY+=y;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+          for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+            if(!dx&&!dy)continue;
+            const nx=x+dx,ny=y+dy;
+            if(nx<0||ny<0||nx>=width||ny>=height)continue;
+            const ni=ny*width+nx;
+            if(!seen[ni]&&isBright(nx,ny)){seen[ni]=1;queue.push(ni);}
+          }
+        }
+        if(count<minArea||count>maxArea)continue;
+        const boxW=maxX-minX+1,boxH=maxY-minY+1,ratio=boxW/boxH;
+        if(ratio<0.45||ratio>2.2)continue;
+        candidates.push({
+          center:{x:(left+sumX/count+0.5)/imageData.width,y:(top+sumY/count+0.5)/imageData.height},
+          pixelArea:count,bounds:{left:left+minX,top:top+minY,right:left+maxX+1,bottom:top+maxY+1}
+        });
+      }
+    }
+    return {
+      available:candidates.length>0,
+      ambiguous:candidates.length!==1,
+      candidates,
+      requiresUserConfirmation:true,
+      playerIdentityVerified:false,
+      canGuideMovement:false,
+      reason:candidates.length===0?'لم يُعثر على مؤشر مرشح واضح.':
+        candidates.length===1?'عُثر على شكل ساطع مرشح واحد؛ يجب تأكيد أنه مؤشر اللاعب يدوياً.':
+        'عُثر على عدة أشكال ساطعة؛ لا يمكن تمييز مؤشر اللاعب بثقة.'
+    };
+  }
+
   function solve3(matrix,values){
     const a=matrix.map((row,i)=>[...row,values[i]]);
     for(let col=0;col<3;col++){
@@ -123,5 +186,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,calibrateWorldTransform,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,calibrateWorldTransform,projectPlayerPosition};
 });
