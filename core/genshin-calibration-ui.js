@@ -192,8 +192,14 @@
         compareCatalogButton.disabled = true;
         catalogResults.textContent = 'جارٍ مقارنة المرشحات بالفهرس…';
         try {
-          if (!latestTrackingResult || !latestTrackingResult.chromaticTracking?.available)
-            throw new Error('حلّل الإطارات أولاً؛ يلزم مسار مرشح ملون مستقر.');
+          const stableTracks = latestTrackingResult?.multiCandidateTracking?.available
+            ? latestTrackingResult.multiCandidateTracking.tracks.filter(track =>
+                track.status === 'persistent' &&
+                track.framesObserved === latestTrackingResult.multiCandidateTracking.framesObserved &&
+                track.lastFrameIndex === latestTrackingResult.frameCount-1)
+            : [];
+          if (!stableTracks.length)
+            throw new Error('لا توجد مسارات مرشحات مستمرة عبر جميع الإطارات الثلاثة؛ لن تُقارن المسارات المتقطعة أو العابرة.');
           if (typeof window.findGenshinMarkersByConfirmedType !== 'function' ||
               typeof window.compareLatestMinimapCatalogMarkers !== 'function')
             throw new Error('ربط فهرس العلامات غير متاح.');
@@ -210,7 +216,12 @@
           if (!catalog.candidates || !catalog.candidates.length)
             throw new Error(catalog.reason || 'لا توجد علامات مطابقة في الفهرس.');
           const comparison = window.compareLatestMinimapCatalogMarkers({
-            visualCandidates:[latestTrackingResult.chromaticTracking],
+            visualCandidates:stableTracks.map(track=>({
+              center:track.lastCenter,
+              candidateTrackId:track.id,
+              framesObserved:track.framesObserved,
+              temporalStatus:track.status
+            })),
             markers:catalog.candidates.map(item=>item.marker),
             confirmedType:catalogType.value,maxDistance:2
           });
@@ -299,10 +310,16 @@
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
-          compareCatalogButton.disabled = !result.chromaticTracking?.available;
-          catalogResults.textContent = result.chromaticTracking?.available
-            ? 'مرشح ملون متسق جاهز للمقارنة. نوع العلامة سيظل اختياراً يدوياً.'
-            : 'لا توجد نتيجة ملونة مستقرة للمقارنة مع الفهرس.';
+          const stableTrackCount = result.multiCandidateTracking?.available
+            ? result.multiCandidateTracking.tracks.filter(track =>
+                track.status === 'persistent' &&
+                track.framesObserved === result.multiCandidateTracking.framesObserved &&
+                track.lastFrameIndex === result.frameCount-1).length
+            : 0;
+          compareCatalogButton.disabled = stableTrackCount === 0;
+          catalogResults.textContent = stableTrackCount
+            ? stableTrackCount + ' مساراً مستمراً جاهزاً للمقارنة الهندسية بالفهرس بعد اختيار نوع العلامة يدوياً. المسارات المتقطعة والعابرة مستبعدة.'
+            : 'لا توجد مسارات مستمرة عبر جميع الإطارات الثلاثة للمقارنة مع الفهرس.';
           const preview = overlay.querySelector('[data-marker-preview]');
           const previewImage = overlay.querySelector('[data-marker-image]');
           const dot = overlay.querySelector('[data-marker-dot]');
