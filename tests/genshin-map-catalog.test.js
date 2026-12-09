@@ -238,3 +238,32 @@ test('rolls back in-memory changes when persistence fails',()=>{
   assert.throws(()=>store.importData(doc([{id:'extra',region:'Liyue',title:'جديد'}])),/تعذر حفظ/);
   assert.deepEqual(store.list().map(x=>x.id),['safe']);
 });
+
+test('compares projected minimap positions to catalog markers without enabling movement',()=>{
+ const {assessProjectedWaypointCandidate}=require('../core/genshin-map-catalog');
+ const candidate={marker:{id:'wp-1',type:'waypoint',mapId:4,region:'Mondstadt',floor:'Surface',x:30,y:45}};
+ const position={available:true,verified:false,canGuideMovement:false,
+  source:'manually_selected_marker_with_calibrated_transform',
+  mapId:'4',region:'Mondstadt',floor:'Surface',x:25,y:40,capturedAtMs:9000};
+ const result=assessProjectedWaypointCandidate(candidate,position,{nowMs:9500,maxDistance:20});
+ assert.equal(result.available,true);
+ assert.equal(result.verified,false);
+ assert.equal(result.canGuideMovement,false);
+ assert.equal(result.distanceMapUnits,Math.sqrt(50));
+ assert.equal(result.status,'spatial_candidate_unverified');
+});
+
+test('rejects projected catalog matches for mismatched map identity, region, floor, or stale frames',()=>{
+ const {assessProjectedWaypointCandidate}=require('../core/genshin-map-catalog');
+ const candidate={marker:{id:'wp-1',mapId:4,region:'Mondstadt',floor:'Surface',x:30,y:45}};
+ const base={available:true,verified:false,canGuideMovement:false,
+  source:'manually_selected_marker_with_calibrated_transform',
+  mapId:'4',region:'Mondstadt',floor:'Surface',x:25,y:40,capturedAtMs:9000};
+ const cases=[{...base,mapId:'5'},{...base,region:'Liyue'},
+  {...base,floor:'Underground'},{...base,capturedAtMs:7000}];
+ for(const position of cases){
+  const result=assessProjectedWaypointCandidate(candidate,position,{nowMs:9500,maxAgeMs:1500});
+  assert.equal(result.available,false);
+  assert.equal(result.canGuideMovement,false);
+ }
+});
