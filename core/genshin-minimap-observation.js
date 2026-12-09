@@ -994,9 +994,11 @@
         frames.findIndex(frame=>frame.candidates.includes(candidate)));
       const missingFrames=Math.max(0,minFrames-count);
       const gaps=observedFrameIndexes.slice(1).map((frameIndex,index)=>frameIndex-observedFrameIndexes[index]-1);
+      const totalGapFrames=gaps.reduce((sum,gap)=>sum+gap,0);
+      const recoveredAfterGap=totalGapFrames===1&&observedFrameIndexes[0]===0&&
+        observedFrameIndexes[observedFrameIndexes.length-1]===minFrames-1;
       const status=count===minFrames?'persistent':
-        count===minFrames-1&&missingFrames===1&&observedFrameIndexes[0]===0&&
-        observedFrameIndexes[observedFrameIndexes.length-1]===minFrames-1&&gaps.reduce((sum,gap)=>sum+gap,0)===1
+        count===minFrames-1&&missingFrames===1&&recoveredAfterGap
           ?'recovered':count===1?'transient':'intermittent';
       const frameObservations=Object.freeze(track.observations.map((candidate,index)=>Object.freeze({
         frameIndex:frames.findIndex(frame=>frame.candidates.includes(candidate)),
@@ -1004,6 +1006,7 @@
         center:Object.freeze({...candidate.center})
       })));
       return Object.freeze({id:track.id,status,framesObserved:count,lastFrameIndex:track.lastFrameIndex??0,
+        missingFrameCount:totalGapFrames,recoveredAfterGap,
         frameObservations,firstCenter:Object.freeze({...first.center}),
         lastCenter:Object.freeze({...last.center}),maxObservedDrift:maxDriftObserved,
         maxObservedColorDelta:maxColorObserved,maxObservedAspectDelta:maxAspectObserved,
