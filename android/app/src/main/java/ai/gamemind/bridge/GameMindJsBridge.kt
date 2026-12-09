@@ -32,6 +32,7 @@ class GameMindJsBridge(
     private val webView: WebView,
     private val engine: InferenceEngine,
     private val frameProvider: () -> String? = { null },
+    private val frameTimestampProvider: () -> Long? = { null },
     private val visionReadyProvider: () -> Boolean = { false },
     private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
@@ -104,6 +105,10 @@ class GameMindJsBridge(
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
     @JavascriptInterface
     fun latestFrameBase64(): String? = if (closed.get()) null else frameProvider()
+
+    /** Monotonic timestamp of the latest fresh captured frame. */
+    @JavascriptInterface
+    fun latestFrameCapturedAtMs(): Long? = if (closed.get()) null else frameTimestampProvider()
 
     /** Bounded semantic accessibility tree for the currently armed game window. */
     @JavascriptInterface
