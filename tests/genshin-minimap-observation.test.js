@@ -2147,3 +2147,21 @@ test('uses motion prediction to preserve chromatic track identity through a cros
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects one-gap recovery when the returning marker contradicts its predicted motion beyond the recovery bound',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.20)]},
+  {capturedAtMs:200,candidates:[candidate(0.25)]},
+  {capturedAtMs:300,candidates:[]},
+  {capturedAtMs:400,candidates:[candidate(0.22)]}
+ ],{minFrames:4,maxDrift:0.1,maxGapFrames:1,maxRecoveryPredictionErrorRatio:0.75});
+ assert.equal(result.available,true);
+ assert.equal(result.counts.recovered,0);
+ assert.equal(result.tracks.some(track=>track.status==='recovered'),false);
+ assert.deepEqual(result.tracks.map(track=>track.frameObservations.map(item=>item.frameIndex)),[[0,1],[3]]);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
