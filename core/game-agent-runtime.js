@@ -320,18 +320,25 @@
     const counts=assessments.map(item=>item.opponentCount);
     const allVisible=counts.every(value=>Number.isInteger(value));
     const sameCount=allVisible&&counts.every(value=>value===counts[0]);
+    const anyVisible=counts.some(value=>Number.isInteger(value));
+    const anyMissing=counts.some(value=>!Number.isInteger(value));
     const conflicting=assessments.some(item=>item.status==='ambiguous_enemy_count')||
       (allVisible&&!sameCount);
+    const status=sameCount?'count_signal_stable_across_frames':
+      conflicting?'count_signal_changed_or_conflicted':
+      anyVisible&&anyMissing?'count_signal_temporarily_missing':
+      'count_signal_absent';
     return {
-      status:sameCount?'count_signal_stable_across_frames':
-        conflicting?'count_signal_changed_or_conflicted':'count_signal_not_persistent',
+      status,
       opponentCount:sameCount?counts[0]:null,
       frameCounts:counts,
       framesUsed:frameResults.length,
       stableAcrossFrames:sameCount,
+      possibleTemporaryOcclusion:anyVisible&&anyMissing,
+      zeroCountSignal:sameCount&&counts[0]===0,
       verified:false,
       canGuideCombat:false,
-      reason:'تكرار العدد عبر إطارات متتابعة يقلل تذبذب القراءة فقط؛ لا يؤكد العدد الحقيقي ولا يجيز التحكم القتالي.'
+      reason:'اختفاء نص العدد قد ينتج عن حجب مؤقت أو فشل OCR؛ وحتى تكرار الصفر لا يثبت هزيمة الخصوم أو انتهاء القتال.'
     };
   }
 
