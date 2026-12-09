@@ -781,6 +781,11 @@
             const sequenceLabels={count_signal_stable_across_frames:'إشارة العدد تكررت عبر إطارات متتابعة، لكنها غير مؤكدة.',count_signal_changed_or_conflicted:'تغير عدد OCR بين الإطارات؛ لا يمكن اعتماد قراءة مستقرة.',count_signal_temporarily_missing:'اختفى نص العدد في إطار؛ قد يكون حجباً مؤقتاً أو إخفاق OCR، وليس دليلاً على هزيمة الخصم.',count_signal_absent:'لم يظهر نص العدد في الإطارات الحالية؛ لا يمكن استنتاج حالة الخصوم.',insufficient_frames:'إطارات غير كافية لمقارنة العدد.',invalid_frame_sequence:'تسلسل الإطارات غير صالح.'};
             sequenceRow.textContent='التتبع الزمني: '+(sequenceLabels[sequence.status]||sequence.status)+' ('+(sequence.framesUsed||0)+' إطارات)'+(sequence.zeroCountSignal?' — قراءة صفرية غير مؤكدة، وليست إثباتاً لانتهاء القتال.':'');
             enemyList.appendChild(sequenceRow);
+            const wave=sequence.waveAssessment||{status:'wave_signal_absent',readings:[],verified:false};
+            const waveLabels={wave_progression_signal:'رُصد تغير في رقم الموجة؛ انتقال محتمل فقط وليس دليلاً على إكمال التحدي.',wave_signal_changed_or_conflicted:'إشارات أرقام الموجات متعارضة.',wave_signal_stable:'رقم الموجة الظاهر ثابت عبر الإطارات.',wave_signal_temporarily_missing:'اختفى نص الموجة مؤقتاً؛ لا يمكن استنتاج انتهاء الموجة.',wave_signal_absent:'لا توجد قراءة واضحة لرقم الموجة.'};
+            const waveRow=document.createElement('div');waveRow.className='notice';
+            waveRow.textContent='موجات القتال: '+(waveLabels[wave.status]||wave.status);
+            enemyList.appendChild(waveRow);
             (enemy.countReadings||[]).forEach(reading=>{
               const row=document.createElement('div');row.className='notice';
               row.textContent='OCR: '+reading.text+' — العدد المقروء '+reading.count+' (غير مؤكد)';
