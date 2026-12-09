@@ -1309,12 +1309,19 @@
       };
 
       overlay.querySelector('[data-save]').onclick = () => {
+        const saveSessionGeneration=calibrationSessionGeneration;
+        const saveIdentity=readTrackingIdentity();
+        const saveViewport=readCalibrationViewportSignature();
+        const saveStillCurrent=()=>isCalibrationSessionCurrent(saveSessionGeneration)&&
+          sameTrackingIdentity(saveIdentity,readTrackingIdentity())&&
+          sameCalibrationViewport(saveViewport,readCalibrationViewportSignature());
         try {
+          if(!saveStillCurrent())throw new Error('انتهت جلسة المعايرة أو تغيّرت هوية الخريطة/أبعاد الشاشة؛ افتح المعايرة وراجع البيانات مجدداً.');
+          if(!saveIdentity.mapId||!saveIdentity.region||!saveIdentity.floor)
+            throw new Error('أدخل معرّف الخريطة والمنطقة والطابق قبل الحفظ.');
           if (Object.keys(points).length !== STEPS.length) throw new Error('أكمل تحديد النقاط الاثنتي عشرة، بما فيها حدود الخريطة المصغّرة.');
           const calibration = buildCalibration(points, window.innerWidth / window.innerHeight, {
-            mapId: overlay.querySelector('[data-map-id]').value,
-            region: overlay.querySelector('[data-map-region]').value,
-            floor: overlay.querySelector('[data-map-floor]').value
+            mapId: saveIdentity.mapId, region: saveIdentity.region, floor: saveIdentity.floor
           }, (() => {
             const raw=overlay.querySelector('[data-health-bars-json]').value.trim();
             if(!raw)return [];
@@ -1329,13 +1336,15 @@
               ?window.screen.orientation.angle
               :(Number.isFinite(window.orientation)?window.orientation:null)
           });
+          if(!saveStillCurrent())throw new Error('تغيّرت جلسة المعايرة أو هوية الخريطة أثناء تجهيز البيانات؛ لم يتم الحفظ.');
           if (typeof validateCalibration === 'function' && !validateCalibration(calibration)) {
             throw new Error('فشل التحقق من بيانات المعايرة.');
           }
+          if(!saveStillCurrent())throw new Error('تغيّرت هوية الخريطة أو أبعاد الشاشة قبل الحفظ؛ لم يتم حفظ بيانات قديمة.');
           localStorage.setItem(STORAGE_KEY, JSON.stringify(calibration));
           onSaved(calibration);
           showMessage('حُفظت معايرة الأزرار وحدود الخريطة المصغّرة. لم يتم تحديد مؤشر اللاعب أو تفعيل أي تحكم تلقائي.');
-        } catch (error) { showMessage(error.message); }
+        } catch (error) { if(isCalibrationSessionCurrent(saveSessionGeneration))showMessage(error.message); }
       };
       renderStep();
       return true;
