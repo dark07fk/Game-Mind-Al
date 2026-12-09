@@ -439,6 +439,52 @@ test('marks equally close or multiply claimed catalog markers as ambiguous',()=>
  assert.equal(tied.matches[0].status,'ambiguous');
 });
 
+test('tracks one chromatic candidate using position color and shape across fresh frames',()=>{
+ const {analyzeChromaticCandidateSequence}=require('../core/genshin-minimap-observation');
+ const candidate=(x,color={r:210,g:80,b:50},aspectRatio=1.2)=>({
+  center:{x,y:0.4},meanColor:color,aspectRatio,pixelArea:12,density:0.75
+ });
+ const frames=[
+  {capturedAtMs:100,candidates:[candidate(0.4)]},
+  {capturedAtMs:200,candidates:[candidate(0.405,{r:215,g:82,b:52},1.25)]},
+  {capturedAtMs:300,candidates:[candidate(0.41,{r:212,g:85,b:54},1.22)]}
+ ];
+ const result=analyzeChromaticCandidateSequence(frames,{nowCapturedAtMs:350});
+ assert.equal(result.available,true);
+ assert.equal(result.stable,true);
+ assert.equal(result.framesObserved,3);
+ assert.equal(result.iconTypeRecognized,false);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+ assert.ok(result.maxObservedColorDelta<65);
+});
+
+test('rejects ambiguous chromatic tracks and incomplete feature data',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=(x)=>({center:{x,y:0.5},meanColor:{r:220,g:90,b:40},aspectRatio:1,pixelArea:10});
+ const ambiguous=[
+  {candidates:[make(0.3)]},
+  {candidates:[make(0.31),make(0.305)]},
+  {candidates:[make(0.32)]}
+ ];
+ assert.equal(trackChromaticCandidatesAcrossFrames(ambiguous).available,false);
+ const missing=[
+  {candidates:[{center:{x:0.2,y:0.2}}]},
+  {candidates:[{center:{x:0.2,y:0.2}}]},
+  {candidates:[{center:{x:0.2,y:0.2}}]}
+ ];
+ assert.equal(trackChromaticCandidatesAcrossFrames(missing).available,false);
+});
+
+test('rejects stale chromatic frames and changing candidate colors',()=>{
+ const {analyzeChromaticCandidateSequence}=require('../core/genshin-minimap-observation');
+ const candidate=(x,r)=>({center:{x,y:0.5},meanColor:{r,g:80,b:40},aspectRatio:1,pixelArea:10});
+ const stale=[100,200,300].map(t=>({capturedAtMs:t,candidates:[candidate(0.4,200)]}));
+ assert.equal(analyzeChromaticCandidateSequence(stale,{nowCapturedAtMs:2000}).available,false);
+ const changed=[200,210,220].map((r,i)=>({capturedAtMs:100+i*50,candidates:[candidate(0.4,r)]}));
+ assert.equal(analyzeChromaticCandidateSequence(changed,{nowCapturedAtMs:250}).available,false);
+});
+
 test('extracts chromatic minimap blobs with geometry and color descriptors without naming icons',()=>{
  const {findChromaticMarkerCandidates}=require('../core/genshin-minimap-observation');
  const width=20,height=20,data=new Uint8ClampedArray(width*height*4);
