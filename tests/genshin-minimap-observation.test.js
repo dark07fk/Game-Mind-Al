@@ -1333,3 +1333,18 @@ test('rejects chromatic candidate tracking when candidate counts change or frame
  assert.equal(timeResult.available,false);
  assert.match(timeResult.reason,/زمنياً/);
 });
+
+
+test('rejects close marker matches without a sufficient best-match score margin',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=(x,r)=>({center:{x,y:0.5},meanColor:{r,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const frames=[
+  {candidates:[make(0.30,200)]},
+  {candidates:[make(0.31,200),make(0.315,202)]},
+  {candidates:[make(0.32,200)]}
+ ];
+ const result=trackChromaticCandidatesAcrossFrames(frames,{minMatchScoreMargin:0.15});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/هامش كافٍ/);
+ assert.equal(result.canGuideMovement,false);
+});
