@@ -267,6 +267,26 @@ test('screen calibration requires matching landscape viewport and drops stale mi
   assert.match(html, /window\.addEventListener\('orientationchange',invalidateMinimapObservationForViewportChange\)/);
 });
 
+test('world projection and catalog comparison require the current complete catalog snapshot',()=>{
+  const start=html.indexOf('window.projectLatestGenshinPlayerPosition=');
+  const end=html.indexOf('window.compareLatestMinimapCatalogMarkers=',start);
+  const projection=html.slice(start,end);
+  assert.match(projection,/async\(transform\)/);
+  assert.match(projection,/getGenshinMapCatalogSnapshot/);
+  assert.match(projection,/catalogSnapshot\.available!==true/);
+  assert.match(projection,/catalogMarkers:catalogSnapshot\.markers/);
+  const compareStart=end;
+  const compareEnd=html.indexOf('window.renderGenshinPositionProjection=',compareStart);
+  const compare=html.slice(compareStart,compareEnd);
+  assert.match(compare,/markers,confirmedType/);
+  assert.match(compare,/associateChromaticTracksWithCatalogAcrossFrames/);
+  const calibrationUi=fs.readFileSync(path.join(__dirname,'..','core/genshin-calibration-ui.js'),'utf8');
+  assert.match(calibrationUi,/Array\.isArray\(catalog\.allMarkers\)/);
+  assert.match(calibrationUi,/markers:catalog\.allMarkers/);
+  const catalogUi=fs.readFileSync(path.join(__dirname,'..','core/genshin-map-catalog-ui.js'),'utf8');
+  assert.match(catalogUi,/window\.getGenshinMapCatalogSnapshot=async\(\)/);
+  assert.match(catalogUi,/markers:await store\.list\(\)/);
+});
 test('world position projection is displayed as read-only diagnostics and never dispatches movement', () => {
   const start = html.indexOf('window.projectLatestGenshinPlayerPosition=');
   const end = html.indexOf('window.executeCalibratedGenshinAction=', start);
