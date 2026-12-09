@@ -50,6 +50,50 @@
     return {available:true,confirmed:false,candidate:unique[0],
       reason:'اقتراح الطابق مستخرج من بيانات المواقع المستوردة وOCR؛ يحتاج تأكيد المستخدم.'};
   }
+  function analyzeIdentitySequence(frames,{regions=[],floorRecords=[],currentIdentity={},nowCapturedAtMs,maxAgeMs=1500,minFrames=3}={}){
+    if(!Array.isArray(frames)||!Number.isInteger(minFrames)||minFrames<2||frames.length<minFrames)
+      return {available:false,reason:'يلزم توفر عدد كافٍ من إطارات OCR المتتابعة.'};
+    const selected=frames.slice(-minFrames);
+    let previous=-Infinity;
+    for(const frame of selected){
+      if(!frame||!Number.isFinite(frame.capturedAtMs)||frame.capturedAtMs<=previous)
+        return {available:false,reason:'طوابع الإطارات غير متزايدة؛ أعد الالتقاط.'};
+      previous=frame.capturedAtMs;
+    }
+    if(!Number.isFinite(nowCapturedAtMs)||nowCapturedAtMs<previous||
+       nowCapturedAtMs-selected[0].capturedAtMs>maxAgeMs)
+      return {available:false,reason:'إطارات OCR قديمة أو غير متزامنة.'};
+    const regionResults=selected.map(frame=>suggestRegionFromOcr(frame.ocr,regions));
+    if(regionResults.some(result=>result.ambiguous))
+      return {available:false,reason:'إطار واحد على الأقل يحتوي أسماء مناطق متعارضة.'};
+    const regionIds=regionResults.filter(result=>result.available).map(result=>result.candidate.mapId);
+    const regionCounts=new Map();
+    regionIds.forEach(id=>regionCounts.set(id,(regionCounts.get(id)||0)+1));
+    const regionWinner=[...regionCounts].sort((a,b)=>b[1]-a[1]);
+    if(!regionWinner.length||regionWinner[0][1]<2||
+       (regionWinner[1]&&regionWinner[1][1]===regionWinner[0][1]))
+      return {available:false,reason:'لم تتكرر هوية منطقة واحدة بثبات عبر الإطارات.'};
+    const regionId=regionWinner[0][0];
+    const regionSuggestion={available:true,confirmed:false,candidate:regionResults.find(r=>r.available&&r.candidate.mapId===regionId).candidate};
+    const floorResults=selected.map(frame=>suggestFloorFromOcr(frame.ocr,floorRecords));
+    if(floorResults.some(result=>result.ambiguous))
+      return {available:false,reason:'إطار واحد على الأقل يحتوي أسماء طوابق متعارضة.'};
+    const floorNames=floorResults.filter(result=>result.available).map(result=>result.candidate.floor);
+    const floorCounts=new Map();
+    floorNames.forEach(name=>floorCounts.set(name,(floorCounts.get(name)||0)+1));
+    const floorWinner=[...floorCounts].sort((a,b)=>b[1]-a[1]);
+    const floorSuggestion=floorWinner.length&&floorWinner[0][1]>=2&&
+      !(floorWinner[1]&&floorWinner[1][1]===floorWinner[0][1])
+      ?{available:true,confirmed:false,candidate:floorResults.find(r=>r.available&&r.candidate.floor===floorWinner[0][0]).candidate}
+      :{available:false,reason:'لم يتكرر اسم طابق واحد بوضوح عبر الإطارات.'};
+    return {available:true,confirmed:false,frameCount:selected.length,
+      regionSuggestion,floorSuggestion,
+      regionChanged:!!currentIdentity.region&&currentIdentity.region!==regionSuggestion.candidate.region,
+      floorChanged:!!(floorSuggestion.available&&currentIdentity.floor&&currentIdentity.floor!==floorSuggestion.candidate.floor),
+      capturedAtMs:previous,
+      reason:'اقتراح ثابت عبر عدة إطارات فقط؛ يلزم تأكيد المنطقة والطابق كلٌ على حدة.'};
+  }
+
   function compareFloorIdentity(currentFloor,suggestion){
     if(!suggestion||suggestion.available!==true||!suggestion.candidate)
       return {available:false,changed:false,reason:'لا يوجد اقتراح طابق للمقارنة.'};
@@ -87,5 +131,5 @@
       region:suggestion.candidate.region,floor:null,
       source:'user_confirmed_ocr_region_suggestion'};
   }
-  return {normalize,suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity};
+  return {normalize,suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity,analyzeIdentitySequence};
 });
