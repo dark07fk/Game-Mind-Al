@@ -839,3 +839,36 @@ test('rejects a chromatic candidate that disappears before the final frame',()=>
  assert.equal(result.stable,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('estimates a consistent minimap background translation without authorizing movement',()=>{
+ const {estimateBackgroundTranslation}=require('../core/genshin-minimap-observation');
+ const width=80,height=80,previous=new Uint8ClampedArray(width*height*4),current=new Uint8ClampedArray(width*height*4);
+ const value=(x,y)=>((x*73+y*151+x*y*19+(x%7)*43+(y%11)*29)%220)+20;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4,v=value(x,y);
+  previous[i]=previous[i+1]=previous[i+2]=v;previous[i+3]=255;
+  const sx=x-2,sy=y+1,si=(y*width+x)*4,sv=sx>=0&&sy>=0&&sx<width&&sy<height?value(sx,sy):0;
+  current[si]=current[si+1]=current[si+2]=sv;current[si+3]=255;
+ }
+ const result=estimateBackgroundTranslation(
+  {width,height,data:previous},{width,height,data:current},
+  {rect:{left:0.1,top:0.1,right:0.9,bottom:0.9},maxShiftPixels:4,minPatchMatches:5}
+ );
+ assert.equal(result.available,true);
+ assert.equal(result.dx,2);
+ assert.equal(result.dy,-1);
+ assert.equal(result.backgroundMotionVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects background motion estimation when the minimap region has no texture',()=>{
+ const {estimateBackgroundTranslation}=require('../core/genshin-minimap-observation');
+ const width=64,height=64,data=new Uint8ClampedArray(width*height*4);
+ for(let i=0;i<width*height;i++){data[i*4]=80;data[i*4+1]=80;data[i*4+2]=80;data[i*4+3]=255;}
+ const result=estimateBackgroundTranslation({width,height,data},{width,height,data},{
+  rect:{left:0.1,top:0.1,right:0.9,bottom:0.9}
+ });
+ assert.equal(result.available,false);
+ assert.equal(result.canGuideMovement,false);
+});
