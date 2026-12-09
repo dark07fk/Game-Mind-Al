@@ -272,21 +272,21 @@ class MainActivity : ComponentActivity() {
         val stopAgentButton = Button(this).apply {
             text = "إيقاف الوكيل"
             setOnClickListener {
-                // Stop planning and immediately disarm all game input.
-                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
+                // Revoke native input synchronously before asking the JS loop to settle.
                 pendingGameLaunch = false
                 cancelPendingAgentStart()
                 GameMindInputAccessibilityService.disarmActiveService()
+                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 gameStatusView.text = "تم إيقاف الوكيل وتعطيل التحكم"
             }
         }
         val stopInputButton = Button(this).apply {
             text = "إيقاف التحكم"
             setOnClickListener {
-                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 pendingGameLaunch = false
                 cancelPendingAgentStart()
                 GameMindInputAccessibilityService.disarmActiveService()
+                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 gameStatusView.text = "التحكم متوقف"
             }
         }
@@ -672,11 +672,10 @@ class MainActivity : ComponentActivity() {
             .setTitle("اختر اللعبة التي تريد تشغيلها")
             .setItems(labels) { _, index ->
                 val info = games[index].activityInfo
-                // A game switch ends the previous gameplay session before changing
-                // the armed package; native input is disarmed immediately below.
-                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
+                // Revoke the old game's native input before asynchronously stopping JS.
                 cancelPendingAgentStart()
                 GameMindInputAccessibilityService.disarmActiveService()
+                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 selectedGamePackage = info.packageName
                 selectedGameLabel = labels[index]
                 if (GameMindInputAccessibilityService.isServiceConnected()) {
@@ -867,8 +866,8 @@ class MainActivity : ComponentActivity() {
         cancelActiveVoiceCapture()
         cancelPendingAgentStart()
         if (captureBound || captureService != null) stopScreenCapture()
-        webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
         GameMindInputAccessibilityService.disarmActiveService()
+        webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
         jsBridge?.close()
         updateJsBridge?.close()
         voiceModelJsBridge?.close()
