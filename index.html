@@ -1191,7 +1191,7 @@
     window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
     const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
-      getFrameSnapshot:()=>{const bridge=window.GameMindAndroid;if(!nativeProvider||!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')return null;const dataUrl=nativeProvider.getLatestFrameDataUrl();const capturedAtMs=Number(bridge.latestFrameCapturedAtMs());return dataUrl&&Number.isFinite(capturedAtMs)?{dataUrl,capturedAtMs}:null;},
+      getFrameSnapshot:()=>{const bridge=window.GameMindAndroid;if(!nativeProvider||!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')return null;const before=Number(bridge.latestFrameCapturedAtMs());const dataUrl=nativeProvider.getLatestFrameDataUrl();const after=Number(bridge.latestFrameCapturedAtMs());return dataUrl&&Number.isFinite(before)&&before===after?{dataUrl,capturedAtMs:after}:null;},
       validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
       onSaved:()=>{document.getElementById('genshinCalibrationStatus').textContent='المعايرة محفوظة على هذا الجهاز.'}
     });
