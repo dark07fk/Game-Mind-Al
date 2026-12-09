@@ -107,10 +107,12 @@
     touchActions,
     getCalibration = () => null,
     isInputArmed = () => false,
-    useVision = false
+    useVision = false,
+    onTaskProgressChange = () => {}
   } = {}) {
     if (!touchActions || typeof touchActions.dispatch !== 'function' ||
-        typeof getCalibration !== 'function' || typeof isInputArmed !== 'function') {
+        typeof getCalibration !== 'function' || typeof isInputArmed !== 'function' ||
+        typeof onTaskProgressChange !== 'function') {
       throw new TypeError('طبقة اللمس المعاير أو بوابة الموافقة غير متصلة');
     }
     if (!provider || typeof provider.generateText !== 'function' ||
@@ -125,6 +127,34 @@
     let currentGoal = typeof goal === 'string' ? goal.trim() : '';
     const visitedMapCandidateIds = new Set();
     let latestMapCandidateIds = new Set();
+    const taskEvidence = [];
+    let taskCompletionVerified = false;
+    const emitTaskProgress = () => {
+      try { onTaskProgressChange(getTaskProgress()); } catch (_) {}
+    };
+    const addTaskEvidence = entry => {
+      if (!entry || typeof entry.type !== 'string') return;
+      const item = {
+        type: entry.type,
+        source: entry.source || 'runtime',
+        capturedAtMs: Number.isFinite(entry.capturedAtMs) ? entry.capturedAtMs : null
+      };
+      if (typeof entry.summary === 'string') item.summary = entry.summary.slice(0,240);
+      if (Array.isArray(entry.markerIds)) item.markerIds = entry.markerIds
+        .filter(id=>typeof id==='string'&&id.length<=120).slice(0,10);
+      taskEvidence.push(item);
+      if (taskEvidence.length > 50) taskEvidence.shift();
+      emitTaskProgress();
+    };
+    const getTaskProgress = () => ({
+      goal: currentGoal,
+      status: taskCompletionVerified ? 'completion_verified' : 'in_progress',
+      completionVerified: taskCompletionVerified,
+      observationCount: taskEvidence.filter(item=>item.type==='observation').length,
+      candidateSuggestionCount: taskEvidence.filter(item=>item.type==='map_candidates').length,
+      confirmedVisitedCount: visitedMapCandidateIds.size,
+      evidence: taskEvidence.map(item=>({...item,markerIds:item.markerIds?[...item.markerIds]:undefined}))
+    });
     const getSessionMemory = () => ({
       goal: currentGoal,
       visitedMapCandidateIds: Array.from(visitedMapCandidateIds),
@@ -140,6 +170,7 @@
       if(visitedMapCandidateIds.size>=200&&!visitedMapCandidateIds.has(id))
         return {available:false,reason:'وصلت ذاكرة المواقع لهذه الجلسة إلى حدها الأقصى.'};
       visitedMapCandidateIds.add(id);
+      addTaskEvidence({type:'confirmed_visit',source:'user_confirmation',summary:'أكد المستخدم زيارة علامة خريطة: '+id});
       return {available:true,markerId:id,visitedMapCandidateCount:visitedMapCandidateIds.size};
     };
 
@@ -220,8 +251,20 @@
       latestMapCandidateIds=new Set(mapCandidates
         .map(candidate=>candidate&&candidate.marker&&candidate.marker.id)
         .filter(id=>typeof id==='string'&&id.trim()&&id.length<=120));
+      const suggestedIds=Array.from(latestMapCandidateIds);
       mapCandidates=mapCandidates.filter(candidate=>
         !candidate||!candidate.marker||!visitedMapCandidateIds.has(candidate.marker.id));
+      addTaskEvidence({
+        type:'observation',source:'current_frame_ocr',
+        capturedAtMs:observation.frameCapturedAtMs,
+        summary:(observation.ocr.text||'').trim().slice(0,240)
+      });
+      if(suggestedIds.length)addTaskEvidence({
+        type:'map_candidates',source:'catalog_search_only',
+        capturedAtMs:observation.frameCapturedAtMs,
+        summary:'مرشحات خريطة؛ ليست دليلاً على الزيارة أو إكمال الهدف.',
+        markerIds:suggestedIds
+      });
       return {
         sessionMemory:getSessionMemory(),
         text: observation.ocr.text || '',
@@ -363,7 +406,16 @@
       observe, perceive, plan, execute, validateAction,
       validateCompletion: async context => {
         if (typeof provider.verifyGoalCompletion !== 'function') return false;
-        return await provider.verifyGoalCompletion({ goal: currentGoal, ...context }) === true;
+        const verified=await provider.verifyGoalCompletion({ goal: currentGoal, ...context }) === true;
+        if(verified){
+          taskCompletionVerified=true;
+          addTaskEvidence({
+            type:'completion_verified',source:'independent_ocr_and_accessibility_check',
+            capturedAtMs:context.observation?.frameCapturedAtMs,
+            summary:'اجتاز الهدف تحقق الإكمال المستقل؛ لا يُسجل الاكتمال من تغير المشهد وحده.'
+          });
+        }
+        return verified;
       },
       verifyAction, onStateChange, maxActionsPerSession, maxActionDurationMs: 1000
     });
@@ -388,15 +440,19 @@
         if(normalizedGoal!==currentGoal){
           visitedMapCandidateIds.clear();
           latestMapCandidateIds=new Set();
+          taskEvidence.length=0;
+          taskCompletionVerified=false;
         }
         currentGoal = normalizedGoal;
         return true;
       },
       getGoal: () => currentGoal,
       getSessionMemory,
+      getTaskProgress,
       confirmMapCandidateVisited,
       getAdapter: () => Object.freeze({ observe, perceive, plan, validateAction, verifyAction, execute,
-        getLastActionFeedback: () => ({ ...lastActionFeedback }), getGoal: () => currentGoal })
+        getLastActionFeedback: () => ({ ...lastActionFeedback }), getGoal: () => currentGoal,
+        getTaskProgress })
     };
   }
 
