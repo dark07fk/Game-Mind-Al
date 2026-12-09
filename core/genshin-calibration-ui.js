@@ -123,6 +123,7 @@
         '<p>لا تكتب قيمة تخمينية. هذه الحقول لا تكتشف الهوية تلقائياً.</p></fieldset>' +
         '<fieldset data-world-calibration><legend>معايرة إحداثيات العالم (اختيارية)</legend>' +
         '<p>أدخل أربع نقاط أو أكثر من مواقع متطابقة على الخريطة المصغّرة والخريطة العالمية. لا تستخدم إحداثيات تقديرية.</p>' +
+        '<p>minimap.x و minimap.y إحداثيان نسبيان للصورة الكاملة من 0 إلى 1، وworld.x و world.y من مصدر خريطة موثوق وبنفس نظام الوحدات لكل النقاط.</p>' +
         '<textarea data-world-anchors rows="7" spellcheck="false" placeholder=\'[{"minimap":{"x":0.2,"y":0.3},"world":{"x":100,"y":200}}, ...]\'></textarea>' +
         '<button type="button" data-calibrate-world>تحقق وحفظ تحويل العالم</button>' +
         '<p data-world-status aria-live="polite">لم تُعاير إحداثيات العالم بعد.</p></fieldset>' +
