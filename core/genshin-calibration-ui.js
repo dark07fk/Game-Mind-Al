@@ -286,15 +286,17 @@
                 Number(item.center.y).toFixed(3) + ')').join(' · ')
             : 'لا توجد مرشحات ملونة في آخر إطار محلل.';
           const multiCandidateTracking = result.multiCandidateTracking;
-          const trackStatusText = {persistent:'مستمر',intermittent:'متقطع',transient:'عابر'};
+          const trackStatusText = {persistent:'مستمر',recovered:'مستعاد بعد اختفاء إطار',intermittent:'متقطع',transient:'عابر'};
           const multiTrackSummary = multiCandidateTracking?.available
             ? 'تتبع المرشحات: مستمر ' + multiCandidateTracking.counts.persistent +
+              ' · مستعاد بعد فجوة واحدة ' + (multiCandidateTracking.counts.recovered || 0) +
               ' · متقطع ' + multiCandidateTracking.counts.intermittent +
               ' · عابر ' + multiCandidateTracking.counts.transient + '\n' +
               multiCandidateTracking.tracks.map(track =>
                 'مسار #' + track.id + ': ' + trackStatusText[track.status] +
                 ' (' + track.framesObserved + '/' + multiCandidateTracking.framesObserved +
-                ' إطارات) · آخر ظهور بالإطار ' + (track.lastFrameIndex+1)
+                ' إطارات) · آخر ظهور بالإطار ' + (track.lastFrameIndex+1) +
+                (track.status === 'recovered' ? ' · فجوة واحدة' : '')
               ).join('\n')
             : 'تتبع المرشحات المتعددة غير متاح: ' +
               (multiCandidateTracking?.reason || 'لا توجد بيانات كافية.');
@@ -314,14 +316,14 @@
           latestTrackingResult = result;
           const stableTrackCount = result.multiCandidateTracking?.available
             ? result.multiCandidateTracking.tracks.filter(track =>
-                track.status === 'persistent' &&
-                track.framesObserved === result.multiCandidateTracking.framesObserved &&
+                (track.status === 'persistent' || track.status === 'recovered') &&
+                track.framesObserved >= result.frameCount-1 &&
                 track.lastFrameIndex === result.frameCount-1).length
             : 0;
           compareCatalogButton.disabled = stableTrackCount === 0;
           catalogResults.textContent = stableTrackCount
-            ? stableTrackCount + ' مساراً مستمراً جاهزاً للمقارنة الهندسية بالفهرس بعد اختيار نوع العلامة يدوياً. المسارات المتقطعة والعابرة مستبعدة.'
-            : 'لا توجد مسارات مستمرة عبر جميع الإطارات الثلاثة للمقارنة مع الفهرس.';
+            ? stableTrackCount + ' مساراً مستمراً أو مستعاداً بعد فجوة واحدة جاهز للمقارنة بالفهرس. المسارات التي غابت أكثر من إطار أو عادت بمطابقة ملتبسة مستبعدة.'
+            : 'لا توجد مسارات مستمرة أو مستعادة بعد فجوة واحدة تنتهي بظهور في الإطار الأخير.';
           const preview = overlay.querySelector('[data-marker-preview]');
           const previewImage = overlay.querySelector('[data-marker-image]');
           const dot = overlay.querySelector('[data-marker-dot]');
@@ -346,6 +348,7 @@
             dot.textContent = String(track.id);
             dot.setAttribute('aria-label','مسار مرشح '+track.id+'، '+trackStatusText[track.status]);
             const borderColor = track.status === 'persistent' ? '#f4c542'
+              : track.status === 'recovered' ? '#67c8d4'
               : track.status === 'intermittent' ? '#e69b42' : '#b9a7d8';
             dot.style.cssText = 'position:absolute;width:25px;height:25px;display:flex;align-items:center;justify-content:center;border:2px dashed '+borderColor+';border-radius:50%;background:#171717cc;color:#fff;font-size:11px;font-weight:bold;transform:translate(-50%,-50%)';
             dot.style.left = (track.lastCenter.x*100)+'%';
