@@ -676,18 +676,29 @@ class MainActivity : ComponentActivity() {
             .setTitle("اختر اللعبة التي تريد تشغيلها")
             .setItems(labels) { _, index ->
                 val info = games[index].activityInfo
-                // Revoke the old game's native input before asynchronously stopping JS.
+                // Revoke native input immediately, then wait for agent + voice teardown
+                // before changing the selected game or launching another one.
                 cancelPendingAgentStart()
                 GameMindInputAccessibilityService.disarmActiveService()
-                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
-                selectedGamePackage = info.packageName
-                selectedGameLabel = labels[index]
-                if (GameMindInputAccessibilityService.isServiceConnected()) {
-                    gameStatusView.text = "اللعبة المحددة: ${labels[index]}"
-                    launchSelectedGame()
-                } else {
-                    pendingGameLaunch = true
-                    gameStatusView.text = "فعّل خدمة التحكم ثم ارجع إلى التطبيق"
+                gameStatusView.text = "جارٍ إيقاف الوكيل وجلسة الصوت..."
+                webView.evaluateJavascript(
+                    "(function(){return Promise.resolve().then(function(){if(typeof window.stopGameMindAgent!=='function')return true;return window.stopGameMindAgent();}).then(function(){return true;},function(){return false;});})()"
+                ) { result ->
+                    runOnUiThread {
+                        if (result != "true") {
+                            gameStatusView.text = "تعذر تأكيد إيقاف الوكيل والصوت؛ لم يتم تبديل اللعبة"
+                            return@runOnUiThread
+                        }
+                        selectedGamePackage = info.packageName
+                        selectedGameLabel = labels[index]
+                        if (GameMindInputAccessibilityService.isServiceConnected()) {
+                            gameStatusView.text = "اللعبة المحددة: ${labels[index]}"
+                            launchSelectedGame()
+                        } else {
+                            pendingGameLaunch = true
+                            gameStatusView.text = "فعّل خدمة التحكم ثم ارجع إلى التطبيق"
+                        }
+                    }
                 }
             }
             .setNegativeButton("إلغاء", null)
