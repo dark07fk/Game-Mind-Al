@@ -105,6 +105,29 @@ test('reports validation statistics for all independent calibration anchors',()=
 });
 
 
+test('rejects world projection outside the convex hull of calibrated minimap anchors',()=>{
+  const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0.2,y:0.2},world:{x:20,y:20},provenance:{kind:'user_confirmed_reference',referenceId:'hull-a',catalogMarkerId:'hull-a',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.8,y:0.2},world:{x:80,y:20},provenance:{kind:'user_confirmed_reference',referenceId:'hull-b',catalogMarkerId:'hull-b',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.2,y:0.8},world:{x:20,y:80},provenance:{kind:'user_confirmed_reference',referenceId:'hull-c',catalogMarkerId:'hull-c',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0.8,y:0.8},world:{x:80,y:80},provenance:{kind:'user_confirmed_reference',referenceId:'hull-d',catalogMarkerId:'hull-d',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}}
+  ];
+  const transform=calibrateWorldTransform({mapId:'m',region:'A',floor:'Ground',anchors});
+  assert.equal(transform.calibrationHull.length,4);
+  const makeObservation=playerMarker=>buildObservation({
+    rect:rectangle({x:0,y:0},{x:1,y:1}),playerMarker,frameCapturedAtMs:9000,
+    mapId:'m',region:'A',floor:'Ground',nowMs:9500
+  });
+  const inside=projectPlayerPosition(makeObservation({x:0.5,y:0.5}),transform,{nowMs:9500});
+  assert.equal(inside.available,true);
+  assert.equal(inside.canGuideMovement,false);
+  const outside=projectPlayerPosition(makeObservation({x:0.1,y:0.5}),transform,{nowMs:9500});
+  assert.equal(outside.available,false);
+  assert.equal(outside.canGuideMovement,false);
+  assert.match(outside.reason,/خارج المساحة المحاطة/);
+});
+
 test('requires explicit matching map, region and floor metadata before world projection',()=>{
   const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
   const transform=calibrateWorldTransform({mapId:'map-a',region:'Mondstadt',floor:'Ground',anchors:[
