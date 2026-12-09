@@ -349,6 +349,7 @@
       let latestTrackingResult = null;
       let minimapRect = null;
       let trackingIdentitySnapshot = null;
+      let mapIdentityGeneration = 0;
       const readTrackingIdentity = () => ({
         mapId:overlay.querySelector('[data-map-id]').value.trim(),
         region:overlay.querySelector('[data-map-region]').value.trim(),
@@ -357,6 +358,7 @@
       const sameTrackingIdentity = (left,right) => Boolean(left && right &&
         left.mapId===right.mapId && left.region===right.region && left.floor===right.floor);
       const invalidateTrackingForMapIdentityChange = () => {
+        mapIdentityGeneration++;
         trackedMarker=null;
         latestTrackingResult=null;
         trackingIdentitySnapshot=null;
@@ -458,6 +460,7 @@
         trackingIdentitySnapshot = null;
         confirmButton.disabled = true;
         const identityAtAnalysisStart = readTrackingIdentity();
+        const identityGenerationAtAnalysisStart = mapIdentityGeneration;
         const first = points['minimap-top-left'];
         const last = points['minimap-bottom-right'];
         const api = window.GameMindGenshinMinimapObservation;
@@ -475,8 +478,9 @@
             observationApi:api,
             minFrames:3
           });
-          if (!sameTrackingIdentity(identityAtAnalysisStart,readTrackingIdentity()))
-            throw new Error('تغيّرت هوية الخريطة أو المنطقة أو الطابق أثناء التحليل؛ أعد التحليل بعد تثبيت الهوية.');
+          if (identityGenerationAtAnalysisStart!==mapIdentityGeneration ||
+              !sameTrackingIdentity(identityAtAnalysisStart,readTrackingIdentity()))
+            throw new Error('تغيّرت هوية الخريطة أو المنطقة أو الطابق أثناء التحليل؛ أُبطل هذا التحليل وأعده بعد تثبيت الهوية.');
           const diagnosticsBox = overlay.querySelector('[data-marker-diagnostics]');
           const brightText = (result.diagnostics || []).map(item => {
             const counts = item.detector && item.detector.rejected ? item.detector.rejected : {};
@@ -1133,7 +1137,10 @@
         try {
           if (!latestTrackingResult || !minimapRect || typeof getFrameSnapshot !== 'function')
             throw new Error('أعد تحليل الخريطة قبل تأكيد المؤشر.');
+          const identityGenerationAtConfirmationStart=mapIdentityGeneration;
           const currentSnapshot = await getFrameSnapshot();
+          if(identityGenerationAtConfirmationStart!==mapIdentityGeneration)
+            throw new Error('تغيّرت هوية الخريطة أثناء التحقق؛ أُبطل تأكيد المؤشر.');
           const currentFrameTime = currentSnapshot && Number(currentSnapshot.capturedAtMs);
           const markerFrameTime = Number(trackedMarker && trackedMarker.latestFrameCapturedAtMs);
           if (!Number.isFinite(currentFrameTime) || !Number.isFinite(markerFrameTime) ||
