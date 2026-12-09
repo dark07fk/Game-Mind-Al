@@ -50,12 +50,24 @@ test('returns only exact title matches for objective and visible screen evidence
   const byGoal=store.findObjectiveCandidates({goal:'Complete The Outlander Who Caught the Wind'});
   assert.deepEqual(byGoal.map(item=>item.marker.id),['quest-1']);
   assert.deepEqual(byGoal[0].evidence,{goalTitleMatch:true,screenTitleMatch:false});
-  assert.equal(byGoal[0].navigable,true);
+  assert.equal(byGoal[0].hasCoordinates,true);
+  assert.equal(byGoal[0].requiresScreenConfirmation,true);
+  assert.equal(byGoal[0].autoNavigationAllowed,false);
   const byScreen=store.findObjectiveCandidates({visibleText:'Quest: The Outlander Who Caught the Wind'});
   assert.deepEqual(byScreen.map(item=>item.marker.id),['quest-1']);
   assert.deepEqual(byScreen[0].evidence,{goalTitleMatch:false,screenTitleMatch:true});
   assert.deepEqual(store.findObjectiveCandidates({goal:'Explore the area',visibleText:'A quest is available'}),[]);
   assert.deepEqual(store.findObjectiveCandidates({goal:'Complete The Outlander Who Caught the Wind',region:'Liyue'}),[]);
+});
+
+test('normalizes Arabic punctuation and diacritics without enabling automatic navigation',()=>{
+  const store=createGenshinMapCatalogStore();
+  store.importData(doc([{id:'arabic-marker',type:'world_quest',region:'Sumeru',title:'ساعي الريح',x:7,y:9}]));
+  const matches=store.findObjectiveCandidates({goal:'أكمل مهمة ساعي الريح'});
+  assert.equal(matches.length,1);
+  assert.equal(matches[0].evidence.goalTitleMatch,true);
+  assert.equal(matches[0].autoNavigationAllowed,false);
+  assert.equal(matches[0].requiresScreenConfirmation,true);
 });
 
 test('does not return map candidates without a complete exact marker title',()=>{
