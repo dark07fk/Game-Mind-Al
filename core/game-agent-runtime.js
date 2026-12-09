@@ -1114,6 +1114,7 @@
         // Frame timestamps come from Android elapsedRealtime, not the JS wall clock used by the helper default.
         // The native capture provider already rejects frames older than its freshness window.
         minimapIdentityAssessment: assessMinimapIdentity(getCurrentMapIdentity(), observation.frameCapturedAtMs, observation.frameCapturedAtMs),
+        positionAssessment:{status:'unavailable',verified:false,canGuideMovement:false,confidence:null,reason:'لا يوجد محلل معاير للخريطة المصغرة يثبت إحداثيات اللاعب واتجاهه في هذا الإطار.'},
         combatUiState: classifyCombatUiState(observation.ocr.text),
         combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text)),
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
@@ -1149,6 +1150,7 @@
         'لا تُرجع done:true لمجرد تغير النص أو المشهد أو اختفاء عنصر؛ لا تعتبر الهدف مكتملاً إلا إذا ظهرت علامة واجهة صريحة ومباشرة تخص الهدف، وسيجري التحقق منها بشكل مستقل. إذا لم تستطع تحديد علامة اكتمال واضحة فاستمر بالملاحظة أو انتظر.',
         'نتائج فهرس الخريطة (إن وجدت) هي مرشّحات بحث فقط وليست إثباتاً لموقع اللاعب أو لاتجاه الطريق. لا تختَر نقطة انتقال ولا تتحرك نحو مرشّح اعتماداً على الفهرس وحده؛ اشترط تطابق اسم ظاهر ودليلاً بصرياً مباشراً على موضع اللاعب والوجهة.',
         'لا تستخدم اتجاه أو مسافة مرشّح إلا إذا احتوى positionAssessment على verified:true وcanGuideMovement:true؛ هذا يتطلب إحداثيات لاعب حديثة من calibrated_minimap، وثقة كافية، وتطابق mapId والمنطقة والطابق. لا تستنتج هذه البيانات من OCR أو التخمين. إذا غاب التقييم الموثق فانتظر ولا تتحرك.',
+        'لا تنفذ move_vector إلا إذا كان positionAssessment موثوقاً ومطابقاً لإطار الملاحظة وهوية الخريطة، واجتاز المدقق المستقل؛ وصف الرؤية وحده لا يثبت اتجاه اللاعب. غياب التقييم يعني الانتظار.',
         'لا تستنتج أسماء المهام أو نقاط الطريق أو عناصر العالم من المعرفة العامة وحدها؛ استخدم ما يظهر في الإطار الحالي فقط، وميّز بين النص المقروء والوصف البصري غير المؤكد.',
         'ملاحظات ما بعد الإجراء السابق (تغير نصي لا يثبت نجاح هدف اللعبة): ' + JSON.stringify(lastActionFeedback),
         'إذا كانت sceneState تساوي loading أو menu أو dialogue فلا تنفذ أي إدخال يغيّر اللعبة؛ أعد wait قصيراً ثم أعد الملاحظة. لا تفترض أن ظهور قائمة أو حوار يعني أن اختياراً مناسباً للهدف ظاهر.', 
@@ -1277,6 +1279,13 @@
         );
       }
       if (action.type === 'move_vector') {
+        const position=context.perception.positionAssessment;
+        if (!position || position.verified !== true || position.canGuideMovement !== true ||
+            !Number.isFinite(position.confidence) || position.confidence < 0.9 ||
+            position.frameCapturedAtMs !== context.perception.frameCapturedAtMs ||
+            position.mapId !== context.perception.minimapIdentityAssessment?.mapId ||
+            position.region !== context.perception.minimapIdentityAssessment?.region ||
+            position.floor !== context.perception.minimapIdentityAssessment?.floor) return false;
         if (context.perception.visionReady !== true || typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
         if (!Number.isFinite(action.x) || !Number.isFinite(action.y) ||
             Math.abs(action.x) > 0.5 || Math.abs(action.y) > 0.5 ||
