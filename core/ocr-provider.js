@@ -114,11 +114,15 @@
           ? orderedLines.map(line => line.text).join('\n')
           : (needsArabicCtcReverse ? reverseArabicPrediction(fallbackText) : fallbackText))
       : fallbackText;
+    const capturedAtMs = Number.isSafeInteger(result.capturedAtMs) && result.capturedAtMs >= 0
+      ? result.capturedAtMs
+      : null;
     return {
       text,
       lines: orderedLines,
       script,
-      provider: providerName
+      provider: providerName,
+      ...(capturedAtMs !== null ? { capturedAtMs } : {})
     };
   }
 
