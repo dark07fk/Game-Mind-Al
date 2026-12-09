@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pointFromClient, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
+const { pointFromClient, normalizePointWithinRect, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
 
 test('maps a screen tap to normalized image coordinates', () => {
   assert.deepEqual(
@@ -15,6 +15,20 @@ test('rejects calibration taps outside the image', () => {
   assert.throws(
     () => pointFromClient(301, 75, { left: 100, top: 25, width: 200, height: 100 }),
     /خارج الصورة/
+  );
+});
+
+test('converts full-screen taps into minimap-local normalized coordinates', () => {
+  assert.deepEqual(
+    normalizePointWithinRect({x:0.875,y:0.17},{left:0.78,top:0.06,right:0.97,bottom:0.28}),
+    {x:0.5,y:0.5}
+  );
+});
+
+test('rejects points outside the calibrated minimap rectangle', () => {
+  assert.throws(
+    () => normalizePointWithinRect({x:0.5,y:0.5},{left:0.78,top:0.06,right:0.97,bottom:0.28}),
+    /خارج حدود الخريطة المصغّرة/
   );
 });
 
