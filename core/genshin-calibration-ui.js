@@ -238,13 +238,13 @@
           }
           if (!Number.isFinite(current) || current <= previous)
             throw new Error('لم يصل إطار شاشة جديد؛ تأكد من استمرار مشاركة الشاشة.');
-          const beforeOcr = current;
+          const capturedAtMs = current;
           const ocr = await window.recognizeGameMindScreen();
           const afterOcr = Number(bridge.latestFrameCapturedAtMs());
-          if (afterOcr !== beforeOcr)
-            throw new Error('تغير إطار الشاشة أثناء OCR؛ أعد التحليل للحصول على قراءة متزامنة.');
-          frames.push({ocr,capturedAtMs:afterOcr});
-          previous = afterOcr;
+          if (!Number.isFinite(afterOcr) || afterOcr < capturedAtMs)
+            throw new Error('توقيت إطار OCR غير صالح؛ أعد التحليل.');
+          frames.push({ocr,capturedAtMs});
+          previous = capturedAtMs;
         }
         return {frames,nowCapturedAtMs:Number(bridge.latestFrameCapturedAtMs())};
       };
