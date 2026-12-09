@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
     private var captureBindingGeneration = 0L
+    @Volatile private var modelContextGeneration = 0L
     @Volatile private var activityDestroyed = false
     private var captureConnection: ServiceConnection? = null
     private var selectedGamePackage: String? = null
@@ -832,6 +833,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadSelectedModel(uri: android.net.Uri) {
+        modelContextGeneration += 1L
         statusView.text = "جارٍ إيقاف الوكيل بأمان قبل تبديل النموذج..."
         lifecycleScope.launch {
             engineChangeMutex.withLock {
@@ -860,6 +862,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadSelectedVisionProjector(uri: android.net.Uri) {
+        modelContextGeneration += 1L
         visionStatusView.text = "جارٍ إيقاف الوكيل بأمان قبل تبديل ملف الرؤية..."
         lifecycleScope.launch {
             engineChangeMutex.withLock {
@@ -896,6 +899,7 @@ class MainActivity : ComponentActivity() {
             frameTimestampProvider = { captureService?.latestFrameCapturedAtMs() },
             ocrFrameSnapshotProvider = { captureService?.latestFrameSnapshot() },
             ocrContextGenerationProvider = { captureBindingGeneration },
+            modelContextGenerationProvider = { modelContextGeneration },
             visionReadyProvider = {
                 // The bridge must validate the exact engine instance it invokes.
                 modelManager.currentEngine() === engine &&
