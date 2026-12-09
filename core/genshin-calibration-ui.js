@@ -141,7 +141,9 @@
 
       const analyzeButton = overlay.querySelector('[data-analyze-marker]');
       const confirmButton = overlay.querySelector('[data-confirm-marker]');
-      let trackedMarker = null;\n      let latestTrackingResult = null;\n      let minimapRect = null;
+      let trackedMarker = null;
+      let latestTrackingResult = null;
+      let minimapRect = null;
       analyzeButton.onclick = async () => {
         trackedMarker = null;
         confirmButton.disabled = true;
@@ -153,7 +155,8 @@
         if (typeof getFrameSnapshot !== 'function' || !api || !capture) { showMessage('مصدر الإطارات أو محلل الخريطة غير متاح.'); return; }
         analyzeButton.disabled = true;
         try {
-          const rect = {left:first.x,top:first.y,right:last.x,bottom:last.y};\n          minimapRect = rect;
+          const rect = {left:first.x,top:first.y,right:last.x,bottom:last.y};
+          minimapRect = rect;
           const result = await capture.analyzeRecentFrames({
             getFrameSnapshot,
             decodeImageData:capture.decodeDataUrlToImageData,
@@ -171,7 +174,8 @@
               'السبب: ' + item.reason;
           }).join('\n\n');
           if (!result.tracking.available) throw new Error(result.tracking.reason || 'لم يثبت وجود مرشح واحد ثابت.');
-          trackedMarker = result.tracking;\n          latestTrackingResult = result;
+          trackedMarker = result.tracking;
+          latestTrackingResult = result;
           const preview = overlay.querySelector('[data-marker-preview]');
           const previewImage = overlay.querySelector('[data-marker-image]');
           const dot = overlay.querySelector('[data-marker-dot]');
@@ -186,10 +190,30 @@
         } finally { analyzeButton.disabled = false; }
       };
       confirmButton.onclick = () => {
-        const result = window.GameMindGenshinMinimapObservation.confirmTrackedPlayerMarker(trackedMarker,{userConfirmed:true});
-        if (!result.available) { showMessage(result.reason); return; }
-        confirmButton.disabled = true;
-        showMessage('تم تأكيد هوية المؤشر يدوياً. هذا لا يثبت إحداثيات العالم ولا يفعّل توجيه الحركة.');
+        const api = window.GameMindGenshinMinimapObservation;
+        const confirmed = api.confirmTrackedPlayerMarker(trackedMarker,{userConfirmed:true});
+        if (!confirmed.available) { showMessage(confirmed.reason); return; }
+        const identity = {
+          mapId: overlay.querySelector('[data-map-id]').value,
+          region: overlay.querySelector('[data-map-region]').value,
+          floor: overlay.querySelector('[data-map-floor]').value
+        };
+        try {
+          if (!latestTrackingResult || !minimapRect) throw new Error('أعد تحليل الخريطة قبل تأكيد المؤشر.');
+          const observation = api.buildObservation({
+            rect:minimapRect,
+            playerMarker:confirmed.center,
+            frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
+            mapId:identity.mapId,
+            region:identity.region,
+            floor:identity.floor,
+            nowMs:latestTrackingResult.latestCapturedAtMs
+          });
+          if (!observation.available) throw new Error(observation.reason || 'تعذر إنشاء الرصد.');
+          onObservation(observation);
+          confirmButton.disabled = true;
+          showMessage('تم إنشاء رصد مرتبط بهوية الخريطة والطابق. لم تُحسب إحداثيات العالم ولم يُفعّل توجيه الحركة.');
+        } catch (error) { showMessage(error.message || 'تعذر إنشاء الرصد.'); }
       };
 
       overlay.querySelector('[data-save]').onclick = () => {
