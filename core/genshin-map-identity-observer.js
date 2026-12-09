@@ -67,6 +67,8 @@
     if(regionResults.some(result=>result.ambiguous))
       return {available:false,reason:'إطار واحد على الأقل يحتوي أسماء مناطق متعارضة.'};
     const regionIds=regionResults.filter(result=>result.available).map(result=>result.candidate.mapId);
+    if(new Set(regionIds).size>1)
+      return {available:false,reason:'ظهرت منطقتان مختلفتان بين الإطارات؛ قد يكون المشهد في طور الانتقال.'};
     const regionCounts=new Map();
     regionIds.forEach(id=>regionCounts.set(id,(regionCounts.get(id)||0)+1));
     const regionWinner=[...regionCounts].sort((a,b)=>b[1]-a[1]);
@@ -84,14 +86,15 @@
     } else {
       return {available:false,reason:'لم تتكرر هوية منطقة واحدة بثبات عبر الإطارات.'};
     }
-    if(!requireRegion&&regionWinner.length&&regionWinner[0][1]>=2&&
-       regionId!==String(currentIdentity.region||'').trim())
+    if(!requireRegion&&regionIds.some(id=>id!==String(currentIdentity.region||'').trim()))
       return {available:false,reason:'نص OCR يشير إلى منطقة مختلفة عن المنطقة المختارة؛ راجع المنطقة أولاً.'};
     const regionSuggestion={available:true,confirmed:false,candidate:regionCandidate};
     const floorResults=selected.map(frame=>suggestFloorFromOcr(frame.ocr,floorRecords));
     if(floorResults.some(result=>result.ambiguous))
       return {available:false,reason:'إطار واحد على الأقل يحتوي أسماء طوابق متعارضة.'};
     const floorNames=floorResults.filter(result=>result.available).map(result=>result.candidate.floor);
+    if(new Set(floorNames).size>1)
+      return {available:false,reason:'ظهرت طوابق مختلفة بين الإطارات؛ انتظر استقرار المشهد ثم أعد التحليل.'};
     const floorCounts=new Map();
     floorNames.forEach(name=>floorCounts.set(name,(floorCounts.get(name)||0)+1));
     const floorWinner=[...floorCounts].sort((a,b)=>b[1]-a[1]);
