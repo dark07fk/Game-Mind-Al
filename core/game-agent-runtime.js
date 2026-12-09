@@ -40,6 +40,12 @@
     const objective = normalize(goal);
     const evidence = normalize(visibleText);
     if (!objective || !evidence) return false;
+    const targetPhrase = objective
+      .replace(/\\b(?:complete|completed|finish|finish|do|clear|the|a|an|my|our|current|active|visible|now|this|that|quest|mission|challenge|domain|achievement|for|to|in|at)\\b/gu, ' ')
+      .replace(/(?:أكمل|اكمل|إكمال|اكمال|إنهاء|انهاء|أنهِ|انهِ|مهمة|المهمة|تحدي|التحدي|مجال|المجال|إنجاز|الإنجاز|الحالية|الحالي|النشطة|النشط|الظاهرة|الظاهر|الآن|هذه|هذا|من|في|إلى|الى|على)/gu, ' ')
+      .replace(/\\s+/g, ' ').trim();
+    const targetTokens = targetPhrase.split(' ').filter(token => token.length > 1);
+    if (targetTokens.length && !targetTokens.every(token => evidence.includes(token))) return false;
     const categories = [
       {
         goal: /\b(?:quest|mission)\b|مهم(?:ة|ه)/,
