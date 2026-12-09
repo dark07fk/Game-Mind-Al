@@ -161,6 +161,61 @@
       visitedMapCandidateIds: Array.from(visitedMapCandidateIds),
       visitedMapCandidateCount: visitedMapCandidateIds.size
     });
+    const getCurrentMapIdentity = () => {
+      const calibration=getCalibration();
+      const identity=calibration&&calibration.mapIdentity;
+      if(!identity||typeof identity!=='object')return null;
+      return {
+        mapId:Number.isInteger(identity.mapId)?identity.mapId:null,
+        region:typeof identity.region==='string'?identity.region:'',
+        floor:typeof identity.floor==='string'?identity.floor:''
+      };
+    };
+    const exportSessionCheckpoint = () => JSON.stringify({
+      schema:'game-mind-genshin-session-checkpoint',
+      version:1,
+      goal:currentGoal,
+      mapIdentity:getCurrentMapIdentity(),
+      visitedMapCandidateIds:Array.from(visitedMapCandidateIds),
+      evidence:taskEvidence.slice(-50)
+    });
+    const restoreSessionCheckpoint = raw => {
+      if(agent.getStatus().state!==agentCore.STATES.STOPPED)
+        return {available:false,reason:'أوقف الوكيل قبل استعادة نقطة الجلسة.'};
+      let checkpoint;
+      try{
+        checkpoint=typeof raw==='string'?JSON.parse(raw):raw;
+      }catch(_){return {available:false,reason:'ملف نقطة الاستعادة ليس JSON صالحاً.'};}
+      if(!checkpoint||checkpoint.schema!=='game-mind-genshin-session-checkpoint'||checkpoint.version!==1||
+         typeof checkpoint.goal!=='string'||!Array.isArray(checkpoint.visitedMapCandidateIds)||
+         !Array.isArray(checkpoint.evidence))
+        return {available:false,reason:'صيغة نقطة الاستعادة غير مدعومة أو ناقصة.'};
+      if(checkpoint.goal.trim()!==currentGoal)
+        return {available:false,reason:'هدف الجلسة الحالي لا يطابق الهدف المحفوظ.'};
+      const currentIdentity=getCurrentMapIdentity();
+      if(JSON.stringify(checkpoint.mapIdentity||null)!==JSON.stringify(currentIdentity))
+        return {available:false,reason:'هوية الخريطة الحالية تختلف عن نقطة الاستعادة؛ لم تُستعد المواقع.'};
+      const ids=checkpoint.visitedMapCandidateIds.filter(id=>
+        typeof id==='string'&&id.trim()&&id.length<=120).slice(0,200);
+      visitedMapCandidateIds.clear();
+      ids.forEach(id=>visitedMapCandidateIds.add(id));
+      latestMapCandidateIds=new Set();
+      taskEvidence.length=0;
+      checkpoint.evidence.slice(-50).forEach(item=>{
+        if(!item||typeof item.type!=='string')return;
+        taskEvidence.push({
+          type:item.type,
+          source:'restored_historical_record',
+          capturedAtMs:null,
+          historical:true,
+          summary:typeof item.summary==='string'?item.summary.slice(0,240):'دليل تاريخي مستعاد'
+        });
+      });
+      taskCompletionVerified=false;
+      emitTaskProgress();
+      return {available:true,restoredVisitedCount:visitedMapCandidateIds.size,
+        historicalEvidenceCount:taskEvidence.length,completionVerified:false};
+    };
     const confirmMapCandidateVisited = (markerId,{userConfirmed=false}={}) => {
       if(userConfirmed!==true)return {available:false,reason:'يلزم تأكيد المستخدم قبل تسجيل زيارة الموقع.'};
       if(typeof markerId!=='string'||!markerId.trim()||markerId.length>120)
@@ -451,6 +506,8 @@
       getGoal: () => currentGoal,
       getSessionMemory,
       getTaskProgress,
+      exportSessionCheckpoint,
+      restoreSessionCheckpoint,
       confirmMapCandidateVisited,
       getAdapter: () => Object.freeze({ observe, perceive, plan, validateAction, verifyAction, execute,
         getLastActionFeedback: () => ({ ...lastActionFeedback }), getGoal: () => currentGoal,
