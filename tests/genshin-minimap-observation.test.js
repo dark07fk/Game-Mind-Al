@@ -2049,3 +2049,22 @@ test('tracks a newly appearing chromatic candidate with explicit frame indexes',
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('does not reconnect a chromatic track after two consecutive missing frames',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.5},meanColor:{r:210,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.4)]},
+  {capturedAtMs:200,candidates:[]},
+  {capturedAtMs:300,candidates:[]},
+  {capturedAtMs:400,candidates:[candidate(0.401)]}
+ ],{minFrames:4,maxGapFrames:1});
+ assert.equal(result.available,true);
+ assert.equal(result.counts.recovered,0);
+ assert.equal(result.counts.persistent,0);
+ assert.equal(result.counts.transient,2);
+ assert.deepEqual(result.tracks.map(track=>track.frameObservations.map(item=>item.frameIndex)),[[0],[3]]);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
