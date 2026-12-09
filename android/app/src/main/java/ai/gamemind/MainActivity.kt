@@ -724,6 +724,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopScreenCapture() {
+        // Revoke native input before the capture service can release its last frame.
+        GameMindInputAccessibilityService.disarmActiveService()
+        webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
         captureService?.stopCapture()
         stopService(Intent(this, GameMindScreenCaptureService::class.java))
         if (captureBound) {
