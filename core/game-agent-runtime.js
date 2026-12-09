@@ -168,6 +168,48 @@
     return { status:'unknown', confidence:'insufficient_ocr', verified:false };
   }
 
+  function assessCombatCompletionEvidence(ocrText, enemySequence) {
+    const lines=(typeof ocrText==='string'?ocrText:'').split(/[\n\r]+/).map(line=>
+      line.toLocaleLowerCase().replace(/[\s\u200f\u200e]+/g,' ').trim()).filter(Boolean);
+    const explicitResultText=lines.some(line=>[
+      'challenge completed','opponents defeated','all opponents defeated','challenge failed',
+      'اكتمل التحدي','تمت هزيمة جميع الخصوم','هزم جميع الخصوم','فشل التحدي'
+    ].includes(line));
+    const resultChoiceVisible=lines.some(line=>[
+      'retry','leave domain','claim reward','continue challenge',
+      'إعادة المحاولة','مغادرة الدهليز','استلام المكافأة','متابعة التحدي'
+    ].includes(line));
+    const stableZeroCount=!!enemySequence&&
+      enemySequence.status==='count_signal_stable_across_frames'&&
+      enemySequence.zeroCountSignal===true;
+    const finalWaveSignal=!!enemySequence&&
+      enemySequence.waveAssessment&&
+      enemySequence.waveAssessment.status==='wave_signal_stable'&&
+      enemySequence.waveAssessment.readings.length>=3&&
+      enemySequence.waveAssessment.readings.every(item=>item&&
+        item.wave===item.totalWaves);
+    const candidate=explicitResultText&&resultChoiceVisible;
+    return {
+      status:candidate?'result_screen_candidate_needs_user_review':
+        explicitResultText?'result_text_only_unconfirmed':
+        resultChoiceVisible?'result_choice_only_unconfirmed':
+        stableZeroCount||finalWaveSignal?'combat_end_indicators_unconfirmed':'no_completion_evidence',
+      evidence:{
+        explicitResultText,
+        resultChoiceVisible,
+        stableZeroCount,
+        finalWaveSignal
+      },
+      independentEvidenceCount:[explicitResultText,resultChoiceVisible,stableZeroCount,finalWaveSignal]
+        .filter(Boolean).length,
+      verified:false,
+      challengeCompleted:false,
+      canAutoSelectResult:false,
+      requiresUserReview:candidate,
+      reason:'هذه مؤشرات OCR ورصد متزامن غير مؤكدة؛ لا تُثبت اكتمال التحدي ولا تختَر المكافأة أو الخروج أو إعادة المحاولة تلقائياً.'
+    };
+  }
+
   function classifyCombatActionGate(combatUiState) {
     const status=combatUiState&&typeof combatUiState.status==='string'
       ?combatUiState.status:'unknown';
@@ -1049,6 +1091,8 @@
         calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
         combatControlSequence,
         enemyCombatSequence: combatControlSequence.enemySequenceAssessment || {status:'unavailable',verified:false,canGuideCombat:false},
+        combatCompletionEvidence: assessCombatCompletionEvidence(observation.ocr.text,
+          combatControlSequence.enemySequenceAssessment),
         activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
         mapCandidates
       };
@@ -1283,5 +1327,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
