@@ -87,3 +87,13 @@ test('builds world transform only from explicit matching identity and four verif
   assert.throws(() => buildWorldTransform(anchors.slice(0,3),identity,{calibrateWorldTransform}),/أربع نقاط/);
   assert.throws(() => buildWorldTransform(anchors,identity,{}),/غير متاح/);
 });
+
+test('offers OCR region suggestion but requires a separate explicit confirmation and leaves floor manual',()=>{
+  const fs=require('node:fs');
+  const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+  assert.ok(ui.includes('data-suggest-map-identity'));
+  assert.ok(ui.includes('data-apply-map-identity disabled'));
+  assert.ok(ui.includes('confirmRegionSuggestion'));
+  assert.ok(ui.includes("overlay.querySelector('[data-map-floor]').value"));
+  assert.ok(ui.includes('أدخل الطابق بنفسك؛ لم يتم تغييره'));
+});
