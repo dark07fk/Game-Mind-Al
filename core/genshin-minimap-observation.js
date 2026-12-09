@@ -359,6 +359,92 @@
       reason:'تقدير تقريبي لتغيّر مقياس خلفية الخريطة؛ غير معتمد ولا يوجّه الحركة.'});
   }
 
+
+  function estimateBackgroundRotation(previousImageData,currentImageData,{
+    rect={left:0,top:0,right:1,bottom:1},gridSize=3,patchRadius=2,
+    maxShiftPixels=4,minPatchMatches=5,angleSteps=9,minAngleDegrees=-8,maxAngleDegrees=8,
+    maxMeanError=22,minScoreMargin=0.25
+  }={}){
+    const reject=reason=>({available:false,ambiguous:true,rotationDegrees:0,dx:0,dy:0,
+      matchedPatches:0,backgroundRotationVerified:false,canGuideMovement:false,reason});
+    const validImage=image=>image&&Number.isInteger(image.width)&&Number.isInteger(image.height)&&
+      image.width>0&&image.height>0&&image.data&&image.data.length===image.width*image.height*4;
+    if(!validImage(previousImageData)||!validImage(currentImageData)||
+      previousImageData.width!==currentImageData.width||previousImageData.height!==currentImageData.height||
+      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+      rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||rect.right<=rect.left||rect.bottom<=rect.top||
+      !Number.isInteger(gridSize)||gridSize<2||gridSize>6||
+      !Number.isInteger(patchRadius)||patchRadius<1||patchRadius>5||
+      !Number.isInteger(maxShiftPixels)||maxShiftPixels<0||maxShiftPixels>12||
+      !Number.isInteger(minPatchMatches)||minPatchMatches<3||
+      !Number.isInteger(angleSteps)||angleSteps<3||angleSteps>25||
+      !Number.isFinite(minAngleDegrees)||!Number.isFinite(maxAngleDegrees)||
+      minAngleDegrees< -20||maxAngleDegrees>20||minAngleDegrees>=maxAngleDegrees||
+      !Number.isFinite(maxMeanError)||maxMeanError<=0||
+      !Number.isFinite(minScoreMargin)||minScoreMargin<0)
+      return reject('صور الخلفية أو إعدادات تقدير الدوران غير صالحة.');
+    const width=previousImageData.width,height=previousImageData.height;
+    const left=Math.ceil(rect.left*width),right=Math.floor(rect.right*width);
+    const top=Math.ceil(rect.top*height),bottom=Math.floor(rect.bottom*height);
+    const centerX=(left+right)/2,centerY=(top+bottom)/2;
+    const gray=(image,x,y)=>{
+      const xx=Math.round(x),yy=Math.round(y);
+      if(xx<0||yy<0||xx>=width||yy>=height)return null;
+      const i=(yy*width+xx)*4,d=image.data;
+      return 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    };
+    const patches=[];
+    for(let gy=0;gy<gridSize;gy++)for(let gx=0;gx<gridSize;gx++){
+      const x=Math.round(left+(gx+0.5)*(right-left)/gridSize);
+      const y=Math.round(top+(gy+0.5)*(bottom-top)/gridSize);
+      const values=[];let mean=0;
+      for(let py=-patchRadius;py<=patchRadius;py++)for(let px=-patchRadius;px<=patchRadius;px++){
+        const value=gray(previousImageData,x+px,y+py);
+        if(value===null)continue;
+        values.push([px,py,value]);mean+=value;
+      }
+      if(values.length!==(patchRadius*2+1)**2)continue;
+      mean/=values.length;
+      const variance=values.reduce((sum,item)=>sum+(item[2]-mean)**2,0)/values.length;
+      if(variance>=36)patches.push({x,y,values,mean});
+    }
+    if(patches.length<minPatchMatches)return reject('الخلفية لا تحتوي رقعاً ذات نسيج كافٍ لتقدير الدوران.');
+    const candidates=[];
+    for(let ai=0;ai<angleSteps;ai++){
+      const degrees=minAngleDegrees+(maxAngleDegrees-minAngleDegrees)*ai/(angleSteps-1);
+      const radians=degrees*Math.PI/180,cos=Math.cos(radians),sin=Math.sin(radians);
+      for(let dy=-maxShiftPixels;dy<=maxShiftPixels;dy++)for(let dx=-maxShiftPixels;dx<=maxShiftPixels;dx++){
+        let error=0,count=0;
+        for(const patch of patches){
+          const rx=patch.x-centerX,ry=patch.y-centerY;
+          const mappedX=centerX+rx*cos-ry*sin+dx;
+          const mappedY=centerY+rx*sin+ry*cos+dy;
+          for(const [px,py,value] of patch.values){
+            const mappedPx=px*cos-py*sin,mappedPy=px*sin+py*cos;
+            const current=gray(currentImageData,mappedX+mappedPx,mappedY+mappedPy);
+            if(current===null)continue;
+            error+=Math.abs((current-patch.mean)-(value-patch.mean));count++;
+          }
+        }
+        const expected=patches.reduce((sum,p)=>sum+p.values.length,0);
+        if(count>=expected*0.85)candidates.push({rotationDegrees:degrees,dx,dy,error:error/count});
+      }
+    }
+    candidates.sort((a,b)=>a.error-b.error);
+    const best=candidates[0],second=best&&candidates.find(item=>
+      Math.abs(item.rotationDegrees-best.rotationDegrees)>1.1||
+      Math.hypot(item.dx-best.dx,item.dy-best.dy)>1);
+    if(!best||best.error>maxMeanError||!second||second.error-best.error<minScoreMargin)
+      return {...reject('تقدير الدوران ملتبس أو لا يملك أفضلية كافية على البدائل.'),matchedPatches:patches.length,
+        bestMeanError:best?.error??null};
+    return Object.freeze({available:true,ambiguous:false,
+      rotationDegrees:Number(best.rotationDegrees.toFixed(2)),dx:best.dx,dy:best.dy,
+      matchedPatches:patches.length,meanError:Number(best.error.toFixed(3)),
+      backgroundRotationVerified:false,canGuideMovement:false,
+      source:'grid_patch_rotation_estimate',
+      reason:'تقدير تقريبي لدوران خلفية الخريطة فقط؛ غير معتمد ولا يوجّه الحركة.'});
+  }
+
   function trackMarkerAcrossFrames(frameResults,{minFrames=3,maxDrift=0.025}={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,playerIdentityVerified:false,canGuideMovement:false,reason});
     if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
@@ -935,5 +1021,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
