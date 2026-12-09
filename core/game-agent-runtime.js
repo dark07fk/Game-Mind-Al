@@ -1110,6 +1110,31 @@
           }else healthBarAnalysis={status:'stale_frame_or_calibration',bars:[],verified:false};
         }catch(_){healthBarAnalysis={status:'image_decode_unavailable',bars:[],verified:false};}
       }
+      let positionAssessment={status:'unavailable',verified:false,canGuideMovement:false,confidence:null,
+        reason:'لا يوجد إسقاط حديث متطابق مع إطار الملاحظة.'};
+      if(typeof provider.getMinimapPositionProjection==='function'){
+        try{
+          const projected=await provider.getMinimapPositionProjection({
+            frameCapturedAtMs:observation.frameCapturedAtMs,
+            mapIdentity:getCurrentMapIdentity()
+          });
+          const frameStillCurrent=Number(provider.getLatestFrameCapturedAtMs?.())===observation.frameCapturedAtMs&&
+            JSON.stringify(getCalibration())===observation.calibrationSnapshot;
+          const identity=getCurrentMapIdentity();
+          if(projected&&projected.available===true&&frameStillCurrent&&
+            projected.capturedAtMs===observation.frameCapturedAtMs&&
+            projected.mapId===identity?.mapId&&projected.region===identity?.region&&projected.floor===identity?.floor&&
+            Number.isFinite(projected.x)&&Number.isFinite(projected.y)){
+            positionAssessment={status:'world_projection_unverified',verified:false,canGuideMovement:false,
+              confidence:null,x:projected.x,y:projected.y,frameCapturedAtMs:projected.capturedAtMs,
+              mapId:projected.mapId,region:projected.region,floor:projected.floor,
+              source:projected.source||'manual_minimap_projection',
+              reason:'إسقاط هندسي من مؤشر اختاره المستخدم؛ لم تثبت هوية اللاعب أو اتجاهه، ولا يسمح بالحركة.'};
+          }else if(projected&&typeof projected.reason==='string'){
+            positionAssessment={...positionAssessment,reason:projected.reason};
+          }
+        }catch(_){}
+      }
       const combatControlSequence = await captureCombatControlSequence(provider, getCalibration());
       const perceptionResult = {
         sessionMemory:getSessionMemory(),
@@ -1122,7 +1147,7 @@
         // Frame timestamps come from Android elapsedRealtime, not the JS wall clock used by the helper default.
         // The native capture provider already rejects frames older than its freshness window.
         minimapIdentityAssessment: assessMinimapIdentity(getCurrentMapIdentity(), observation.frameCapturedAtMs, observation.frameCapturedAtMs),
-        positionAssessment:{status:'unavailable',verified:false,canGuideMovement:false,confidence:null,reason:'لا يوجد محلل معاير للخريطة المصغرة يثبت إحداثيات اللاعب واتجاهه في هذا الإطار.'},
+        positionAssessment,
         combatUiState: classifyCombatUiState(observation.ocr.text),
         combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text)),
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
