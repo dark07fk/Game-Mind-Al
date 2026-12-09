@@ -44,10 +44,16 @@ class GameMindModelManager private constructor(context: Context) {
      * Called only while loadMutex is held.
      */
     private fun cleanupAbandonedImports(directory: File) {
-        val activeFiles = setOfNotNull(activeModelFile?.absolutePath, activeProjectorFile?.absolutePath)
+        // Canonical paths avoid treating the same active file as abandoned when
+        // the directory or file path is represented through a different alias.
+        val activeFiles = setOfNotNull(
+            activeModelFile?.let { runCatching { it.canonicalPath }.getOrNull() },
+            activeProjectorFile?.let { runCatching { it.canonicalPath }.getOrNull() }
+        )
         directory.listFiles()?.forEach { file ->
             val isManagedImport = file.name.matches(Regex("(model|mmproj)-[A-Fa-f0-9-]+\\.gguf"))
-            if (isManagedImport && runCatching { file.absolutePath !in activeFiles }.getOrDefault(false)) {
+            val canonicalPath = runCatching { file.canonicalPath }.getOrNull()
+            if (isManagedImport && canonicalPath != null && canonicalPath !in activeFiles) {
                 runCatching { file.delete() }
             }
         }
