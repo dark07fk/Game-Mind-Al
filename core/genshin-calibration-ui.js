@@ -683,19 +683,29 @@
         worldAnchorReview.replaceChildren();
       };
       overlay.querySelector('[data-world-anchors]').addEventListener('input',clearWorldAnchorReview);
+      ['[data-map-id]','[data-map-region]','[data-map-floor]'].forEach(selector=>{
+        overlay.querySelector(selector).addEventListener('input',clearWorldAnchorReview);
+        overlay.querySelector(selector).addEventListener('change',clearWorldAnchorReview);
+      });
       captureCalibrationButton.onclick=async()=>{
         try{
           if(!reviewedWorldAnchors)throw new Error('راجع مصادر النقاط أولاً.');
           if(!activeCalibrationFrame){
             if(liveCalibrationSnapshots.length>=3)throw new Error('اكتملت اللقطات الثلاث؛ أعد الفحص أو ابدأ من جديد.');
             if(typeof getFrameSnapshot!=='function')throw new Error('التقاط إطارات الشاشة غير متاح في هذه الجلسة.');
-            const snapshot=await getFrameSnapshot();
-            if(!snapshot||typeof snapshot.dataUrl!=='string'||!snapshot.dataUrl.startsWith('data:image/')||
-              !Number.isFinite(snapshot.capturedAtMs))
-              throw new Error('لم يصل إطار شاشة صالح؛ لم تُسجل لقطة.');
+            const captureApi=window.GameMindGenshinMinimapCapture;
+            if(!captureApi||typeof captureApi.waitForNewSnapshot!=='function')
+              throw new Error('خدمة انتظار إطار شاشة أحدث غير متاحة.');
             const previous=liveCalibrationSnapshots[liveCalibrationSnapshots.length-1];
-            if(previous&&snapshot.capturedAtMs<=previous.capturedAtMs)
-              throw new Error('توقيت الإطار الجديد ليس أحدث من اللقطة السابقة.');
+            const baseline=previous
+              ?{capturedAtMs:previous.capturedAtMs}
+              :await getFrameSnapshot();
+            if(!baseline||!Number.isFinite(baseline.capturedAtMs))
+              throw new Error('تعذر تحديد توقيت إطار البداية.');
+            const snapshot=await captureApi.waitForNewSnapshot(getFrameSnapshot,baseline.capturedAtMs,{timeoutMs:4000,pollMs:100});
+            if(!snapshot||typeof snapshot.dataUrl!=='string'||!snapshot.dataUrl.startsWith('data:image/')||
+              !Number.isFinite(snapshot.capturedAtMs)||snapshot.capturedAtMs<=baseline.capturedAtMs)
+              throw new Error('لم يصل إطار شاشة أحدث صالح؛ لم تُسجل لقطة.');
             activeCalibrationFrame={capturedAtMs:snapshot.capturedAtMs,dataUrl:snapshot.dataUrl,anchors:[]};
             activeCalibrationFrameIndex=liveCalibrationSnapshots.length;
             activeCalibrationAnchorIndex=0;
@@ -732,7 +742,9 @@
         }catch(error){captureCalibrationStatus.textContent=error?.message||'تعذر تسجيل موضع النقطة.';}
       });
       stabilityButton.onclick=()=>{
-        clearStabilityReview();
+        stableSnapshotReview=null;
+        calibrateWorldButton.disabled=true;
+        stabilityOutput.textContent='';
         try{
           if(!reviewedWorldAnchors)throw new Error('راجع مصادر النقاط من الفهرس أولاً.');
           const snapshots=liveCalibrationSnapshots;
@@ -757,8 +769,16 @@
             pointDiagnostics:result.pointDiagnostics||[],reason:result.reason
           },null,2);
           if(!result.available||!result.stable)throw new Error(result.reason||'لم تجتز النقاط فحص الاستقرار.');
+          const meanByReference=new Map((result.pointDiagnostics||[]).map(item=>[item.referenceId,item.mean]));
+          const anchorsFromCapturedFrames=reviewedWorldAnchors.map(anchor=>{
+            const mean=meanByReference.get(anchor.provenance.referenceId);
+            if(!mean||!Number.isFinite(mean.x)||!Number.isFinite(mean.y))
+              throw new Error('تعذر ربط إحداثيات النقرة بمرجع المعايرة '+anchor.provenance.referenceId+'.');
+            return Object.freeze({...anchor,minimap:Object.freeze({x:mean.x,y:mean.y})});
+          });
           stableSnapshotReview=Object.freeze({stable:true,reviewedAtMs:Date.now(),
             frameTimestamps:result.frameTimestamps,maxObservedDrift:result.maxObservedDrift,
+            anchors:Object.freeze(anchorsFromCapturedFrames),
             frameEvidence:liveCalibrationSnapshots.map(snapshot=>Object.freeze({
               capturedAtMs:snapshot.capturedAtMs,dataUrl:snapshot.dataUrl
             }))});
@@ -815,7 +835,7 @@
             stabilityButton.disabled=false;
             captureCalibrationButton.disabled=false;
             clearStabilityReview();
-            overlay.querySelector('[data-world-status]').textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. أدخل لقطات متتابعة وافحص ثبات النقاط قبل المعايرة.';
+            overlay.querySelector('[data-world-status]').textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. التقط ثلاث صور حديثة وحدد مواضع المراجع عليها قبل المعايرة.';
             confirm.disabled=true;
           };
           panel.appendChild(confirm);
@@ -832,7 +852,9 @@
         try {
           if(!reviewedWorldAnchors)throw new Error('راجع مصادر جميع النقاط وأكدها أولاً.');
           if(!stableSnapshotReview?.stable)throw new Error('افحص ثبات نقاط المعايرة عبر اللقطات المتتابعة أولاً.');
-          const anchors = reviewedWorldAnchors;
+          const anchors = stableSnapshotReview.anchors;
+          if(!Array.isArray(anchors)||anchors.length!==reviewedWorldAnchors.length)
+            throw new Error('بيانات النقاط الملتقطة غير مكتملة؛ أعد فحص الاستقرار.');
           const identity = readTrackingIdentity();
           const transform = buildWorldTransform(anchors,identity,window.GameMindGenshinMinimapObservation);
           onWorldTransform(transform,anchors);
