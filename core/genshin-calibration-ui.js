@@ -356,7 +356,19 @@
       });
       const sameTrackingIdentity = (left,right) => Boolean(left && right &&
         left.mapId===right.mapId && left.region===right.region && left.floor===right.floor);
+      const invalidateTrackingForMapIdentityChange = () => {
+        trackedMarker=null;
+        latestTrackingResult=null;
+        trackingIdentitySnapshot=null;
+        confirmButton.disabled=true;
+        compareCatalogButton.disabled=true;
+        const diagnostics=overlay.querySelector('[data-marker-diagnostics]');
+        if(diagnostics)diagnostics.textContent='تغيّرت هوية الخريطة؛ أُبطلت نتائج تحليل المؤشر السابقة.';
+        const catalogOutput=overlay.querySelector('[data-catalog-results]');
+        if(catalogOutput)catalogOutput.textContent='أُبطلت المقارنة السابقة بسبب تغيير هوية الخريطة.';
+      };
       const invalidateWorldTransform = () => {
+        invalidateTrackingForMapIdentityChange();
         onMapIdentityConfirmed(null);
         const confirmationStatus=overlay.querySelector('[data-current-map-confirmation]');
         if(confirmationStatus)confirmationStatus.textContent='أُلغِي تأكيد هوية الخريطة؛ أكّدها مجدداً بعد مراجعة الشاشة.';
@@ -371,6 +383,7 @@
           overlay.querySelector('[data-current-map-confirmation]').textContent='أدخل معرّف الخريطة والمنطقة والطابق أولاً.';
           onMapIdentityConfirmed(null);return;
         }
+        invalidateTrackingForMapIdentityChange();
         onMapIdentityConfirmed(identity);
         overlay.querySelector('[data-current-map-confirmation]').textContent='تم تسجيل تأكيدك اليدوي لهذه الهوية في الجلسة الحالية فقط.';
       };
