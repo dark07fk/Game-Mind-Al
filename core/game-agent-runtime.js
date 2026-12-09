@@ -146,6 +146,7 @@
     const taskEvidence = [];
     let taskSteps = [];
     let suggestedTaskSteps = [];
+    let taskSuggestionRequestId = 0;
     let taskCompletionVerified = false;
     const emitTaskProgress = () => {
       try { onTaskProgressChange(getTaskProgress()); } catch (_) {}
@@ -186,6 +187,10 @@
       if(agent.getStatus().state!==agentCore.STATES.STOPPED)
         return {available:false,reason:'أوقف الوكيل قبل إنشاء اقتراح جديد.'};
       if(!currentGoal)return {available:false,reason:'حدد هدفاً واضحاً أولاً.'};
+      const requestedGoal=currentGoal;
+      const requestId=++taskSuggestionRequestId;
+      suggestedTaskSteps=[];
+      emitTaskProgress();
       const prompt=[
         'أنت مخطط خطوات لمساعد Genshin Impact.',
         'قسّم الهدف التالي إلى خطوات عملية قصيرة ومرتبة فقط.',
@@ -193,17 +198,22 @@
         'إذا كان الهدف غامضاً أو لا يمكن تقسيمه بأمان، أعد خطوة واحدة تصف الحاجة إلى توضيح الهدف.',
         'لا تقترح ضغطات أو إحداثيات أو حركات تلقائية، ولا تدّع أن أي خطوة أُنجزت.',
         'أعد JSON فقط بالشكل: {"steps":["..."]}. الحد الأقصى 12 خطوة، وكل خطوة 160 حرفاً.',
-        'الهدف: '+currentGoal
+        'الهدف: '+requestedGoal
       ].join('\n');
       try{
         const raw=await provider.generateText(prompt,{signal});
+        if(requestId!==taskSuggestionRequestId||requestedGoal!==currentGoal)
+          return {available:false,reason:'تغير الهدف أثناء إنشاء الاقتراح؛ تم تجاهل النتيجة القديمة.'};
         const steps=parseTaskStepSuggestions(raw);
         suggestedTaskSteps=steps;
         addTaskEvidence({type:'task_steps_suggested',source:'ai_planner_unapproved',
           summary:'اقترح النموذج '+steps.length+' خطوات؛ تنتظر مراجعة المستخدم وموافقته.'});
         return {available:true,approved:false,steps:[...steps]};
       }catch(error){
-        suggestedTaskSteps=[];
+        if(requestId===taskSuggestionRequestId){
+          suggestedTaskSteps=[];
+          emitTaskProgress();
+        }
         return {available:false,reason:error&&error.message?error.message:'تعذر إنشاء اقتراح موثوق.'};
       }
     };
@@ -227,6 +237,7 @@
       if(!Array.isArray(steps)||steps.length<1||steps.length>12||
          steps.some(step=>typeof step!=='string'||!step.trim()||step.trim().length>160))
         return {available:false,reason:'أدخل من خطوة واحدة إلى 12 خطوة، وكل خطوة نص واضح لا يتجاوز 160 حرفاً.'};
+      taskSuggestionRequestId++;
       suggestedTaskSteps=[];
       taskSteps=steps.map((label,index)=>({
         id:'step-'+(index+1),label:label.trim(),status:'pending',
@@ -624,6 +635,7 @@
           latestMapCandidateIds=new Set();
           taskEvidence.length=0;
           taskSteps=[];
+          taskSuggestionRequestId++;
           suggestedTaskSteps=[];
           taskCompletionVerified=false;
         }
