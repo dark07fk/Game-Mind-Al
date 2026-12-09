@@ -754,11 +754,12 @@
           }
           if (!Number.isFinite(current) || current <= previous)
             throw new Error('لم يصل إطار شاشة جديد؛ تأكد من استمرار مشاركة الشاشة.');
+          const requestedFrameCapturedAtMs=current;
           const ocr = await window.recognizeGameMindScreen();
           ensureSession();
           const capturedAtMs = Number(ocr && ocr.capturedAtMs);
           const afterOcr = Number(bridge.latestFrameCapturedAtMs());
-          if (!Number.isFinite(capturedAtMs) || capturedAtMs <= previous ||
+          if (!Number.isFinite(capturedAtMs) || capturedAtMs !== requestedFrameCapturedAtMs || capturedAtMs <= previous ||
               !Number.isFinite(afterOcr) || afterOcr < capturedAtMs)
             throw new Error('لم يُرجع OCR توقيت إطار مصدر صالحاً؛ أعد التحليل.');
           frames.push({ocr,capturedAtMs});
@@ -790,7 +791,7 @@
             captured.frames,{regions:window.GenshinRegions.all(),floorRecords:[],
               currentIdentity:{mapId:overlay.querySelector('[data-map-id]').value,
                 region:overlay.querySelector('[data-map-region]').value},
-              nowCapturedAtMs:captured.nowCapturedAtMs}
+              nowCapturedAtMs:captured.nowCapturedAtMs,requireRegionEveryFrame:true}
           );
           if (!sequence.available) throw new Error(sequence.reason);
           const suggestion = sequence.regionSuggestion;
@@ -851,7 +852,7 @@
           const sequence = window.GenshinMapIdentityObserver.analyzeIdentitySequence(
             captured.frames,{regions:window.GenshinRegions.all(),floorRecords,
               currentIdentity:{region:regionId,floor:overlay.querySelector('[data-map-floor]').value},
-              nowCapturedAtMs:captured.nowCapturedAtMs,requireRegion:false}
+              nowCapturedAtMs:captured.nowCapturedAtMs,requireRegion:false,requireFloorEveryFrame:true}
           );
           if (!sequence.available) throw new Error(sequence.reason);
           const suggestion = sequence.floorSuggestion;
