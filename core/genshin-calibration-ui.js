@@ -285,8 +285,12 @@
           const suggestion = window.GenshinMapIdentityObserver.suggestFloorFromOcr(ocr,floorRecords);
           if (!suggestion.available) throw new Error(suggestion.reason);
           pendingFloorSuggestion = suggestion;
+          const floorChange = window.GenshinMapIdentityObserver.compareFloorIdentity(
+            overlay.querySelector('[data-map-floor]').value,suggestion
+          );
           applyFloorButton.disabled = false;
-          floorStatus.textContent = 'اقتراح الطابق من فهرس الخريطة: ' +
+          floorStatus.textContent = (floorChange.changed ? 'تنبيه: يبدو أن الطابق تغيّر. ' : '') +
+            'اقتراح الطابق من فهرس الخريطة: ' +
             suggestion.candidate.floor + '. راجع النص ثم اضغط تأكيد الطابق.';
         } catch (error) {
           floorStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح الطابق.';
