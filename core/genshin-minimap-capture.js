@@ -121,6 +121,13 @@
         index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
         aspectRatio:candidate.aspectRatio,meanColor:Object.freeze({...candidate.meanColor})
       })): [];
+    const latestBrightCandidates=Array.isArray(latestChromaticFrame?.candidates)
+      ?latestChromaticFrame.candidates.map((candidate,index)=>Object.freeze({
+        index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
+        aspectRatio:candidate.aspectRatio,orientationAxisDegrees:candidate.orientationAxisDegrees,
+        orientationAxisConfidence:candidate.orientationAxisConfidence,
+        facingDirectionAvailable:false,orientationRequiresVisualReview:true
+      })): [];
     const backgroundRotation=typeof observationApi.estimateBackgroundRotation==='function'
       ?frames.slice(1).map((frame,index)=>Object.freeze({
         fromFrame:index+1,toFrame:index+2,
@@ -177,6 +184,7 @@
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
     return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
+      brightFrameCandidates:Object.freeze(latestBrightCandidates),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:finalSnapshot.dataUrl,latestCapturedAtMs:finalSnapshot.capturedAtMs,
       frameCount:frames.length,captureRestartCount:restartCount,canGuideMovement:false});
