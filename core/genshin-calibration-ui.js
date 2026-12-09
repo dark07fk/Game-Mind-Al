@@ -272,6 +272,19 @@
                 Number(item.center.x).toFixed(3) + ', ' +
                 Number(item.center.y).toFixed(3) + ')').join(' · ')
             : 'لا توجد مرشحات ملونة في آخر إطار محلل.';
+          const multiCandidateTracking = result.multiCandidateTracking;
+          const trackStatusText = {persistent:'مستمر',intermittent:'متقطع',transient:'عابر'};
+          const multiTrackSummary = multiCandidateTracking?.available
+            ? 'تتبع المرشحات: مستمر ' + multiCandidateTracking.counts.persistent +
+              ' · متقطع ' + multiCandidateTracking.counts.intermittent +
+              ' · عابر ' + multiCandidateTracking.counts.transient + '\n' +
+              multiCandidateTracking.tracks.map(track =>
+                'مسار #' + track.id + ': ' + trackStatusText[track.status] +
+                ' (' + track.framesObserved + '/' + multiCandidateTracking.framesObserved +
+                ' إطارات) · آخر ظهور بالإطار ' + (track.lastFrameIndex+1)
+              ).join('\n')
+            : 'تتبع المرشحات المتعددة غير متاح: ' +
+              (multiCandidateTracking?.reason || 'لا توجد بيانات كافية.');
           const chromaticTracking = result.chromaticTracking;
           const chromaticSummary = chromaticTracking
             ? 'استمرارية اللون والشكل: ' + (chromaticTracking.available
@@ -281,9 +294,9 @@
                 ' · تغير الحجم النسبي ' + Number(chromaticTracking.maxObservedAreaRatioDelta).toFixed(2)
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
-          diagnosticsBox.textContent = brightText.concat(chromaticText).join('\n\n') +
-            '\n\n' + candidateSummary + '\n' + chromaticSummary +
-            '\n\nتنبيه: الدوائر الصفراء تعرض مكونات بكسلية من آخر إطار محلل فقط؛ لا تتعرف على نوع الأيقونة ولا تثبت هوية اللاعب أو موقع العلامة.';
+          diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
+            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary +
+            '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
           compareCatalogButton.disabled = !result.chromaticTracking?.available;
@@ -306,7 +319,21 @@
           chromaticDot.style.display = 'none';
           const candidateDots = overlay.querySelector('[data-candidate-dots]');
           candidateDots.replaceChildren();
-          rawCandidates.forEach(candidate => {
+          const visibleTracks = multiCandidateTracking?.available
+            ? multiCandidateTracking.tracks.filter(track => track.lastFrameIndex === result.frameCount-1)
+            : [];
+          visibleTracks.forEach(track => {
+            const dot = document.createElement('span');
+            dot.textContent = String(track.id);
+            dot.setAttribute('aria-label','مسار مرشح '+track.id+'، '+trackStatusText[track.status]);
+            const borderColor = track.status === 'persistent' ? '#f4c542'
+              : track.status === 'intermittent' ? '#e69b42' : '#b9a7d8';
+            dot.style.cssText = 'position:absolute;width:25px;height:25px;display:flex;align-items:center;justify-content:center;border:2px dashed '+borderColor+';border-radius:50%;background:#171717cc;color:#fff;font-size:11px;font-weight:bold;transform:translate(-50%,-50%)';
+            dot.style.left = (track.lastCenter.x*100)+'%';
+            dot.style.top = (track.lastCenter.y*100)+'%';
+            candidateDots.appendChild(dot);
+          });
+          if (!visibleTracks.length) rawCandidates.forEach(candidate => {
             const dot = document.createElement('span');
             dot.textContent = String(candidate.index);
             dot.setAttribute('aria-label','مرشح بصري غير مصنف رقم '+candidate.index);
