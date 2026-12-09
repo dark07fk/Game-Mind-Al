@@ -74,6 +74,31 @@
       reason:'مصدر الصورة المعروضة مطابق لبيانات لقطة المعايرة.'};
   }
 
+  function assessSavedCalibrationContext(calibration,{mapIdentity,viewport}={}) {
+    const reject=reason=>({available:false,compatible:false,reason});
+    if(!calibration||calibration.version!==1||calibration.orientation!=='landscape'||
+      !calibration.mapIdentity||!calibration.viewport)
+      return reject('المعايرة المحفوظة قديمة أو تفتقد هوية الخريطة أو بصمة الشاشة؛ يلزم إجراء معايرة جديدة.');
+    if(!mapIdentity||['mapId','region','floor'].some(key=>
+      typeof mapIdentity[key]!=='string'||!mapIdentity[key].trim()))
+      return reject('يلزم تحديد هوية الخريطة الحالية قبل استعادة المعايرة.');
+    if(['mapId','region','floor'].some(key=>
+      calibration.mapIdentity[key]!==mapIdentity[key].trim()))
+      return reject('هوية الخريطة أو المنطقة أو الطابق لا تطابق المعايرة المحفوظة.');
+    const saved=calibration.viewport,current=viewport;
+    if(!saved||!current||!Number.isInteger(saved.width)||!Number.isInteger(saved.height)||
+      !Number.isInteger(current.width)||!Number.isInteger(current.height)||
+      saved.width<=0||saved.height<=0||current.width<=0||current.height<=0||
+      saved.width!==current.width||saved.height!==current.height||
+      (saved.orientationType||'')!==(current.orientationType||'')||
+      (saved.orientationAngle??null)!==(current.orientationAngle??null))
+      return reject('أبعاد الشاشة أو اتجاهها لا يطابقان المعايرة المحفوظة؛ أعد المعايرة.');
+    if(!Number.isFinite(calibration.viewportAspectRatio)||
+      Math.abs(calibration.viewportAspectRatio-current.width/current.height)>1e-9)
+      return reject('نسبة أبعاد الشاشة لا تطابق المعايرة المحفوظة.');
+    return {available:true,compatible:true,reason:'هوية الخريطة وبصمة الشاشة متطابقتان.'};
+  }
+
   function validateCalibrationFrameDimensions(current,expected=null) {
     const valid=value=>value&&Number.isInteger(value.width)&&value.width>0&&
       Number.isInteger(value.height)&&value.height>0;
@@ -115,7 +140,7 @@
       reason:'لم يُرصد دوران يتجاوز الحد بين لقطات المعايرة؛ هذا فحص اتساق نسبي ولا يثبت الاتجاه المطلق.'};
   }
 
-  function buildCalibration(points, viewportAspectRatio, mapIdentity, healthBars) {
+  function buildCalibration(points, viewportAspectRatio, mapIdentity, healthBars, viewport = null) {
     const controls = {};
     for (const name of ['attack', 'skill', 'burst', 'jump', 'interact', 'dash']) {
       if (!points[name]) throw new Error('لم يتم تحديد جميع الأزرار');
@@ -154,7 +179,7 @@
       ...(hasIdentity ? { mapIdentity: {
         mapId: identity.mapId.trim(), region: identity.region.trim(), floor: identity.floor.trim()
       } } : {}),
-      viewportAspectRatio: Number.isFinite(viewportAspectRatio) && viewportAspectRatio > 1 ? viewportAspectRatio : null, savedAt: new Date().toISOString() };
+      viewportAspectRatio: Number.isFinite(viewportAspectRatio) && viewportAspectRatio > 1 ? viewportAspectRatio : null, viewport:viewport&&Number.isInteger(viewport.width)&&Number.isInteger(viewport.height)?{width:viewport.width,height:viewport.height,orientationType:viewport.orientationType||'',orientationAngle:viewport.orientationAngle??null}:null, savedAt: new Date().toISOString() };
   }
 
   function buildWorldTransform(anchors, mapIdentity, observationApi) {
@@ -1107,7 +1132,13 @@
             try{parsed=JSON.parse(raw);}catch(_){throw new Error('صيغة JSON لمناطق أشرطة الصحة غير صحيحة.');}
             if(!Array.isArray(parsed))throw new Error('مناطق أشرطة الصحة يجب أن تكون مصفوفة JSON.');
             return parsed;
-          })());
+          })(), {
+            width:window.innerWidth,height:window.innerHeight,
+            orientationType:window.screen?.orientation?.type||'',
+            orientationAngle:Number.isFinite(window.screen?.orientation?.angle)
+              ?window.screen.orientation.angle
+              :(Number.isFinite(window.orientation)?window.orientation:null)
+          });
           if (typeof validateCalibration === 'function' && !validateCalibration(calibration)) {
             throw new Error('فشل التحقق من بيانات المعايرة.');
           }
@@ -1119,15 +1150,17 @@
       renderStep();
       return true;
     }
-    function load() {
+    function load(context) {
       try {
         const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        return value && (!validateCalibration || validateCalibration(value)) ? value : null;
+        if(!value|| (validateCalibration&&!validateCalibration(value)))return null;
+        const compatibility=assessSavedCalibrationContext(value,context);
+        return compatibility.compatible?value:null;
       } catch (_) { return null; }
     }
     function clear() { localStorage.removeItem(STORAGE_KEY); }
     return { open, close, load, clear };
   }
 
-  return { STEPS, pointFromClient, pointFromContainedImage, normalizePointWithinRect, sameCalibrationViewport, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
+  return { STEPS, pointFromClient, pointFromContainedImage, normalizePointWithinRect, assessSavedCalibrationContext, sameCalibrationViewport, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
 });
