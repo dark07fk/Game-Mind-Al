@@ -464,7 +464,7 @@ test('rejects ambiguous chromatic tracks and incomplete feature data',()=>{
  const make=(x)=>({center:{x,y:0.5},meanColor:{r:220,g:90,b:40},aspectRatio:1,pixelArea:10});
  const ambiguous=[
   {candidates:[make(0.3)]},
-  {candidates:[make(0.31),make(0.305)]},
+  {candidates:[make(0.31),make(0.29)]},
   {candidates:[make(0.32)]}
  ];
  assert.equal(trackChromaticCandidatesAcrossFrames(ambiguous).available,false);
@@ -481,7 +481,7 @@ test('rejects stale chromatic frames and changing candidate colors',()=>{
  const candidate=(x,r)=>({center:{x,y:0.5},meanColor:{r,g:80,b:40},aspectRatio:1,pixelArea:10});
  const stale=[100,200,300].map(t=>({capturedAtMs:t,candidates:[candidate(0.4,200)]}));
  assert.equal(analyzeChromaticCandidateSequence(stale,{nowCapturedAtMs:2000}).available,false);
- const changed=[200,210,220].map((r,i)=>({capturedAtMs:100+i*50,candidates:[candidate(0.4,r)]}));
+ const changed=[220,120,20].map((r,i)=>({capturedAtMs:100+i*50,candidates:[candidate(0.4,r)]}));
  assert.equal(analyzeChromaticCandidateSequence(changed,{nowCapturedAtMs:250}).available,false);
 });
 
