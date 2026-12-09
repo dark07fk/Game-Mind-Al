@@ -526,3 +526,11 @@ test('connects the manual movement reference to the heading diagnostic without e
  assert.ok(html.includes('window.latestGenshinManualMovementReference'));
  assert.ok(html.includes('لا تثبت اتجاه المواجهة أو تسمح بالحركة'));
 });
+
+
+test('labels marker confirmation as a user-attested candidate, not verified identity',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(ui.includes('وضع علامة مرشح اللاعب (تأكيد يدوي)'));
+ assert.ok(ui.includes('لم يتم التحقق آلياً من الهوية أو الاتجاه'));
+});
