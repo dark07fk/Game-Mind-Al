@@ -113,3 +113,11 @@ test('vision inference is bound to one current screen-capture generation', () =>
   assert.match(vision, /if \(isVisionContextCurrent\(\)\) \{\s*rejectVision\(requestId/);
   assert.match(vision, /image\.fill\(0\)/);
 });
+
+test('queued native vision and OCR callbacks recheck session validity on the WebView thread', () => {
+  const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
+  assert.match(bridge, /private fun resolveVision\(id: String, text: String, isCurrent: \(\) -> Boolean/);
+  assert.match(bridge, /private fun dispatch\(method: String, payload: String, isCurrent: \(\) -> Boolean/);
+  assert.match(bridge, /webView\.post \{[\s\S]*?runCatching\(isCurrent\)\.getOrDefault\(false\)\) return@post/);
+  assert.match(bridge, /dispatch\("_resolveOCR", payload\) \{ callbackContextCurrent \}/);
+});
