@@ -63,7 +63,7 @@ object ArabicOcrModelInstaller {
         context: Context,
         isCurrent: () -> Boolean = { true }
     ): InstalledModels = withContext(Dispatchers.IO) {
-        fun ensureCurrent() {
+        suspend fun ensureCurrent() {
             currentCoroutineContext().ensureActive()
             check(isCurrent()) { "OCR model installation session is no longer current" }
         }
@@ -86,7 +86,7 @@ object ArabicOcrModelInstaller {
     private suspend fun installArtifact(
         directory: File,
         artifact: Artifact,
-        ensureCurrent: () -> Unit
+        ensureCurrent: suspend () -> Unit
     ): File {
         ensureCurrent()
         val destination = File(directory, artifact.fileName)
