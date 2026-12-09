@@ -178,6 +178,7 @@
 
   function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {}, onObservation = () => {}, onWorldTransform = () => {} } = {}) {
     let overlay = null;
+    let calibrationSessionCleanup = null;
     let points = {};
     let stepIndex = 0;
 
@@ -195,6 +196,11 @@
         Object.keys(points).length + ' / ' + STEPS.length + ' نقاط محددة';
     }
     function close() {
+      if (calibrationSessionCleanup) {
+        const cleanup=calibrationSessionCleanup;
+        calibrationSessionCleanup=null;
+        cleanup();
+      }
       if (overlay) overlay.remove();
       overlay = null;
     }
@@ -787,6 +793,11 @@
       };
       window.addEventListener('resize',invalidateCalibrationOnViewportChange);
       window.screen?.orientation?.addEventListener?.('change',invalidateCalibrationOnViewportChange);
+      calibrationSessionCleanup=()=>{
+        clearStabilityReview();
+        window.removeEventListener('resize',invalidateCalibrationOnViewportChange);
+        window.screen?.orientation?.removeEventListener?.('change',invalidateCalibrationOnViewportChange);
+      };
       const clearWorldAnchorReview=()=>{
         reviewedWorldAnchors=null;
         stabilityButton.disabled=true;
