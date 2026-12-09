@@ -1504,6 +1504,21 @@ test('enemy count sequence requires the same OCR count across three ordered fram
   assert.equal(changed.status,'count_signal_changed_or_conflicted');
   assert.equal(changed.opponentCount,null);
 
+  const interrupted = summarizeEnemyCombatSequence([
+    {capturedAtMs:1000,lines:[{text:'Remaining opponents: 3'}]},
+    {capturedAtMs:1200,lines:[]},
+    {capturedAtMs:1400,lines:[{text:'Remaining opponents: 3'}]}
+  ]);
+  assert.equal(interrupted.status,'count_signal_temporarily_missing');
+  assert.equal(interrupted.possibleTemporaryOcclusion,true);
+  assert.equal(interrupted.verified,false);
+
+  const zeroSignal = summarizeEnemyCombatSequence([1000,1200,1400].map(capturedAtMs=>({
+    capturedAtMs,lines:[{text:'Remaining opponents: 0'}]
+  })));
+  assert.equal(zeroSignal.zeroCountSignal,true);
+  assert.equal(zeroSignal.verified,false);
+
   const unordered = summarizeEnemyCombatSequence([
     {capturedAtMs:1200,lines:[]},{capturedAtMs:1100,lines:[]},{capturedAtMs:1400,lines:[]}
   ]);
