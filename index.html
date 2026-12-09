@@ -1314,7 +1314,9 @@
       const progress=event.detail;if(!progress)return;
       const summary=document.getElementById("genshinTaskProgressSummary");
       const list=document.getElementById("genshinTaskEvidenceList");
-      if(summary)summary.textContent="الهدف: "+(progress.goal||"غير محدد")+" · الحالة: "+(progress.completionVerified?"اكتمل بتحقق مستقل":"قيد التنفيذ / غير مؤكد")+" · ملاحظات: "+progress.observationCount+" · زيارات أكدها المستخدم: "+progress.confirmedVisitedCount+" · اقتراحات فهرس: "+progress.candidateSuggestionCount;
+      const signalLabels={unknown:"لا توجد إشارة بعد",initial_observation:"خط أساس أولي",same_scene:"المشهد النصي ثابت",scene_changed_unconfirmed:"تغير مشهد غير مؤكد",objective_text_signal_unverified:"ظهرت كلمات من الهدف — غير متحقق"};
+      const signal=progress.progressSignal||{status:"unknown"};
+      if(summary)summary.textContent="الهدف: "+(progress.goal||"غير محدد")+" · الحالة: "+(progress.completionVerified?"اكتمل بتحقق مستقل":"قيد التنفيذ / غير مؤكد")+" · تغير المشهد: "+(signalLabels[signal.status]||"غير معروف")+" · ملاحظات: "+progress.observationCount+" · زيارات أكدها المستخدم: "+progress.confirmedVisitedCount+" · اقتراحات فهرس: "+progress.candidateSuggestionCount;
       const suggestionsList=document.getElementById("genshinTaskSuggestionsList");
       if(suggestionsList){
         suggestionsList.innerHTML="";
