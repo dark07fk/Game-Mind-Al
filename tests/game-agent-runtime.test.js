@@ -652,7 +652,7 @@ test('clears visited map memory when the stopped session goal changes',()=>{
  provider.getObjectiveMapCandidates=async()=>[{marker:{id:'marker-a',title:'Chest'}}];
  const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
   getCalibration:()=>calibration,isInputArmed:()=>false});
- runtime.getAdapter().perceive({ocr:{text:'PLAY',lines:[]}});
+ runtime.getAdapter().perceive({frameCapturedAtMs:100,ocr:{text:'PLAY',lines:[]}});
  assert.equal(runtime.confirmMapCandidateVisited('marker-a',{userConfirmed:true}).available,true);
  runtime.setGoal('Find a statue');
  assert.equal(runtime.getSessionMemory().visitedMapCandidateCount,0);
@@ -700,7 +700,7 @@ test('keeps a bounded in-session context of recent observations and clears it on
  for(let i=0;i<14;i++){
   provider.getLatestFrameCapturedAtMs=()=>100+i;
   await runtime.getAdapter().observe();
-  await runtime.getAdapter().perceive({ocr:{text:'Visible scene '+i,lines:[]},vision:'A visible landmark'});
+  await runtime.getAdapter().perceive({frameCapturedAtMs:100+i,ocr:{text:'Visible scene '+i,lines:[]},vision:'A visible landmark'});
  }
  const memory=runtime.getSessionMemory();
  assert.equal(memory.recentContext.length,12);
@@ -760,7 +760,7 @@ test('exports and restores a checkpoint only for the same goal and map identity'
  provider.getObjectiveMapCandidates=async()=>[{marker:{id:'marker-checkpoint',title:'Chest'}}];
  const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
   getCalibration:()=>calibrationWithIdentity,isInputArmed:()=>false});
- runtime.getAdapter().perceive({ocr:{text:'Visible chest',lines:[]}});
+ runtime.getAdapter().perceive({frameCapturedAtMs:100,ocr:{text:'Visible chest',lines:[]}});
  assert.equal(runtime.confirmMapCandidateVisited('marker-checkpoint',{userConfirmed:true}).available,true);
  const checkpoint=runtime.exportSessionCheckpoint();
  const restored=createGameMindAgentRuntime({goal:'Find a chest',provider:makeProvider({plan:'{"type":"wait","durationMs":500}'}),
