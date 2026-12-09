@@ -185,7 +185,7 @@
       if(!step)return {available:false,reason:'الخطوة غير موجودة.'};
       const firstUnverified=taskSteps.find(item=>item.status!=='verified');
       if(firstUnverified!==step)return {available:false,reason:'يجب التعامل مع الخطوات بالترتيب.'};
-      if(step.status==='verified')return {available:false,reason:'الخطوة موثقة بالفعل.'};
+      if(step.status!=='pending')return {available:false,reason:'الخطوة ليست بانتظار التأكيد.'};
       step.status='user_confirmed';
       step.confirmationSource='user';
       addTaskEvidence({type:'task_step_user_confirmed',source:'user_confirmation',
