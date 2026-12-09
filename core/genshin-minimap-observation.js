@@ -764,18 +764,31 @@
   }
 
 
-  function analyzeMarkerFrameSequence(frameResults,{nowCapturedAtMs,maxAgeMs=1500,minFrames=3,maxDrift=0.025}={}){
+  function analyzeMarkerFrameSequence(frameResults,{nowCapturedAtMs,maxAgeMs=1500,maxFrameGapMs=750,minFrames=3,maxDrift=0.025}={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,playerIdentityVerified:false,canGuideMovement:false,reason});
     if(!Array.isArray(frameResults)||!Number.isFinite(nowCapturedAtMs)||
-      !Number.isFinite(maxAgeMs)||maxAgeMs<=0||!Number.isInteger(minFrames)||minFrames<2||
-      frameResults.length<minFrames)return reject('بيانات الإطارات أو توقيتها غير كافية.');
+      !Number.isFinite(maxAgeMs)||maxAgeMs<=0||!Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||
+      !Number.isInteger(minFrames)||minFrames<2||frameResults.length<minFrames)
+      return reject('بيانات الإطارات أو توقيتها غير كافية.');
     const frames=frameResults.slice(-minFrames);
     let previous=-Infinity;
+    let previousDimensions=null;
     for(const frame of frames){
       if(!frame||!Number.isFinite(frame.capturedAtMs)||frame.capturedAtMs<=previous)
         return reject('الإطارات ليست متتابعة زمنياً أو تحمل توقيتاً غير صالح.');
+      if(previous!==-Infinity&&frame.capturedAtMs-previous>maxFrameGapMs)
+        return reject('فجوة زمنية كبيرة بين الإطارات؛ قد تكون إطارات مفقودة، أُلغيت المقارنة.');
       if(nowCapturedAtMs<frame.capturedAtMs||nowCapturedAtMs-frame.capturedAtMs>maxAgeMs)
         return reject('أحد الإطارات قديم؛ أعد الالتقاط قبل اعتماد النتيجة.');
+      const hasWidth=Number.isFinite(frame.imageWidth),hasHeight=Number.isFinite(frame.imageHeight);
+      if(hasWidth!==hasHeight||(hasWidth&&(frame.imageWidth<=0||frame.imageHeight<=0)))
+        return reject('أبعاد أحد الإطارات غير مكتملة أو غير صالحة.');
+      if(hasWidth){
+        const dimensions=frame.imageWidth+'x'+frame.imageHeight;
+        if(previousDimensions!==null&&dimensions!==previousDimensions)
+          return reject('تغيّرت أبعاد الصورة بين الإطارات؛ أُلغيت المقارنة.');
+        previousDimensions=dimensions;
+      }
       previous=frame.capturedAtMs;
     }
     const tracking=trackMarkerAcrossFrames(frames,{minFrames,maxDrift});
