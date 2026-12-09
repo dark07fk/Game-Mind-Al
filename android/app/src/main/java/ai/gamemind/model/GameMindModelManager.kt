@@ -38,6 +38,11 @@ class GameMindModelManager private constructor(context: Context) {
     @Volatile
     private var activeProjectorFile: File? = null
 
+    // A failed native projector replacement makes the loaded projector state
+    // uncertain; keep the previous file but never advertise it as ready.
+    @Volatile
+    private var projectorReady = false
+
     /**
      * Removes abandoned imports left by a process interruption while preserving
      * the model and projector currently referenced by this process.
@@ -127,6 +132,7 @@ class GameMindModelManager private constructor(context: Context) {
                     // Loading a different text model invalidates the previous mmproj context.
                     activeProjectorFile?.delete()
                     activeProjectorFile = null
+                    projectorReady = false
                     activeEngine
                 }
             } catch (error: Exception) {
@@ -182,9 +188,13 @@ class GameMindModelManager private constructor(context: Context) {
                     check(activeEngine.state.value is InferenceEngine.State.ModelReady) {
                         "يجب أن يكون النموذج النصي جاهزاً قبل تحميل mmproj"
                     }
+                    // Fail closed before entering native code: if loading throws,
+                    // the previous projector file remains on disk but is not reported ready.
+                    projectorReady = false
                     activeEngine.loadVisionProjector(candidate.absolutePath)
                     activeProjectorFile?.takeIf { it != candidate }?.delete()
                     activeProjectorFile = candidate
+                    projectorReady = true
                     candidate
                 }
             } catch (error: Exception) {
@@ -194,7 +204,8 @@ class GameMindModelManager private constructor(context: Context) {
         }
     }
 
-    fun currentVisionProjector(): File? = activeProjectorFile?.takeIf { it.exists() }
+    fun currentVisionProjector(): File? =
+        activeProjectorFile?.takeIf { projectorReady && it.exists() }
 
     fun currentEngine(): InferenceEngine? = engine
 
