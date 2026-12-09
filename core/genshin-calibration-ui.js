@@ -204,6 +204,8 @@
   function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {}, onObservation = () => {}, onWorldTransform = () => {}, onMapIdentityConfirmed = () => {} } = {}) {
     let overlay = null;
     let calibrationSessionCleanup = null;
+    let calibrationSessionGeneration = 0;
+    let calibrationSessionClosed = true;
     let points = {};
     let stepIndex = 0;
 
@@ -221,6 +223,8 @@
         Object.keys(points).length + ' / ' + STEPS.length + ' نقاط محددة';
     }
     function close() {
+      calibrationSessionClosed = true;
+      calibrationSessionGeneration++;
       if (calibrationSessionCleanup) {
         const cleanup=calibrationSessionCleanup;
         calibrationSessionCleanup=null;
@@ -243,6 +247,8 @@
         alert('ابدأ مراقبة الشاشة وارجع إلى المعايرة بعد ظهور إطار.');
         return false;
       }
+      calibrationSessionClosed = false;
+      calibrationSessionGeneration++;
       points = {};
       stepIndex = 0;
       overlay = document.createElement('div');
@@ -404,6 +410,7 @@
         if(catalogComparisonInFlight)return;
         catalogComparisonInFlight=true;
         const comparisonGenerationAtStart=mapIdentityGeneration;
+        const sessionGenerationAtStart=calibrationSessionGeneration;
         const trackingResultAtStart=latestTrackingResult;
         compareCatalogButton.disabled = true;
         catalogResults.textContent = 'جارٍ مقارنة المرشحات بالفهرس…';
@@ -428,6 +435,8 @@
             confirmedType:catalogType.value,region:identity.region,
             mapId:Number(identity.mapId),floor:identity.floor,limit:100
           });
+          if(calibrationSessionClosed||sessionGenerationAtStart!==calibrationSessionGeneration)
+            throw new Error('أُغلقت نافذة المعايرة أثناء المقارنة؛ أُهملت النتيجة المتأخرة.');
           if(comparisonGenerationAtStart!==mapIdentityGeneration||trackingResultAtStart!==latestTrackingResult)
             throw new Error('تغيّرت هوية الخريطة أو نتيجة التحليل أثناء تحميل الفهرس؛ أُبطلت المقارنة.');
           if (!catalog || !catalog.available) throw new Error(catalog?.reason || 'تعذر قراءة فهرس العلامات.');
@@ -460,14 +469,16 @@
             '\\nالتحقق الزمني: ' + (comparison.temporalConsistencyVerified ? 'تكرر التقارب عبر الإطارات الثلاثة' : 'لم يثبت') +
             '\\nلا يثبت هذا التطابق نوع الأيقونة أو هوية الموقع، ولا يسمح بتوجيه الحركة.';
         } catch (error) {
-          catalogResults.textContent = error && error.message ? error.message : 'تعذرت مقارنة الفهرس.';
+          if(!calibrationSessionClosed&&sessionGenerationAtStart===calibrationSessionGeneration)
+            catalogResults.textContent = error && error.message ? error.message : 'تعذرت مقارنة الفهرس.';
         } finally {
           catalogComparisonInFlight=false;
           const currentTracks=latestTrackingResult?.multiCandidateTracking?.available
             ?latestTrackingResult.multiCandidateTracking.tracks.filter(track=>track.status==='persistent'&&
               track.framesObserved===latestTrackingResult.multiCandidateTracking.framesObserved&&
               track.lastFrameIndex===latestTrackingResult.frameCount-1):[];
-          compareCatalogButton.disabled=currentTracks.length===0;
+          if(!calibrationSessionClosed&&sessionGenerationAtStart===calibrationSessionGeneration)
+            compareCatalogButton.disabled=currentTracks.length===0;
         }
       };
       analyzeButton.onclick = async () => {
@@ -478,6 +489,7 @@
         confirmButton.disabled = true;
         const identityAtAnalysisStart = readTrackingIdentity();
         const identityGenerationAtAnalysisStart = mapIdentityGeneration;
+        const sessionGenerationAtAnalysisStart = calibrationSessionGeneration;
         const first = points['minimap-top-left'];
         const last = points['minimap-bottom-right'];
         const api = window.GameMindGenshinMinimapObservation;
@@ -496,6 +508,8 @@
             observationApi:api,
             minFrames:3
           });
+          if(calibrationSessionClosed||sessionGenerationAtAnalysisStart!==calibrationSessionGeneration)
+            throw new Error('أُغلقت نافذة المعايرة أثناء التحليل؛ أُهملت النتيجة المتأخرة.');
           if (identityGenerationAtAnalysisStart!==mapIdentityGeneration ||
               !sameTrackingIdentity(identityAtAnalysisStart,readTrackingIdentity()))
             throw new Error('تغيّرت هوية الخريطة أو المنطقة أو الطابق أثناء التحليل؛ أُبطل هذا التحليل وأعده بعد تثبيت الهوية.');
@@ -702,8 +716,13 @@
             ? 'مرشح ساطع ثابت عبر 3 إطارات. الدوائر المرقمة مرشحات ملونة منفصلة وغير مصنفة؛ راجعها يدوياً.'
             : 'لم يثبت مرشح ساطع واحد؛ عُرضت المرشحات الملونة الخام للمراجعة فقط دون تأكيد مؤشر اللاعب.');
         } catch (error) {
-          showMessage(error && error.message ? error.message : 'تعذر تحليل الخريطة المصغّرة.');
-        } finally { markerAnalysisInFlight=false; analyzeButton.disabled = false; }
+          if(!calibrationSessionClosed&&sessionGenerationAtAnalysisStart===calibrationSessionGeneration)
+            showMessage(error && error.message ? error.message : 'تعذر تحليل الخريطة المصغّرة.');
+        } finally {
+          markerAnalysisInFlight=false;
+          if(!calibrationSessionClosed&&sessionGenerationAtAnalysisStart===calibrationSessionGeneration)
+            analyzeButton.disabled=false;
+        }
       };
       const captureIdentityOcrFrames = async () => {
         const bridge = window.GameMindAndroid;
