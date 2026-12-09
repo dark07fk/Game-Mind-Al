@@ -387,6 +387,15 @@ test('guards overlapping marker analysis and invalidates stale catalog compariso
 });
 
 
+test('enables catalog comparison only for tracks persistent across every captured frame',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(source.includes("track.status === 'persistent' &&\n                track.framesObserved === result.multiCandidateTracking.framesObserved &&\n                track.lastFrameIndex === result.frameCount-1"));
+ assert.ok(source.includes("track.status === 'persistent' &&\n                track.framesObserved === latestTrackingResult.multiCandidateTracking.framesObserved &&\n                track.lastFrameIndex === latestTrackingResult.frameCount-1"));
+ assert.ok(source.includes('المسارات المستعادة بعد فجوة أو المتقطعة أو العابرة مستبعدة من المقارنة.'));
+ assert.ok(source.includes('لن تُقارن المسارات المتقطعة أو العابرة.'));
+});
+
 test('invalidates pending minimap work when the calibration session closes',()=>{
  const fs=require('node:fs');
  const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
