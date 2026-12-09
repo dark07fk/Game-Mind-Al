@@ -191,6 +191,7 @@
         const summary=$('genshinWaypointCandidatesSummary');
         if(!list||!summary)return;
         list.replaceChildren();
+        if(mapViewer)mapViewer.setHighlightedMarkers([]);
         try{
           if(!playerPosition||playerPosition.available!==true){
             summary.textContent='لا يوجد إسقاط حديث صالح للمقارنة.';
@@ -214,6 +215,7 @@
             return;
           }
           summary.textContent='أقرب '+ranked.length+' علامات مرشحة · نتائج تقريبية غير مؤكدة:';
+          if(mapViewer)mapViewer.setHighlightedMarkers(ranked.map(item=>item.marker.id));
           for(const item of ranked){
             const li=document.createElement('li');
             const marker=item.marker,result=item.comparison;
