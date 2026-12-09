@@ -131,3 +131,31 @@ test('rejects conflicting region readings rather than selecting a frame at rando
  ],{regions,nowCapturedAtMs:300});
  assert.equal(result.available,false);
 });
+
+test('checks repeated floor labels using the already selected region when OCR omits its name',()=>{
+ const frames=[
+  {ocr:'Ground',capturedAtMs:100},
+  {ocr:'Ground',capturedAtMs:200},
+  {ocr:'Ground',capturedAtMs:300}
+ ];
+ const result=analyzeIdentitySequence(frames,{
+  regions,floorRecords:[{name:'Ground'},{name:'Underground'}],
+  currentIdentity:{region:'Mondstadt',floor:'Underground'},
+  nowCapturedAtMs:300,requireRegion:false
+ });
+ assert.equal(result.available,true);
+ assert.equal(result.regionSuggestion.candidate.region,'Mondstadt');
+ assert.equal(result.floorSuggestion.candidate.floor,'Ground');
+});
+
+test('rejects floor analysis when OCR consistently names a different region than the selected one',()=>{
+ const result=analyzeIdentitySequence([
+  {ocr:'Liyue Ground',capturedAtMs:100},
+  {ocr:'Liyue Ground',capturedAtMs:200},
+  {ocr:'Liyue Ground',capturedAtMs:300}
+ ],{
+  regions,floorRecords:[{name:'Ground'}],
+  currentIdentity:{region:'Mondstadt'},nowCapturedAtMs:300,requireRegion:false
+ });
+ assert.equal(result.available,false);
+});
