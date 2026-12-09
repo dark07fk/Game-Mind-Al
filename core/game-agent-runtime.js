@@ -182,6 +182,7 @@
       candidateSuggestionCount: taskEvidence.filter(item=>item.type==='map_candidates')
         .reduce((total,item)=>total+(Array.isArray(item.markerIds)?item.markerIds.length:0),0),
       confirmedVisitedCount: visitedMapCandidateIds.size,
+      recentContext:recentSessionContext.slice(-6).map(item=>({...item,mapCandidateIds:[...item.mapCandidateIds]})),
       evidence: taskEvidence.map(item=>({...item,markerIds:item.markerIds?[...item.markerIds]:undefined}))
     });
     const suggestTaskSteps = async ({signal}={}) => {
