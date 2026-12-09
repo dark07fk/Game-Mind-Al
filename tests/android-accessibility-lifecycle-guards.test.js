@@ -98,3 +98,18 @@ test('OCR results are discarded when their screen-capture generation changes', (
   assert.match(ocr, /\.put\("capturedAtMs", capturedAtMs\)/);
   assert.match(ocr, /if \(!closed\.get\(\) && callbackContextCurrent\) \{\s*rejectOcr\(requestId, "تعذر تحليل نصوص الشاشة"\)/);
 });
+
+test('vision inference is bound to one current screen-capture generation', () => {
+  const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const vision = bridge.slice(bridge.indexOf('fun analyzeLatestFrame(prompt: String, requestId: String)'), bridge.indexOf('private fun resolveVision'));
+  assert.match(activity, /ocrFrameSnapshotProvider = \{ captureService\?\.latestFrameSnapshot\(\) \}/);
+  assert.match(vision, /val contextGeneration = try \{ ocrContextGenerationProvider\(\) \}/);
+  assert.match(vision, /val snapshot = ocrFrameSnapshotProvider\(\)/);
+  assert.match(vision, /val capturedAtMs = snapshot\?\.second \?: frameTimestampProvider\(\)/);
+  assert.match(vision, /fun isVisionContextCurrent\(\): Boolean[\s\S]*?ocrContextGenerationProvider\(\) == contextGeneration/);
+  assert.match(vision, /check\(isVisionContextCurrent\(\)\)[\s\S]*?engine\.sendImagePrompt/);
+  assert.match(vision, /if \(isVisionContextCurrent\(\)\) \{\s*resolveVision\(requestId/);
+  assert.match(vision, /if \(isVisionContextCurrent\(\)\) \{\s*rejectVision\(requestId/);
+  assert.match(vision, /image\.fill\(0\)/);
+});
