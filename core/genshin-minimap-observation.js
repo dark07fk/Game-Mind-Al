@@ -842,6 +842,10 @@
     const maxObservedAspectDelta=Math.max(...track.aspects.map(value=>Math.abs(value-track.aspects[0])));
     const maxObservedAreaRatioDelta=Math.max(...track.areas.map(value=>
       Math.abs(value-track.areas[0])/Math.max(value,track.areas[0])));
+    const normalizedAspectDrift=maxObservedAspectDelta/maxAspectDelta;
+    const normalizedAreaDrift=maxObservedAreaRatioDelta/maxAreaRatioDelta;
+    const shapeDriftScore=Number((normalizedAspectDrift+normalizedAreaDrift).toFixed(4));
+    const shapeConsistent=normalizedAspectDrift<=1&&normalizedAreaDrift<=1;
     if(maxObservedDrift>maxDrift||maxObservedColorDelta>maxColorDistance||
       maxObservedAspectDelta>maxAspectDelta||maxObservedAreaRatioDelta>maxAreaRatioDelta)
       return reject('تغيرت خصائص المرشح أكثر من الحدود؛ لا يمكن اعتباره مساراً مستقراً.');
@@ -853,6 +857,9 @@
       center:Object.freeze({x:track.centers.reduce((s,p)=>s+p.x,0)/minFrames,
         y:track.centers.reduce((s,p)=>s+p.y,0)/minFrames}),
       maxObservedDrift,maxObservedColorDelta,maxObservedAspectDelta,maxObservedAreaRatioDelta,
+      normalizedAspectDrift:Number(normalizedAspectDrift.toFixed(4)),
+      normalizedAreaDrift:Number(normalizedAreaDrift.toFixed(4)),
+      shapeDriftScore,shapeConsistent,
       meanColor:Object.freeze({r:Math.round(track.colors.reduce((s,c)=>s+c.r,0)/minFrames),
         g:Math.round(track.colors.reduce((s,c)=>s+c.g,0)/minFrames),
         b:Math.round(track.colors.reduce((s,c)=>s+c.b,0)/minFrames)}),
@@ -1000,7 +1007,12 @@
         frameObservations,firstCenter:Object.freeze({...first.center}),
         lastCenter:Object.freeze({...last.center}),maxObservedDrift:maxDriftObserved,
         maxObservedColorDelta:maxColorObserved,maxObservedAspectDelta:maxAspectObserved,
-        maxObservedAreaRatioDelta:maxAreaRatioObserved,iconTypeRecognized:false,
+        maxObservedAreaRatioDelta:maxAreaRatioObserved,
+        normalizedAspectDrift:Number((maxAspectObserved/maxAspectDelta).toFixed(4)),
+        normalizedAreaDrift:Number((maxAreaRatioObserved/maxAreaRatioDelta).toFixed(4)),
+        shapeDriftScore:Number((maxAspectObserved/maxAspectDelta+maxAreaRatioObserved/maxAreaRatioDelta).toFixed(4)),
+        shapeConsistent:maxAspectObserved<=maxAspectDelta&&maxAreaRatioObserved<=maxAreaRatioDelta,
+        iconTypeRecognized:false,
         requiresUserConfirmation:true,playerIdentityVerified:false,canGuideMovement:false});
     });
     const counts={persistent:summaries.filter(x=>x.status==='persistent').length,
