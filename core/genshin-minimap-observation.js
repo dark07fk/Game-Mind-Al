@@ -266,15 +266,16 @@
 
 
   function trackChromaticCandidatesAcrossFrames(frameResults,{
-    minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8
+    minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,matches:[],
       iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason});
     if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
       frameResults.length<minFrames||!Number.isFinite(maxDrift)||maxDrift<=0||
       !Number.isFinite(maxColorDistance)||maxColorDistance<=0||
-      !Number.isFinite(maxAspectDelta)||maxAspectDelta<=0)
-      return reject('عدد الإطارات أو حدود مقارنة اللون والشكل غير صالحة.');
+      !Number.isFinite(maxAspectDelta)||maxAspectDelta<=0||
+      !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1)
+      return reject('عدد الإطارات أو حدود مقارنة اللون والشكل والحجم غير صالحة.');
     const frames=frameResults.slice(-minFrames);
     const validCandidate=c=>c&&c.center&&Number.isFinite(c.center.x)&&Number.isFinite(c.center.y)&&
       c.center.x>=0&&c.center.x<=1&&c.center.y>=0&&c.center.y<=1&&
@@ -299,12 +300,15 @@
           candidate,index,
           distance:Math.hypot(candidate.center.x-track.last.center.x,candidate.center.y-track.last.center.y),
           colorDistance:colorDistance(candidate.meanColor,track.last.meanColor),
-          aspectDelta:Math.abs(candidate.aspectRatio-track.last.aspectRatio)
-        })).filter(item=>item.distance<=maxDrift&&item.colorDistance<=maxColorDistance&&item.aspectDelta<=maxAspectDelta)
+          aspectDelta:Math.abs(candidate.aspectRatio-track.last.aspectRatio),
+          areaRatioDelta:Math.abs(candidate.pixelArea-track.last.pixelArea)/Math.max(candidate.pixelArea,track.last.pixelArea)
+        })).filter(item=>item.distance<=maxDrift&&item.colorDistance<=maxColorDistance&&
+            item.aspectDelta<=maxAspectDelta&&item.areaRatioDelta<=maxAreaRatioDelta)
           .sort((a,b)=>(a.distance/maxDrift+a.colorDistance/maxColorDistance+a.aspectDelta/maxAspectDelta)-
                        (b.distance/maxDrift+b.colorDistance/maxColorDistance+b.aspectDelta/maxAspectDelta));
         if(possible.length>1){
-          const score=item=>item.distance/maxDrift+item.colorDistance/maxColorDistance+item.aspectDelta/maxAspectDelta;
+          const score=item=>item.distance/maxDrift+item.colorDistance/maxColorDistance+
+            item.aspectDelta/maxAspectDelta+item.areaRatioDelta/maxAreaRatioDelta;
           if(Math.abs(score(possible[0])-score(possible[1]))<0.05)
             return reject('توجد مطابقتان متقاربتان في الموقع واللون والشكل؛ النتيجة ملتبسة.');
         }
@@ -324,13 +328,16 @@
     const maxObservedDrift=Math.max(...track.centers.map(p=>Math.hypot(p.x-first.x,p.y-first.y)));
     const maxObservedColorDelta=Math.max(...track.colors.map(color=>colorDistance(color,track.colors[0])));
     const maxObservedAspectDelta=Math.max(...track.aspects.map(value=>Math.abs(value-track.aspects[0])));
-    if(maxObservedDrift>maxDrift||maxObservedColorDelta>maxColorDistance||maxObservedAspectDelta>maxAspectDelta)
+    const maxObservedAreaRatioDelta=Math.max(...track.areas.map(value=>
+      Math.abs(value-track.areas[0])/Math.max(value,track.areas[0])));
+    if(maxObservedDrift>maxDrift||maxObservedColorDelta>maxColorDistance||
+      maxObservedAspectDelta>maxAspectDelta||maxObservedAreaRatioDelta>maxAreaRatioDelta)
       return reject('تغيرت خصائص المرشح أكثر من الحدود؛ لا يمكن اعتباره مساراً مستقراً.');
     return Object.freeze({
       available:true,ambiguous:false,stable:true,framesObserved:minFrames,
       center:Object.freeze({x:track.centers.reduce((s,p)=>s+p.x,0)/minFrames,
         y:track.centers.reduce((s,p)=>s+p.y,0)/minFrames}),
-      maxObservedDrift,maxObservedColorDelta,maxObservedAspectDelta,
+      maxObservedDrift,maxObservedColorDelta,maxObservedAspectDelta,maxObservedAreaRatioDelta,
       meanColor:Object.freeze({r:Math.round(track.colors.reduce((s,c)=>s+c.r,0)/minFrames),
         g:Math.round(track.colors.reduce((s,c)=>s+c.g,0)/minFrames),
         b:Math.round(track.colors.reduce((s,c)=>s+c.b,0)/minFrames)}),
