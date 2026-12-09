@@ -149,9 +149,9 @@
         }
         return [...floors.values()];
       };
-      window.findGenshinObjectiveMapCandidates=async({goal='',visibleText='',region='',limit=10}={})=>{
+      window.findGenshinObjectiveMapCandidates=async({goal='',visibleText='',region='',mapId,floor,limit=10}={})=>{
         if(!store||typeof store.findObjectiveCandidates!=='function')return [];
-        return store.findObjectiveCandidates({goal,visibleText,region,limit});
+        return store.findObjectiveCandidates({goal,visibleText,region,mapId,floor,limit});
       };
       window.findGenshinMarkersByConfirmedType=async({confirmedType='',region='',mapId,floor,limit=20}={})=>{
         if(!store||!window.GenshinMapCatalog||
