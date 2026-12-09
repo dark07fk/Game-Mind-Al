@@ -103,6 +103,7 @@ function createGameAgent({
   let resumeWaiter = null;
   let pausePromise = null;
   let loopPromise = null;
+  let pauseVersion = 0;
 
   function setState(next, nextReason) {
     state = next;
@@ -129,6 +130,7 @@ function createGameAgent({
       while (!signal.aborted && state !== STATES.STOPPED) {
         await waitWhilePaused(signal);
         if (signal.aborted || state === STATES.STOPPED) break;
+        const iterationPauseVersion=pauseVersion;
 
         const observation = await observe({ signal, actionCount });
         if (signal.aborted) break;
@@ -141,6 +143,11 @@ function createGameAgent({
         if (action && action.done === true) {
           const completionVerified = await validateCompletion({ observation, perception, signal, actionCount });
           if (signal.aborted) break;
+          if(pauseVersion!==iterationPauseVersion){
+            await waitWhilePaused(signal);
+            if(signal.aborted||state===STATES.STOPPED)break;
+            continue;
+          }
           if (completionVerified !== true) {
             throw new Error('لا توجد أدلة موثوقة تؤكد اكتمال هدف اللعبة؛ لن أعلن اكتماله');
           }
@@ -158,8 +165,15 @@ function createGameAgent({
         // must never release an action after the user has paused or stopped.
         await waitWhilePaused(signal);
         if (signal.aborted || state === STATES.STOPPED) break;
+        // Discard any plan prepared before a pause; resumption must begin with a new observation.
+        if(pauseVersion!==iterationPauseVersion)continue;
 
         await execute(action, { observation, perception, signal, actionCount });
+        if(pauseVersion!==iterationPauseVersion){
+          await waitWhilePaused(signal);
+          if(signal.aborted||state===STATES.STOPPED)break;
+          continue;
+        }
         actionCount += 1;
         if (signal.aborted) break;
         if (action.type === 'wait' && action.durationMs > 0) {
@@ -169,10 +183,20 @@ function createGameAgent({
           await delay(postActionDelayMs, signal);
         }
         if (signal.aborted) break;
+        if(pauseVersion!==iterationPauseVersion){
+          await waitWhilePaused(signal);
+          if(signal.aborted||state===STATES.STOPPED)break;
+          continue;
+        }
         const actionVerified = await verifyAction(action, {
           observation, perception, signal, actionCount: actionCount - 1
         });
         if (signal.aborted) break;
+        if(pauseVersion!==iterationPauseVersion){
+          await waitWhilePaused(signal);
+          if(signal.aborted||state===STATES.STOPPED)break;
+          continue;
+        }
         if (actionVerified !== true) {
           throw new Error('تعذر التحقق من استمرار استجابة اللعبة بعد الإجراء؛ أوقف الوكيل للمراجعة');
         }
@@ -228,6 +252,7 @@ function createGameAgent({
 
   function pause() {
     if (state !== STATES.RUNNING) return false;
+    pauseVersion += 1;
     pausePromise = new Promise(resolve => { resumeWaiter = resolve; });
     setState(STATES.PAUSED, 'user_paused');
     return true;
