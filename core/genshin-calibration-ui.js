@@ -26,6 +26,21 @@
     return { x, y };
   }
 
+  function pointFromContainedImage(clientX,clientY,rect,naturalWidth,naturalHeight) {
+    if(!rect||![rect.left,rect.top,rect.width,rect.height,clientX,clientY,naturalWidth,naturalHeight].every(Number.isFinite)||
+      rect.width<=0||rect.height<=0||naturalWidth<=0||naturalHeight<=0)
+      throw new TypeError('أبعاد الصورة المعروضة أو الأصلية غير صالحة.');
+    const scale=Math.min(rect.width/naturalWidth,rect.height/naturalHeight);
+    if(!Number.isFinite(scale)||scale<=0)throw new TypeError('تعذر حساب مقياس عرض الصورة.');
+    const renderedWidth=naturalWidth*scale,renderedHeight=naturalHeight*scale;
+    const offsetX=(rect.width-renderedWidth)/2,offsetY=(rect.height-renderedHeight)/2;
+    const x=(clientX-rect.left-offsetX)/renderedWidth;
+    const y=(clientY-rect.top-offsetY)/renderedHeight;
+    if(x<0||x>1||y<0||y>1)
+      throw new RangeError('النقرة خارج مساحة الصورة الفعلية؛ تجاهل الحواف الفارغة.');
+    return {x,y};
+  }
+
   function normalizePointWithinRect(point, rect) {
     if(!point||![point.x,point.y].every(Number.isFinite)||
       !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
@@ -211,7 +226,7 @@
         '<pre data-snapshot-stability aria-live="polite"></pre>' +
         '<button type="button" data-capture-calibration-frame disabled>التقاط لقطة معايرة فعلية</button>' +
         '<p data-capture-calibration-status aria-live="polite">بعد مراجعة المصادر، التقط ثلاث لقطات وحدد موضع كل مرجع على كل لقطة.</p>' +
-        '<img data-capture-calibration-image alt="لقطة شاشة فعلية لمراجعة نقاط المعايرة" style="display:none;width:auto;max-width:100%;max-height:260px;height:auto;object-fit:contain">' +
+        '<img data-capture-calibration-image alt="لقطة شاشة فعلية لمراجعة نقاط المعايرة" style="display:none;width:auto;max-width:100%;max-height:260px;height:auto;object-fit:contain;object-position:center;vertical-align:top">' +
         '<button type="button" data-calibrate-world disabled>تحقق وحفظ تحويل العالم</button>' +
         '<p data-world-status aria-live="polite">لم تُعاير إحداثيات العالم بعد.</p></fieldset>' +
         '<strong data-step></strong><span data-progress></span>' +
@@ -798,7 +813,7 @@
           if(!activeCalibrationFrame.imageDimensions)
             activeCalibrationFrame.imageDimensions=Object.freeze({...dimensions,aspectRatio:dimensionReview.aspectRatio});
           const rect=captureCalibrationImage.getBoundingClientRect();
-          const point=pointFromClient(event.clientX,event.clientY,rect);
+          const point=pointFromContainedImage(event.clientX,event.clientY,rect,dimensions.width,dimensions.height);
           const miniTopLeft=points['minimap-top-left'];
           const miniBottomRight=points['minimap-bottom-right'];
           if(!miniTopLeft||!miniBottomRight)
@@ -1047,5 +1062,5 @@
     return { open, close, load, clear };
   }
 
-  return { STEPS, pointFromClient, normalizePointWithinRect, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
+  return { STEPS, pointFromClient, pointFromContainedImage, normalizePointWithinRect, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
 });
