@@ -571,6 +571,24 @@ test('searches map candidates for the active substep and associates only exact g
  assert.match(prompt,/taskStepMatch:true/);
 });
 
+test('records an empty current step search instead of retaining stale map candidates',async()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ let calls=0;
+ provider.getObjectiveMapCandidates=async()=>++calls===1
+  ?[{marker:{id:'old-chest',title:'Chest'},evidence:{goalTitleMatch:true}}]:[];
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ runtime.setTaskSteps(['Find the chest']);
+ let observation=await runtime.getAdapter().observe();
+ await runtime.getAdapter().perceive(observation);
+ observation=await runtime.getAdapter().observe();
+ await runtime.getAdapter().perceive(observation);
+ const latest=[...runtime.getTaskProgress().evidence].reverse().find(item=>item.type==='step_map_candidates');
+ assert.equal(latest.stepId,'step-1');
+ assert.deepEqual(latest.markerIds,[]);
+ assert.match(latest.summary,/لم تظهر مرشحات/);
+});
+
 test('moves map candidate search to the next unverified task substep',async()=>{
  const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
  const searched=[];
