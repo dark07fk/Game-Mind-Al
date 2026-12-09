@@ -834,6 +834,7 @@ class MainActivity : ComponentActivity() {
             webView,
             engine,
             frameProvider = { captureService?.latestFrameBase64() },
+            frameTimestampProvider = { captureService?.latestFrameCapturedAtMs() },
             visionReadyProvider = {
                 // The bridge must validate the exact engine instance it invokes.
                 modelManager.currentEngine() === engine &&
