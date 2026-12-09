@@ -578,6 +578,16 @@ test('matches OCR combat labels only near their calibrated control points', () =
   assert.equal(result.matches.some(item=>item.control==='skill'),true);
   assert.equal(result.matches.some(item=>item.control==='attack'),true);
   assert.equal(matchCombatControlLabels([], calibration).status,'no_matching_labels');
+  const duplicate = matchCombatControlLabels([
+    { text:'Attack', normalizedBox:{left:0.86,top:0.66,right:0.94,bottom:0.74} },
+    { text:'Normal Attack', normalizedBox:{left:0.85,top:0.65,right:0.95,bottom:0.75} }
+  ], calibration);
+  assert.equal(duplicate.status,'ambiguous_candidates');
+  assert.ok(duplicate.matches.every(item=>item.ambiguityReason==='multiple_ocr_labels_for_same_control'));
+  const invalidBounds = matchCombatControlLabels([
+    { text:'Attack', normalizedBox:{left:-0.2,top:0.66,right:0.1,bottom:0.74} }
+  ], calibration);
+  assert.equal(invalidBounds.status,'no_matching_labels');
 });
 
 test('classifies only explicit OCR evidence for dialogue, menus, and loading', () => {
