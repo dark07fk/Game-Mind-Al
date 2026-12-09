@@ -597,8 +597,14 @@
       if(suggestedIds.length)addTaskEvidence({
         type:'map_candidates',source:'catalog_search_only',
         capturedAtMs:observation.frameCapturedAtMs,
-        summary:'مرشحات خريطة؛ ليست دليلاً على الزيارة أو إكمال الهدف.',
-        markerIds:suggestedIds
+        summary:'مرشحات خريطة؛ ترتيبها وصفي ولا يثبت الموقع أو الزيارة أو إكمال الهدف.',
+        markerIds:suggestedIds,
+        candidateRankings:mapCandidates.map(candidate=>({
+          markerId:candidate.marker.id,
+          score:candidate.ranking?.score??0,
+          status:candidate.ranking?.status||'unranked',
+          reasons:candidate.ranking?.reasons||[]
+        }))
       });
       const matchedStepCandidates=mapCandidates.filter(candidate=>candidate.taskStepMatch);
       if(activeTaskStep)addTaskEvidence({
