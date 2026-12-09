@@ -138,13 +138,35 @@
       return reject('عدد الإطارات غير كافٍ لتتبع مؤشر مرشح.');
     }
     const frames=frameResults.slice(-minFrames);
-    if(frames.some(frame=>!frame||!Array.isArray(frame.candidates)||frame.candidates.length!==1||
-      !frame.candidates[0]?.center||!Number.isFinite(frame.candidates[0].center.x)||
-      !Number.isFinite(frame.candidates[0].center.y))){
-      return reject('يجب أن يحتوي كل إطار على مرشح واحد فقط؛ الإطارات الملتبسة مرفوضة.');
+    if(frames.some(frame=>!frame||!Array.isArray(frame.candidates)||frame.candidates.length===0||
+      frame.candidates.some(candidate=>!candidate?.center||
+        !Number.isFinite(candidate.center.x)||!Number.isFinite(candidate.center.y)||
+        candidate.center.x<0||candidate.center.x>1||candidate.center.y<0||candidate.center.y>1))){
+      return reject('أحد الإطارات لا يحتوي على مرشحين صالحين للتتبع.');
     }
-    const first=frames[0].candidates[0].center;
-    const centers=frames.map(frame=>frame.candidates[0].center);
+    let tracks=frames[0].candidates.map(candidate=>({centers:[candidate.center],last:candidate.center,ambiguous:false}));
+    for(let frameIndex=1;frameIndex<frames.length;frameIndex++){
+      const candidates=frames[frameIndex].candidates;
+      const next=[];
+      const claimed=new Set();
+      for(const track of tracks){
+        const matches=candidates.map((candidate,index)=>({candidate,index,
+          distance:Math.hypot(candidate.center.x-track.last.x,candidate.center.y-track.last.y)}))
+          .filter(item=>item.distance<=maxDrift).sort((a,b)=>a.distance-b.distance);
+        if(!matches.length)continue;
+        if(matches.length>1&&Math.abs(matches[0].distance-matches[1].distance)<0.0005)
+          return reject('توجد مطابقة مكانية متعادلة بين مرشحين؛ النتيجة ملتبسة.');
+        const match=matches[0];
+        if(claimed.has(match.index))return reject('تتنافس مسارات متعددة على المرشح نفسه؛ تعذر الفصل بينها.');
+        claimed.add(match.index);
+        next.push({centers:[...track.centers,match.candidate.center],last:match.candidate.center,ambiguous:false});
+      }
+      tracks=next;
+      if(!tracks.length)return reject('لم يستمر أي مرشح في الظهور ضمن نطاق الثبات بين الإطارات.');
+    }
+    if(tracks.length!==1)return reject('استمر أكثر من مرشح عبر الإطارات؛ لا يمكن تحديد أيها مؤشر اللاعب.');
+    const centers=tracks[0].centers;
+    const first=centers[0];
     const maxObservedDrift=Math.max(...centers.map(center=>Math.hypot(center.x-first.x,center.y-first.y)));
     if(maxObservedDrift>maxDrift)return reject('تحرك المرشح بين الإطارات أكثر من حد الثبات.');
     return {
@@ -153,7 +175,7 @@
         y:centers.reduce((sum,p)=>sum+p.y,0)/centers.length},
       maxObservedDrift,requiresUserConfirmation:true,
       playerIdentityVerified:false,canGuideMovement:false,
-      reason:'المرشح ثابت عبر عدة إطارات، لكن الثبات لا يثبت أنه مؤشر اللاعب؛ يلزم تأكيد المستخدم.'
+      reason:'استمر مرشح مكاني واحد عبر عدة إطارات؛ قد تكون العلامة عنصراً آخر في الخريطة، لذا يلزم تأكيد المستخدم.'
     };
   }
 
