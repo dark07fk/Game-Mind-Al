@@ -1284,7 +1284,7 @@
           const row=document.createElement("div");row.className="notice";
           const label=document.createElement("b");label.textContent=step.label;
           const state=document.createElement("p");
-          state.textContent=({pending:"بانتظار التنفيذ",user_confirmed:"أكدها المستخدم؛ لم تُوثق",verified:"موثقة مستقلاً"})[step.status]||"غير معروفة";
+          state.textContent=(step.historicalStatus?"حالة تاريخية سابقة: "+step.historicalStatus+" · ":"")+({pending:"بانتظار التنفيذ",user_confirmed:"أكدها المستخدم؛ لم تُوثق",verified:"موثقة مستقلاً"})[step.status]||"غير معروفة";
           row.append(label,state);stepsList.append(row);
         });
         if(!stepsList.children.length)stepsList.innerHTML='<div class="empty">لم تُحدد خطوات بعد.</div>';
