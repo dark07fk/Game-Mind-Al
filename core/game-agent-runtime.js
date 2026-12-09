@@ -793,6 +793,23 @@
         })),
         stepId:activeTaskStep.id,stepLabel:activeTaskStep.label
       });
+      let healthBarAnalysis={status:'not_calibrated',bars:[],verified:false};
+      const activeCalibration=getCalibration();
+      if(activeCalibration&&Array.isArray(activeCalibration.healthBars)&&
+         activeCalibration.healthBars.length&&typeof provider.getLatestFrameImageData==='function'){
+        try{
+          const imageData=await provider.getLatestFrameImageData({
+            expectedFrameCapturedAtMs:observation.frameCapturedAtMs,
+            expectedFrameDataUrl:observation.frame
+          });
+          const frameStillCurrent=Number(provider.getLatestFrameCapturedAtMs?.())===observation.frameCapturedAtMs&&
+            provider.getLatestFrameDataUrl()===observation.frame&&
+            JSON.stringify(getCalibration())===observation.calibrationSnapshot;
+          if(imageData&&frameStillCurrent){
+            healthBarAnalysis=analyzeCalibratedHealthBars(imageData,activeCalibration.healthBars);
+          }else healthBarAnalysis={status:'stale_frame_or_calibration',bars:[],verified:false};
+        }catch(_){healthBarAnalysis={status:'image_decode_unavailable',bars:[],verified:false};}
+      }
       return {
         sessionMemory:getSessionMemory(),
         text: observation.ocr.text || '',
@@ -802,7 +819,7 @@
         visionReady: observation.visionReady === true,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
         combatUiState: classifyCombatUiState(observation.ocr.text),
-        combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
+        combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),\n        healthBarAnalysis,
         calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
         activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
         mapCandidates
