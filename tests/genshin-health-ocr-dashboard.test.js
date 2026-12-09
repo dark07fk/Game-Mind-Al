@@ -11,7 +11,6 @@ if (!html.includes('id="genshinCombatOcrHealthSummary"') ||
 if (!html.includes('signals.hpReadings') || !html.includes('signals.levelReadings')) {
   throw new Error('OCR health and level readings are not rendered separately');
 }
-if (!html.includes('ليست قياساً مؤكداً للصحة') &&
-    !html.includes('ليست قياساً مؤكداً للصحة')) {
+if (!html.includes('ليست قياساً مؤكداً للصحة')) {
   throw new Error('OCR health uncertainty disclaimer is missing');
 }
