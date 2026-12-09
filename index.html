@@ -1419,7 +1419,7 @@
       if(!Number.isFinite(nowMs))return {available:false,reason:'طابع الإطار الحالي غير صالح.'};
       return api.projectPlayerPosition(observation,transform,{nowMs,maxAgeMs:1500});
     };
-    window.compareLatestMinimapCatalogMarkers=({visualCandidates,markers,maxDistance}={})=>{
+    window.compareLatestMinimapCatalogMarkers=({visualCandidates,markers,confirmedType,maxDistance}={})=>{
        const observation=window.latestGenshinMinimapObservation;
        const transform=window.latestGenshinWorldTransform;
        const calibration=window.getActiveGenshinCalibration();
@@ -1440,7 +1440,7 @@
          return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
            reason:'مقارنة العلامات البصرية غير متاحة.'};
        return api.associateMinimapBlobsWithCatalog({
-         visualCandidates,markers,minimapRect:observation.minimapRect,transform,
+         visualCandidates,markers,minimapRect:observation.minimapRect,transform,confirmedType,
          frameCapturedAtMs:observation.frameCapturedAtMs,currentFrameCapturedAtMs,
          maxDistance,nowMs:currentFrameCapturedAtMs,maxAgeMs:1500
        });
