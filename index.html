@@ -734,18 +734,17 @@
           const controlSummary=document.getElementById('genshinCombatControlSummary');
           const controlList=document.getElementById('genshinCombatControlList');
           if(controlSummary&&controlList){
-            const detection=perception.calibratedCombatControls||{status:'unavailable',matches:[],canDispatch:false};
-            const labels={unavailable:'المعايرة أو بيانات OCR غير متاحة.',no_matching_labels:'لم تُرصد تسميات أزرار مطابقة قرب نقاط المعايرة.',candidates_found:'عُثر على مطابقات مرشحة غير مؤكدة.',ambiguous_candidates:'توجد مطابقات ملتبسة؛ لا تعتمد عليها.'};
-            controlSummary.textContent=labels[detection.status]||'حالة الرصد: '+detection.status;
+            const detection=perception.combatControlSequence||{status:'unavailable',matches:[],canDispatch:false,framesUsed:0};
+            const labels={unavailable:'المعايرة أو التقاط OCR المتتابع غير متاح.',insufficient_frames:'لم تتوفر إطارات متميزة كافية.',insufficient_distinct_frames:'لم تصل إطارات OCR جديدة خلال مهلة الالتقاط.',stale_sequence:'تغير الإطار بعد اكتمال التسلسل؛ أُهملت النتيجة.',persistent_candidates_unverified:'ظهرت تسميات مستقرة عبر عدة إطارات، لكنها غير مؤكدة.',no_persistent_candidates:'لم تثبت تسمية واحدة عبر الإطارات.',stale_or_invalid_sequence:'الإطارات قديمة أو غير متتابعة زمنياً.',invalid_frame_detection:'تعذر تحليل أحد الإطارات.'};
+            controlSummary.textContent=(labels[detection.status]||'حالة الرصد: '+detection.status)+' عدد الإطارات: '+(detection.framesUsed||0)+'؛ لا تنفيذ.';
             controlList.replaceChildren();
             (detection.matches||[]).forEach(match=>{
               const row=document.createElement('div');row.className='notice';
-              const distance=Number.isFinite(match.distance)?match.distance.toFixed(3):'—';
-              row.textContent=match.text+' ← '+match.control+'؛ المسافة: '+distance+'؛ '+(match.status==='ambiguous'?'ملتبس':'مرشح غير مؤكد')+'؛ لا تنفيذ';
+              row.textContent=match.text+' ← '+match.control+'؛ ثبات عبر '+match.framesObserved+' إطارات؛ انحراف '+match.maxCenterDrift+'؛ غير مؤكد؛ لا تنفيذ';
               controlList.appendChild(row);
             });
             if(!(detection.matches||[]).length){
-              const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد مطابقات قابلة للعرض في هذا الإطار.';controlList.appendChild(empty);
+              const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد تسميات ثابتة قابلة للعرض.';controlList.appendChild(empty);
             }
           }
           const ocrSummary=document.getElementById('genshinCombatOcrHealthSummary');
