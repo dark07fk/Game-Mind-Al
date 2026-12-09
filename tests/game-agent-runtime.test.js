@@ -188,6 +188,32 @@ test('cancels a planned input when the live screen changes before dispatch', asy
   assert.equal(provider.actions.length, 0);
 });
 
+test('does not treat an accepted adapter response as dispatched without explicit confirmation', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    goal: 'test objective',
+    provider,
+    touchActions: { dispatch: () => ({
+      accepted: true,
+      dispatched: false,
+      reason: 'gesture_not_confirmed'
+    }) },
+    getCalibration: () => calibration,
+    isInputArmed: () => true
+  });
+  const adapter = runtime.getAdapter();
+  const observation = await adapter.observe();
+
+  await assert.rejects(
+    adapter.execute(
+      { type: 'tap_button', button: 'interact' },
+      { observation }
+    ),
+    /لم يؤكد موصل Android قبول الإيماءة/
+  );
+  assert.equal(provider.actions.length, 0);
+});
+
 test('cancels a planned input when the agent is aborted before dispatch', async () => {
   const provider = makeProvider();
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
