@@ -596,8 +596,21 @@ test('blocks player movement unless a fresh verified minimap position assessment
   const verified = {...base,positionAssessment:{
     verified:true,canGuideMovement:true,confidence:0.95,frameCapturedAtMs:100,
     mapId:2,region:'Mondstadt',floor:'surface'
+  },headingAssessment:{
+    verified:true,canGuideMovement:true,facingDirectionAvailable:true,
+    cameraRotationVerified:true,playerIdentityVerified:true,frameCapturedAtMs:100,
+    mapId:2,region:'Mondstadt',floor:'surface'
   }};
   assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:verified}),true);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,headingAssessment:{...verified.headingAssessment,verified:false}
+  }}),false);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,headingAssessment:{...verified.headingAssessment,cameraRotationVerified:false}
+  }}),false);
+  assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
+    ...verified,headingAssessment:{...verified.headingAssessment,frameCapturedAtMs:99}
+  }}),false);
   assert.equal(await validate({type:'move_vector',x:0.2,y:0.1},{perception:{
     ...verified,positionAssessment:{...verified.positionAssessment,confidence:0.7}
   }}),false);
