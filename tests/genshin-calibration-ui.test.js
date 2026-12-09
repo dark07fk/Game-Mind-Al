@@ -24,13 +24,13 @@ test('requires all six button anchors and both corners of each zone', () => {
   points['movement-top-left'] = { x: 0.05, y: 0.55 };
   points['movement-bottom-right'] = { x: 0.3, y: 0.95 };
   points['camera-top-left'] = { x: 0.35, y: 0.08 };
-  points['camera-bottom-right'] = { x: 0.96, y: 0.92 };
+  points['camera-bottom-right'] = { x: 0.96, y: 0.92 };\n  points['minimap-top-left'] = { x: 0.78, y: 0.06 };\n  points['minimap-bottom-right'] = { x: 0.97, y: 0.28 };
   const calibration = buildCalibration(points);
   assert.equal(calibration.orientation, 'landscape');
   const withAspectRatio = buildCalibration(points, 16 / 9);
   assert.equal(withAspectRatio.viewportAspectRatio, 16 / 9);
   assert.equal(calibration.controls.attack.x, 0.5);
-  assert.deepEqual(calibration.zones.movement, {
+  assert.deepEqual(calibration.zones.minimap, {\n    left: 0.78, top: 0.06, right: 0.97, bottom: 0.28\n  });\n  assert.deepEqual(calibration.zones.movement, {
     left: 0.05, top: 0.55, right: 0.3, bottom: 0.95
   });
 });
