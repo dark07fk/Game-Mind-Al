@@ -19,6 +19,26 @@ test('normalizes OCR output and keeps only safe normalized boxes', () => {
   assert.equal(result.lines[0].text, 'PLAY');
 });
 
+test('preserves the exact native source-frame timestamp through OCR normalization', () => {
+  const result = normalizeResult({
+    text: 'Mondstadt',
+    script: 'latin',
+    capturedAtMs: 123456,
+    lines: []
+  }, 'latin');
+  assert.equal(result.capturedAtMs, 123456);
+});
+
+test('does not expose an invalid source-frame timestamp', () => {
+  const result = normalizeResult({
+    text: 'Mondstadt',
+    script: 'latin',
+    capturedAtMs: -1,
+    lines: []
+  }, 'latin');
+  assert.equal(Object.hasOwn(result, 'capturedAtMs'), false);
+});
+
 test('uses the selected OCR provider and can switch to another registered backend', async () => {
   const calls = [];
   const router = createOcrProvider({
