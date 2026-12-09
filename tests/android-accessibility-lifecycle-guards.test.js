@@ -164,7 +164,7 @@ test('model manager removes abandoned imports but preserves active model and pro
   const manager = read('android/app/src/main/java/ai/gamemind/model/GameMindModelManager.kt');
   assert.match(manager, /private fun cleanupAbandonedImports\(directory: File\)/);
   assert.match(manager, /setOfNotNull\(activeModelFile\?\.canonicalPath, activeProjectorFile\?\.canonicalPath\)/);
-  assert.match(manager, /\(model\|mmproj\)-\[A-Fa-f0-9-\]\+\\\\\.gguf/);
+  assert.ok(manager.includes('Regex("(model|mmproj)-[A-Fa-f0-9-]+\\\\.gguf")'));
   assert.match(manager, /if \(isManagedImport && runCatching \{ file\.canonicalPath !in activeFiles \}/);
   assert.match(manager, /cleanupAbandonedImports\(modelsDirectory\)[\s\S]*?model-/);
   assert.match(manager, /cleanupAbandonedImports\(modelsDirectory\)[\s\S]*?mmproj-/);
