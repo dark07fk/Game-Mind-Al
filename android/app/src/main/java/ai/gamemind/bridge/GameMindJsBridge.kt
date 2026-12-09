@@ -40,6 +40,7 @@ class GameMindJsBridge(
         { _, _, _, _, _ -> false },
     private val gestureOutcomeProvider: () -> String = { "service_unavailable" },
     private val inputReadyProvider: () -> Boolean = { false },
+    private val agentStartGenerationProvider: () -> Long = { -1L },
     private val inputDisarmProvider: () -> Unit = {},
     private val accessibilitySnapshot: () -> String = { JSONObject().put("available", false).toString() },
     private val accessibilityClick: (String) -> String = { JSONObject().put("success", false).toString() },
@@ -106,6 +107,13 @@ class GameMindJsBridge(
     fun isInputReady(): Boolean {
         if (closed.get()) return false
         return try { inputReadyProvider() } catch (_: Exception) { false }
+    }
+
+    /** Rejects delayed JavaScript starts from a cancelled or superseded Activity request. */
+    @JavascriptInterface
+    fun isAgentStartRequestCurrent(requestGeneration: Long): Boolean {
+        if (closed.get() || requestGeneration < 0L) return false
+        return try { agentStartGenerationProvider() == requestGeneration } catch (_: Exception) { false }
     }
 
     /** Revokes the native accessibility package grant, not only the JavaScript gate. */
