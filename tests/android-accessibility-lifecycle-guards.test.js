@@ -230,9 +230,12 @@ test('Arabic OCR installation stops on stale model generations before publishing
   assert.match(install, /check\(isInstallContextCurrent\(\)\)[\s\S]*?ArabicOcrModelCompatibility\.inspect/);
   assert.match(install, /check\(isInstallContextCurrent\(\)\)[\s\S]*?registerOcrBackend/);
   assert.match(install, /dispatch\("_resolveArabicOcrInstall", payload, ::isInstallContextCurrent\)/);
+  assert.match(install, /if \(backendRegistered\) arabicBackend\?\.let\(::unregisterOcrBackend\)/);
+  assert.match(bridge, /private fun unregisterOcrBackend\(backend: GameMindOcrBackend\)/);
   assert.match(install, /if \(!isInstallContextCurrent\(\)\)[\s\S]*?rejectArabicOcrInstall/);
   assert.match(installer, /isCurrent: \(\) -> Boolean = \{ true \}/);
-  assert.match(installer, /fun ensureCurrent\(\)[\s\S]*?currentCoroutineContext\(\)\.ensureActive\(\)[\s\S]*?check\(isCurrent\(\)\)/);
+  assert.match(installer, /suspend fun ensureCurrent\(\)[\s\S]*?currentCoroutineContext\(\)\.ensureActive\(\)[\s\S]*?check\(isCurrent\(\)\)/);
+  assert.match(installer, /ensureCurrent: suspend \(\) -> Unit/);
   assert.match(installer, /installArtifact\(directory, detector, ::ensureCurrent\)/);
   assert.match(installer, /installArtifact\(directory, arabicRecognizer, ::ensureCurrent\)/);
   assert.match(installer, /installArtifact\(directory, recognizerConfig, ::ensureCurrent\)/);
