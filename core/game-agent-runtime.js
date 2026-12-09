@@ -1373,8 +1373,15 @@
         );
       }
       if (action.type === 'move_vector') {
+        const corroboration=context.perception.markerCorroboration;
         const position=context.perception.positionAssessment;
         const heading=context.perception.headingAssessment;
+        // Cross-detector agreement is a prerequisite, not proof of player identity.
+        // It must belong to this exact frame; position and heading still require
+        // their separate independent verification gates below.
+        if (!corroboration || corroboration.available !== true || corroboration.corroborated !== true ||
+            corroboration.playerIdentityVerified !== false ||
+            corroboration.frameCapturedAtMs !== context.perception.frameCapturedAtMs) return false;
         if (!position || position.verified !== true || position.canGuideMovement !== true ||
             !Number.isFinite(position.confidence) || position.confidence < 0.9 ||
             position.frameCapturedAtMs !== context.perception.frameCapturedAtMs ||
