@@ -54,7 +54,7 @@
       viewportAspectRatio: Number.isFinite(viewportAspectRatio) && viewportAspectRatio > 1 ? viewportAspectRatio : null, savedAt: new Date().toISOString() };
   }
 
-  function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {} } = {}) {
+  function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {}, onObservation = () => {} } = {}) {
     let overlay = null;
     let points = {};
     let stepIndex = 0;
@@ -133,7 +133,7 @@
 
       const analyzeButton = overlay.querySelector('[data-analyze-marker]');
       const confirmButton = overlay.querySelector('[data-confirm-marker]');
-      let trackedMarker = null;
+      let trackedMarker = null;\n      let latestTrackingResult = null;\n      let minimapRect = null;
       analyzeButton.onclick = async () => {
         trackedMarker = null;
         confirmButton.disabled = true;
@@ -145,7 +145,7 @@
         if (typeof getFrameSnapshot !== 'function' || !api || !capture) { showMessage('مصدر الإطارات أو محلل الخريطة غير متاح.'); return; }
         analyzeButton.disabled = true;
         try {
-          const rect = {left:first.x,top:first.y,right:last.x,bottom:last.y};
+          const rect = {left:first.x,top:first.y,right:last.x,bottom:last.y};\n          minimapRect = rect;
           const result = await capture.analyzeRecentFrames({
             getFrameSnapshot,
             decodeImageData:capture.decodeDataUrlToImageData,
@@ -163,7 +163,7 @@
               'السبب: ' + item.reason;
           }).join('\n\n');
           if (!result.tracking.available) throw new Error(result.tracking.reason || 'لم يثبت وجود مرشح واحد ثابت.');
-          trackedMarker = result.tracking;
+          trackedMarker = result.tracking;\n          latestTrackingResult = result;
           const preview = overlay.querySelector('[data-marker-preview]');
           const previewImage = overlay.querySelector('[data-marker-image]');
           const dot = overlay.querySelector('[data-marker-dot]');
