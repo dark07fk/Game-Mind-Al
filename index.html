@@ -1400,10 +1400,30 @@
         if(!transform){
           try{
             const saved=JSON.parse(localStorage.getItem('game-mind-genshin-world-anchors-v1')||'null');
-            if(saved&&saved.mapId&&saved.region&&saved.floor&&Array.isArray(saved.anchors)){
+            if(saved&&saved.mapId&&saved.region&&saved.floor&&Array.isArray(saved.anchors)&&saved.anchors.length>=4){
+              if(!calibration||!calibration.mapIdentity||
+                saved.mapId!==calibration.mapIdentity.mapId||
+                saved.region!==calibration.mapIdentity.region||
+                saved.floor!==calibration.mapIdentity.floor){
+                localStorage.removeItem('game-mind-genshin-world-anchors-v1');
+                window.latestGenshinWorldTransform=null;
+                window.latestGenshinWorldAnchors=null;
+                return {available:false,reason:'معايرة العالم المحفوظة تخص خريطة أو منطقة أو طابقاً مختلفاً؛ حُذفت ولن تُستخدم.'};
+              }
+              if(!api||typeof api.calibrateWorldTransform!=='function')
+                return {available:false,reason:'محرك إعادة التحقق من معايرة العالم غير متاح.'};
               transform=api.calibrateWorldTransform({mapId:saved.mapId,region:saved.region,floor:saved.floor,anchors:saved.anchors});
+              if(transform.mapId!==calibration.mapIdentity.mapId||
+                transform.region!==calibration.mapIdentity.region||
+                transform.floor!==calibration.mapIdentity.floor)
+                throw new Error('هوية التحويل المعاد بناؤه لا تطابق معايرة الشاشة الحالية.');
               window.latestGenshinWorldTransform=transform;
               window.latestGenshinWorldAnchors=saved.anchors;
+            }else if(saved!==null){
+              localStorage.removeItem('game-mind-genshin-world-anchors-v1');
+              window.latestGenshinWorldTransform=null;
+              window.latestGenshinWorldAnchors=null;
+              return {available:false,reason:'بيانات معايرة العالم المحفوظة ناقصة أو غير صالحة؛ حُذفت.'};
             }
           }catch(error){return {available:false,reason:'تعذر إعادة التحقق من نقاط معايرة العالم المحفوظة: '+error.message};}
         }
