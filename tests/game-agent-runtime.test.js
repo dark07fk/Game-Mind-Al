@@ -620,6 +620,7 @@ test('keeps a bounded in-session context of recent observations and clears it on
  runtime.setGoal('Find a statue');
  assert.deepEqual(runtime.getSessionMemory().recentContext,[]);
  assert.deepEqual(runtime.getTaskProgress().recentContext,[]);
+ assert.equal(runtime.getTaskProgress().progressSignal.status,'unknown');
 });
 
 test('records observations and map suggestions as evidence without claiming completion',async()=>{
