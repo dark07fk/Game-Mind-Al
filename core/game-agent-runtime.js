@@ -272,6 +272,13 @@
           summary:typeof item.summary==='string'?item.summary.slice(0,240):'دليل تاريخي مستعاد'
         });
       });
+      taskSteps=(checkpoint.steps||[]).filter(step=>step&&typeof step.id==='string'&&
+        typeof step.label==='string'&&['pending','user_confirmed','verified'].includes(step.status))
+        .slice(0,12).map(step=>({
+          id:step.id.slice(0,40),label:step.label.slice(0,160),
+          status:'pending',confirmationSource:null,verifiedAtMs:null,
+          historicalStatus:step.status
+        }));
       taskCompletionVerified=false;
       emitTaskProgress();
       return {available:true,restoredVisitedCount:visitedMapCandidateIds.size,
