@@ -424,6 +424,9 @@
       <div class="info-card" id="agentManagerSettings">
         <b>إدارة الوكلاء</b>
         <p style="margin-top:7px">عرض الوكلاء المسجلين وحالتهم، مع أوامر إيقاف مؤقت واستئناف وإيقاف. التحكم يبقى مقفلاً حتى تفعيله صراحة.</p>
+        <label class="manager-field" for="genshinAgentGoal">هدف جلسة Genshin Impact</label>
+        <input class="manager-input" id="genshinAgentGoal" type="text" maxlength="240" placeholder="اكتب هدفاً واضحاً تريد من الوكيل العمل عليه">
+        <p class="notice">لن يبدأ الوكيل بهدف عام أو فارغ. سيستخدم الهدف لتوجيه التخطيط، ولا يُعدّ ذلك دليلاً تلقائياً على اكتماله.</p>
         <div class="manager-actions"><button class="small-btn" type="button" onclick="startManagedGameMindAgent()">تشغيل بعد تفعيل التحكم والمعايرة</button><button class="small-btn" type="button" onclick="refreshGameMindAgents()">تحديث الحالة</button><button class="small-btn" type="button" onclick="pauseManagedGameMindAgent()">إيقاف مؤقت</button><button class="small-btn" type="button" onclick="resumeManagedGameMindAgent()">استئناف</button><button class="small-btn" type="button" onclick="stopManagedGameMindAgent()">إيقاف الوكيل</button></div>
         <div class="manager-list" id="agentManagerList"><div class="empty">لم يتم ربط وكيل بعد.</div></div>
         <p class="manager-status" id="agentManagerStatus" role="status">بانتظار ربط خدمات Android.</p>
@@ -616,6 +619,7 @@
           executeGameAction:nativeProvider.executeGameAction
         },
         gameName:'Genshin Impact',
+        goal:document.getElementById('genshinAgentGoal')?.value.trim()||'',
         touchActions:GameMindGenshinTouch,
         getCalibration:()=>genshinCalibrationUi.load(),
         isInputArmed:()=>gameMindInputArmed,
@@ -665,6 +669,9 @@
       };
       window.startGameMindAgent=()=>{
         if(!gameplayAgent)throw new Error('حمّل النموذج المحلي أولاً');
+        const goal=document.getElementById('genshinAgentGoal')?.value.trim()||'';
+        if(!goal)throw new Error('اكتب هدف جلسة Genshin Impact أولاً');
+        gameplayAgent.setGoal?.(goal);
         if(!gameMindInputArmed)throw new Error('فعّل التحكم صراحة بعد اختيار اللعبة');
         if(!genshinCalibrationUi.load())throw new Error('أكمل معايرة Genshin أولاً');
         return gameplayAgent.start();
