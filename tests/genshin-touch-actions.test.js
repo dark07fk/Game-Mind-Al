@@ -111,6 +111,20 @@ test('routes calibrated movement and camera gestures through the Android swipe p
   ));
 });
 
+test('compiles each supported gameplay input into one Android gesture', () => {
+  const api = require('../core/genshin-touch-actions');
+  const actions = [
+    { type: 'tap_button', button: 'attack' },
+    { type: 'move_vector', x: 1, y: 0 },
+    { type: 'camera_drag', dx: 0, dy: -1, durationMs: 250 }
+  ];
+  for (const action of actions) {
+    const compiled = api.compile(action, calibration);
+    assert.equal(compiled.accepted, true);
+    assert.equal(compiled.gestures.length, 1);
+  }
+});
+
 test('reports rejected Android movement and camera gestures without claiming dispatch', () => {
   const provider = { executeGameAction() { return false; } };
   for (const action of [
