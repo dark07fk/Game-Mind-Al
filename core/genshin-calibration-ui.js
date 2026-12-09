@@ -196,14 +196,21 @@
             minFrames:3
           });
           const diagnosticsBox = overlay.querySelector('[data-marker-diagnostics]');
-          diagnosticsBox.textContent = (result.diagnostics || []).map(item => {
+          const brightText = (result.diagnostics || []).map(item => {
             const counts = item.detector && item.detector.rejected ? item.detector.rejected : {};
-            return 'الإطار ' + item.frame + ': ' + item.candidateCount + ' مرشح · ' +
-              (item.ambiguous ? 'نتيجة ملتبسة' : item.available ? 'نتيجة متاحة' : 'لا يوجد مرشح') + '\n' +
+            return 'الإطار ' + item.frame + ' · الساطع: ' + item.candidateCount + ' مرشح · ' +
+              (item.ambiguous ? 'ملتبس' : item.available ? 'متاح' : 'لا يوجد') + '\n' +
               'مرفوض: صغير ' + (counts.tooSmall || 0) + '، كبير ' + (counts.tooLarge || 0) +
               '، شكل ' + (counts.shape || 0) + '، كثافة ' + (counts.density || 0) + '\n' +
               'السبب: ' + item.reason;
-          }).join('\n\n');
+          });
+          const chromaticText = (result.chromaticDiagnostics || []).map(item =>
+            'الإطار ' + item.frame + ' · الملون: ' + item.candidateCount + ' مرشح · ' +
+            (item.ambiguous ? 'ملتبس' : item.available ? 'متاح' : 'لا يوجد') +
+            '\nالسبب: ' + item.reason
+          );
+          diagnosticsBox.textContent = brightText.concat(chromaticText).join('\n\n') +
+            '\n\nتنبيه: المرشحات الملونة أو الساطعة ليست تعرّفاً على الأيقونات ولا تثبت هوية اللاعب.';
           if (!result.tracking.available) throw new Error(result.tracking.reason || 'لم يثبت وجود مرشح واحد ثابت.');
           trackedMarker = result.tracking;
           latestTrackingResult = result;
