@@ -212,7 +212,7 @@
     });
   }
 
-  function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {}, onObservation = () => {}, onWorldTransform = () => {}, onMapIdentityConfirmed = () => {} } = {}) {
+  function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {}, onObservation = () => {}, onWorldTransform = () => {}, onMapIdentityConfirmed = () => {}, onMovementReference = () => {} } = {}) {
     let overlay = null;
     let calibrationSessionCleanup = null;
     let calibrationSessionGeneration = 0;
@@ -317,6 +317,15 @@
         '<button type="button" data-compare-catalog disabled>قارن مع فهرس المنطقة والطابق الحاليين</button>' +
         '<pre data-catalog-results aria-live="polite" style="white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px"></pre></fieldset>' +
         '<button type="button" data-analyze-marker>تحليل مؤشر الخريطة عبر 3 إطارات</button><button type="button" data-confirm-marker disabled>تأكيد أنه مؤشر اللاعب</button>' +
+        '<fieldset><legend>مرجع حركة يدوي (للتشخيص فقط)</legend>' +
+        '<p>أدخل إحداثيات نقطتين موثقتين من خريطة العالم، ثم سجّل بداية الحركة ونهايتها. لا تُنفذ الواجهة أي حركة.</p>' +
+        '<label>إحداثي X للبداية <input data-movement-start-x type="number" step="any"></label>' +
+        '<label>إحداثي Y للبداية <input data-movement-start-y type="number" step="any"></label>' +
+        '<button type="button" data-movement-start>تسجيل وقت البداية</button>' +
+        '<label>إحداثي X للنهاية <input data-movement-end-x type="number" step="any"></label>' +
+        '<label>إحداثي Y للنهاية <input data-movement-end-y type="number" step="any"></label>' +
+        '<button type="button" data-movement-end disabled>تسجيل النهاية وإرسال المرجع</button>' +
+        '<pre data-movement-reference-status aria-live="polite"></pre></fieldset>' +
         '<div class="gm-calibration-actions"><button type="button" data-back>السابق</button>' +
         '<button type="button" data-next>التالي</button><button type="button" data-save>حفظ المعايرة</button>' +
         '<button type="button" data-close>إغلاق</button></div></div>';
@@ -347,6 +356,51 @@
       };
       overlay.querySelector('[data-close]').onclick = close;
 
+      let movementReferenceStart=null;
+      const movementReferenceStatus=overlay.querySelector('[data-movement-reference-status]');
+      const movementStartButton=overlay.querySelector('[data-movement-start]');
+      const movementEndButton=overlay.querySelector('[data-movement-end]');
+      const readFiniteMovementPoint=(xSelector,ySelector)=>{
+        const x=Number(overlay.querySelector(xSelector).value);
+        const y=Number(overlay.querySelector(ySelector).value);
+        if(!Number.isFinite(x)||!Number.isFinite(y))throw new Error('أدخل إحداثيي X وY صالحين من مرجع الخريطة.');
+        return {x,y};
+      };
+      movementStartButton.onclick=()=>{
+        try{
+          const identity=readTrackingIdentity();
+          if(!identity.mapId||!identity.region||!identity.floor)
+            throw new Error('أكمل هوية الخريطة والمنطقة والطابق أولاً.');
+          const point=readFiniteMovementPoint('[data-movement-start-x]','[data-movement-start-y]');
+          movementReferenceStart={point,startedAtMs:performance.now(),identity,sessionGeneration:calibrationSessionGeneration};
+          movementEndButton.disabled=false;
+          movementReferenceStatus.textContent='سُجلت نقطة البداية ووقتها. نفّذ الحركة بنفسك داخل اللعبة، ثم أدخل إحداثيات النهاية.';
+        }catch(error){movementReferenceStatus.textContent=error.message;}
+      };
+      movementEndButton.onclick=()=>{
+        try{
+          if(!movementReferenceStart||movementReferenceStart.sessionGeneration!==calibrationSessionGeneration)
+            throw new Error('سجّل نقطة البداية من جديد في جلسة المعايرة الحالية.');
+          const identity=readTrackingIdentity();
+          if(!sameTrackingIdentity(identity,movementReferenceStart.identity))
+            throw new Error('تغيرت هوية الخريطة؛ أعد تسجيل البداية.');
+          const endWorldPosition=readFiniteMovementPoint('[data-movement-end-x]','[data-movement-end-y]');
+          const endedAtMs=performance.now();
+          if(endedAtMs<=movementReferenceStart.startedAtMs)throw new Error('توقيت الحركة غير صالح.');
+          const reference={
+            kind:'user_guided_manual_movement',confirmedByUser:true,
+            startedAtMs:movementReferenceStart.startedAtMs,endedAtMs,
+            startWorldPosition:movementReferenceStart.point,endWorldPosition,
+            mapId:identity.mapId,region:identity.region,floor:identity.floor,
+            coordinateSource:'user_entered_from_world_map',
+            verified:false,canGuideMovement:false
+          };
+          onMovementReference(reference);
+          movementReferenceStart=null;
+          movementEndButton.disabled=true;
+          movementReferenceStatus.textContent='أُرسل المرجع اليدوي للتشخيص فقط. الإحداثيات أدخلتها أنت ولم تُتحقق آلياً؛ لا تثبت اتجاه مواجهة الشخصية ولا تسمح بالحركة.';
+        }catch(error){movementReferenceStatus.textContent=error.message;}
+      };
       const analyzeButton = overlay.querySelector('[data-analyze-marker]');
       const confirmButton = overlay.querySelector('[data-confirm-marker]');
       let trackedMarker = null;
