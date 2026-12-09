@@ -138,6 +138,11 @@
         if(!store||typeof store.findObjectiveCandidates!=='function')return [];
         return store.findObjectiveCandidates({goal,visibleText,region,limit});
       };
+      window.assessGenshinWaypointFromPlayerPosition=(candidate,playerPosition,options={})=>{
+        if(!window.GenshinMapCatalog||typeof window.GenshinMapCatalog.assessPlayerRelativeWaypoint!=='function')
+          return {verified:false,canGuideMovement:false,reason:'أداة التحقق من موقع اللاعب غير متاحة'};
+        return window.GenshinMapCatalog.assessPlayerRelativeWaypoint(candidate,playerPosition,options);
+      };
       const state=await store.load();
       await render();
       status.textContent='قاعدة IndexedDB جاهزة · '+state.total+' موقع محفوظ.';
