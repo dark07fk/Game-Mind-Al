@@ -646,6 +646,19 @@
           analyzeLatestFrame:nativeProvider.analyzeLatestFrame,
           isVisionReady:nativeProvider.isVisionReady,
           getLatestFrameDataUrl:nativeProvider.getLatestFrameDataUrl,
+          getLatestFrameImageData:async ({expectedFrameCapturedAtMs,expectedFrameDataUrl}={})=>{
+            const bridge=window.GameMindAndroid;
+            const decoder=window.GameMindGenshinMinimapCapture;
+            if(!bridge||!nativeProvider||!decoder||typeof decoder.decodeDataUrlToImageData!=='function'||
+              typeof bridge.latestFrameCapturedAtMs!=='function')return null;
+            const before=Number(bridge.latestFrameCapturedAtMs());
+            const dataUrl=nativeProvider.getLatestFrameDataUrl();
+            if(before!==expectedFrameCapturedAtMs||dataUrl!==expectedFrameDataUrl)return null;
+            const imageData=await decoder.decodeDataUrlToImageData(dataUrl);
+            const after=Number(bridge.latestFrameCapturedAtMs());
+            if(after!==before||nativeProvider.getLatestFrameDataUrl()!==dataUrl)return null;
+            return imageData;
+          },
           getLatestFrameCapturedAtMs:()=>window.GameMindAndroid.latestFrameCapturedAtMs(),
           executeGameAction:nativeProvider.executeGameAction,
           getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs})=>{
