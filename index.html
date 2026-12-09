@@ -732,6 +732,7 @@
         window.GameMindVoiceCapture.start(requestId);
         const result=await pending;
         if(!result||result.event!=="started")throw new Error(result&&result.error||"لم يبدأ التسجيل.");
+        await voiceSession.grantPermission(true);
       },
       captureStop:async()=>{
         const requestId=activeVoiceSessionRequestId||activeNativeVoiceCaptureId;
@@ -853,7 +854,6 @@
       voiceCaptureStartPending=true;startButton.disabled=true;cancelButton.disabled=false;
       try{
         if(voiceSession.snapshot().state===voiceSession.STATE.ERROR)await voiceSession.stop();
-        await voiceSession.grantPermission(true);
         await voiceSession.pressToTalk();
         return voiceSession.snapshot().state===voiceSession.STATE.RECORDING;
       }catch(error){status.textContent=error.message;return false;}
