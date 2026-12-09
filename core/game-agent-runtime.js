@@ -16,6 +16,38 @@
     return JSON.parse(text.slice(first, last + 1));
   }
 
+  function hasExplicitGoalCompletionEvidence(goal, visibleText) {
+    const normalize = value => typeof value === 'string'
+      ? value.toLocaleLowerCase().replace(/[\\u200f\\u200e]/g, '').replace(/[ًٌٍَُِّْـ]/g, '')
+        .replace(/[\\s\\p{P}]+/gu, ' ').trim()
+      : '';
+    const objective = normalize(goal);
+    const evidence = normalize(visibleText);
+    if (!objective || !evidence) return false;
+    const categories = [
+      {
+        goal: /\\b(?:quest|mission)\\b|مهمه/,
+        markers: ['quest completed', 'mission completed', 'تم إكمال المهمة', 'اكتملت المهمة', 'اكتملت المهمه']
+      },
+      {
+        goal: /\\bchallenge\\b|تحدي/,
+        markers: ['challenge completed', 'challenge complete', 'تم إكمال التحدي', 'اكتمل التحدي', 'اكتملت التحديات']
+      },
+      {
+        goal: /\\bdomain\\b|مجال/,
+        markers: ['domain completed', 'domain challenge completed', 'تم إكمال المجال', 'اكتمل المجال']
+      },
+      {
+        goal: /\\bachievement\\b|إنجاز/,
+        markers: ['achievement unlocked', 'achievement completed', 'تم فتح الإنجاز', 'تم الحصول على الإنجاز']
+      }
+    ];
+    return categories.some(category =>
+      category.goal.test(objective) &&
+      category.markers.some(marker => evidence.includes(normalize(marker)))
+    );
+  }
+
   function classifyOcrSceneState(beforeText, afterText) {
     const normalize = value => typeof value === 'string'
       ? value.toLocaleLowerCase().replace(/[\s\u200f\u200e]+/g, ' ').trim()
@@ -299,5 +331,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, classifyOcrSceneState };
+  return { createGameMindAgentRuntime, parsePlan, classifyOcrSceneState, hasExplicitGoalCompletionEvidence };
 });
