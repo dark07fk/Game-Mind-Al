@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {createGenshinMapCatalogStore}=require('../core/genshin-map-catalog');
+const {createGenshinMapCatalogStore,assessPlayerRelativeWaypoint}=require('../core/genshin-map-catalog');
 
 function storage(){
   const values=new Map();
@@ -71,6 +71,36 @@ test('normalizes Arabic punctuation and diacritics without enabling automatic na
   assert.equal(matches[0].evidence.goalTitleMatch,true);
   assert.equal(matches[0].autoNavigationAllowed,false);
   assert.equal(matches[0].requiresWorldPositionConfirmation,true);
+});
+
+test('calculates player-relative waypoint direction only from fresh calibrated same-map position',()=>{
+  const candidate={marker:{id:'teyvat:10',mapId:2,region:'Mondstadt',floor:'Ground',x:30,y:40}};
+  const position={verified:true,source:'calibrated_minimap',mapId:2,region:'Mondstadt',floor:'Ground',x:10,y:20,capturedAtMs:9000,confidence:0.97};
+  const result=assessPlayerRelativeWaypoint(candidate,position,{nowMs:10000});
+  assert.equal(result.verified,true);
+  assert.equal(result.canGuideMovement,true);
+  assert.deepEqual(result.delta,{x:20,y:20});
+  assert.equal(result.distanceMapUnits,Math.sqrt(800));
+  assert.equal(result.bearingDegrees,45);
+});
+
+test('fails closed for unverified, stale, low-confidence, wrong-map, wrong-region, and wrong-floor positions',()=>{
+  const candidate={marker:{id:'teyvat:10',mapId:2,region:'Mondstadt',floor:'Ground',x:30,y:40}};
+  const base={verified:true,source:'calibrated_minimap',mapId:2,region:'Mondstadt',floor:'Ground',x:10,y:20,capturedAtMs:9000,confidence:0.97};
+  const assess=position=>assessPlayerRelativeWaypoint(candidate,position,{nowMs:10000});
+  assert.equal(assess({...base,verified:false}).canGuideMovement,false);
+  assert.equal(assess({...base,source:'ocr_guess'}).canGuideMovement,false);
+  assert.equal(assess({...base,capturedAtMs:1}).canGuideMovement,false);
+  assert.equal(assess({...base,confidence:0.5}).canGuideMovement,false);
+  assert.equal(assess({...base,mapId:3}).canGuideMovement,false);
+  assert.equal(assess({...base,region:'Liyue'}).canGuideMovement,false);
+  assert.equal(assess({...base,floor:'Underground'}).canGuideMovement,false);
+  assert.equal(assess(null).canGuideMovement,false);
+});
+
+test('rejects waypoint assessment when destination lacks map identity or coordinates',()=>{
+  assert.equal(assessPlayerRelativeWaypoint({marker:{x:1,y:2,region:'Mondstadt'}},null).canGuideMovement,false);
+  assert.equal(assessPlayerRelativeWaypoint({marker:{mapId:2,x:1,region:'Mondstadt'}},null).canGuideMovement,false);
 });
 
 test('does not return map candidates without a complete exact marker title',()=>{
