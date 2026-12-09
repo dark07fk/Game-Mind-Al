@@ -785,7 +785,7 @@
             throw new Error('محرك OCR أو قائمة المناطق غير متاح.');
           }
           const captured = await captureIdentityOcrFrames();
-          if(!isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart))return;
+          if(!suggestionStillCurrent())return;
           const sequence = window.GenshinMapIdentityObserver.analyzeIdentitySequence(
             captured.frames,{regions:window.GenshinRegions.all(),floorRecords:[],
               currentIdentity:{mapId:overlay.querySelector('[data-map-id]').value,
@@ -794,7 +794,7 @@
           );
           if (!sequence.available) throw new Error(sequence.reason);
           const suggestion = sequence.regionSuggestion;
-          if(!isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart))return;
+          if(!suggestionStillCurrent())return;
           pendingRegionSuggestion = suggestion;
           const change = window.GenshinMapIdentityObserver.compareRegionIdentity({
             mapId:overlay.querySelector('[data-map-id]').value,
@@ -805,10 +805,10 @@
             'اقتراح OCR ثابت عبر ' + sequence.frameCount + ' إطارات: ' + suggestion.candidate.region +
             ' (المعرّف: ' + suggestion.candidate.mapId + '). راجع النص ثم اضغط تأكيد الاقتراح. لم يُحدد الطابق.';
         } catch (error) {
-          if(isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart))
+          if(suggestionStillCurrent())
             identityStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح المنطقة.';
         } finally {
-          if(isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart))suggestIdentityButton.disabled = false;
+          if(suggestionStillCurrent())suggestIdentityButton.disabled = false;
         }
       };
       applyIdentityButton.onclick = () => {
@@ -844,10 +844,10 @@
             throw new Error('OCR أو فهرس الطوابق المستوردة غير متاح.');
           }
           const floorRecords = await window.getGenshinCatalogFloorCandidates(regionId);
-          if(!isCalibrationSessionCurrent(sessionGenerationAtFloorStart))return;
+          if(!floorSuggestionStillCurrent())return;
           if (!floorRecords.length) throw new Error('لا توجد طوابق مسجلة في فهرس المواقع لهذه المنطقة. استورد بيانات الخريطة أولاً.');
           const captured = await captureIdentityOcrFrames();
-          if(!isCalibrationSessionCurrent(sessionGenerationAtFloorStart))return;
+          if(!floorSuggestionStillCurrent())return;
           const sequence = window.GenshinMapIdentityObserver.analyzeIdentitySequence(
             captured.frames,{regions:window.GenshinRegions.all(),floorRecords,
               currentIdentity:{region:regionId,floor:overlay.querySelector('[data-map-floor]').value},
@@ -856,7 +856,7 @@
           if (!sequence.available) throw new Error(sequence.reason);
           const suggestion = sequence.floorSuggestion;
           if (!suggestion.available) throw new Error(suggestion.reason);
-          if(!isCalibrationSessionCurrent(sessionGenerationAtFloorStart))return;
+          if(!floorSuggestionStillCurrent())return;
           pendingFloorSuggestion = suggestion;
           const floorChange = window.GenshinMapIdentityObserver.compareFloorIdentity(
             overlay.querySelector('[data-map-floor]').value,suggestion
@@ -866,10 +866,10 @@
             'اقتراح الطابق ثابت عبر ' + sequence.frameCount + ' إطارات: ' +
             suggestion.candidate.floor + '. راجع النص ثم اضغط تأكيد الطابق.';
         } catch (error) {
-          if(isCalibrationSessionCurrent(sessionGenerationAtFloorStart))
+          if(floorSuggestionStillCurrent())
             floorStatus.textContent = error && error.message ? error.message : 'تعذر اقتراح الطابق.';
         } finally {
-          if(isCalibrationSessionCurrent(sessionGenerationAtFloorStart))suggestFloorButton.disabled = false;
+          if(floorSuggestionStillCurrent())suggestFloorButton.disabled = false;
         }
       };
       applyFloorButton.onclick = () => {
