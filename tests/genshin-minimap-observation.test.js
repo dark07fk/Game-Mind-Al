@@ -383,7 +383,8 @@ test('associates a minimap visual blob with a catalog marker by calibrated proxi
  const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
  const result=associateMinimapBlobsWithCatalog({
   visualCandidates:[{center:{x:0.2,y:0.3}}],
-  markers:[{id:'chest-1',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
+  confirmedType:'chest',
+  markers:[{id:'chest-1',type:'chest',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
   minimapRect:{left:0,top:0,right:1,bottom:1},
   transform:{mapId:'4',region:'Mondstadt',floor:'Surface',
    coefficients:{x:[100,0,0],y:[0,100,0]}},
@@ -402,7 +403,8 @@ test('rejects minimap-to-catalog matching for stale frames or mismatched map ide
  const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
  const args={
   visualCandidates:[{center:{x:0.2,y:0.3}}],
-  markers:[{id:'chest-1',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
+  confirmedType:'chest',
+  markers:[{id:'chest-1',type:'chest',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
   minimapRect:{left:0,top:0,right:1,bottom:1},
   transform:{mapId:'4',region:'Mondstadt',floor:'Surface',
    coefficients:{x:[100,0,0],y:[0,100,0]}},
@@ -422,6 +424,7 @@ test('marks equally close or multiply claimed catalog markers as ambiguous',()=>
  const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
  const base={
   visualCandidates:[{center:{x:0.2,y:0.3}}],
+  confirmedType:'chest',
   minimapRect:{left:0,top:0,right:1,bottom:1},
   transform:{mapId:'4',region:'Mondstadt',floor:'Surface',
    coefficients:{x:[100,0,0],y:[0,100,0]}},
@@ -429,11 +432,35 @@ test('marks equally close or multiply claimed catalog markers as ambiguous',()=>
   maxDistance:3,nowMs:1000
  };
  const tied=associateMinimapBlobsWithCatalog({...base,markers:[
-  {id:'a',x:19,y:30,mapId:4,region:'Mondstadt',floor:'Surface'},
-  {id:'b',x:21,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}
+  {id:'a',type:'chest',x:19,y:30,mapId:4,region:'Mondstadt',floor:'Surface'},
+  {id:'b',type:'chest',x:21,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}
  ]});
  assert.equal(tied.ambiguous,true);
  assert.equal(tied.matches[0].status,'ambiguous');
+});
+
+test('requires an explicit type filter and never infers icon type from bright pixels',()=>{
+ const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
+ const args={
+  visualCandidates:[{center:{x:0.2,y:0.3}}],
+  markers:[{id:'chest-1',type:'chest',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',
+   coefficients:{x:[100,0,0],y:[0,100,0]}},
+  frameCapturedAtMs:1000,currentFrameCapturedAtMs:1000,
+  maxDistance:2,nowMs:1000
+ };
+ const missing=associateMinimapBlobsWithCatalog(args);
+ assert.equal(missing.available,false);
+ assert.match(missing.reason,/اختيار نوع علامة/);
+ const wrongType=associateMinimapBlobsWithCatalog({...args,confirmedType:'waypoint'});
+ assert.equal(wrongType.available,false);
+ assert.match(wrongType.reason,/لا توجد علامات فهرس/);
+ const filtered=associateMinimapBlobsWithCatalog({...args,confirmedType:'chest'});
+ assert.equal(filtered.typeFilter,'chest');
+ assert.equal(filtered.typeIdentityVerified,false);
+ assert.equal(filtered.worldPositionVerified,false);
+ assert.equal(filtered.canGuideMovement,false);
 });
 
 test('rejects near-collinear world calibration anchors even when their ranges appear broad',()=>{
