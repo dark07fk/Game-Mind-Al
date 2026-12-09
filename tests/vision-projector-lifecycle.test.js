@@ -103,3 +103,21 @@ test('vision readiness is checked against the exact engine instance used by the 
   assert.ok(provider.includes('engine.state.value is InferenceEngine.State.ModelReady'));
   assert.ok(provider.includes('modelManager.currentVisionProjector() != null'));
 });
+
+test('screen capture ignores queued callbacks from a replaced ImageReader', () => {
+  const capture = fs.readFileSync(
+    path.join(root, 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+    'utf8'
+  );
+  const listener = capture.indexOf('reader.setOnImageAvailableListener({ source ->');
+  const acquire = capture.indexOf('source.acquireLatestImage()', listener);
+  const publish = capture.indexOf('latestFrame = CapturedFrame', acquire);
+  const publishGuard = capture.lastIndexOf('if (source === imageReader)', publish);
+  const resize = capture.indexOf('private fun resizeCapture(');
+  const clearOldFrame = capture.indexOf('latestFrame = null', resize);
+
+  assert.ok(listener >= 0 && acquire > listener);
+  assert.ok(capture.indexOf('if (source !== imageReader)', listener) < acquire);
+  assert.ok(publishGuard > acquire && publish > publishGuard);
+  assert.ok(resize >= 0 && clearOldFrame > resize);
+});
