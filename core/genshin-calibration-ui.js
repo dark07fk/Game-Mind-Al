@@ -653,13 +653,19 @@
         worldAnchorReview.replaceChildren();
       };
       overlay.querySelector('[data-world-anchors]').addEventListener('input',clearWorldAnchorReview);
-      reviewWorldAnchorsButton.onclick=()=>{
+      reviewWorldAnchorsButton.onclick=async()=>{
         clearWorldAnchorReview();
+        reviewWorldAnchorsButton.disabled=true;
         try{
           const anchors=JSON.parse(overlay.querySelector('[data-world-anchors]').value);
           if(!Array.isArray(anchors)||anchors.length<4)throw new Error('أدخل أربع نقاط على الأقل.');
           const ids=anchors.map(anchor=>typeof anchor?.referenceId==='string'?anchor.referenceId.trim():'');
           if(ids.some(id=>!id||id.length>180))throw new Error('أضف referenceId صالحاً لكل نقطة قبل المراجعة.');
+          if(typeof window.matchGenshinCalibrationAnchorsToCatalog!=='function')
+            throw new Error('فهرس الخرائط المستورد غير متصل؛ لا يمكن التحقق من مصادر النقاط.');
+          const sourceCheck=await window.matchGenshinCalibrationAnchorsToCatalog(anchors,readTrackingIdentity());
+          if(!sourceCheck||sourceCheck.available!==true||sourceCheck.matches?.length!==anchors.length)
+            throw new Error(sourceCheck?.reason||'تعذر مطابقة كل النقاط مع فهرس الخرائط.');
           const panel=document.createElement('div');
           const heading=document.createElement('p');
           heading.textContent='راجع مصدر كل نقطة على حدة. لا تؤكد نقطة إذا لم تطابق إحداثياتها المرجع المذكور.';
@@ -670,9 +676,10 @@
             checkbox.type='checkbox';
             checkbox.dataset.anchorIndex=String(index);
             const detail=document.createElement('span');
-            detail.textContent=' النقطة '+(index+1)+' — المرجع: '+ids[index]+' — minimap ('+
-              anchor.minimap?.x+', '+anchor.minimap?.y+') / world ('+
-              anchor.world?.x+', '+anchor.world?.y+')';
+            const match=sourceCheck.matches[index];
+            detail.textContent=' النقطة '+(index+1)+' — '+match.title+' ['+match.markerId+'] — '+match.region+
+              ' / '+match.floor+' — minimap ('+anchor.minimap?.x+', '+anchor.minimap?.y+
+              ') / world ('+anchor.world?.x+', '+anchor.world?.y+') — مطابق للفهرس المستورد';
             label.append(checkbox,detail);
             panel.appendChild(label);
           });
@@ -687,7 +694,8 @@
             }
             reviewedWorldAnchors=anchors.map((anchor,index)=>({...anchor,provenance:{
               kind:'user_confirmed_reference',referenceId:ids[index],
-              confirmedByUser:true,confirmedAtMs:Date.now()
+              source:'imported_genshin_map_catalog',catalogMarkerId:sourceCheck.matches[index].markerId,
+              sourceVerified:true,confirmedByUser:true,confirmedAtMs:Date.now()
             }}));
             calibrateWorldButton.disabled=false;
             overlay.querySelector('[data-world-status]').textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. اضغط تحقق وحفظ تحويل العالم لإجراء الفحص الهندسي.';
@@ -698,6 +706,8 @@
           overlay.querySelector('[data-world-status]').textContent='راجع كل مصدر ثم أكد جميع النقاط.';
         }catch(error){
           overlay.querySelector('[data-world-status]').textContent=error?.message||'تعذرت مراجعة مصادر النقاط.';
+        }finally{
+          reviewWorldAnchorsButton.disabled=false;
         }
       };
       calibrateWorldButton.onclick = () => {
