@@ -184,7 +184,6 @@ class GameMindJsBridge(
             return
         }
         val contextGeneration = try { ocrContextGenerationProvider() } catch (_: Exception) { -1L }
-        val modelGeneration = try { modelContextGenerationProvider() } catch (_: Exception) { -1L }
         val snapshot = ocrFrameSnapshotProvider()
         val encoded = snapshot?.first ?: frameProvider()
         val capturedAtMs = snapshot?.second ?: frameTimestampProvider()
@@ -445,6 +444,7 @@ class GameMindJsBridge(
             return
         }
         val contextGeneration = try { ocrContextGenerationProvider() } catch (_: Exception) { -1L }
+        val modelGeneration = try { modelContextGenerationProvider() } catch (_: Exception) { -1L }
         val snapshot = ocrFrameSnapshotProvider()
         val encoded = snapshot?.first ?: frameProvider()
         val capturedAtMs = snapshot?.second ?: frameTimestampProvider()
