@@ -669,6 +669,56 @@ test('grounds AI task suggestions in the same current OCR frame',async()=>{
  assert.equal(runtime.getTaskProgress().evidence.at(-1).capturedAtMs,100);
 });
 
+test('uses multimodal vision for task suggestions when explicitly enabled',async()=>{
+ const provider=makeProvider();
+ let prompt='';
+ let visionCalls=0;
+ provider.analyzeLatestFrame=async(description)=>{
+  visionCalls++;
+  assert.match(description,/لا تقترح إجراءات/);
+  return 'تظهر بوابة تحدٍ وأيقونة تفاعل قرب المدخل';
+ };
+ provider.generateText=async value=>{
+  prompt=value;
+  return '{"steps":["Inspect the visible challenge entrance"]}';
+ };
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false,useVision:true});
+ const result=await runtime.suggestTaskSteps();
+ assert.equal(result.available,true);
+ assert.equal(visionCalls,1);
+ assert.match(prompt,/وصف العناصر المرئية/);
+ assert.match(prompt,/بوابة تحدٍ وأيقونة تفاعل/);
+ assert.match(prompt,/استخدام الرؤية متعددة الوسائط: نعم/);
+ assert.equal(runtime.getTaskProgress().evidence.at(-1).source,'ai_planner_with_current_frame_ocr_and_vision');
+});
+
+test('rejects task suggestions when the frame changes during multimodal vision',async()=>{
+ const provider=makeProvider();
+ let frame='data:image/jpeg;base64,stable';
+ provider.analyzeLatestFrame=async()=>{
+  frame='data:image/jpeg;base64,changed';
+  return 'تظهر بوابة';
+ };
+ provider.generateText=async()=> '{"steps":["Enter the gate"]}';
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false,useVision:true});
+ const result=await runtime.suggestTaskSteps();
+ assert.equal(result.available,false);
+ assert.match(result.reason,/تغيرت الشاشة أثناء تحليل الرؤية/);
+ assert.deepEqual(runtime.getTaskProgress().suggestedSteps,[]);
+});
+
+test('requires a ready multimodal model before using vision in task suggestions',async()=>{
+ const provider=makeProvider();
+ provider.isVisionReady=()=>false;
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false,useVision:true});
+ const result=await runtime.suggestTaskSteps();
+ assert.equal(result.available,false);
+ assert.match(result.reason,/نموذج الرؤية غير جاهز/);
+});
+
 test('rejects AI task suggestions if the screen changes during OCR capture',async()=>{
  const provider=makeProvider();
  let frame='data:image/jpeg;base64,first';
