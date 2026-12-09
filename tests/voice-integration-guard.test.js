@@ -166,3 +166,25 @@ test('voice UI exposes cancellation while the Android permission prompt is pendi
   assert.ok(html.includes('const requestId=activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId;'));
   assert.ok(html.includes('if(pendingNativeVoiceCaptureId===data.requestId)pendingNativeVoiceCaptureId=null;'));
 });
+
+
+test('voice UI delegates capture, review, confirmation and cancellation to VoiceSession', () => {
+  const html = read('index.html');
+  const session = read('core/voice-session.js');
+  assert.ok(html.includes('window.GameMindVoiceSession.createVoiceSession'));
+  assert.ok(html.includes('await voiceSession.pressToTalk()'));
+  assert.ok(html.includes('await voiceSession.release()'));
+  assert.ok(html.includes('await voiceSession.cancel()'));
+  assert.ok(html.includes('voiceSession.setReviewedTranscript(text)'));
+  assert.ok(html.includes('await voiceSession.confirmTranscript(true)'));
+  assert.ok(session.includes('async function cancel()'));
+  assert.ok(session.includes('function markTranscriptPending()'));
+  assert.ok(session.includes('function setReviewedTranscript(value)'));
+});
+
+test('native auto-stop and explicit TTS use the unified voice session safely', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('if(voiceSession)voiceSession.markTranscriptPending();'));
+  assert.ok(html.includes('await voiceSession.speak("مرحباً، هذا اختبار للنطق باللغة العربية الفصحى.")'));
+  assert.ok(html.includes('nativeArabicTtsRequests.set(requestId,{resolve,reject})'));
+});
