@@ -654,7 +654,8 @@
     };
     window.connectGameMindModel=function(){
       if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
-      if(nativeProvider)nativeProvider.dispose();
+      gameMindInputArmed=false;
+      if(nativeProvider){nativeProvider.setGameInputEnabled(false);nativeProvider.dispose();}
       window.GameMindNativeBridge=window.GameMindNativeBridge||{};
       nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
       ocrProvider=GameMindOcrProvider.createOcrProvider({providers:{latin:nativeProvider,arabic:nativeProvider},preferred:'latin'});
@@ -1513,7 +1514,7 @@
     window.startManagedGameMindAgent=()=>{try{if(!managedAgentId)throw new Error("حمّل النموذج المحلي أولاً.");return window.startGameMindAgent();}catch(error){const s=document.getElementById("agentManagerStatus");if(s)s.textContent=error.message;return false;}};
     window.pauseManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"pause"):false;
     window.resumeManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"resume"):false;
-    window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
+    window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
     let confirmedCurrentGenshinMapIdentity=null;
      const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
