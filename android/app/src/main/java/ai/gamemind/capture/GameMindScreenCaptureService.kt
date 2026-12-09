@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Base64
 import android.util.DisplayMetrics
 import android.view.Display
@@ -50,8 +51,10 @@ class GameMindScreenCaptureService : Service() {
     private var captureHeight = 0
     private var captureDensity = 0
 
+    private data class CapturedFrame(val jpeg: ByteArray, val capturedAtMs: Long)
+
     @Volatile
-    private var latestFrame: ByteArray? = null
+    private var latestFrame: CapturedFrame? = null
 
     private val displayManager by lazy {
         getSystemService(DISPLAY_SERVICE) as DisplayManager
@@ -187,6 +190,8 @@ class GameMindScreenCaptureService : Service() {
             return
         }
 
+        // Do not expose a pre-rotation frame while the reader is being replaced.
+        latestFrame = null
         val replacement = try {
             createImageReader(safeWidth, safeHeight)
         } catch (_: Exception) {
@@ -204,7 +209,6 @@ class GameMindScreenCaptureService : Service() {
 
             previous?.setOnImageAvailableListener(null, null)
             previous?.close()
-            latestFrame = null
         } catch (_: Exception) {
             replacement.setOnImageAvailableListener(null, null)
             replacement.close()
@@ -236,7 +240,7 @@ class GameMindScreenCaptureService : Service() {
                     frame = croppedFrame
                     val output = ByteArrayOutputStream()
                     croppedFrame.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
-                    latestFrame = output.toByteArray()
+                    latestFrame = CapturedFrame(output.toByteArray(), SystemClock.elapsedRealtime())
                 } catch (_: Exception) {
                     // A malformed/transient frame is ignored; the next frame may succeed.
                 } finally {
@@ -248,9 +252,18 @@ class GameMindScreenCaptureService : Service() {
         }
     }
 
-    /** Returns the newest frame as base64 JPEG, or null before the first frame. */
-    fun latestFrameBase64(): String? =
-        latestFrame?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+    /**
+     * Returns only a recent frame. A paused/stalled projection must not feed an old
+     * screen to OCR or the gameplay agent as if it were current.
+     */
+    fun latestFrameBase64(): String? {
+        val frame = latestFrame ?: return null
+        if (SystemClock.elapsedRealtime() - frame.capturedAtMs > MAX_FRAME_AGE_MS) {
+            latestFrame = null
+            return null
+        }
+        return Base64.encodeToString(frame.jpeg, Base64.NO_WRAP)
+    }
 
     fun stopCapture() {
         latestFrame = null
@@ -313,5 +326,6 @@ class GameMindScreenCaptureService : Service() {
         private const val NOTIFICATION_ID = 4102
         private const val ACTION_STOP_CAPTURE = "ai.gamemind.action.STOP_CAPTURE"
         private const val JPEG_QUALITY = 55
+        private const val MAX_FRAME_AGE_MS = 2_000L
     }
 }
