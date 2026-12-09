@@ -225,3 +225,8 @@ test('VoiceSession keeps a reviewed transcript available after local submission 
   assert.equal(session.snapshot().state, STATE.READY);
   assert.equal(session.snapshot().transcript, 'نص معدل');
 });
+
+test('confirmed voice transcript is cleared from the review field after submission', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('await voiceSession.confirmTranscript(true);\n        document.getElementById("voiceTranscriptReview").value="";'));
+});
