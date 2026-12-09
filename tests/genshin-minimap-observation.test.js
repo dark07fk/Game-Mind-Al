@@ -379,6 +379,63 @@ test('rejects world calibration anchors clustered into a small area',()=>{
   assert.throws(()=>calibrateWorldTransform({mapId:'map',region:'Mondstadt',floor:'Ground',anchors}),/متقاربة أو شبه خطية/);
 });
 
+test('associates a minimap visual blob with a catalog marker by calibrated proximity only',()=>{
+ const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
+ const result=associateMinimapBlobsWithCatalog({
+  visualCandidates:[{center:{x:0.2,y:0.3}}],
+  markers:[{id:'chest-1',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',
+   coefficients:{x:[100,0,0],y:[0,100,0]}},
+  frameCapturedAtMs:1000,currentFrameCapturedAtMs:1000,
+  maxDistance:2,nowMs:1100
+ });
+ assert.equal(result.available,true);
+ assert.equal(result.matches[0].markerId,'chest-1');
+ assert.equal(result.matches[0].status,'spatial_match_unverified');
+ assert.equal(result.worldPositionVerified,false);
+ assert.equal(result.canGuideMovement,false);
+ assert.equal(result.requiresUserConfirmation,true);
+});
+
+test('rejects minimap-to-catalog matching for stale frames or mismatched map identity',()=>{
+ const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
+ const args={
+  visualCandidates:[{center:{x:0.2,y:0.3}}],
+  markers:[{id:'chest-1',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',
+   coefficients:{x:[100,0,0],y:[0,100,0]}},
+  frameCapturedAtMs:1000,currentFrameCapturedAtMs:1000,
+  maxDistance:2,nowMs:1100
+ };
+ const stale=associateMinimapBlobsWithCatalog({...args,currentFrameCapturedAtMs:1001});
+ assert.equal(stale.available,false);
+ assert.match(stale.reason,/استُبدل/);
+ const mismatch=associateMinimapBlobsWithCatalog({...args,
+  transform:{...args.transform,region:'Liyue'}});
+ assert.equal(mismatch.available,false);
+ assert.match(mismatch.reason,/لا توجد علامات فهرس/);
+});
+
+test('marks equally close or multiply claimed catalog markers as ambiguous',()=>{
+ const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
+ const base={
+  visualCandidates:[{center:{x:0.2,y:0.3}}],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',
+   coefficients:{x:[100,0,0],y:[0,100,0]}},
+  frameCapturedAtMs:1000,currentFrameCapturedAtMs:1000,
+  maxDistance:3,nowMs:1000
+ };
+ const tied=associateMinimapBlobsWithCatalog({...base,markers:[
+  {id:'a',x:19,y:30,mapId:4,region:'Mondstadt',floor:'Surface'},
+  {id:'b',x:21,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}
+ ]});
+ assert.equal(tied.ambiguous,true);
+ assert.equal(tied.matches[0].status,'ambiguous');
+});
+
 test('rejects near-collinear world calibration anchors even when their ranges appear broad',()=>{
   const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
   const anchors=[
