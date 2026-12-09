@@ -66,7 +66,14 @@ class GameMindScreenCaptureService : Service() {
 
         override fun onDisplayChanged(displayId: Int) {
             if (displayId != Display.DEFAULT_DISPLAY || projection == null) return
-            val metrics = readDisplayMetrics() ?: return
+            // Revoke permission for further gestures as soon as the display geometry changes.
+            // A gesture already accepted by Android may finish; no replacement gesture is queued.
+            ai.gamemind.input.GameMindInputAccessibilityService.disarmActiveService()
+            latestFrame = null
+            val metrics = readDisplayMetrics() ?: run {
+                stopCapture()
+                return
+            }
             resizeCapture(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi)
         }
     }
