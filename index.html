@@ -894,6 +894,8 @@
       try{
         voiceSession.setReviewedTranscript(text);
         await voiceSession.confirmTranscript(true);
+        document.getElementById("voiceTranscriptReview").value="";
+        button.disabled=true;
         return true;
       }catch(error){status.textContent="تعذر التأكيد: "+error.message;return false;}
       finally{button.disabled=false;}
