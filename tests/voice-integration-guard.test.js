@@ -116,3 +116,26 @@ test('cancelled ASR does not report a false error or clear a newer request handl
   assert.ok(body.includes('if (voiceTranscriptionRequestId == resultRequestId)'));
   assert.ok(body.includes('samples.fill(0f)'));
 });
+
+
+test('voice session accepts a native transcript while release is awaiting local ASR', async () => {
+  const { createVoiceSession, STATE } = require('../core/voice-session.js');
+  let finishCaptureStop;
+  const session = createVoiceSession({
+    captureStart: async () => {},
+    captureStop: () => new Promise(resolve => { finishCaptureStop = resolve; })
+  });
+
+  await session.grantPermission(true);
+  await session.pressToTalk();
+  const releasing = session.release();
+
+  assert.equal(session.snapshot().state, STATE.TRANSCRIPT_PENDING);
+  session.receiveTranscript('افتح الخريطة');
+  assert.equal(session.snapshot().state, STATE.READY);
+
+  finishCaptureStop();
+  await releasing;
+  assert.equal(session.snapshot().state, STATE.READY);
+  assert.equal(session.snapshot().transcript, 'افتح الخريطة');
+});
