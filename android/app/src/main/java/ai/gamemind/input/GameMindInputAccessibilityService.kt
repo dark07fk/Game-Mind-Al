@@ -10,6 +10,7 @@ import org.json.JSONObject
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * User-enabled gesture provider.
@@ -18,6 +19,9 @@ import android.view.accessibility.AccessibilityEvent
  * accessibility window. The service is never enabled programmatically.
  */
 class GameMindInputAccessibilityService : AccessibilityService() {
+    private val gestureLock = Any()
+    private val gestureInFlight = AtomicBoolean(false)
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         activeService = this
@@ -41,7 +45,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, TAP_DURATION_MS))
             .build()
-        return dispatchGesture(gesture, null, null)
+        return dispatchGestureGuarded(gesture)
     }
 
     fun swipe(
@@ -66,6 +70,33 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             .build()
         return dispatchGesture(gesture, null, null)
     }
+
+    /**
+     * Android cancels an in-progress gesture when another is dispatched.
+     * Serialize gestures so a later action cannot silently interrupt an earlier one.
+     */
+    private fun dispatchGestureGuarded(gesture: GestureDescription): Boolean =
+        synchronized(gestureLock) {
+            if (!isTargetGameActive() || !gestureInFlight.compareAndSet(false, true)) {
+                return@synchronized false
+            }
+            val accepted = try {
+                dispatchGesture(gesture, object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        gestureInFlight.set(false)
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        gestureInFlight.set(false)
+                    }
+                }, null)
+            } catch (error: RuntimeException) {
+                gestureInFlight.set(false)
+                throw error
+            }
+            if (!accepted) gestureInFlight.set(false)
+            accepted
+        }
 
     private fun isTargetGameActive(): Boolean {
         val expected = targetGamePackage ?: return false
@@ -210,7 +241,9 @@ class GameMindInputAccessibilityService : AccessibilityService() {
     }
 
     fun disarm() {
-        targetGamePackage = null
+        synchronized(gestureLock) {
+            targetGamePackage = null
+        }
     }
 
     companion object {
