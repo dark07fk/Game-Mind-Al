@@ -748,6 +748,7 @@
         useVision:()=>gameMindAgentVisionEnabled,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status})),
         onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress})),
+        onInputDisarm:()=>{gameMindInputArmed=false;},
         onPerception:perception=>{
           const controlSummary=document.getElementById('genshinCombatControlSummary');
           const controlList=document.getElementById('genshinCombatControlList');
