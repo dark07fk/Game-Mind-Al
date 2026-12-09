@@ -492,7 +492,7 @@
 
   function associateMinimapBlobsWithCatalog({
     visualCandidates,markers,minimapRect,transform,confirmedType,
-    frameCapturedAtMs,currentFrameCapturedAtMs,maxDistance,nowMs=Date.now(),maxAgeMs=1500
+    frameCapturedAtMs,currentFrameCapturedAtMs,maxDistance,ambiguityMargin=0.5,nowMs=Date.now(),maxAgeMs=1500
   }={}){
     const reject=reason=>({available:false,ambiguous:true,matches:[],requiresUserConfirmation:true,
       worldPositionVerified:false,typeIdentityVerified:false,canGuideMovement:false,reason});
@@ -511,6 +511,8 @@
       return reject('تتطلب المقارنة معايرة عالمية وهوية خريطة مكتملة.');
     if(!Number.isFinite(maxDistance)||maxDistance<=0)
       return reject('يجب تحديد حد مسافة معايرة صريح قبل مقارنة العلامات.');
+    if(!Number.isFinite(ambiguityMargin)||ambiguityMargin<0||ambiguityMargin>maxDistance)
+      return reject('هامش الالتباس يجب أن يكون رقماً غير سالب ولا يتجاوز حد المسافة.');
     if(!Number.isFinite(frameCapturedAtMs)||!Number.isFinite(currentFrameCapturedAtMs)||
       !Number.isFinite(nowMs)||currentFrameCapturedAtMs!==frameCapturedAtMs||
       nowMs<frameCapturedAtMs||nowMs-frameCapturedAtMs>maxAgeMs)
@@ -541,8 +543,11 @@
       )})).filter(entry=>entry.distance<=maxDistance).sort((a,b)=>a.distance-b.distance);
       if(!nearby.length)return {candidateIndex:item.index,status:'no_spatial_match',
         reason:'لا توجد علامة فهرس ضمن حد المسافة المحدد.'};
-      if(nearby.length>1&&Math.abs(nearby[0].distance-nearby[1].distance)<1e-6)
-        return {candidateIndex:item.index,status:'ambiguous',reason:'علامتان متقاربتان بالمسافة نفسها.'};
+      if(nearby.length>1&&nearby[1].distance-nearby[0].distance<=ambiguityMargin)
+        return {candidateIndex:item.index,status:'ambiguous',
+          nearestMarkerId:nearby[0].marker.id,nearestDistance:nearby[0].distance,
+          alternativeMarkerId:nearby[1].marker.id,alternativeDistance:nearby[1].distance,
+          reason:'علامتان متقاربتان ضمن هامش الالتباس؛ لا يمكن اختيار إحداهما تلقائياً.'};
       return {candidateIndex:item.index,markerId:nearby[0].marker.id,
         distance:nearby[0].distance,status:'spatial_match_unverified',
         reason:'تقارب هندسي بين مرشح بكسلي وعلامة فهرس؛ لا يثبت أن الأيقونة أو الموقع متطابقان.'};
