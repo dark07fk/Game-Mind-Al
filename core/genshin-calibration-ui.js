@@ -315,6 +315,9 @@
             (item.available ? 'زاوية تقريبية ' + item.rotationDegrees.toFixed(2) + '° · ' +
               item.matchedPatches + ' رقع · خطأ ' + item.meanError : 'غير متاح · ' + item.reason)
           );
+          const captureRestartText = result.captureRestartCount > 0
+            ? 'أُعيد بدء الالتقاط ' + result.captureRestartCount + ' مرة بعد فجوة أو تغيّر أبعاد؛ المجموعة المعروضة جُمعت من جديد.'
+            : 'لم يحتج الالتقاط إلى إعادة بدء.';
           const backgroundStability = result.backgroundStability;
           const backgroundStabilityText = backgroundStability
             ? 'استقرار الخلفية: ' + (backgroundStability.available
@@ -332,6 +335,7 @@
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
             '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + backgroundStabilityText +
+ + '\\n' + captureRestartText +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
