@@ -26,7 +26,8 @@
       throw new TypeError('مدخلات تحليل الخريطة المصغّرة غير مكتملة.');
     const frames=[];
     let previous=-1;
-    for(let i=0;i<minFrames;i++){
+    let restartCount=0;
+    while(frames.length<minFrames){
       const snapshot=await waitForNewSnapshot(getFrameSnapshot,previous,{timeoutMs});
       previous=snapshot.capturedAtMs;
       const imageData=await decodeImageData(snapshot.dataUrl);
@@ -37,8 +38,17 @@
       const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
       const chromaticDetection=typeof observationApi.findChromaticMarkerCandidates==='function'
         ?observationApi.findChromaticMarkerCandidates(imageData,{rect}):null;
-      if(frames.length&&snapshot.capturedAtMs-frames[frames.length-1].capturedAtMs>maxFrameGapMs)
-        throw new Error('فُقدت إطارات أو طال الفاصل الزمني؛ أُلغيت المقارنة وأُعيد ضبط الالتقاط.');
+      const prior=frames[frames.length-1];
+      const gapDetected=prior&&snapshot.capturedAtMs-prior.capturedAtMs>maxFrameGapMs;
+      const dimensionsChanged=prior&&(prior.imageWidth!==imageData.width||prior.imageHeight!==imageData.height);
+      if(gapDetected||dimensionsChanged){
+        restartCount++;
+        if(restartCount>3)
+          throw new Error(gapDetected
+            ?'تكررت فجوات الإطارات؛ تعذر تكوين مجموعة حديثة متصلة بعد ثلاث محاولات.'
+            :'تكرّر تغيّر أبعاد الصورة؛ تعذر تكوين مجموعة متجانسة بعد ثلاث محاولات.');
+        frames.length=0;
+      }
       frames.push({...detection,chromaticDetection,imageData,capturedAtMs:snapshot.capturedAtMs,
         imageWidth:imageData.width,imageHeight:imageData.height});
     }
