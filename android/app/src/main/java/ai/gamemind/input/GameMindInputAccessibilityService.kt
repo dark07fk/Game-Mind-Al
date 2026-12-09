@@ -278,6 +278,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         }
 
         fun disarmActiveService() {
+            targetGamePackage = null
             activeService?.disarm()
         }
 
