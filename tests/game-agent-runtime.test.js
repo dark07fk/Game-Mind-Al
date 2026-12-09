@@ -609,6 +609,39 @@ test('does not record completion when the independent verifier rejects it',async
  assert.equal(runtime.getTaskProgress().completionVerified,false);
 });
 
+test('exports and restores a checkpoint only for the same goal and map identity',()=>{
+ const calibrationWithIdentity={...calibration,mapIdentity:{mapId:7,region:'Mondstadt',floor:'surface'}};
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ provider.getObjectiveMapCandidates=async()=>[{marker:{id:'marker-checkpoint',title:'Chest'}}];
+ const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
+  getCalibration:()=>calibrationWithIdentity,isInputArmed:()=>false});
+ runtime.getAdapter().perceive({ocr:{text:'Visible chest',lines:[]}});
+ assert.equal(runtime.confirmMapCandidateVisited('marker-checkpoint',{userConfirmed:true}).available,true);
+ const checkpoint=runtime.exportSessionCheckpoint();
+ const restored=createGameMindAgentRuntime({goal:'Find a chest',provider:makeProvider({plan:'{"type":"wait","durationMs":500}'}),
+  touchActions,getCalibration:()=>calibrationWithIdentity,isInputArmed:()=>false});
+ const result=restored.restoreSessionCheckpoint(checkpoint);
+ assert.equal(result.available,true);
+ assert.equal(result.restoredVisitedCount,1);
+ assert.equal(restored.getSessionMemory().visitedMapCandidateCount,1);
+ assert.equal(restored.getTaskProgress().completionVerified,false);
+ assert.ok(restored.getTaskProgress().evidence.every(item=>item.source==='restored_historical_record'));
+});
+
+test('rejects restoring a checkpoint after goal or map identity changes',()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ const checkpointRuntime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
+  getCalibration:()=>({...calibration,mapIdentity:{mapId:7,region:'Mondstadt',floor:'surface'}}),
+  isInputArmed:()=>false});
+ const checkpoint=checkpointRuntime.exportSessionCheckpoint();
+ const wrongGoal=createGameMindAgentRuntime({goal:'Find a statue',provider:makeProvider({plan:'{"type":"wait","durationMs":500}'}),
+  touchActions,getCalibration:()=>({...calibration,mapIdentity:{mapId:7,region:'Mondstadt',floor:'surface'}}),isInputArmed:()=>false});
+ assert.equal(wrongGoal.restoreSessionCheckpoint(checkpoint).available,false);
+ const wrongMap=createGameMindAgentRuntime({goal:'Find a chest',provider:makeProvider({plan:'{"type":"wait","durationMs":500}'}),
+  touchActions,getCalibration:()=>({...calibration,mapIdentity:{mapId:8,region:'Mondstadt',floor:'surface'}}),isInputArmed:()=>false});
+ assert.equal(wrongMap.restoreSessionCheckpoint(checkpoint).available,false);
+});
+
 test('grounds gameplay planning and completion claims in current visible evidence', async () => {
   const provider = makeProvider({plan:'{"type":"wait","durationMs":500}'});
   let capturedPrompt = '';
