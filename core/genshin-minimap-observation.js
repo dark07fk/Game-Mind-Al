@@ -1251,10 +1251,16 @@
         typeof provenance.referenceId==='string'&&provenance.referenceId.trim().length>0&&
         provenance.referenceId.trim().length<=180&&provenance.confirmedByUser===true&&
         Number.isFinite(provenance.confirmedAtMs)&&provenance.confirmedAtMs>0;
+      const catalogProvenanceValid=provenanceValid&&
+        provenance.source==='imported_genshin_map_catalog'&&provenance.sourceVerified===true&&
+        typeof provenance.catalogMarkerId==='string'&&provenance.catalogMarkerId.trim()===provenance.referenceId.trim();
       return {mini,world:{x:anchor.world.x,y:anchor.world.y},
         provenance:provenanceValid?{
           kind:'user_confirmed_reference',referenceId:provenance.referenceId.trim(),
-          confirmedAtMs:provenance.confirmedAtMs,confirmedByUser:true
+          confirmedAtMs:provenance.confirmedAtMs,confirmedByUser:true,
+          source:catalogProvenanceValid?'imported_genshin_map_catalog':'user_supplied_reference',
+          catalogMarkerId:catalogProvenanceValid?provenance.catalogMarkerId.trim():null,
+          sourceVerified:catalogProvenanceValid
         }:null};
     });
     const provenanceComplete=clean.every(anchor=>anchor.provenance!==null);
@@ -1262,6 +1268,9 @@
       anchorIndex:index,available:anchor.provenance!==null,
       kind:anchor.provenance?.kind||'missing_or_invalid',
       referenceId:anchor.provenance?.referenceId||null,
+      source:anchor.provenance?.source||null,
+      catalogMarkerId:anchor.provenance?.catalogMarkerId||null,
+      sourceVerified:anchor.provenance?.sourceVerified===true,
       confirmedAtMs:anchor.provenance?.confirmedAtMs??null
     })));
     const uniqueCoordinates=(values,key)=>new Set(values.map(anchor=>
