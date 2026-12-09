@@ -405,6 +405,20 @@ test('invalidates pending OCR identity suggestions when map identity changes',()
 });
 
 
+test('requires current session and exact map identity before applying OCR region or floor suggestions',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(source.includes('let pendingRegionSuggestionContext = null;'));
+ assert.ok(source.includes('let pendingFloorSuggestionContext = null;'));
+ assert.ok(source.includes('pendingRegionSuggestionContext={sessionGeneration:sessionGenerationAtSuggestionStart,identityGeneration:identityGenerationAtSuggestionStart,identity:identityAtSuggestionStart};'));
+ assert.ok(source.includes('pendingFloorSuggestionContext={sessionGeneration:sessionGenerationAtFloorStart,identityGeneration:identityGenerationAtFloorStart,identity:identityAtFloorStart};'));
+ assert.ok(source.includes('if(!context||!isCalibrationSessionCurrent(context.sessionGeneration)||context.identityGeneration!==mapIdentityGeneration||!sameTrackingIdentity(context.identity,readTrackingIdentity()))'));
+ assert.ok(source.includes('انتهت صلاحية اقتراح المنطقة؛ أعد قراءة الإطارات الثلاثة.'));
+ assert.ok(source.includes('انتهت صلاحية اقتراح الطابق؛ أعد قراءة الإطارات الثلاثة.'));
+ assert.ok(source.includes('pendingRegionSuggestionContext=null;'));
+ assert.ok(source.includes('pendingFloorSuggestionContext=null;'));
+});
+
 test('binds each identity OCR result to its exact frame and requires per-frame map identity',()=>{
  const fs=require('node:fs');
  const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
