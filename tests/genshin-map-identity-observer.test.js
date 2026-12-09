@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity}=require('../core/genshin-map-identity-observer');
+const {suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity,analyzeIdentitySequence}=require('../core/genshin-map-identity-observer');
 const regions=[
  {id:'Mondstadt',name:'Mondstadt',label:'موندشتات',aliases:['City of Freedom']},
  {id:'Liyue',name:'Liyue',label:'ليوِييه'},
@@ -87,4 +87,47 @@ test('detects a possible floor change without mutating the saved floor',()=>{
  const comparison=compareFloorIdentity(currentFloor,suggestion);
  assert.equal(comparison.changed,true);
  assert.equal(currentFloor,'Ground');
+});
+
+test('accepts region and floor suggestions only when repeated across three fresh frames',()=>{
+ const frames=[
+  {ocr:'Mondstadt Ground',capturedAtMs:100},
+  {ocr:'Mondstadt Ground',capturedAtMs:200},
+  {ocr:'Mondstadt Ground',capturedAtMs:300}
+ ];
+ const result=analyzeIdentitySequence(frames,{
+  regions,floorRecords:[{name:'Ground'},{name:'Underground'}],
+  currentIdentity:{region:'Liyue',floor:'Underground'},nowCapturedAtMs:300
+ });
+ assert.equal(result.available,true);
+ assert.equal(result.frameCount,3);
+ assert.equal(result.regionSuggestion.candidate.region,'Mondstadt');
+ assert.equal(result.floorSuggestion.candidate.floor,'Ground');
+ assert.equal(result.regionChanged,true);
+ assert.equal(result.floorChanged,true);
+ assert.equal(result.confirmed,false);
+});
+
+test('rejects identity sequences with repeated timestamps or stale frames',()=>{
+ const repeated=analyzeIdentitySequence([
+  {ocr:'Mondstadt Ground',capturedAtMs:100},
+  {ocr:'Mondstadt Ground',capturedAtMs:100},
+  {ocr:'Mondstadt Ground',capturedAtMs:300}
+ ],{regions,floorRecords:[{name:'Ground'}],nowCapturedAtMs:300});
+ assert.equal(repeated.available,false);
+ const stale=analyzeIdentitySequence([
+  {ocr:'Mondstadt Ground',capturedAtMs:100},
+  {ocr:'Mondstadt Ground',capturedAtMs:200},
+  {ocr:'Mondstadt Ground',capturedAtMs:300}
+ ],{regions,floorRecords:[{name:'Ground'}],nowCapturedAtMs:3000,maxAgeMs:1500});
+ assert.equal(stale.available,false);
+});
+
+test('rejects conflicting region readings rather than selecting a frame at random',()=>{
+ const result=analyzeIdentitySequence([
+  {ocr:'Mondstadt',capturedAtMs:100},
+  {ocr:'Liyue',capturedAtMs:200},
+  {ocr:'',capturedAtMs:300}
+ ],{regions,nowCapturedAtMs:300});
+ assert.equal(result.available,false);
 });
