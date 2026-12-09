@@ -139,17 +139,35 @@
         ?rotationValues[(rotationValues.length-1)/2]
         :(rotationValues[rotationValues.length/2-1]+rotationValues[rotationValues.length/2])/2)
       :null;
+    const rotationAbsoluteDeviations=rotationMedian===null?[]:rotationValues
+      .map(value=>Math.abs(value-rotationMedian)).sort((a,b)=>a-b);
+    const rotationMad=rotationAbsoluteDeviations.length
+      ?(rotationAbsoluteDeviations.length%2
+        ?rotationAbsoluteDeviations[(rotationAbsoluteDeviations.length-1)/2]
+        :(rotationAbsoluteDeviations[rotationAbsoluteDeviations.length/2-1]+rotationAbsoluteDeviations[rotationAbsoluteDeviations.length/2])/2)
+      :null;
+    const nonZeroRotationValues=rotationValues.filter(value=>Math.abs(value)>=0.25);
+    const dominantDirection=nonZeroRotationValues.length
+      ?Math.sign(nonZeroRotationValues.reduce((sum,value)=>sum+Math.sign(value),0)):0;
+    const directionAgreement=nonZeroRotationValues.length&&dominantDirection
+      ?nonZeroRotationValues.filter(value=>Math.sign(value)===dominantDirection).length/nonZeroRotationValues.length
+      :null;
     const backgroundRotationSummary=Object.freeze({
       available:rotationComplete&&rotationValues.length>0,
       medianDegrees:rotationMedian===null?null:Number(rotationMedian.toFixed(2)),
       minDegrees:rotationValues.length?Math.min(...rotationValues):null,
       maxDegrees:rotationValues.length?Math.max(...rotationValues):null,
+      medianAbsoluteDeviationDegrees:rotationMad===null?null:Number(rotationMad.toFixed(2)),
+      dominantDirection:dominantDirection>0?'positive':dominantDirection<0?'negative':'unclear',
+      directionAgreement:directionAgreement===null?null:Number(directionAgreement.toFixed(3)),
+      directionConsistent:directionAgreement!==null&&directionAgreement>=0.67,
       pairCount:rotationValues.length,
-      stable:rotationComplete&&backgroundStability.available===true&&backgroundStability.stable===true,
+      stable:rotationComplete&&backgroundStability.available===true&&backgroundStability.stable===true&&
+        rotationMad!==null&&rotationMad<=1.25,
       backgroundRotationVerified:false,playerFacingDirectionAvailable:false,
       canInferPlayerPosition:false,canGuideMovement:false,
       reason:rotationComplete
-        ?'وسيط دوران الخلفية بين الإطارات المتتابعة فقط؛ لا يمثل اتجاه مواجهة الشخصية.'
+        ?'ملخص إحصائي لدوران الخلفية بين الإطارات؛ الاتساق لا يثبت اتجاه مواجهة الشخصية.'
         :'تعذر تجميع دوران موثوق لكل أزواج الإطارات؛ توجد تقديرات مفقودة أو ملتبسة.'
     });
     const finalSnapshot=await getFrameSnapshot();
