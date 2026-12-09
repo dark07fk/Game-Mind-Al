@@ -16,6 +16,7 @@
 
   function validateCalibration(calibration) {
     if (!calibration || calibration.orientation !== 'landscape' ||
+        !Number.isFinite(calibration.viewportAspectRatio) || calibration.viewportAspectRatio <= 1 ||
         !calibration.controls || !calibration.zones) return false;
     for (const button of BUTTONS) {
       if (!validPoint(calibration.controls[button])) return false;
