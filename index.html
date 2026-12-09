@@ -430,6 +430,11 @@
         <div class="manager-actions"><button class="small-btn" type="button" onclick="startManagedGameMindAgent()">تشغيل بعد تفعيل التحكم والمعايرة</button><button class="small-btn" type="button" onclick="refreshGameMindAgents()">تحديث الحالة</button><button class="small-btn" type="button" onclick="pauseManagedGameMindAgent()">إيقاف مؤقت</button><button class="small-btn" type="button" onclick="resumeManagedGameMindAgent()">استئناف</button><button class="small-btn" type="button" onclick="stopManagedGameMindAgent()">إيقاف الوكيل</button></div>
         <div class="manager-list" id="agentManagerList"><div class="empty">لم يتم ربط وكيل بعد.</div></div>
         <p class="manager-status" id="agentManagerStatus" role="status">بانتظار ربط خدمات Android.</p>
+        <section class="info-card" id="genshinTaskProgressPanel" aria-live="polite">
+          <b>سجل تقدم مهمة Genshin</b>
+          <p class="manager-status" id="genshinTaskProgressSummary">لا توجد ملاحظات مسجلة لهذه الجلسة بعد.</p>
+          <div class="manager-list" id="genshinTaskEvidenceList"><div class="empty">ستظهر الأدلة بعد بدء الملاحظة.</div></div>
+        </section>
       </div>
       <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة Game-Mind-Al.</p></div>
     </section>
@@ -679,7 +684,8 @@
         getCalibration:getActiveGenshinCalibration,
         isInputArmed:()=>gameMindInputArmed,
         useVision:()=>gameMindAgentVisionEnabled,
-        onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status}))
+        onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status})),
+        onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress}))
       });
       const genshinAdapter=gameplayAgent.getAdapter();
       if(!gameAdapterRegistry.has("genshin.ocr"))gameAdapterRegistry.register({
@@ -692,6 +698,7 @@
       if(!agentManager.get(managedAgentId))agentManager.add({id:managedAgentId,name:"وكيل Genshin",gameId:"genshin-impact",instance:gameplayAgent});
       refreshGameMindAgents();
       window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
+      window.getGenshinTaskProgress=()=>gameplayAgent?gameplayAgent.getTaskProgress():null;
       window.inspectGameMindAccessibility=()=>{
         if(!window.GameMindAndroid||typeof window.GameMindAndroid.getVisibleAccessibilityElements!=='function')
           throw new Error('جسر Accessibility غير متصل');
