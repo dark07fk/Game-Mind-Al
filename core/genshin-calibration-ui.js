@@ -26,7 +26,7 @@
     return { x, y };
   }
 
-  function buildCalibration(points, viewportAspectRatio, mapIdentity) {
+  function buildCalibration(points, viewportAspectRatio, mapIdentity, healthBars) {
     const controls = {};
     for (const name of ['attack', 'skill', 'burst', 'jump', 'interact', 'dash']) {
       if (!points[name]) throw new Error('لم يتم تحديد جميع الأزرار');
@@ -47,7 +47,21 @@
       typeof identity[key] !== 'string' || !identity[key].trim())) {
       throw new Error('لتحديد هوية الخريطة يجب إدخال المعرّف والمنطقة والطابق جميعاً.');
     }
+    const normalizedHealthBars = Array.isArray(healthBars) ? healthBars.slice(0,2).map(bar => {
+      if (!bar || !['player','enemy'].includes(bar.role) ||
+          !['left','top','right','bottom'].every(key => Number.isFinite(bar[key])) ||
+          bar.left < 0 || bar.top < 0 || bar.right > 1 || bar.bottom > 1 ||
+          bar.right - bar.left < 0.01 || bar.bottom - bar.top < 0.003) {
+        throw new Error('منطقة شريط الصحة غير صالحة؛ استخدم إحداثيات نسبية بين 0 و1.');
+      }
+      return {role:bar.role,left:bar.left,top:bar.top,right:bar.right,bottom:bar.bottom};
+    }) : [];
+    if (Array.isArray(healthBars) && healthBars.length > 2) throw new Error('يمكن معايرة شريطين فقط: اللاعب والخصم.');
+    if (normalizedHealthBars.some((bar,index)=>normalizedHealthBars.slice(0,index).some(other=>other.role===bar.role))) {
+      throw new Error('لا تكرر نوع شريط الصحة نفسه.');
+    }
     return { version: 1, orientation: 'landscape', controls, zones,
+      healthBars:normalizedHealthBars,
       ...(hasIdentity ? { mapIdentity: {
         mapId: identity.mapId.trim(), region: identity.region.trim(), floor: identity.floor.trim()
       } } : {}),
@@ -127,6 +141,10 @@
         '<button type="button" data-suggest-map-floor>اقتراح الطابق من OCR والخرائط المستوردة</button>' +
         '<button type="button" data-apply-map-floor disabled>تأكيد الاقتراح وتعبئة الطابق</button>' +
         '<p data-map-floor-status aria-live="polite">لم يتم تحليل الطابق.</p></fieldset>' +
+        '<fieldset data-health-bars><legend>معايرة أشرطة الصحة (اختيارية)</legend>' +
+        '<p>أدخل حدود كل شريط من صورة اللعبة بإحداثيات نسبية من 0 إلى 1. لا تستخدم تخمينات؛ حدّد مستطيلاً ضيقاً حول الجزء الملون من شريط اللاعب أو الخصم. هذا تحليل لون تقريبي وليس قراءة مؤكدة للصحة.</p>' +
+        '<textarea data-health-bars-json rows="4" spellcheck="false" placeholder=\'[{"role":"player","left":0.1,"top":0.1,"right":0.4,"bottom":0.12},{"role":"enemy","left":0.3,"top":0.2,"right":0.7,"bottom":0.22}]\'></textarea>' +
+        '<p>يمكن ترك الحقل فارغاً إذا لم تحدد مناطق موثوقة.</p></fieldset>' +
         '<fieldset data-world-calibration><legend>معايرة إحداثيات العالم (اختيارية)</legend>' +
         '<p>أدخل أربع نقاط أو أكثر من مواقع متطابقة على الخريطة المصغّرة والخريطة العالمية. لا تستخدم إحداثيات تقديرية.</p>' +
         '<p>minimap.x و minimap.y إحداثيان نسبيان للصورة الكاملة من 0 إلى 1، وworld.x و world.y من مصدر خريطة موثوق وبنفس نظام الوحدات لكل النقاط.</p>' +
@@ -155,6 +173,7 @@
       document.body.appendChild(overlay);
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if(saved&&Array.isArray(saved.healthBars))overlay.querySelector('[data-health-bars-json]').value=JSON.stringify(saved.healthBars,null,2);
         if (saved && saved.mapIdentity) {
           overlay.querySelector('[data-map-id]').value = saved.mapIdentity.mapId || '';
           overlay.querySelector('[data-map-region]').value = saved.mapIdentity.region || '';
@@ -607,7 +626,14 @@
             mapId: overlay.querySelector('[data-map-id]').value,
             region: overlay.querySelector('[data-map-region]').value,
             floor: overlay.querySelector('[data-map-floor]').value
-          });
+          }, (() => {
+            const raw=overlay.querySelector('[data-health-bars-json]').value.trim();
+            if(!raw)return [];
+            let parsed;
+            try{parsed=JSON.parse(raw);}catch(_){throw new Error('صيغة JSON لمناطق أشرطة الصحة غير صحيحة.');}
+            if(!Array.isArray(parsed))throw new Error('مناطق أشرطة الصحة يجب أن تكون مصفوفة JSON.');
+            return parsed;
+          })());
           if (typeof validateCalibration === 'function' && !validateCalibration(calibration)) {
             throw new Error('فشل التحقق من بيانات المعايرة.');
           }
