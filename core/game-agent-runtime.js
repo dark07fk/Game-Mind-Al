@@ -208,26 +208,50 @@
         const visibleText=typeof ocr?.text==='string'?ocr.text.trim().slice(0,6000):'';
         if(!visibleText)throw new Error('لم يُستخرج نص واضح من الشاشة الحالية؛ لن أخمّن سياق المهمة.');
         const sceneState=classifyOcrSceneState('',visibleText);
+        let visualDescription='';
+        let visionUsed=false;
+        const visionEnabled=typeof useVision==='function'?useVision()===true:useVision===true;
+        if(visionEnabled){
+          if(typeof provider.isVisionReady!=='function'||provider.isVisionReady()!==true)
+            throw new Error('الرؤية متعددة الوسائط مفعلة لكن نموذج الرؤية غير جاهز؛ حمّل mmproj المتوافق أولاً.');
+          if(typeof provider.analyzeLatestFrame!=='function')
+            throw new Error('موفر الرؤية متعدد الوسائط غير متاح لاقتراح الخطوات.');
+          visualDescription=await provider.analyzeLatestFrame(
+            'صف العناصر والأيقونات والمشهد الظاهر في لقطة Genshin Impact فقط. ميّز ما تراه بوضوح عما لا يمكن تحديده. لا تخمّن النصوص أو المواقع أو المتطلبات، ولا تقترح إجراءات.',
+            {signal}
+          );
+          if(typeof visualDescription!=='string'||!visualDescription.trim()||visualDescription.length>12000)
+            throw new Error('وصف الرؤية غير صالح أو فارغ؛ لم تُنشأ اقتراحات.');
+          if(provider.isVisionReady()!==true)
+            throw new Error('فُقدت جاهزية نموذج الرؤية أثناء تحليل لقطة المهمة.');
+          const frameAfterVision=provider.getLatestFrameDataUrl();
+          const capturedAtAfterVision=Number(provider.getLatestFrameCapturedAtMs());
+          if(frameAfterVision!==frameAfter||capturedAtAfterVision!==capturedAtAfter)
+            throw new Error('تغيرت الشاشة أثناء تحليل الرؤية؛ أعد طلب الاقتراح بعد استقرار الإطار.');
+          visionUsed=true;
+        }
         const prompt=[
           'أنت مخطط خطوات لمساعد Genshin Impact.',
-          'استخدم الهدف ونص الشاشة الحالي فقط لصياغة خطوات مقترحة؛ OCR قد يخطئ وهو دليل غير مؤكد.',
-          'افصل ما يظهر حرفياً عن الاستنتاج، ولا تخترع أسماء أماكن أو متطلبات أو مكافآت.',
-          'إذا كان النص لا يكفي أو كانت الشاشة في تحميل أو قائمة أو حوار، أعد خطوة واحدة تطلب توضيحاً أو انتظار الحالة المناسبة.',
-          'لا تعتبر ظهور نص أو تغير المشهد دليلاً على إنجاز خطوة.',
+          'استخدم الهدف وOCR ووصف الرؤية من الإطار الحالي لصياغة خطوات مقترحة فقط.',
+          'OCR والرؤية قد يخطئان؛ افصل المشاهدات النصية والمرئية عن الاستنتاج، ولا تخترع أسماء أماكن أو متطلبات أو مكافآت.',
+          'لا تعتبر ظهور نص أو أيقونة أو تغير المشهد دليلاً على إنجاز خطوة.',
+          'إذا كان السياق غير كافٍ أو كانت الشاشة في تحميل أو قائمة أو حوار، أعد خطوة واحدة تطلب توضيحاً أو انتظار الحالة المناسبة.',
           'لا تقترح ضغطات أو إحداثيات أو حركات تلقائية، ولا تدّع أن أي خطوة أُنجزت.',
           'أعد JSON فقط بالشكل: {"steps":["..."]}. الحد الأقصى 12 خطوة، وكل خطوة 160 حرفاً.',
           'الهدف: '+requestedGoal,
           'مصدر السياق: OCR من الإطار الحالي، timestamp='+capturedAtAfter+', sceneState='+sceneState,
-          'النص المرئي المستخرج (غير مؤكد): '+visibleText
+          'النص المرئي المستخرج (غير مؤكد): '+visibleText,
+          'استخدام الرؤية متعددة الوسائط: '+(visionUsed?'نعم':'لا؛ غير مفعلة في الإعدادات'),
+          'وصف العناصر المرئية (غير مؤكد): '+(visualDescription||'غير متاح')
         ].join('\n');
         const raw=await provider.generateText(prompt,{signal});
         if(requestId!==taskSuggestionRequestId||requestedGoal!==currentGoal)
           return {available:false,reason:'تغير الهدف أثناء إنشاء الاقتراح؛ تم تجاهل النتيجة القديمة.'};
         const steps=parseTaskStepSuggestions(raw);
         suggestedTaskSteps=steps;
-        addTaskEvidence({type:'task_steps_suggested',source:'ai_planner_with_current_frame_ocr',
+        addTaskEvidence({type:'task_steps_suggested',source:visionUsed?'ai_planner_with_current_frame_ocr_and_vision':'ai_planner_with_current_frame_ocr',
           capturedAtMs:capturedAtAfter,
-          summary:'اقترح النموذج '+steps.length+' خطوات اعتماداً على OCR للإطار الحالي ('+sceneState+')؛ النص المرئي غير مؤكد والاقتراح ينتظر مراجعة المستخدم.'});
+          summary:'اقترح النموذج '+steps.length+' خطوات اعتماداً على OCR'+(visionUsed?' والرؤية متعددة الوسائط':' فقط')+' للإطار الحالي ('+sceneState+')؛ الملاحظات غير مؤكدة والاقتراح ينتظر مراجعة المستخدم.'});
         return {available:true,approved:false,steps:[...steps]};
       }catch(error){
         if(requestId===taskSuggestionRequestId){
