@@ -368,7 +368,8 @@ test('fails post-action feedback closed when OCR and captured frame do not match
   assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), false);
 });
 
-\ntest('classifies only explicit OCR evidence for dialogue, menus, and loading', () => {
+
+test('classifies only explicit OCR evidence for dialogue, menus, and loading', () => {
   const { classifyOcrSceneState } = require('../core/game-agent-runtime');
   assert.equal(classifyOcrSceneState('PLAY', 'Loading...'), 'loading');
   assert.equal(classifyOcrSceneState('PLAY', 'Settings'), 'menu');
