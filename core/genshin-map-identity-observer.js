@@ -10,6 +10,39 @@
       .replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
   }
+  const MARKER_TYPE_LABELS=Object.freeze({
+    waypoint:['teleport waypoint','waypoint','نقطة انتقال','نقطة النقل','مرسى الانتقال'],
+    statue:['statue of the seven','statue','تمثال السبعة','تمثال'],
+    chest:['precious chest','luxurious chest','exquisite chest','common chest','chest','صندوق فاخر','صندوق ثمين','صندوق رائع','صندوق عادي','صندوق'],
+    oculus:['oculus','anemoculus','geoculus','electroculus','dendroculus','hydroculus','pyroculus','oculi','عين عنصرية','عين'],
+    puzzle:['puzzle','mechanism','لغز','آلية'],
+    world_quest:['world quest','side quest','مهمة عالمية','مهمة جانبية'],
+    archon_quest:['archon quest','مهمة الأركون','مهمة ارخون'],
+    hidden_area:['hidden area','secret area','منطقة مخفية','منطقة سرية']
+  });
+  function suggestMarkerTypeFromOcr(ocrResult){
+    const raw=typeof ocrResult==='string'?ocrResult:ocrResult&&ocrResult.text;
+    const text=normalize(raw);
+    if(!text)return {available:false,ambiguous:false,reason:'لا يوجد نص OCR صالح لتصنيف العلامة.'};
+    const matches=[];
+    for(const [type,labels] of Object.entries(MARKER_TYPE_LABELS)){
+      const matchedLabel=labels.map(normalize).find(label=>(' '+text+' ').includes(' '+label+' '));
+      if(matchedLabel)matches.push({type,matchedLabel});
+    }
+    if(matches.length!==1)return {available:false,ambiguous:matches.length>1,candidates:matches,
+      reason:matches.length?'نص OCR يحتوي أنواع علامات متعددة؛ لم يتم اختيار نوع.':'لم يظهر اسم صريح لنوع علامة معروف في OCR.'};
+    return {available:true,confirmed:false,candidate:matches[0],
+      requiresUserConfirmation:true,source:'explicit_ocr_label',
+      reason:'تصنيف مقترح من تسمية صريحة في OCR، وليس من شكل الأيقونة؛ يحتاج تأكيد المستخدم.'};
+  }
+  function confirmMarkerTypeSuggestion(suggestion,{userConfirmed=false}={}){
+    if(!suggestion||suggestion.available!==true||!suggestion.candidate||
+      !Object.prototype.hasOwnProperty.call(MARKER_TYPE_LABELS,suggestion.candidate.type))
+      return {available:false,reason:'لا يوجد نوع علامة وحيد صالح للتأكيد.'};
+    if(userConfirmed!==true)return {available:false,reason:'يلزم تأكيد المستخدم الصريح لنوع العلامة.'};
+    return {available:true,confirmed:true,type:suggestion.candidate.type,
+      source:'user_confirmed_explicit_ocr_label'};
+  }
   function suggestRegionFromOcr(ocrResult,regions){
     const text=normalize(typeof ocrResult==='string'?ocrResult:ocrResult&&ocrResult.text);
     if(!text)return {available:false,ambiguous:false,reason:'لم يُستخرج نص OCR صالح.'};
@@ -147,5 +180,5 @@
       region:suggestion.candidate.region,floor:null,
       source:'user_confirmed_ocr_region_suggestion'};
   }
-  return {normalize,suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity,analyzeIdentitySequence};
+  return {normalize,suggestMarkerTypeFromOcr,confirmMarkerTypeSuggestion,suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity,analyzeIdentitySequence};
 });
