@@ -12,7 +12,7 @@
     ['movement-top-left', 'منطقة الحركة: الزاوية العلوية اليسرى'],
     ['movement-bottom-right', 'منطقة الحركة: الزاوية السفلية اليمنى'],
     ['camera-top-left', 'منطقة الكاميرا: الزاوية العلوية اليسرى'],
-    ['camera-bottom-right', 'منطقة الكاميرا: الزاوية السفلية اليمنى']
+    ['camera-bottom-right', 'منطقة الكاميرا: الزاوية السفلية اليمنى'],\n    ['minimap-top-left', 'الخريطة المصغّرة: الزاوية العلوية اليسرى'],\n    ['minimap-bottom-right', 'الخريطة المصغّرة: الزاوية السفلية اليمنى']
   ];
 
   function pointFromClient(clientX, clientY, rect) {
@@ -31,7 +31,7 @@
       controls[name] = points[name];
     }
     const zones = {};
-    for (const name of ['movement', 'camera']) {
+    for (const name of ['movement', 'camera', 'minimap']) {
       const a = points[name + '-top-left'];
       const b = points[name + '-bottom-right'];
       if (!a || !b || b.x <= a.x || b.y <= a.y) {
@@ -112,14 +112,14 @@
       overlay.querySelector('[data-close]').onclick = close;
       overlay.querySelector('[data-save]').onclick = () => {
         try {
-          if (Object.keys(points).length !== STEPS.length) throw new Error('أكمل تحديد النقاط العشر أولاً.');
+          if (Object.keys(points).length !== STEPS.length) throw new Error('أكمل تحديد النقاط الاثنتي عشرة، بما فيها حدود الخريطة المصغّرة.');
           const calibration = buildCalibration(points, window.innerWidth / window.innerHeight);
           if (typeof validateCalibration === 'function' && !validateCalibration(calibration)) {
             throw new Error('فشل التحقق من بيانات المعايرة.');
           }
           localStorage.setItem(STORAGE_KEY, JSON.stringify(calibration));
           onSaved(calibration);
-          showMessage('حُفظت المعايرة على هذا الجهاز. لم يبدأ أي تحكم تلقائي.');
+          showMessage('حُفظت معايرة الأزرار وحدود الخريطة المصغّرة. لم يتم تحديد مؤشر اللاعب أو تفعيل أي تحكم تلقائي.');
         } catch (error) { showMessage(error.message); }
       };
       renderStep();
