@@ -168,7 +168,8 @@ test('الإيقاف المؤقت أثناء التحقق ينتظر استئن�
       signalValidationStarted();
       return new Promise(resolve => { finishValidation = resolve; });
     },
-    execute: async () => { executed = true; }
+    execute: async () => { executed = true; },
+    validateCompletion: async () => true
   });
   const completion = agent.start();
   await validationStarted;
