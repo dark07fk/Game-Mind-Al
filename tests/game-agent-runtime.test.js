@@ -438,3 +438,13 @@ test('accepts an explicit session goal before start and locks it while running',
   await runtime.stop();
   await running;
 });
+
+
+test('refuses to start a gameplay agent without a concrete objective', async () => {
+  const provider = makeProvider({ plan: '{"type":"wait","durationMs":1000}' });
+  const runtime = createGameMindAgentRuntime({
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
+  });
+  await assert.rejects(runtime.start(), /هدف جلسة واضحاً/);
+  assert.equal(runtime.getStatus().state, 'stopped');
+});
