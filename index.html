@@ -711,6 +711,9 @@
     };
     const nativeVoiceCaptureRequests=new Map();
     let activeNativeVoiceCaptureId=null;
+    let voiceCaptureStartPending=false;
+    let voiceCaptureStopPending=false;
+    let voiceCaptureCancelPending=false;
     window._onGameMindVoiceCaptureEvent=function(payload){
       let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
       const pending=nativeVoiceCaptureRequests.get(data.requestId);
@@ -718,6 +721,7 @@
       if(data.event==="processing"){if(status)status.textContent="جارٍ التعرف على الكلام محلياً...";return;}
       if(data.event==="limit"){if(status)status.textContent="وصل التسجيل إلى الحد الأقصى (20 ثانية)؛ جارٍ استخراج النص.";return;}
       if(data.event==="started"){
+        voiceCaptureStartPending=false;
         activeNativeVoiceCaptureId=data.requestId;
         if(status)status.textContent="التسجيل نشط — تحدث الآن، ثم اضغط إيقاف واستخراج النص.";
         document.getElementById("voiceCaptureStart").disabled=true;
@@ -727,6 +731,8 @@
         return;
       }
       if(data.event==="transcript"){
+        voiceCaptureStopPending=false;
+        voiceCaptureCancelPending=false;
         if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
         if(status)status.textContent="اكتمل التعرف المحلي. راجع النص قبل إرساله.";
         document.getElementById("voiceTranscriptReview").value=data.transcript||"";
@@ -738,6 +744,8 @@
         return;
       }
       if(data.event==="cancelled"){
+        voiceCaptureStopPending=false;
+        voiceCaptureCancelPending=false;
         if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
         if(status)status.textContent="تم إلغاء التسجيل ومسح الصوت المؤقت.";
         document.getElementById("voiceCaptureStart").disabled=false;
@@ -747,6 +755,9 @@
         return;
       }
       if(data.event==="error"){
+        voiceCaptureStartPending=false;
+        voiceCaptureStopPending=false;
+        voiceCaptureCancelPending=false;
         if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
         if(status)status.textContent=data.error||"تعذر تنفيذ عملية الصوت.";
         document.getElementById("voiceCaptureStart").disabled=false;
@@ -760,10 +771,14 @@
     }
     window.startArabicVoiceCapture=async function(){
       const status=document.getElementById("voiceCaptureStatus");
+      const startButton=document.getElementById("voiceCaptureStart");
+      if(voiceCaptureStartPending||activeNativeVoiceCaptureId)return false;
       if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.start!=="function"){
         status.textContent="ميزة التسجيل تتطلب تطبيق Android.";
         return false;
       }
+      voiceCaptureStartPending=true;
+      startButton.disabled=true;
       const requestId="vrec_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
       status.textContent="جارٍ تجهيز التسجيل وطلب الإذن عند الحاجة...";
       try{
@@ -772,12 +787,20 @@
         await pending;
         return true;
       }catch(error){status.textContent=error.message;return false;}
+      finally{
+        voiceCaptureStartPending=false;
+        if(!activeNativeVoiceCaptureId)startButton.disabled=false;
+      }
     };
     window.stopArabicVoiceCapture=async function(){
       const status=document.getElementById("voiceCaptureStatus");
+      const stopButton=document.getElementById("voiceCaptureStop");
+      if(voiceCaptureStopPending||voiceCaptureCancelPending)return false;
       if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.stop!=="function")return false;
       const requestId=activeNativeVoiceCaptureId;
       if(!requestId){status.textContent="لا يوجد تسجيل نشط لإيقافه.";return false;}
+      voiceCaptureStopPending=true;
+      stopButton.disabled=true;
       status.textContent="جارٍ إيقاف التسجيل...";
       try{
         const pending=createNativeVoiceCaptureRequest(requestId);
@@ -785,17 +808,29 @@
         await pending;
         return true;
       }catch(error){status.textContent=error.message;return false;}
+      finally{
+        voiceCaptureStopPending=false;
+        if(activeNativeVoiceCaptureId===requestId&&!voiceCaptureCancelPending)stopButton.disabled=false;
+      }
     };
     window.cancelArabicVoiceCapture=async function(){
+      const cancelButton=document.getElementById("voiceCaptureCancel");
+      if(voiceCaptureCancelPending||voiceCaptureStopPending)return false;
       if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.cancel!=="function")return false;
       const requestId=activeNativeVoiceCaptureId;
       if(!requestId)return false;
+      voiceCaptureCancelPending=true;
+      cancelButton.disabled=true;
       try{
         const pending=createNativeVoiceCaptureRequest(requestId);
         window.GameMindVoiceCapture.cancel(requestId);
         await pending;
         return true;
       }catch(error){document.getElementById("voiceCaptureStatus").textContent=error.message;return false;}
+      finally{
+        voiceCaptureCancelPending=false;
+        if(activeNativeVoiceCaptureId===requestId&&!voiceCaptureStopPending)cancelButton.disabled=false;
+      }
     };
     window.clearArabicVoiceTranscript=function(){
       document.getElementById("voiceTranscriptReview").value="";
