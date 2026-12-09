@@ -128,6 +128,7 @@
     const visitedMapCandidateIds = new Set();
     let latestMapCandidateIds = new Set();
     const taskEvidence = [];
+    let taskSteps = [];
     let taskCompletionVerified = false;
     const emitTaskProgress = () => {
       try { onTaskProgressChange(getTaskProgress()); } catch (_) {}
@@ -150,12 +151,71 @@
       goal: currentGoal,
       status: taskCompletionVerified ? 'completion_verified' : 'in_progress',
       completionVerified: taskCompletionVerified,
+      steps: taskSteps.map(step=>({...step})),
+      stepCounts: {
+        total:taskSteps.length,
+        pending:taskSteps.filter(step=>step.status==='pending').length,
+        userConfirmed:taskSteps.filter(step=>step.status==='user_confirmed').length,
+        verified:taskSteps.filter(step=>step.status==='verified').length
+      },
       observationCount: taskEvidence.filter(item=>item.type==='observation').length,
       candidateSuggestionCount: taskEvidence.filter(item=>item.type==='map_candidates')
         .reduce((total,item)=>total+(Array.isArray(item.markerIds)?item.markerIds.length:0),0),
       confirmedVisitedCount: visitedMapCandidateIds.size,
       evidence: taskEvidence.map(item=>({...item,markerIds:item.markerIds?[...item.markerIds]:undefined}))
     });
+    const setTaskSteps = steps => {
+      if(agent.getStatus().state!==agentCore.STATES.STOPPED)
+        return {available:false,reason:'أوقف الوكيل قبل تعديل خطوات المهمة.'};
+      if(!Array.isArray(steps)||steps.length<1||steps.length>12||
+         steps.some(step=>typeof step!=='string'||!step.trim()||step.trim().length>160))
+        return {available:false,reason:'أدخل من خطوة واحدة إلى 12 خطوة، وكل خطوة نص واضح لا يتجاوز 160 حرفاً.'};
+      taskSteps=steps.map((label,index)=>({
+        id:'step-'+(index+1),label:label.trim(),status:'pending',
+        confirmationSource:null,verifiedAtMs:null
+      }));
+      taskCompletionVerified=false;
+      addTaskEvidence({type:'task_steps_defined',source:'user_supplied_step_list',
+        summary:'تم إعداد '+taskSteps.length+' خطوات فرعية للهدف.'});
+      return {available:true,total:taskSteps.length};
+    };
+    const confirmTaskStep = (stepId,{userConfirmed=false}={}) => {
+      if(userConfirmed!==true)return {available:false,reason:'يلزم تأكيد المستخدم للخطوة.'};
+      const step=taskSteps.find(item=>item.id===stepId);
+      if(!step)return {available:false,reason:'الخطوة غير موجودة.'};
+      const firstUnverified=taskSteps.find(item=>item.status!=='verified');
+      if(firstUnverified!==step)return {available:false,reason:'يجب التعامل مع الخطوات بالترتيب.'};
+      if(step.status==='verified')return {available:false,reason:'الخطوة موثقة بالفعل.'};
+      step.status='user_confirmed';
+      step.confirmationSource='user';
+      addTaskEvidence({type:'task_step_user_confirmed',source:'user_confirmation',
+        summary:'أكد المستخدم الخطوة: '+step.label});
+      return {available:true,step:{...step}};
+    };
+    const verifyTaskStep = async (stepId,{userConfirmed=false}={}) => {
+      if(userConfirmed!==true)return {available:false,reason:'يلزم طلب المستخدم للتحقق من الخطوة.'};
+      const step=taskSteps.find(item=>item.id===stepId);
+      if(!step||step.status!=='user_confirmed')
+        return {available:false,reason:'أكد الخطوة أولاً قبل طلب التحقق المستقل.'};
+      if(typeof provider.verifyTaskStepCompletion!=='function')
+        return {available:false,reason:'موفر اللعب لا يوفر مدققاً مستقلاً للخطوات بعد.'};
+      const index=taskSteps.indexOf(step);
+      if(taskSteps.slice(0,index).some(item=>item.status!=='verified'))
+        return {available:false,reason:'لم يتم التحقق من الخطوات السابقة بعد.'};
+      let verified=false;
+      try{
+        verified=await provider.verifyTaskStepCompletion({
+          goal:currentGoal,step:{id:step.id,label:step.label},
+          currentStepIndex:index,perception:provider.getLatestPerception?.()||null
+        })===true;
+      }catch(_){verified=false;}
+      if(!verified)return {available:false,reason:'لم يقدم المدقق دليلاً مستقلاً كافياً؛ بقيت الخطوة غير موثقة.'};
+      step.status='verified';
+      step.verifiedAtMs=Number(provider.getLatestFrameCapturedAtMs?.())||null;
+      addTaskEvidence({type:'task_step_verified',source:'independent_step_verifier',
+        capturedAtMs:step.verifiedAtMs,summary:'تم التحقق مستقلاً من الخطوة: '+step.label});
+      return {available:true,step:{...step}};
+    };
     const getSessionMemory = () => ({
       goal: currentGoal,
       visitedMapCandidateIds: Array.from(visitedMapCandidateIds),
@@ -177,7 +237,8 @@
       goal:currentGoal,
       mapIdentity:getCurrentMapIdentity(),
       visitedMapCandidateIds:Array.from(visitedMapCandidateIds),
-      evidence:taskEvidence.slice(-50)
+      evidence:taskEvidence.slice(-50),
+      steps:taskSteps.map(step=>({...step}))
     });
     const restoreSessionCheckpoint = raw => {
       if(agent.getStatus().state!==agentCore.STATES.STOPPED)
@@ -188,7 +249,7 @@
       }catch(_){return {available:false,reason:'ملف نقطة الاستعادة ليس JSON صالحاً.'};}
       if(!checkpoint||checkpoint.schema!=='game-mind-genshin-session-checkpoint'||checkpoint.version!==1||
          typeof checkpoint.goal!=='string'||!Array.isArray(checkpoint.visitedMapCandidateIds)||
-         !Array.isArray(checkpoint.evidence))
+         !Array.isArray(checkpoint.evidence)||!Array.isArray(checkpoint.steps||[]))
         return {available:false,reason:'صيغة نقطة الاستعادة غير مدعومة أو ناقصة.'};
       if(checkpoint.goal.trim()!==currentGoal)
         return {available:false,reason:'هدف الجلسة الحالي لا يطابق الهدف المحفوظ.'};
@@ -497,6 +558,7 @@
           visitedMapCandidateIds.clear();
           latestMapCandidateIds=new Set();
           taskEvidence.length=0;
+          taskSteps=[];
           taskCompletionVerified=false;
         }
         currentGoal = normalizedGoal;
@@ -506,6 +568,9 @@
       getGoal: () => currentGoal,
       getSessionMemory,
       getTaskProgress,
+      setTaskSteps,
+      confirmTaskStep,
+      verifyTaskStep,
       exportSessionCheckpoint,
       restoreSessionCheckpoint,
       confirmMapCandidateVisited,
