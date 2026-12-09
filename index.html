@@ -725,7 +725,9 @@
         if(status)status.textContent='جارٍ إعداد اقتراحات للهدف الحالي؛ لم يتم اعتماد أي خطوة.';
         const result=await gameplayAgent.suggestTaskSteps();
         if(status)status.textContent=result.available
-          ?'هذه اقتراحات أولية مبنية على OCR للإطار الحالي؛ قد يخطئ OCR. راجعها ثم اضغط «مراجعة واعتماد الاقتراح» إذا وافقت.'
+          ?(result.visionUsed
+            ?'هذه اقتراحات أولية مبنية على OCR ووصف الرؤية للإطار الحالي؛ قد يخطئ كلاهما. راجعها ثم اضغط «مراجعة واعتماد الاقتراح» إذا وافقت.'
+            :'هذه اقتراحات أولية مبنية على OCR للإطار الحالي فقط؛ الرؤية متعددة الوسائط غير مفعلة. قد يخطئ OCR. راجعها ثم اضغط «مراجعة واعتماد الاقتراح» إذا وافقت.')
           :'تعذر إنشاء الاقتراح: '+result.reason;
         const list=document.getElementById('genshinTaskSuggestionsList');
         if(list){
@@ -1343,7 +1345,7 @@
         (progress.evidence||[]).slice(-8).reverse().forEach(item=>{
           const row=document.createElement("div");row.className="notice";
           const label=document.createElement("b");
-          label.textContent=({observation:"ملاحظة OCR",map_candidates:"مرشحات خريطة غير مؤكدة",confirmed_visit:"زيارة أكدها المستخدم",completion_verified:"إكمال تحقق منه مستقلاً",task_steps_suggested:"اقتراح خطوات من OCR الحالي — غير معتمد",task_steps_approved:"اعتماد المستخدم للخطوات",task_step_user_confirmed:"تأكيد المستخدم لخطوة",task_step_verified:"تحقق مستقل من خطوة"})[item.type]||"دليل";
+          label.textContent=({observation:"ملاحظة OCR",map_candidates:"مرشحات خريطة غير مؤكدة",confirmed_visit:"زيارة أكدها المستخدم",completion_verified:"إكمال تحقق منه مستقلاً",task_steps_suggested:"اقتراح خطوات من OCR/الرؤية — غير معتمد",task_steps_approved:"اعتماد المستخدم للخطوات",task_step_user_confirmed:"تأكيد المستخدم لخطوة",task_step_verified:"تحقق مستقل من خطوة"})[item.type]||"دليل";
           const detail=document.createElement("p");detail.textContent=(item.summary||"")+(item.capturedAtMs?" · إطار "+item.capturedAtMs:"");
           row.append(label,detail);list.append(row);
         });
