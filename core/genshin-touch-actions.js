@@ -26,6 +26,11 @@
           !validPoint({ x: rect.right, y: rect.bottom }) ||
           rect.right <= rect.left || rect.bottom <= rect.top) return false;
     }
+    if (calibration.mapIdentity !== undefined) {
+      const identity = calibration.mapIdentity;
+      if (!identity || ['mapId', 'region', 'floor'].some(key =>
+        typeof identity[key] !== 'string' || !identity[key].trim())) return false;
+    }
     if (calibration.zones.minimap !== undefined) {
       const rect = calibration.zones.minimap;
       if (!rect || !validPoint({ x: rect.left, y: rect.top }) ||
