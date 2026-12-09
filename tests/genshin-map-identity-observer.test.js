@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {suggestRegionFromOcr,compareRegionIdentity,confirmRegionSuggestion}=require('../core/genshin-map-identity-observer');
+const {suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion}=require('../core/genshin-map-identity-observer');
 const regions=[
  {id:'Mondstadt',name:'Mondstadt',label:'موندشتات',aliases:['City of Freedom']},
  {id:'Liyue',name:'Liyue',label:'ليوِييه'},
@@ -56,4 +56,27 @@ test('reports unchanged region when OCR suggestion matches current identity',()=
  const suggestion=suggestRegionFromOcr('Mondstadt',regions);
  const change=compareRegionIdentity({mapId:'Mondstadt',region:'Mondstadt'},suggestion);
  assert.equal(change.changed,false);
+});
+
+test('suggests a floor only when OCR matches one imported floor label',()=>{
+ const floors=[{name:'Underground'},{name:'Ground'}];
+ const result=suggestFloorFromOcr('Underground',floors);
+ assert.equal(result.available,true);
+ assert.equal(result.confirmed,false);
+ assert.equal(result.candidate.floor,'Underground');
+ assert.equal(confirmFloorSuggestion(result).available,false);
+});
+
+test('rejects ambiguous or absent imported floor labels',()=>{
+ assert.equal(suggestFloorFromOcr('Ground and Underground',[{name:'Ground'},{name:'Underground'}]).ambiguous,true);
+ assert.equal(suggestFloorFromOcr('A dialogue line',[{name:'Ground'}]).available,false);
+ assert.equal(suggestFloorFromOcr('Ground',[]).available,false);
+});
+
+test('floor identity is applied only after explicit confirmation',()=>{
+ const result=suggestFloorFromOcr('Underground',[{name:'Underground'}]);
+ const confirmed=confirmFloorSuggestion(result,{userConfirmed:true});
+ assert.equal(confirmed.available,true);
+ assert.equal(confirmed.floor,'Underground');
+ assert.equal(confirmed.confirmed,true);
 });
