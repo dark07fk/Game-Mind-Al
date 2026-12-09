@@ -470,18 +470,29 @@
       const translation=Math.hypot(motion.dx,motion.dy);
       const scaleDelta=Math.abs(scale.scale-1);
       const rotationMagnitude=Math.abs(rotation.rotationDegrees);
-      const stable=translation<=maxTranslationPixels&&scaleDelta<=maxScaleDelta&&
-        rotationMagnitude<=maxRotationDegrees;
+      const translationChanged=translation>maxTranslationPixels;
+      const scaleChanged=scaleDelta>maxScaleDelta;
+      const rotationChanged=rotationMagnitude>maxRotationDegrees;
+      const changedComponents=[translationChanged,scaleChanged,rotationChanged].filter(Boolean).length;
+      const transformPattern=changedComponents===0?'within_diagnostic_limits'
+        :changedComponents>1?'mixed_transform_change'
+        :translationChanged?'translation_dominant'
+        :scaleChanged?'scale_dominant':'rotation_dominant';
+      const stable=changedComponents===0;
       pairs.push(Object.freeze({fromFrame:motion.fromFrame,toFrame:motion.toFrame,
         translationPixels:Number(translation.toFixed(3)),scale:scale.scale,
-        scaleDelta:Number(scaleDelta.toFixed(4)),rotationDegrees:rotation.rotationDegrees,stable}));
+        scaleDelta:Number(scaleDelta.toFixed(4)),rotationDegrees:rotation.rotationDegrees,
+        translationChanged,scaleChanged,rotationChanged,changedComponents,transformPattern,stable}));
     }
     const stable=pairs.every(pair=>pair.stable);
-    return Object.freeze({available:true,stable,ambiguous:false,
+    const patternCounts=pairs.reduce((counts,pair)=>{
+      counts[pair.transformPattern]=(counts[pair.transformPattern]||0)+1;return counts;
+    },{});
+    return Object.freeze({available:true,stable,ambiguous:false,patternCounts:Object.freeze(patternCounts),
       canInferPlayerPosition:false,canGuideMovement:false,pairs:Object.freeze(pairs),
       reason:stable
-        ?'الخلفية مستقرة ضمن الحدود التشخيصية فقط؛ لا يثبت ذلك موقع اللاعب ولا يسمح بتوجيه الحركة.'
-        :'الخلفية متغيرة بين الإطارات؛ أوقف استنتاج الموقع حتى تتوفر إطارات مستقرة.'});
+        ?'الخلفية ضمن حدود الاستقرار التشخيصية؛ لا يثبت ذلك موقع اللاعب أو اتجاه الكاميرا.'
+        :'تم فصل تغير الانتقال والمقياس والدوران وصفياً؛ لا يمكن الجزم بسبب الحركة أو توجيه اللاعب.'});
   }
 
   function trackMarkerAcrossFrames(frameResults,{minFrames=3,maxDrift=0.025}={}){
