@@ -74,6 +74,27 @@ test('الإيقاف المؤقت يمنع تنفيذ الخطة حتى استئ
   assert.equal(executed.length, 1);
 });
 
+test('stops a stalled planner after the configured consecutive wait limit', async () => {
+  let plans = 0;
+  let executions = 0;
+  const agent = createGameAgent({
+    observe: async () => ({}),
+    perceive: async () => ({}),
+    plan: async () => { plans += 1; return { type:'wait', durationMs:100 }; },
+    execute: async () => { executions += 1; },
+    verifyAction: async () => true,
+    delay: async () => {},
+    postActionDelayMs: 0,
+    maxConsecutiveWaitActions: 3
+  });
+  const result = await agent.start();
+  assert.equal(result.state, STATES.STOPPED);
+  assert.equal(result.reason, 'wait_limit');
+  assert.equal(result.actionCount, 3);
+  assert.equal(plans, 3);
+  assert.equal(executions, 3);
+});
+
 test('حد الجلسة يوقف الوكيل تلقائياً', async () => {
   let executions = 0;
   const agent = createGameAgent({
