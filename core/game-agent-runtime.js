@@ -105,8 +105,8 @@
       return {status:'objective_text_signal_unverified',verified:false,
         reason:'ظهر نص يطابق كلمات الهدف؛ هذه إشارة OCR غير مؤكدة وليست إثباتاً للتقدم أو الإنجاز.'};
     }
-    return {status:'scene_changed_unconfirmed',verified:false,
-      reason:'تغير النص أو المشهد؛ التغير وحده لا يثبت إحراز تقدم في الهدف.'};
+    return {status:'text_changed_unconfirmed',verified:false,
+      reason:'تغير نص OCR؛ لا يثبت ذلك وحده تغير الموقع أو إحراز تقدم في الهدف.'};
   }
 
   function classifyOcrSceneState(beforeText, afterText) {
@@ -552,7 +552,7 @@
       recentSessionContext.push(contextEntry);
       if(recentSessionContext.length>12)recentSessionContext.shift();
       if(observation.taskProgressSignal&&
-         ['objective_text_signal_unverified','scene_changed_unconfirmed'].includes(observation.taskProgressSignal.status)){
+         ['objective_text_signal_unverified','text_changed_unconfirmed'].includes(observation.taskProgressSignal.status)){
         addTaskEvidence({
           type:observation.taskProgressSignal.status,
           source:'ocr_comparison_unverified',
