@@ -207,6 +207,22 @@ test('game switching waits for gameplay agent and voice session shutdown before 
   assert.ok(picker.includes('لم يتم تبديل اللعبة'));
 });
 
+
+test('saved world calibration is restored only after matching the active map identity', () => {
+  const start = html.indexOf('window.projectLatestGenshinPlayerPosition=');
+  const end = html.indexOf('window.compareLatestMinimapCatalogMarkers=', start);
+  const block = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /saved\.anchors\.length>=4/);
+  assert.match(block, /saved\.mapId!==calibration\.mapIdentity\.mapId/);
+  assert.match(block, /saved\.region!==calibration\.mapIdentity\.region/);
+  assert.match(block, /saved\.floor!==calibration\.mapIdentity\.floor/);
+  assert.match(block, /localStorage\.removeItem\('game-mind-genshin-world-anchors-v1'\)/);
+  assert.match(block, /typeof api\.calibrateWorldTransform!=='function'/);
+  assert.match(block, /transform\.mapId!==calibration\.mapIdentity\.mapId/);
+  assert.match(block, /بيانات معايرة العالم المحفوظة ناقصة أو غير صالحة/);
+});
+
 test('world position projection is displayed as read-only diagnostics and never dispatches movement', () => {
   const start = html.indexOf('window.projectLatestGenshinPlayerPosition=');
   const end = html.indexOf('window.executeCalibratedGenshinAction=', start);
