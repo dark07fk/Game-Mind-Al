@@ -84,6 +84,8 @@ class GameMindScreenCaptureService : Service() {
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val resultData = intent?.getParcelableExtraCompat<Intent>(EXTRA_RESULT_DATA)
         if (resultData == null || resultCode != Activity.RESULT_OK) {
+            ai.gamemind.input.GameMindInputAccessibilityService.disarmActiveService()
+            stopCapture()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -120,6 +122,7 @@ class GameMindScreenCaptureService : Service() {
         try {
             startProjection(resultCode, resultData)
         } catch (_: Exception) {
+            ai.gamemind.input.GameMindInputAccessibilityService.disarmActiveService()
             stopCapture()
             stopSelf()
         }
@@ -143,6 +146,8 @@ class GameMindScreenCaptureService : Service() {
         projection = activeProjection
         activeProjection.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
+                // Android revoked screen sharing; revoke native input before cleanup.
+                ai.gamemind.input.GameMindInputAccessibilityService.disarmActiveService()
                 projection = null
                 stopCapture()
                 stopSelf()
