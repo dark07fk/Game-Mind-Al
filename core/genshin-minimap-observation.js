@@ -1674,6 +1674,51 @@
       reason:'تكرر التقارب الهندسي مع العلامة نفسها عبر الإطارات؛ يظل اقتراحاً غير مؤكد ولا يثبت نوع الأيقونة أو هوية الموقع.'});
   }
 
+  function assessUserGuidedHeadingReference({worldHeadingCandidate,movementReference,mapIdentity}={}){
+    const reject=reason=>Object.freeze({available:false,verified:false,canGuideMovement:false,
+      facingDirectionAvailable:false,requiresIndependentFacingEvidence:true,reason});
+    if(!worldHeadingCandidate||worldHeadingCandidate.available!==true||
+      worldHeadingCandidate.verified===true||
+      !worldHeadingCandidate.worldDirectionVector||
+      !Number.isFinite(worldHeadingCandidate.worldDirectionVector.x)||
+      !Number.isFinite(worldHeadingCandidate.worldDirectionVector.y))
+      return reject('لا يوجد اتجاه عالمي مرشح صالح للمقارنة.');
+    if(!movementReference||movementReference.confirmedByUser!==true||
+      movementReference.kind!=='user_guided_manual_movement'||
+      !Number.isFinite(movementReference.startedAtMs)||
+      !Number.isFinite(movementReference.endedAtMs)||
+      movementReference.startedAtMs<=0||movementReference.endedAtMs<=movementReference.startedAtMs)
+      return reject('يلزم مرجع حركة يدوية أكده المستخدم مع توقيت بداية ونهاية صالحين.');
+    const identityMatches=(key)=>String(movementReference[key]??'').trim()===String(mapIdentity?.[key]??'').trim()&&
+      String(movementReference[key]??'').trim()===String(worldHeadingCandidate[key]??'').trim();
+    if(!mapIdentity||!['mapId','region','floor'].every(identityMatches))
+      return reject('هوية الخريطة أو المنطقة أو الطابق لا تتطابق بين مرجع الحركة والاتجاه المرشح.');
+    const start=movementReference.startWorldPosition,end=movementReference.endWorldPosition;
+    if(!start||!end||![start.x,start.y,end.x,end.y].every(Number.isFinite))
+      return reject('إحداثيات بداية الحركة ونهايتها غير مكتملة.');
+    const dx=end.x-start.x,dy=end.y-start.y;
+    const movementMagnitude=Math.hypot(dx,dy);
+    const candidate=worldHeadingCandidate.worldDirectionVector;
+    const candidateMagnitude=Math.hypot(candidate.x,candidate.y);
+    if(!Number.isFinite(movementMagnitude)||movementMagnitude<1e-6||
+      !Number.isFinite(candidateMagnitude)||candidateMagnitude<1e-9)
+      return reject('الإزاحة أو متجه الاتجاه صغير جداً أو غير صالح للمقارنة.');
+    const dot=(dx*candidate.x+dy*candidate.y)/(movementMagnitude*candidateMagnitude);
+    const cross=(dx*candidate.y-dy*candidate.x)/(movementMagnitude*candidateMagnitude);
+    const angleDifferenceDegrees=(Math.atan2(Math.abs(cross),dot)*180/Math.PI);
+    const alignment=angleDifferenceDegrees<=20?'aligned':
+      angleDifferenceDegrees>=160?'opposed':'oblique';
+    return Object.freeze({available:true,verified:false,canGuideMovement:false,
+      facingDirectionAvailable:false,requiresIndependentFacingEvidence:true,
+      status:'manual_movement_reference_diagnostic',
+      alignment,angleDifferenceDegrees:Number(angleDifferenceDegrees.toFixed(2)),
+      movementMagnitude:Number(movementMagnitude.toFixed(6)),
+      mapId:worldHeadingCandidate.mapId,region:worldHeadingCandidate.region,floor:worldHeadingCandidate.floor,
+      candidateFrameCapturedAtMs:worldHeadingCandidate.frameCapturedAtMs,
+      referenceStartedAtMs:movementReference.startedAtMs,referenceEndedAtMs:movementReference.endedAtMs,
+      reason:'هذه مقارنة بين اتجاه مرشح وإزاحة حركة يدوية أكدها المستخدم؛ لا تثبت أن الحركة كانت إلى الأمام أو أن محور المؤشر يمثل مقدمة الشخصية.'});
+  }
+
   function assessWorldHeadingCandidate({orientationSequence,transform,mapIdentity,frameCapturedAtMs}={}){
     const reject=reason=>Object.freeze({available:false,verified:false,worldHeadingCandidateAvailable:false,
       facingDirectionAvailable:false,playerIdentityVerified:false,cameraRotationVerified:false,
@@ -1759,5 +1804,5 @@
     };
   }
 
-  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,assessWorldHeadingCandidate,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
