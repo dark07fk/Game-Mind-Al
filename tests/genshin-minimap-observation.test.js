@@ -2117,3 +2117,18 @@ test('assigns a chromatic candidate to its strongest eligible track regardless o
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects multiple candidates competing for the same strongest chromatic track',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=x=>({center:{x,y:0.5},meanColor:{r:210,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const result=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[make(0.20),make(0.35)]},
+  {capturedAtMs:200,candidates:[make(0.21),make(0.23)]},
+  {capturedAtMs:300,candidates:[make(0.22),make(0.24)]}
+ ],{maxDrift:0.2,ambiguityScoreMargin:0.05});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/عدة مرشحات تتنافس على المسار نفسه/);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
