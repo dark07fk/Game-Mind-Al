@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private var selectedGameLabel: String? = null
     private var pendingGameLaunch = false
     private var agentStartPending = false
+    @Volatile private var agentStartGeneration = 0L
     // Serialize model and projector changes initiated from the Activity UI.
     private val engineChangeMutex = Mutex()
     // Activity context is not attached during property initialization. Resolve the main looper lazily.
@@ -243,6 +244,7 @@ class MainActivity : ComponentActivity() {
                     gameStatusView.text = "فعّل خدمة التحكم من إعدادات إمكانية الوصول"
                 } else {
                     cancelPendingAgentStart()
+                    val requestGeneration = agentStartGeneration
                     gameStatusView.text = "جارٍ فتح اللعبة؛ سيبدأ الوكيل بعد تحميلها"
                     agentStartPending = true
                     if (!launchSelectedGame()) {
@@ -253,7 +255,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val startRunnable = Runnable {
                         val packageName = selectedGamePackage
-                        if (!agentStartPending || isFinishing || packageName == null) return@Runnable
+                        if (!agentStartPending || requestGeneration != agentStartGeneration || isFinishing || packageName == null) return@Runnable
                         if (!GameMindInputAccessibilityService.isTargetGameActive(packageName)) {
                             cancelPendingAgentStart()
                             GameMindInputAccessibilityService.disarmActiveService()
@@ -263,7 +265,7 @@ class MainActivity : ComponentActivity() {
                         agentStartPending = false
                         agentStartRunnable = null
                         webView.evaluateJavascript(
-                            "try { if (!window.armGameMindInput || !window.armGameMindInput()) throw new Error('تعذر تسليح التحكم'); if (!window.startGameMindAgent) throw new Error('الوكيل غير متصل'); window.startGameMindAgent().then(function(r){console.log(r)}).catch(function(e){console.error(e); window.disarmGameMindInput && window.disarmGameMindInput()}); } catch(e) { console.error(e); window.disarmGameMindInput && window.disarmGameMindInput(); }",
+                            "try { if (!window.GameMindAndroid || window.GameMindAndroid.isAgentStartRequestCurrent("+requestGeneration+") !== true) throw new Error('طلب تشغيل قديم؛ أُهمل'); if (!window.armGameMindInput || !window.armGameMindInput("+requestGeneration+")) throw new Error('تعذر تسليح التحكم'); if (!window.startGameMindAgent) throw new Error('الوكيل غير متصل'); window.startGameMindAgent("+requestGeneration+").then(function(r){console.log(r)}).catch(function(e){console.error(e); window.disarmGameMindInput && window.disarmGameMindInput()}); } catch(e) { console.error(e); window.disarmGameMindInput && window.disarmGameMindInput(); }",
                             null
                         )
                         gameStatusView.text = "تم إرسال طلب تشغيل الوكيل"
@@ -655,6 +657,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun cancelPendingAgentStart() {
+        agentStartGeneration++
         agentStartPending = false
         agentStartRunnable?.let(mainHandler::removeCallbacks)
         agentStartRunnable = null
@@ -870,6 +873,7 @@ class MainActivity : ComponentActivity() {
                 selectedPackage != null &&
                     GameMindInputAccessibilityService.isTargetGameActive(selectedPackage)
             },
+            agentStartGenerationProvider = { agentStartGeneration },
             inputDisarmProvider = {
                 GameMindInputAccessibilityService.disarmActiveService()
             },
