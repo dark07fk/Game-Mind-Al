@@ -648,27 +648,30 @@
           getLatestFrameDataUrl:nativeProvider.getLatestFrameDataUrl,
           getLatestFrameCapturedAtMs:()=>window.GameMindAndroid.latestFrameCapturedAtMs(),
           executeGameAction:nativeProvider.executeGameAction,
-          getObjectiveMapCandidates:async ({goal,visibleText})=>{
+          getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs})=>{
             const lookup=window.findGenshinObjectiveMapCandidates;
-            if(typeof lookup!=='function')return [];
+            const rank=window.rankGenshinObjectiveMapCandidates;
+            if(typeof lookup!=='function'||typeof rank!=='function')return [];
             try{
-              const calibration=typeof window.getActiveGenshinCalibration==='function'
-                ?window.getActiveGenshinCalibration():null;
-              const identity=calibration&&calibration.mapIdentity;
-              const constraints=identity?{
+              const identity=mapIdentity||{};
+              const constraints={
                 region:typeof identity.region==='string'?identity.region:'',
                 mapId:Number.isInteger(identity.mapId)?identity.mapId:undefined,
                 floor:typeof identity.floor==='string'?identity.floor:undefined
-              }:{};
+              };
               const candidates=await lookup({goal,visibleText,...constraints,limit:10});
               if(!Array.isArray(candidates))return [];
               const bridge=window.GameMindAndroid;
+              const currentFrameCapturedAtMs=bridge&&typeof bridge.latestFrameCapturedAtMs==='function'
+                ?Number(bridge.latestFrameCapturedAtMs()):NaN;
+              const ranked=rank(candidates,{...constraints,frameCapturedAtMs,
+                currentFrameCapturedAtMs,maxAgeMs:1500});
               let playerPosition=null;
               if(bridge&&typeof bridge.getVerifiedPlayerMapPosition==='function'){
                 try{playerPosition=bridge.getVerifiedPlayerMapPosition();}catch(_){playerPosition=null;}
               }
               const assess=window.assessGenshinWaypointFromPlayerPosition;
-              return candidates.map(candidate=>({
+              return ranked.map(candidate=>({
                 ...candidate,
                 positionAssessment:typeof assess==='function'
                   ?assess(candidate,playerPosition)
