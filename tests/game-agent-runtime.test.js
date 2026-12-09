@@ -559,6 +559,9 @@ test('classifies combat UI only from explicit OCR objective and result labels', 
   assert.equal(classifyCombatUiState('Wave 2/3').status,'combat_objective_visible');
   assert.equal(classifyCombatUiState('Opponents Defeated').status,'combat_result_screen');
   assert.equal(classifyCombatUiState('Claim Reward').status,'combat_choice_visible');
+  assert.equal(classifyCombatUiState('Elemental Skill').status,'combat_controls_visible');
+  assert.equal(classifyCombatUiState('Elemental Burst').status,'combat_controls_visible');
+  assert.equal(classifyCombatUiState('Switch Character').status,'combat_controls_visible');
   assert.equal(classifyCombatUiState('Bright red health bar').status,'unknown');
   assert.equal(classifyCombatUiState('Attack Skill Burst').status,'unknown');
 });
