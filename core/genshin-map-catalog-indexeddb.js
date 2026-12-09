@@ -71,6 +71,12 @@
       await done;
       return {added:additions.length,duplicates:doc.markers.length-additions.length,total:existing.length+additions.length,source:doc.source.name};
     }
+    async function findObjectiveCandidates(options={}){
+      if(!root.GenshinMapCatalog||typeof root.GenshinMapCatalog.findObjectiveCandidates!=='function')
+        throw new Error('بحث مرشّحات أهداف الخريطة غير متاح');
+      const markers=await list(options.region?{region:options.region}:{});
+      return root.GenshinMapCatalog.findObjectiveCandidates(markers,options);
+    }
     async function stats(region){
       const markers=await list(region?{region}:{});
       const types=root.GenshinMapCatalog.TYPES;
@@ -126,7 +132,7 @@
       const markers=await list();
       return JSON.stringify({version:root.GenshinMapCatalog.VERSION,source:{name:'Game-Mind-Al local catalog',url:'',license:'user-managed'},markers},null,2);
     }
-    return Object.freeze({load,list,importData,stats,getMarkerStatuses,getAllMarkerStatuses,setMarkerStatus,statsByRegionType,exportData});
+    return Object.freeze({load,list,importData,findObjectiveCandidates,stats,getMarkerStatuses,getAllMarkerStatuses,setMarkerStatus,statsByRegionType,exportData});
   }
   return Object.freeze({DB_VERSION,DEFAULT_DB,createGenshinMapCatalogIndexedDBStore});
 });
