@@ -774,9 +774,15 @@
       return reject('بيانات مرشح ملون غير مكتملة؛ يلزم الموقع واللون ونسبة الأبعاد والمساحة.');
     if(frames.some(frame=>frame.candidates.length===0))
       return reject('لم تظهر مرشحات ملونة في أحد الإطارات؛ لا يمكن إثبات الاستمرارية.');
-    const colorDistance=(a,b)=>Math.sqrt(
-      (a.r-b.r)**2+(a.g-b.g)**2+(a.b-b.b)**2
-    );
+    // Compare chromaticity rather than raw RGB intensity so uniform exposure changes
+    // do not masquerade as a different marker color.
+    const colorDistance=(a,b)=>{
+      const sumA=a.r+a.g+a.b,sumB=b.r+b.g+b.b;
+      if(sumA<=0||sumB<=0)return Infinity;
+      const ar=a.r/sumA,ag=a.g/sumA,ab=a.b/sumA;
+      const br=b.r/sumB,bg=b.g/sumB,bb=b.b/sumB;
+      return 255*Math.hypot(ar-br,ag-bg,ab-bb);
+    };
     if(expectedCandidateCount>8)
       return reject('عدد العلامات كبير لإجراء مطابقة شاملة موثوقة؛ يلزم تقليل المرشحات دون إسقاطها تلقائياً.');
     let tracks=frames[0].candidates.map(candidate=>({
@@ -887,7 +893,16 @@
       Number.isFinite(c.aspectRatio)&&c.aspectRatio>0&&Number.isFinite(c.pixelArea)&&c.pixelArea>0;
     if(frames.some(frame=>!frame||!Array.isArray(frame.candidates)||frame.candidates.some(x=>!valid(x))))
       return reject('بيانات أحد المرشحات ناقصة؛ يلزم الموقع واللون والشكل والحجم.');
-    const colorDistance=(a,b)=>Math.hypot(a.r-b.r,a.g-b.g,a.b-b.b);
+    // Normalize RGB sums to reduce sensitivity to uniform lighting/exposure shifts.
+    const colorDistance=(a,b)=>{
+      const sumA=a.r+a.g+a.b,sumB=b.r+b.g+b.b;
+      if(sumA<=0||sumB<=0)return Infinity;
+      return 255*Math.hypot(
+        a.r/sumA-b.r/sumB,
+        a.g/sumA-b.g/sumB,
+        a.b/sumA-b.b/sumB
+      );
+    };
     const score=(a,b)=>{
       const d=Math.hypot(a.center.x-b.center.x,a.center.y-b.center.y);
       const color=colorDistance(a.meanColor,b.meanColor);
