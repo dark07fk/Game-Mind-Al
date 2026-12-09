@@ -906,7 +906,7 @@
 
   function analyzeChromaticCandidateSetAcrossFrames(frameResults,{
     minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,
-    ambiguityScoreMargin=0.05,maxGapFrames=1,
+    ambiguityScoreMargin=0.05,maxGapFrames=1,predictionWeight=0.5,
     maxRecoveryColorDistance=24,maxRecoveryAspectDelta=0.25,maxRecoveryAreaRatioDelta=0.3,
     maxFrameGapMs=750
   }={}){
@@ -918,6 +918,7 @@
       !Number.isFinite(maxAspectDelta)||maxAspectDelta<=0||
       !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1||
       !Number.isFinite(ambiguityScoreMargin)||ambiguityScoreMargin<0||
+      !Number.isFinite(predictionWeight)||predictionWeight<0||predictionWeight>1||
       !Number.isInteger(maxGapFrames)||maxGapFrames<0||maxGapFrames>1||
       !Number.isFinite(maxRecoveryColorDistance)||maxRecoveryColorDistance<=0||
       !Number.isFinite(maxRecoveryAspectDelta)||maxRecoveryAspectDelta<=0||
@@ -946,13 +947,24 @@
         a.b/sumA-b.b/sumB
       );
     };
-    const score=(a,b)=>{
-      const d=Math.hypot(a.center.x-b.center.x,a.center.y-b.center.y);
-      const color=colorDistance(a.meanColor,b.meanColor);
-      const aspect=Math.abs(a.aspectRatio-b.aspectRatio);
-      const area=Math.abs(a.pixelArea-b.pixelArea)/Math.max(a.pixelArea,b.pixelArea);
+    const score=(track,candidate,frameIndex)=>{
+      const last=track.last;
+      const d=Math.hypot(last.center.x-candidate.center.x,last.center.y-candidate.center.y);
+      const color=colorDistance(last.meanColor,candidate.meanColor);
+      const aspect=Math.abs(last.aspectRatio-candidate.aspectRatio);
+      const area=Math.abs(last.pixelArea-candidate.pixelArea)/Math.max(last.pixelArea,candidate.pixelArea);
       if(d>maxDrift||color>maxColorDistance||aspect>maxAspectDelta||area>maxAreaRatioDelta)return Infinity;
-      return d/maxDrift+color/maxColorDistance+aspect/maxAspectDelta+area/maxAreaRatioDelta;
+      const previousIndex=track.observationFrameIndexes[track.observationFrameIndexes.length-2];
+      const previous=track.observations[track.observations.length-2];
+      let predictionError=0;
+      if(previous&&Number.isInteger(previousIndex)&&track.lastFrame>previousIndex){
+        const span=track.lastFrame-previousIndex,steps=frameIndex-track.lastFrame;
+        const predicted={x:last.center.x+(last.center.x-previous.center.x)/span*steps,
+          y:last.center.y+(last.center.y-previous.center.y)/span*steps};
+        predictionError=Math.hypot(candidate.center.x-predicted.x,candidate.center.y-predicted.y);
+      }
+      return d/maxDrift+predictionWeight*predictionError/maxDrift+
+        color/maxColorDistance+aspect/maxAspectDelta+area/maxAreaRatioDelta;
     };
     let previousTimestamp=-Infinity;
     for(const frame of frames){
@@ -982,7 +994,7 @@
           const recoveryCompatible=!isRecovery||
             (colorDelta<=maxRecoveryColorDistance&&aspectDelta<=maxRecoveryAspectDelta&&
               areaRatioDelta<=maxRecoveryAreaRatioDelta);
-          return {track,score:recoveryCompatible?score(track.last,candidates[ci]):Infinity};
+          return {track,score:recoveryCompatible?score(track,candidates[ci],fi):Infinity};
         }).filter(item=>Number.isFinite(item.score)).sort((a,b)=>a.score-b.score);
         if(owners.length>1&&owners[1].score-owners[0].score<=ambiguityScoreMargin)
           return reject('العلامة العائدة تناسب أكثر من مسار محتمل؛ رُفض ربطها لتجنب تبديل الهوية.',{
@@ -1011,7 +1023,7 @@
           const strictRecoveryMatch=!isRecovery||
             (colorDelta<=maxRecoveryColorDistance&&aspectDelta<=maxRecoveryAspectDelta&&
               areaRatioDelta<=maxRecoveryAreaRatioDelta);
-          return {candidate,index,score:strictRecoveryMatch?score(track.last,candidate):Infinity};
+          return {candidate,index,score:strictRecoveryMatch?score(track,candidate,fi):Infinity};
         }).filter(x=>Number.isFinite(x.score)&&candidateBestOwners.get(x.index)===track.id).sort((a,b)=>a.score-b.score);
         if(options.length>1&&Math.abs(options[0].score-options[1].score)<=ambiguityScoreMargin)
           return reject('توجد مطابقتان متقاربتان لمسار واحد؛ لا يمكن فصل المرشحات بثقة.');
