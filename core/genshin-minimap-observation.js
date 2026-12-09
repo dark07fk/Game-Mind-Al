@@ -1333,11 +1333,19 @@
       const anchor=clean[omitted];
       const px=x[0]*anchor.mini.x+x[1]*anchor.mini.y+x[2];
       const py=y[0]*anchor.mini.x+y[1]*anchor.mini.y+y[2];
-      residuals.push(Math.hypot(px-anchor.world.x,py-anchor.world.y));
+      residuals.push({
+        anchorIndex:omitted,
+        referenceId:anchor.provenance?.referenceId||null,
+        catalogMarkerId:anchor.provenance?.catalogMarkerId||null,
+        residual:Math.hypot(px-anchor.world.x,py-anchor.world.y)
+      });
     }
-    const maxResidual=Math.max(...residuals);
-    const meanResidual=residuals.reduce((sum,value)=>sum+value,0)/residuals.length;
-    if(maxResidual>tolerance)throw new RangeError('فشل تحقق المعايرة: اختلاف النقاط المرجعية أكبر من الحد المسموح.');
+    const maxResidual=Math.max(...residuals.map(item=>item.residual));
+    const meanResidual=residuals.reduce((sum,item)=>sum+item.residual,0)/residuals.length;
+    const worstResidual=residuals.reduce((worst,item)=>item.residual>worst.residual?item:worst,residuals[0]);
+    if(maxResidual>tolerance)throw new RangeError('فشل تحقق المعايرة عند المرجع '+
+      (worstResidual.referenceId||('رقم '+(worstResidual.anchorIndex+1)))+
+      ': خطأ التحقق '+worstResidual.residual.toFixed(4)+' يتجاوز الحد '+tolerance+'.');
     const {x,y}=fit(clean);
     return Object.freeze({
       source:'user_calibrated_affine_map_leave_one_out',
@@ -1346,6 +1354,9 @@
       anchorCount:clean.length,validationAnchorCount:residuals.length,
       provenanceComplete,provenanceStatus:provenanceComplete?'user_attested_all_anchors':'unverified_missing_anchor_sources',
       provenanceReferences,
+      validationResiduals:Object.freeze(residuals.map(item=>Object.freeze({
+        ...item,withinTolerance:item.residual<=tolerance
+      }))),
       geometry:Object.freeze(geometry),
       worldGeometry:Object.freeze(worldGeometry),
       maxValidationResidual:maxResidual,meanValidationResidual:meanResidual,
