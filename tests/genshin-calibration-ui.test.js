@@ -107,3 +107,14 @@ test('offers imported-catalog OCR floor suggestion with a separate confirmation 
   assert.ok(ui.includes('confirmFloorSuggestion'));
   assert.ok(ui.includes('لم يتم تحليل الطابق'));
 });
+
+test('captures three strictly newer stable frames before suggesting map identity',()=>{
+  const fs=require('node:fs');
+  const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+  assert.ok(ui.includes('captureIdentityOcrFrames'));
+  assert.ok(ui.includes('current <= previous'));
+  assert.ok(ui.includes('afterOcr !== beforeOcr'));
+  assert.ok(ui.includes('analyzeIdentitySequence'));
+  assert.ok(ui.includes('اقتراح OCR ثابت عبر'));
+  assert.ok(ui.includes('اقتراح الطابق ثابت عبر'));
+});
