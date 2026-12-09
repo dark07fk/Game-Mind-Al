@@ -982,3 +982,38 @@ test('rejects transform diagnostics that refer to different frame pairs',()=>{
  assert.equal(result.available,false);
  assert.equal(result.canInferPlayerPosition,false);
 });
+
+
+test('rejects minimap tracking when frame timestamps contain a dropped-frame gap',()=>{
+ const {analyzeMarkerFrameSequence}=require('../core/genshin-minimap-observation');
+ const frames=[1000,1100,2100].map((capturedAtMs,i)=>({
+  capturedAtMs,candidates:[{center:{x:0.4+i*0.001,y:0.6}}],imageWidth:320,imageHeight:240
+ }));
+ const result=analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:2200,maxFrameGapMs:500});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/فجوة زمنية/);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects minimap tracking when frame dimensions change within a sequence',()=>{
+ const {analyzeMarkerFrameSequence}=require('../core/genshin-minimap-observation');
+ const frames=[1000,1100,1200].map((capturedAtMs,i)=>({
+  capturedAtMs,candidates:[{center:{x:0.4+i*0.001,y:0.6}}],
+  imageWidth:i===1?640:320,imageHeight:240
+ }));
+ const result=analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:1300});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/تغيّرت أبعاد الصورة/);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects incomplete or invalid frame dimensions before minimap tracking',()=>{
+ const {analyzeMarkerFrameSequence}=require('../core/genshin-minimap-observation');
+ const frames=[1000,1100,1200].map((capturedAtMs,i)=>({
+  capturedAtMs,candidates:[{center:{x:0.4+i*0.001,y:0.6}}],
+  imageWidth:i===1?0:320,imageHeight:240
+ }));
+ const result=analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:1300});
+ assert.equal(result.available,false);
+ assert.equal(result.canGuideMovement,false);
+});
