@@ -222,12 +222,12 @@ test('supports calibrated color tolerance without assuming every player marker i
   const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
   const width=24,height=20,data=new Uint8ClampedArray(width*height*4);
   for(let y=8;y<11;y++)for(let x=10;x<13;x++){
-    const i=(y*width+x)*4;data[i]=245;data[i+1]=220;data[i+2]=205;data[i+3]=255;
+    const i=(y*width+x)*4;data[i]=255;data[i+1]=225;data[i+2]=205;data[i+3]=255;
   }
   const rect={left:0,top:0,right:1,bottom:1};
   const strict=findBrightMarkerCandidates({width,height,data},{rect});
   assert.equal(strict.candidates.length,0);
-  const tuned=findBrightMarkerCandidates({width,height,data},{rect,maxColorSpread:48});
+  const tuned=findBrightMarkerCandidates({width,height,data},{rect,maxColorSpread:52});
   assert.equal(tuned.candidates.length,1);
   assert.ok(tuned.candidates[0].density>0.9);
   assert.ok(tuned.candidates[0].aspectRatio>0.9);
