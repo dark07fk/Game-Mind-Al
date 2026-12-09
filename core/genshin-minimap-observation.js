@@ -1685,6 +1685,7 @@
       return reject('لا يوجد اتجاه عالمي مرشح صالح للمقارنة.');
     if(!movementReference||movementReference.confirmedByUser!==true||
       movementReference.kind!=='user_guided_manual_movement'||
+      movementReference.coordinateSource!=='user_entered_from_world_map'||
       !Number.isFinite(movementReference.startedAtMs)||
       !Number.isFinite(movementReference.endedAtMs)||
       movementReference.startedAtMs<=0||movementReference.endedAtMs<=movementReference.startedAtMs)
