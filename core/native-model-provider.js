@@ -28,6 +28,40 @@ function createNativeModelProvider({
     return disposed ? Promise.reject(new Error('موفر النموذج المحلي مغلق')) : null;
   }
 
+  function cleanupRequest(request) {
+    clearTimeout(request.timer);
+    if (request.signal && request.abortHandler) {
+      request.signal.removeEventListener('abort', request.abortHandler);
+    }
+  }
+
+  function registerPending(map, id, request, signal, message) {
+    if (signal && typeof signal.addEventListener !== 'function') {
+      request.reject(new TypeError('إشارة الإلغاء غير صالحة'));
+      return false;
+    }
+    request.signal = signal || null;
+    request.abortHandler = () => {
+      if (map.get(id) !== request) return;
+      map.delete(id);
+      cleanupRequest(request);
+      request.reject(new Error(message));
+    };
+    map.set(id, request);
+    if (signal) {
+      if (signal.aborted) {
+        request.abortHandler();
+        return false;
+      }
+      signal.addEventListener('abort', request.abortHandler, { once: true });
+      if (signal.aborted) {
+        request.abortHandler();
+        return false;
+      }
+    }
+    return map.get(id) === request;
+  }
+
   function settle(serialized, failed) {
     let result;
     try { result = typeof serialized === 'string' ? JSON.parse(serialized) : serialized; } catch { return; }
@@ -35,7 +69,7 @@ function createNativeModelProvider({
     const request = pending.get(result.id);
     if (!request) return;
     pending.delete(result.id);
-    clearTimeout(request.timer);
+    cleanupRequest(request);
     if (failed) request.reject(new Error(String(result.error || 'فشل تشغيل النموذج المحلي')));
     else if (typeof result.text === 'string') request.resolve(result.text);
     else request.reject(new Error('استجابة النموذج المحلي غير صالحة'));
@@ -50,7 +84,7 @@ function createNativeModelProvider({
     const request = pendingOcr.get(result.id);
     if (!request) return;
     pendingOcr.delete(result.id);
-    clearTimeout(request.timer);
+    cleanupRequest(request);
     if (failed) request.reject(new Error(String(result.error || 'تعذر تحليل صورة الشاشة')));
     else if (typeof result.text === 'string' && Array.isArray(result.lines)) request.resolve(result);
     else request.reject(new Error('نتيجة تحليل الشاشة غير صالحة'));
@@ -65,7 +99,7 @@ function createNativeModelProvider({
     const request = pendingOcrInstall.get(result.id);
     if (!request) return;
     pendingOcrInstall.delete(result.id);
-    clearTimeout(request.timer);
+    cleanupRequest(request);
     if (failed) request.reject(new Error(String(result.error || 'تعذر تنزيل ملفات OCR العربي')));
     else if (result.verified === true && result.compatible === true &&
         Array.isArray(result.recognizerOutputShape) && result.recognizerOutputShape.length === 3 &&
@@ -88,7 +122,7 @@ function createNativeModelProvider({
     const request = pendingVision.get(result.id);
     if (!request) return;
     pendingVision.delete(result.id);
-    clearTimeout(request.timer);
+    cleanupRequest(request);
     if (failed) request.reject(new Error(String(result.error || 'تعذر تحليل الصورة بالنموذج المحلي')));
     else if (typeof result.text === 'string' && result.text.length <= 20000) request.resolve(result.text);
     else request.reject(new Error('استجابة تحليل الرؤية غير صالحة'));
@@ -104,7 +138,7 @@ function createNativeModelProvider({
     return id;
   }
 
-  function generateText(prompt) {
+  function generateText(prompt, { signal } = {}) {
     const closed = rejectIfDisposed();
     if (closed) return closed;
     if (typeof prompt !== 'string' || !prompt.trim()) return Promise.reject(new TypeError('النص المطلوب توليده فارغ'));
@@ -112,26 +146,34 @@ function createNativeModelProvider({
     let id;
     try { id = createId([pending, pendingOcr, pendingOcrInstall, pendingVision]); } catch (error) { return Promise.reject(error); }
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { pending.delete(id); reject(new Error('انتهت مهلة النموذج المحلي')); }, timeoutMs);
-      pending.set(id, { resolve, reject, timer });
-      try { nativeApi.generate(prompt, id); } catch (error) { pending.delete(id); clearTimeout(timer); reject(error); }
+      const request = { resolve, reject, timer: null };
+      request.timer = setTimeout(() => {
+        if (pending.get(id) !== request) return;
+        pending.delete(id); cleanupRequest(request); reject(new Error('انتهت مهلة النموذج المحلي'));
+      }, timeoutMs);
+      if (!registerPending(pending, id, request, signal, 'انتهى طلب النموذج المحلي بسبب الإيقاف')) return;
+      try { nativeApi.generate(prompt, id); } catch (error) { pending.delete(id); cleanupRequest(request); reject(error); }
     });
   }
 
-  function recognizeLatestFrame() {
+  function recognizeLatestFrame({ signal } = {}) {
     const closed = rejectIfDisposed();
     if (closed) return closed;
     if (typeof nativeApi.recognizeLatestFrame !== 'function') return Promise.reject(new Error('ميزة تحليل نصوص الشاشة غير متاحة'));
     let id;
     try { id = createId([pending, pendingOcr, pendingOcrInstall, pendingVision]); } catch (error) { return Promise.reject(error); }
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { pendingOcr.delete(id); reject(new Error('انتهت مهلة تحليل الشاشة')); }, timeoutMs);
-      pendingOcr.set(id, { resolve, reject, timer });
-      try { nativeApi.recognizeLatestFrame(id); } catch (error) { pendingOcr.delete(id); clearTimeout(timer); reject(error); }
+      const request = { resolve, reject, timer: null };
+      request.timer = setTimeout(() => {
+        if (pendingOcr.get(id) !== request) return;
+        pendingOcr.delete(id); cleanupRequest(request); reject(new Error('انتهت مهلة تحليل الشاشة'));
+      }, timeoutMs);
+      if (!registerPending(pendingOcr, id, request, signal, 'انتهى طلب OCR بسبب الإيقاف')) return;
+      try { nativeApi.recognizeLatestFrame(id); } catch (error) { pendingOcr.delete(id); cleanupRequest(request); reject(error); }
     });
   }
 
-  function analyzeLatestFrame(prompt) {
+  function analyzeLatestFrame(prompt, { signal } = {}) {
     const closed = rejectIfDisposed();
     if (closed) return closed;
     if (typeof prompt !== 'string' || !prompt.trim()) return Promise.reject(new TypeError('تعليمات تحليل الصورة فارغة'));
@@ -140,22 +182,30 @@ function createNativeModelProvider({
     let id;
     try { id = createId([pending, pendingOcr, pendingOcrInstall, pendingVision]); } catch (error) { return Promise.reject(error); }
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { pendingVision.delete(id); reject(new Error('انتهت مهلة تحليل الصورة')); }, Math.max(timeoutMs, 180000));
-      pendingVision.set(id, { resolve, reject, timer });
-      try { nativeApi.analyzeLatestFrame(prompt, id); } catch (error) { pendingVision.delete(id); clearTimeout(timer); reject(error); }
+      const request = { resolve, reject, timer: null };
+      request.timer = setTimeout(() => {
+        if (pendingVision.get(id) !== request) return;
+        pendingVision.delete(id); cleanupRequest(request); reject(new Error('انتهت مهلة تحليل الصورة'));
+      }, Math.max(timeoutMs, 180000));
+      if (!registerPending(pendingVision, id, request, signal, 'انتهى طلب الرؤية بسبب الإيقاف')) return;
+      try { nativeApi.analyzeLatestFrame(prompt, id); } catch (error) { pendingVision.delete(id); cleanupRequest(request); reject(error); }
     });
   }
 
-  function installArabicOcrModels() {
+  function installArabicOcrModels({ signal } = {}) {
     const closed = rejectIfDisposed();
     if (closed) return closed;
     if (typeof nativeApi.installArabicOcrModels !== 'function') return Promise.reject(new Error('تنزيل نماذج OCR العربي غير متاح'));
     let id;
     try { id = createId([pending, pendingOcr, pendingOcrInstall, pendingVision]); } catch (error) { return Promise.reject(error); }
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { pendingOcrInstall.delete(id); reject(new Error('انتهت مهلة تنزيل ملفات OCR العربي')); }, Math.max(timeoutMs, 300000));
-      pendingOcrInstall.set(id, { resolve, reject, timer });
-      try { nativeApi.installArabicOcrModels(id); } catch (error) { pendingOcrInstall.delete(id); clearTimeout(timer); reject(error); }
+      const request = { resolve, reject, timer: null };
+      request.timer = setTimeout(() => {
+        if (pendingOcrInstall.get(id) !== request) return;
+        pendingOcrInstall.delete(id); cleanupRequest(request); reject(new Error('انتهت مهلة تنزيل ملفات OCR العربي'));
+      }, Math.max(timeoutMs, 300000));
+      if (!registerPending(pendingOcrInstall, id, request, signal, 'انتهى تثبيت OCR بسبب الإيقاف')) return;
+      try { nativeApi.installArabicOcrModels(id); } catch (error) { pendingOcrInstall.delete(id); cleanupRequest(request); reject(error); }
     });
   }
 
@@ -207,7 +257,7 @@ function createNativeModelProvider({
       [pending, 'تم إغلاق موفر النموذج المحلي']
     ];
     for (const [map, message] of groups) {
-      for (const request of map.values()) { clearTimeout(request.timer); request.reject(new Error(message)); }
+      for (const request of map.values()) { cleanupRequest(request); request.reject(new Error(message)); }
       map.clear();
     }
     for (const name of ['_resolve','_reject','_resolveOCR','_rejectOCR','_resolveArabicOcrInstall','_rejectArabicOcrInstall','_resolveVision','_rejectVision']) delete callbackTarget[name];
