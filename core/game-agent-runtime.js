@@ -273,6 +273,39 @@
       bars,verified:false};
   }
 
+  function assessEnemyCombatState(ocrText, healthBarAnalysis) {
+    const lines=(typeof ocrText==='string'?ocrText:'').split(/[\\n\\r]+/).map(line=>line.trim()).filter(Boolean);
+    const countPattern=/^(?:remaining opponents|opponents remaining|الخصوم المتبقون|الخصوم المتبقية)\\s*[:：]?\\s*(\\d{1,2})$/i;
+    const readings=[];
+    for(const line of lines){
+      const match=line.match(countPattern);
+      if(match&&Number(match[1])>=0&&Number(match[1])<=99)
+        readings.push({text:line,count:Number(match[1])});
+    }
+    const uniqueCounts=[...new Set(readings.map(item=>item.count))];
+    const enemyBars=healthBarAnalysis&&Array.isArray(healthBarAnalysis.bars)
+      ?healthBarAnalysis.bars.filter(bar=>bar&&bar.role==='enemy'):[];
+    const countStatus=uniqueCounts.length===1?'explicit_count_text_unverified':
+      uniqueCounts.length>1?'conflicting_count_text':'count_not_visible';
+    return {
+      status:uniqueCounts.length===1?'enemy_count_signal_visible':
+        uniqueCounts.length>1?'ambiguous_enemy_count':
+        enemyBars.length?'enemy_bar_region_observed':'enemy_state_unknown',
+      opponentCount:uniqueCounts.length===1?uniqueCounts[0]:null,
+      countReadings:readings.slice(0,6),
+      calibratedEnemyBarRegions:enemyBars.length,
+      enemyBarSignals:enemyBars.map(bar=>({
+        colorCoverage:Number.isFinite(bar.colorCoverage)?bar.colorCoverage:null,
+        fillExtentEstimate:Number.isFinite(bar.fillExtentEstimate)?bar.fillExtentEstimate:null,
+        fillExtentStatus:bar.fillExtentStatus||'unknown'
+      })),
+      countStatus,
+      verified:false,
+      canGuideCombat:false,
+      reason:'عدد الخصوم من OCR إشارة نصية غير مؤكدة؛ ومناطق أشرطة الخصوم معايرة يدوية ولا تثبت عدد الخصوم أو هويتهم أو حالتهم.'
+    };
+  }
+
   function matchCombatControlLabels(ocrLines, calibration, { maxDistance = 0.16, ambiguityMargin = 0.035 } = {}) {
     const labels = [
       { control:'attack', patterns:[/^(?:attack|normal attack|الهجوم|هجوم عادي)$/i] },
@@ -924,6 +957,7 @@
         combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text)),
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
         healthBarAnalysis,
+        enemyCombatAssessment: assessEnemyCombatState(observation.ocr.text, healthBarAnalysis),
         calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
         combatControlSequence: await captureCombatControlSequence(provider, getCalibration()),
         activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
@@ -1160,5 +1194,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
