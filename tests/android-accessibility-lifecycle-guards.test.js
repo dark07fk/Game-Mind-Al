@@ -146,3 +146,16 @@ test('model and projector loading share the inference mutex with vision requests
   assert.match(activity, /inferenceMutex = modelManager\.engineOperationMutex/);
   assert.match(bridge, /inferenceMutex\.withLock \{[\s\S]*?engine\.sendImagePrompt/);
 });
+
+test('process-wide inference engine survives Activity recreation without unsafe teardown', () => {
+  const manager = read('android/app/src/main/java/ai/gamemind/model/GameMindModelManager.kt');
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const destroy = activity.slice(activity.indexOf('override fun onDestroy()'));
+  assert.match(manager, /private var processInstance: GameMindModelManager\? = null/);
+  assert.match(manager, /fun getInstance\(context: Context\): GameMindModelManager/);
+  assert.match(manager, /engineOperationMutex\.withLock \{[\s\S]*?activeEngine\.cleanUp\(\)/);
+  assert.match(destroy, /jsBridge\?\.close\(\)/);
+  assert.match(destroy, /The inference engine is process-wide; do not destroy it when this Activity/);
+  assert.doesNotMatch(destroy, /modelManager\.[A-Za-z0-9_]*(?:close|dispose|cleanUp|shutdown)\(/i);
+  assert.doesNotMatch(destroy, /modelEngine\?\.cleanUp\(/);
+});
