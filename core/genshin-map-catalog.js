@@ -123,6 +123,48 @@
       reason:'مطابقة مكانية تقريبية بين إسقاط غير مؤكد وعلامة فهرس؛ لا تثبت موقع اللاعب ولا تسمح بتوجيه الحركة.'});
   }
 
+  function matchCalibrationAnchorsToCatalog(markers,anchors,{mapId,region,floor,coordinateTolerance=1e-6}={}) {
+    const reject=reason=>({available:false,verified:false,canGuideMovement:false,reason,matches:[]});
+    if(!Array.isArray(markers)||!Array.isArray(anchors)||anchors.length<4)
+      return reject('يلزم فهرس علامات وأربع نقاط معايرة على الأقل.');
+    const numericMapId=Number(mapId);
+    if(!Number.isInteger(numericMapId)||numericMapId<0||typeof region!=='string'||!region.trim()||
+      typeof floor!=='string'||!floor.trim())
+      return reject('هوية الخريطة أو المنطقة أو الطابق غير مكتملة.');
+    if(!Number.isFinite(coordinateTolerance)||coordinateTolerance<0||coordinateTolerance>0.01)
+      return reject('هامش مطابقة إحداثيات المصدر غير صالح.');
+    const byId=new Map();
+    for(const raw of markers){
+      let marker;
+      try{marker=normalizeMarker(raw);}catch(_){continue;}
+      if(byId.has(marker.id))return reject('الفهرس يحتوي على معرّف مرجع مكرر.');
+      byId.set(marker.id,marker);
+    }
+    const used=new Set(),matches=[];
+    for(let index=0;index<anchors.length;index++){
+      const anchor=anchors[index],id=typeof anchor?.referenceId==='string'?anchor.referenceId.trim():'';
+      if(!id)return reject('النقطة '+(index+1)+' لا تحتوي معرّف مرجع من فهرس الخرائط.');
+      if(used.has(id))return reject('تم تكرار المرجع '+id+' لأكثر من نقطة معايرة.');
+      used.add(id);
+      const marker=byId.get(id);
+      if(!marker)return reject('المرجع '+id+' غير موجود في فهرس الخرائط المستورد.');
+      if(marker.mapId!==numericMapId||marker.region!==region.trim()||(marker.floor||'')!==floor.trim())
+        return reject('هوية المرجع '+id+' لا تطابق الخريطة والمنطقة والطابق المحددين.');
+      if(!Number.isFinite(anchor.world?.x)||!Number.isFinite(anchor.world?.y)||
+        !Number.isFinite(marker.x)||!Number.isFinite(marker.y))
+        return reject('المرجع '+id+' يفتقد إحداثيات مصدر مكتملة.');
+      const dx=Math.abs(anchor.world.x-marker.x),dy=Math.abs(anchor.world.y-marker.y);
+      if(dx>coordinateTolerance||dy>coordinateTolerance)
+        return reject('إحداثيات النقطة '+(index+1)+' لا تطابق إحداثيات المرجع '+id+' في الفهرس.');
+      matches.push(Object.freeze({anchorIndex:index,markerId:marker.id,title:marker.title,
+        mapId:marker.mapId,region:marker.region,floor:marker.floor||null,
+        world:Object.freeze({x:marker.x,y:marker.y}),sourceVerified:true}));
+    }
+    return Object.freeze({available:true,verified:false,canGuideMovement:false,
+      source:'imported_genshin_map_catalog',mapId:numericMapId,region:region.trim(),floor:floor.trim(),
+      matches:Object.freeze(matches),reason:'تطابقت مراجع النقاط وإحداثياتها وهوية الخريطة مع فهرس المواقع المستورد؛ هذا تحقق من المصدر وليس إثباتاً لموقع اللاعب.'});
+  }
+
   function findMarkersByConfirmedType(markers,{confirmedType='',region='',mapId,floor,limit=20}={}){
     if(!Array.isArray(markers))throw new TypeError('قائمة مواقع الخريطة غير صالحة');
     if(!TYPES.includes(confirmedType)||confirmedType==='other')
@@ -322,5 +364,5 @@
     }
     return Object.freeze({load,list,importData,findObjectiveCandidates,stats,exportData});
   }
-  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,inferObjectiveTypeFromGoal,findObjectiveCandidates,rankObjectiveCandidates,findMarkersByConfirmedType,assessPlayerRelativeWaypoint,assessProjectedWaypointCandidate,createGenshinMapCatalogStore});
+  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,inferObjectiveTypeFromGoal,findObjectiveCandidates,rankObjectiveCandidates,findMarkersByConfirmedType,matchCalibrationAnchorsToCatalog,assessPlayerRelativeWaypoint,assessProjectedWaypointCandidate,createGenshinMapCatalogStore});
 });
