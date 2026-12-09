@@ -83,6 +83,43 @@ test('normalizes numeric-string map IDs for the numeric map catalog', async () =
   assert.equal(perception.minimapIdentityAssessment.mapId,7);
 });
 
+test('surfaces only a same-frame manual minimap projection as unverified position evidence', async () => {
+  const provider=makeProvider();
+  provider.getMinimapPositionProjection=async()=>({
+    available:true,source:'manually_selected_marker_with_calibrated_transform',
+    mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100
+  });
+  const runtime=createGameMindAgentRuntime({
+    goal:'استكشف المنطقة',provider,touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'}}),
+    isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  const perception=await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.positionAssessment.status,'world_projection_unverified');
+  assert.equal(perception.positionAssessment.x,12.5);
+  assert.equal(perception.positionAssessment.verified,false);
+  assert.equal(perception.positionAssessment.canGuideMovement,false);
+  assert.equal(perception.positionAssessment.frameCapturedAtMs,100);
+});
+
+test('rejects a minimap projection when its frame timestamp differs from the observation', async () => {
+  const provider=makeProvider();
+  provider.getMinimapPositionProjection=async()=>({
+    available:true,mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:99
+  });
+  const runtime=createGameMindAgentRuntime({
+    goal:'استكشف المنطقة',provider,touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'}}),
+    isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  const perception=await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.positionAssessment.status,'unavailable');
+  assert.equal(perception.positionAssessment.verified,false);
+  assert.equal(perception.positionAssessment.canGuideMovement,false);
+});
+
 test('retries observation when the screen changes during OCR and returns a matching frame', async () => {
   const provider = makeProvider();
   const frames = [
