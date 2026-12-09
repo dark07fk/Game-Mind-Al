@@ -200,14 +200,20 @@
         };
         try {
           if (!latestTrackingResult || !minimapRect) throw new Error('أعد تحليل الخريطة قبل تأكيد المؤشر.');
+          const currentSnapshot = typeof getFrameSnapshot === 'function' ? getFrameSnapshot() : null;
+          const currentFrameTime = currentSnapshot && Number(currentSnapshot.capturedAtMs);
+          const markerFrameTime = Number(trackedMarker.latestFrameCapturedAtMs);
+          if (!Number.isFinite(currentFrameTime) || !Number.isFinite(markerFrameTime) ||
+              currentFrameTime < markerFrameTime) throw new Error('تعذر التحقق من حداثة إطار المؤشر.');
           const observation = api.buildObservation({
             rect:minimapRect,
             playerMarker:confirmed.center,
-            frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
+            frameCapturedAtMs:markerFrameTime,
             mapId:identity.mapId,
             region:identity.region,
             floor:identity.floor,
-            nowMs:latestTrackingResult.latestCapturedAtMs
+            nowMs:currentFrameTime,
+            maxAgeMs:1500
           });
           if (!observation.available) throw new Error(observation.reason || 'تعذر إنشاء الرصد.');
           onObservation(observation);
