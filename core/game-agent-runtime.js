@@ -288,8 +288,10 @@
       if (['loading', 'menu', 'dialogue'].includes(context.perception.sceneState)) return false;
       if (action.type === 'tap_button') {
         if (action.button !== 'interact') return false;
-        const visibleChoice = /\b(play|talk|continue|confirm|interact)\b|ابدأ|تحدث|متابعة|تأكيد|تفاعل/i;
-        return context.perception.lines.some(line => visibleChoice.test(line.text));
+        const visibleChoice = /^(?:play|talk(?: to [\p{L}\p{N} '’.-]{1,80})?|continue|confirm|interact|ابدأ|تحدث(?: مع .{1,60})?|متابعة|تأكيد|تفاعل)[.!…؟]*$/iu;
+        return context.perception.lines.some(line =>
+          typeof line.text === 'string' && visibleChoice.test(line.text.trim())
+        );
       }
       if (action.type === 'move_vector') {
         if (context.perception.visionReady !== true || typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
