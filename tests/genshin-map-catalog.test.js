@@ -274,9 +274,9 @@ test('reports region map and floor identity checks independently for manual revi
  const candidate={marker:{id:'m',type:'chest',region:'Mondstadt',mapId:4,floor:'Surface'},
   evidence:{screenTitleMatch:true}};
  const cases=[
-  {identity:{regionMatch:false,mapIdMatch:true,floorMatch:true},options:{region:'Liyue',mapId:4,floor:'Surface'}},
-  {identity:{regionMatch:true,mapIdMatch:false,floorMatch:true},options:{region:'Mondstadt',mapId:5,floor:'Surface'}},
-  {identity:{regionMatch:true,mapIdMatch:true,floorMatch:false},options:{region:'Mondstadt',mapId:4,floor:'Underground'}}
+  {identity:{complete:true,regionMatch:false,mapIdMatch:true,floorMatch:true,allMatch:false},options:{region:'Liyue',mapId:4,floor:'Surface'}},
+  {identity:{complete:true,regionMatch:true,mapIdMatch:false,floorMatch:true,allMatch:false},options:{region:'Mondstadt',mapId:5,floor:'Surface'}},
+  {identity:{complete:true,regionMatch:true,mapIdMatch:true,floorMatch:false,allMatch:false},options:{region:'Mondstadt',mapId:4,floor:'Underground'}}
  ];
  for(const item of cases){
   const result=rankObjectiveCandidates([candidate],{
