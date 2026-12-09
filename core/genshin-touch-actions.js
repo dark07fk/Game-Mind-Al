@@ -26,6 +26,12 @@
           !validPoint({ x: rect.right, y: rect.bottom }) ||
           rect.right <= rect.left || rect.bottom <= rect.top) return false;
     }
+    if (calibration.zones.minimap !== undefined) {
+      const rect = calibration.zones.minimap;
+      if (!rect || !validPoint({ x: rect.left, y: rect.top }) ||
+          !validPoint({ x: rect.right, y: rect.bottom }) ||
+          rect.right - rect.left < 0.04 || rect.bottom - rect.top < 0.04) return false;
+    }
     return true;
   }
 
