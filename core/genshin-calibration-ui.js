@@ -136,7 +136,7 @@
         '<strong data-step></strong><span data-progress></span>' +
         '<div class="gm-calibration-image-wrap"><img alt="إطار شاشة اللعبة للمعايرة"></div>' +
         '<p data-status aria-live="polite">اضغط النقطة المطلوبة على الصورة.</p>' +
-        '<div data-marker-preview style="position:relative;display:none"><img data-marker-image alt="معاينة إطار الخريطة" style="width:100%;display:block"><span data-marker-dot style="position:absolute;width:18px;height:18px;border:3px solid #00e6ce;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></span><span data-chromatic-dot aria-label="مرشح ملون غير معروف النوع" style="position:absolute;width:22px;height:22px;border:3px dashed #ffb84d;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;display:none"></span></div>' +
+        '<div data-marker-preview style="position:relative;display:none"><img data-marker-image alt="معاينة إطار الخريطة" style="width:100%;display:block"><span data-marker-dot style="position:absolute;width:18px;height:18px;border:3px solid #00e6ce;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></span><span data-chromatic-dot aria-label="مرشح ملون غير معروف النوع" style="position:absolute;width:22px;height:22px;border:3px dashed #ffb84d;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;display:none"></span><span data-candidate-dots style="position:absolute;inset:0;pointer-events:none"></span></div>' +
         '<pre data-marker-diagnostics aria-live="polite" style="white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px"></pre>' +
         '<fieldset data-catalog-overlay><legend>مقارنة مرشحات الخريطة مع فهرس العلامات</legend>' +
         '<p>اختر نوع العلامة بنفسك. النتائج تقارب مكاني غير مؤكد ولا تتعرف على الأيقونات.</p>' +
@@ -264,6 +264,14 @@
             (item.ambiguous ? 'ملتبس' : item.available ? 'متاح' : 'لا يوجد') +
             '\nالسبب: ' + item.reason
           );
+          const rawCandidates = Array.isArray(result.chromaticFrameCandidates)
+            ? result.chromaticFrameCandidates : [];
+          const candidateSummary = rawCandidates.length
+            ? 'مرشحات الإطار الأخير (' + rawCandidates.length + '): ' +
+              rawCandidates.map(item => '#' + item.index + ' عند (' +
+                Number(item.center.x).toFixed(3) + ', ' +
+                Number(item.center.y).toFixed(3) + ')').join(' · ')
+            : 'لا توجد مرشحات ملونة في آخر إطار محلل.';
           const chromaticTracking = result.chromaticTracking;
           const chromaticSummary = chromaticTracking
             ? 'استمرارية اللون والشكل: ' + (chromaticTracking.available
@@ -274,8 +282,8 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\n\n') +
-            '\n\n' + chromaticSummary +
-            '\n\nتنبيه: اتساق اللون والشكل لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب.';
+            '\n\n' + candidateSummary + '\n' + chromaticSummary +
+            '\n\nتنبيه: الدوائر الصفراء تعرض مكونات بكسلية من آخر إطار محلل فقط؛ لا تتعرف على نوع الأيقونة ولا تثبت هوية اللاعب أو موقع العلامة.';
           if (!result.tracking.available) throw new Error(result.tracking.reason || 'لم يثبت وجود مرشح واحد ثابت.');
           trackedMarker = result.tracking;
           latestTrackingResult = result;
@@ -291,13 +299,18 @@
           dot.style.left = (trackedMarker.center.x*100)+'%';
           dot.style.top = (trackedMarker.center.y*100)+'%';
           const chromaticDot = overlay.querySelector('[data-chromatic-dot]');
-          if (result.chromaticTracking?.available) {
-            chromaticDot.style.left = (result.chromaticTracking.center.x*100)+'%';
-            chromaticDot.style.top = (result.chromaticTracking.center.y*100)+'%';
-            chromaticDot.style.display = 'block';
-          } else {
-            chromaticDot.style.display = 'none';
-          }
+          chromaticDot.style.display = 'none';
+          const candidateDots = overlay.querySelector('[data-candidate-dots]');
+          candidateDots.replaceChildren();
+          rawCandidates.forEach(candidate => {
+            const dot = document.createElement('span');
+            dot.textContent = String(candidate.index);
+            dot.setAttribute('aria-label','مرشح بصري غير مصنف رقم '+candidate.index);
+            dot.style.cssText = 'position:absolute;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border:2px dashed #ffb84d;border-radius:50%;background:#171717cc;color:#fff;font-size:11px;font-weight:bold;transform:translate(-50%,-50%)';
+            dot.style.left = (candidate.center.x*100)+'%';
+            dot.style.top = (candidate.center.y*100)+'%';
+            candidateDots.appendChild(dot);
+          });
           confirmButton.disabled = false;
           showMessage('مرشح بصري ثابت عبر 3 إطارات. راجع الدائرة ثم أكّد يدوياً إذا كانت على مؤشر اللاعب.');
         } catch (error) {
