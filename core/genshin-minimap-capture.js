@@ -59,7 +59,16 @@
       reason:frame.chromaticDetection?.reason||'كاشف الألوان غير متاح.',
       detector:frame.chromaticDetection?.diagnostics||null
     }));
-    return Object.freeze({tracking,chromaticTracking,diagnostics,chromaticDiagnostics,previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
+    const latestChromaticFrame=frames[frames.length-1];
+    const latestChromaticCandidates=Array.isArray(latestChromaticFrame?.chromaticDetection?.candidates)
+      ?latestChromaticFrame.chromaticDetection.candidates.map((candidate,index)=>Object.freeze({
+        index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
+        aspectRatio:candidate.aspectRatio,meanColor:Object.freeze({...candidate.meanColor})
+      })): [];
+    return Object.freeze({tracking,chromaticTracking,diagnostics,chromaticDiagnostics,
+      chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
+      chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
+      previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
       frameCount:frames.length,canGuideMovement:false});
   }
 
