@@ -472,8 +472,6 @@
       };
       analyzeButton.onclick = async () => {
         if(markerAnalysisInFlight)return;
-        markerAnalysisInFlight=true;
-        analyzeButton.disabled=true;
         trackedMarker = null;
         latestTrackingResult = null;
         trackingIdentitySnapshot = null;
@@ -486,6 +484,8 @@
         const capture = window.GameMindGenshinMinimapCapture;
         if (!first || !last) { showMessage('حدد زاويتي الخريطة المصغّرة أولاً.'); return; }
         if (typeof getFrameSnapshot !== 'function' || !api || !capture) { showMessage('مصدر الإطارات أو محلل الخريطة غير متاح.'); return; }
+        markerAnalysisInFlight=true;
+        analyzeButton.disabled=true;
         try {
           const rect = {left:first.x,top:first.y,right:last.x,bottom:last.y};
           minimapRect = rect;
