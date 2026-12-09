@@ -367,3 +367,39 @@ test('rejects multiple persistent spatial tracks even when one is visually stead
   assert.equal(result.available,false);
   assert.equal(result.canGuideMovement,false);
 });
+
+test('rejects world calibration anchors clustered into a small area',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0.1,y:0.1},world:{x:0,y:0}},
+    {minimap:{x:0.2,y:0.1},world:{x:10,y:0}},
+    {minimap:{x:0.1,y:0.2},world:{x:0,y:10}},
+    {minimap:{x:0.2,y:0.2},world:{x:10,y:10}}
+  ];
+  assert.throws(()=>calibrateWorldTransform({mapId:'map',region:'Mondstadt',floor:'Ground',anchors}),/متقاربة أو شبه خطية/);
+});
+
+test('rejects near-collinear world calibration anchors even when their ranges appear broad',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0.05,y:0.05},world:{x:5,y:5}},
+    {minimap:{x:0.35,y:0.35001},world:{x:35,y:35}},
+    {minimap:{x:0.65,y:0.64999},world:{x:65,y:65}},
+    {minimap:{x:0.95,y:0.95},world:{x:95,y:95}}
+  ];
+  assert.throws(()=>calibrateWorldTransform({mapId:'map',region:'Mondstadt',floor:'Ground',anchors}),/متقاربة أو شبه خطية/);
+});
+
+test('reports calibration anchor spatial coverage when geometry is sufficient',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0.05,y:0.05},world:{x:5,y:5}},
+    {minimap:{x:0.95,y:0.05},world:{x:95,y:5}},
+    {minimap:{x:0.05,y:0.95},world:{x:5,y:95}},
+    {minimap:{x:0.95,y:0.95},world:{x:95,y:95}}
+  ];
+  const result=calibrateWorldTransform({mapId:'map',region:'Mondstadt',floor:'Ground',anchors});
+  assert.ok(result.geometry.coverageRatio>0.01);
+  assert.ok(result.geometry.minorVariance>=1e-4);
+  assert.equal(result.anchorCount,4);
+});
