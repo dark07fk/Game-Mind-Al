@@ -93,3 +93,13 @@ test('returns wait duration without sending a gesture', () => {
   assert.equal(result.dispatched, false);
   assert.deepEqual(calls, []);
 });
+
+
+test('validates optional minimap calibration bounds without breaking older calibrations',()=>{
+  const withMinimap={...calibration,zones:{...calibration.zones,
+    minimap:{left:0.78,top:0.06,right:0.97,bottom:0.28}}};
+  assert.equal(validateCalibration(calibration),true);
+  assert.equal(validateCalibration(withMinimap),true);
+  assert.equal(validateCalibration({...withMinimap,zones:{...withMinimap.zones,
+    minimap:{left:0.9,top:0.2,right:0.8,bottom:0.1}}}),false);
+});
