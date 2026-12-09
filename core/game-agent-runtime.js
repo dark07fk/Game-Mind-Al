@@ -199,6 +199,47 @@
     };
   }
 
+  function analyzeCalibratedHealthBars(imageData, regions) {
+    if (!imageData || !Number.isInteger(imageData.width) || !Number.isInteger(imageData.height) ||
+        imageData.width < 1 || imageData.height < 1 || !imageData.data ||
+        imageData.data.length !== imageData.width * imageData.height * 4 ||
+        !Array.isArray(regions)) {
+      return { status:'unavailable', bars:[], verified:false };
+    }
+    const bars = [];
+    for (const region of regions.slice(0,4)) {
+      if (!region || !['player','enemy'].includes(region.role) ||
+          ![region.left,region.top,region.right,region.bottom].every(Number.isFinite) ||
+          region.left < 0 || region.top < 0 || region.right > 1 || region.bottom > 1 ||
+          region.right <= region.left || region.bottom <= region.top) continue;
+      const x0=Math.floor(region.left*imageData.width), x1=Math.ceil(region.right*imageData.width);
+      const y0=Math.floor(region.top*imageData.height), y1=Math.ceil(region.bottom*imageData.height);
+      const width=x1-x0, height=y1-y0;
+      if(width<8||height<2||width>imageData.width||height>imageData.height)continue;
+      let matched=0,total=0;
+      const sampleTop=y0+Math.floor(height*0.2), sampleBottom=Math.max(sampleTop+1,y1-Math.floor(height*0.2));
+      for(let y=sampleTop;y<sampleBottom;y++){
+        for(let x=x0;x<x1;x++){
+          const index=(y*imageData.width+x)*4;
+          const red=imageData.data[index], green=imageData.data[index+1], blue=imageData.data[index+2], alpha=imageData.data[index+3];
+          if(alpha<160)continue;
+          total++;
+          const colored=region.role==='player'
+            ? green>65 && green>red*1.18 && green>blue*1.08
+            : red>75 && red>green*1.2 && red>blue*1.12;
+          if(colored)matched++;
+        }
+      }
+      if(total<width)continue;
+      const fillRatio=matched/total;
+      bars.push({role:region.role,fillRatio:Number(fillRatio.toFixed(3)),
+        sampledPixels:total,matchedPixels:matched,verified:false,
+        interpretation:'تقريب لوجود اللون داخل منطقة معايرة؛ ليس نسبة صحة مؤكدة.'});
+    }
+    return {status:bars.length?'calibrated_color_regions_analyzed':'no_valid_calibrated_regions',
+      bars,verified:false};
+  }
+
   function matchCombatControlLabels(ocrLines, calibration, { maxDistance = 0.16, ambiguityMargin = 0.035 } = {}) {
     const labels = [
       { control:'attack', patterns:[/^(?:attack|normal attack|الهجوم|هجوم عادي)$/i] },
@@ -979,5 +1020,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatStatusSignals, matchCombatControlLabels, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatStatusSignals, analyzeCalibratedHealthBars, matchCombatControlLabels, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
