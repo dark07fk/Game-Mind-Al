@@ -1193,6 +1193,23 @@
     function renderGameAdapters(){const box=document.getElementById("gameAdapterList");if(!box)return;box.innerHTML="";const items=gameAdapterRegistry.list();if(!items.length){box.innerHTML='<div class="empty">سجل المحولات جاهز؛ لم يُضف محول مستقل بعد.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.id+" · "+a.capabilities.join("، ");box.append(row);});}
     window.registerGameMindAdapter=adapter=>{const id=gameAdapterRegistry.register(adapter);renderGameAdapters();return id;};
     window.addEventListener("gamemind-agent-state",event=>{const s=document.getElementById("agentManagerStatus");if(s)s.textContent="حالة الوكيل: "+(event.detail?.state||"غير معروفة")+" · "+(event.detail?.reason||"");window.refreshGameMindAgents();});
+    window.addEventListener("genshin-task-progress",event=>{
+      const progress=event.detail;if(!progress)return;
+      const summary=document.getElementById("genshinTaskProgressSummary");
+      const list=document.getElementById("genshinTaskEvidenceList");
+      if(summary)summary.textContent="الهدف: "+(progress.goal||"غير محدد")+" · الحالة: "+(progress.completionVerified?"اكتمل بتحقق مستقل":"قيد التنفيذ / غير مؤكد")+" · ملاحظات: "+progress.observationCount+" · زيارات أكدها المستخدم: "+progress.confirmedVisitedCount+" · اقتراحات فهرس: "+progress.candidateSuggestionCount;
+      if(list){
+        list.innerHTML="";
+        (progress.evidence||[]).slice(-8).reverse().forEach(item=>{
+          const row=document.createElement("div");row.className="notice";
+          const label=document.createElement("b");
+          label.textContent=({observation:"ملاحظة OCR",map_candidates:"مرشحات خريطة غير مؤكدة",confirmed_visit:"زيارة أكدها المستخدم",completion_verified:"إكمال تحقق منه مستقلاً"})[item.type]||"دليل";
+          const detail=document.createElement("p");detail.textContent=(item.summary||"")+(item.capturedAtMs?" · إطار "+item.capturedAtMs:"");
+          row.append(label,detail);list.append(row);
+        });
+        if(!list.children.length)list.innerHTML='<div class="empty">لا توجد أدلة بعد.</div>';
+      }
+    });
     window.refreshGameMindAgents=function(){const box=document.getElementById("agentManagerList");if(!box)return;box.innerHTML="";const items=agentManager.list();if(!items.length){box.innerHTML='<div class="empty">لا يوجد وكيل مسجل حالياً.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.gameId+" · "+a.status.state+" · "+a.status.reason+(a.busy?" · جارٍ تنفيذ أمر…":"");box.append(row);});};
     window.startManagedGameMindAgent=()=>{try{if(!managedAgentId)throw new Error("حمّل النموذج المحلي أولاً.");return window.startGameMindAgent();}catch(error){const s=document.getElementById("agentManagerStatus");if(s)s.textContent=error.message;return false;}};
     window.pauseManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"pause"):false;
