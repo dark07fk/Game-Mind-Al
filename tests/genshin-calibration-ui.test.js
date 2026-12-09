@@ -391,3 +391,15 @@ test('ignores late OCR, floor lookup, anchor review, and calibration capture res
  assert.ok(source.includes('captureGenerationAtStabilityStart!==calibrationCaptureGeneration'));
  assert.ok(source.includes('if(isCalibrationSessionCurrent(sessionGenerationAtReviewStart))'));
 });
+
+
+test('invalidates pending OCR identity suggestions when map identity changes',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(source.includes('pendingRegionSuggestion=null;\n        pendingFloorSuggestion=null;'));
+ assert.ok(source.includes('const suggestionStillCurrent=()=>isCalibrationSessionCurrent(sessionGenerationAtSuggestionStart)&&identityGenerationAtSuggestionStart===mapIdentityGeneration&&sameTrackingIdentity(identityAtSuggestionStart,readTrackingIdentity());'));
+ assert.ok(source.includes('const floorSuggestionStillCurrent=()=>isCalibrationSessionCurrent(sessionGenerationAtFloorStart)&&identityGenerationAtFloorStart===mapIdentityGeneration&&sameTrackingIdentity(identityAtFloorStart,readTrackingIdentity());'));
+ assert.ok(source.includes('if(!suggestionStillCurrent())return;'));
+ assert.ok(source.includes('if(!floorSuggestionStillCurrent())return;'));
+ assert.ok(source.includes('applyIdentityButton.disabled=true;\n        applyFloorButton.disabled=true;'));
+});
