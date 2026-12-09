@@ -398,7 +398,7 @@
         if(claimed.has(chosen.index))return reject('مرشح واحد يناسب أكثر من مسار؛ ظهرت مطابقة متداخلة.');
         claimed.add(chosen.index);
         const updated={...track,observations:[...track.observations,chosen.candidate],
-          last:chosen.candidate,lastFrame:fi};
+          last:chosen.candidate,lastFrame:fi,lastFrameIndex:fi};
         next.push(updated);
         allTracks[allTracks.findIndex(item=>item.id===track.id)]=updated;
       }
