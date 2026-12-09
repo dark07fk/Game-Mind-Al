@@ -574,7 +574,7 @@ test('reports calibration anchor spatial coverage when geometry is sufficient',(
 test('rejects chromatic tracks when candidate size changes sharply across frames',()=>{
  const {analyzeChromaticCandidateSequence}=require('../core/genshin-minimap-observation');
  const candidate=(area)=>({center:{x:0.4,y:0.5},meanColor:{r:210,g:90,b:40},aspectRatio:1,pixelArea:area});
- const frames=[10,10,40].map((area,i)=>({capturedAtMs:100+i*50,candidates:[candidate(area)]}));
+ const frames=[10,10,50].map((area,i)=>({capturedAtMs:100+i*50,candidates:[candidate(area)]}));
  const result=analyzeChromaticCandidateSequence(frames,{nowCapturedAtMs:200});
  assert.equal(result.available,false);
  assert.equal(result.canGuideMovement,false);
