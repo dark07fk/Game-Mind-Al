@@ -120,6 +120,13 @@
     const multiCandidateTracking=typeof observationApi.analyzeChromaticCandidateSetAcrossFrames==='function'
       ?observationApi.analyzeChromaticCandidateSetAcrossFrames(chromaticFrames,{minFrames})
       :{available:false,ambiguous:true,tracks:[],canGuideMovement:false,reason:'تتبع مجموعات المرشحات غير متاح.'};
+    const detectorCorroboration=frames.map(frame=>observationApi.corroborateMinimapMarkerDetectors
+      ?observationApi.corroborateMinimapMarkerDetectors({
+        brightResult:frame,chromaticResult:frame.chromaticDetection,
+        brightFrameCapturedAtMs:frame.capturedAtMs,chromaticFrameCapturedAtMs:frame.capturedAtMs
+      })
+      :{available:false,corroborated:false,playerIdentityVerified:false,canGuideMovement:false,
+        reason:'المطابقة بين الكاشفين غير متاحة.'});
     const diagnostics=frames.map((frame,index)=>Object.freeze({
       frame:index+1,capturedAtMs:frame.capturedAtMs,available:frame.available===true,
       ambiguous:frame.ambiguous===true,candidateCount:Array.isArray(frame.candidates)?frame.candidates.length:0,
@@ -220,7 +227,7 @@
       !Number.isFinite(finalSnapshot.capturedAtMs)||finalSnapshot.capturedAtMs!==previous||
       finalSnapshot.dataUrl!==lastCapturedFrame.dataUrl)
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
-    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
+    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,detectorCorroboration:Object.freeze(detectorCorroboration),backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       brightFrameCandidates:Object.freeze(latestBrightCandidates),
       brightOrientationSequence:Object.freeze(brightOrientationSequence),
