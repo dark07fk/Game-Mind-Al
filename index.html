@@ -1354,7 +1354,12 @@
           const row=document.createElement("div");row.className="notice";
           const label=document.createElement("b");
           label.textContent=({observation:"ملاحظة OCR",map_candidates:"مرشحات خريطة غير مؤكدة",confirmed_visit:"زيارة أكدها المستخدم",completion_verified:"إكمال تحقق منه مستقلاً",task_steps_suggested:"اقتراح خطوات من OCR/الرؤية — غير معتمد",task_steps_approved:"اعتماد المستخدم للخطوات",task_step_user_confirmed:"تأكيد المستخدم لخطوة",task_step_verified:"تحقق مستقل من خطوة",step_map_candidates:"مرشحات خريطة مرتبطة بعنوان خطوة — غير مؤكدة"})[item.type]||"دليل";
-          const detail=document.createElement("p");detail.textContent=(item.summary||"")+(item.capturedAtMs?" · إطار "+item.capturedAtMs:"");
+          const detail=document.createElement("p");
+          const rankingText=(item.candidateRankings||[]).map(candidate=>
+            candidate.markerId+" · أولوية "+candidate.score+" · "+candidate.status+
+            (candidate.reasons?.length?" · "+candidate.reasons.join("؛ "):"")
+          ).join(" | ");
+          detail.textContent=(item.summary||"")+(rankingText?" · "+rankingText:"")+(item.capturedAtMs?" · إطار "+item.capturedAtMs:"");
           row.append(label,detail);list.append(row);
         });
         if(!list.children.length)list.innerHTML='<div class="empty">لا توجد أدلة بعد.</div>';
