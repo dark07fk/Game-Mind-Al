@@ -72,6 +72,19 @@ test('cancels stale asynchronous capture work after calibration state invalidati
 });
 
 
+test('does not preload a saved map identity into a newly opened calibration session',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ const openStart=source.indexOf('    function open()');
+ const openEnd=source.indexOf('    function load(context)',openStart);
+ const openSource=source.slice(openStart,openEnd);
+ assert.ok(openSource.includes('توجد معايرة سابقة، لكن لم تُستعد هويتها أو نقاطها'));
+ assert.ok(!openSource.includes("value=saved.mapIdentity.mapId"));
+ assert.ok(!openSource.includes("value=saved.mapIdentity.region"));
+ assert.ok(!openSource.includes("value=saved.mapIdentity.floor"));
+ assert.ok(!openSource.includes('mapIdentity:saved?.mapIdentity'));
+});
+
 test('refuses to restore saved calibration unless the caller supplies current confirmed map identity and viewport',()=>{
  const fs=require('node:fs');
  const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
