@@ -360,6 +360,17 @@
           const captureRestartText = result.captureRestartCount > 0
             ? 'أُعيد بدء الالتقاط ' + result.captureRestartCount + ' مرة بعد فجوة أو تغيّر أبعاد؛ المجموعة المعروضة جُمعت من جديد.'
             : 'لم يحتج الالتقاط إلى إعادة بدء.';
+          const rotationSummary = result.backgroundRotationSummary;
+          const rotationSummaryText = rotationSummary
+            ? 'ملخص دوران الخلفية: ' + (rotationSummary.available
+              ? 'وسيط ' + rotationSummary.medianDegrees.toFixed(2) + '° ضمن ' +
+                rotationSummary.pairCount + ' مقارنات · المدى ' +
+                rotationSummary.minDegrees.toFixed(2) + '° إلى ' +
+                rotationSummary.maxDegrees.toFixed(2) + '° · ' +
+                (rotationSummary.stable ? 'استقرار نسبي' : 'لا يوجد استقرار كافٍ')
+              : 'غير متاح · ' + rotationSummary.reason) +
+              ' · لا يمثل اتجاه مواجهة اللاعب.'
+            : 'ملخص دوران الخلفية غير متاح.';
           const backgroundStability = result.backgroundStability;
           const backgroundStabilityText = backgroundStability
             ? 'استقرار الخلفية: ' + (backgroundStability.available
@@ -376,7 +387,7 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
-            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
+            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') + '\\n' + rotationSummaryText + '\\n' + backgroundStabilityText + '\\n' + captureRestartText +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
