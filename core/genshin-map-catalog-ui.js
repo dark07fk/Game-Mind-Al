@@ -157,6 +157,11 @@
         if(!store||typeof store.findObjectiveCandidates!=='function')return [];
         return store.findObjectiveCandidates({goal,visibleText,region,mapId,floor,limit});
       };
+      window.getGenshinMapCatalogSnapshot=async()=>{
+        if(!store)return {available:false,markers:[],reason:'فهرس الخرائط غير متاح.'};
+        try{return {available:true,markers:await store.list()};}
+        catch(error){return {available:false,markers:[],reason:error&&error.message||'تعذرت قراءة فهرس الخرائط.'};}
+      };
       window.findGenshinMarkersByConfirmedType=async({confirmedType='',region='',mapId,floor,limit=20}={})=>{
         if(!store||!window.GenshinMapCatalog||
           typeof window.GenshinMapCatalog.findMarkersByConfirmedType!=='function')
