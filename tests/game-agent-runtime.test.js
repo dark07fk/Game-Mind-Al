@@ -157,7 +157,7 @@ test('exposes marker shape and background rotation diagnostics without claiming 
     available:true,mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
     orientationDiagnostics:{
       frameCapturedAtMs:100,frameCount:3,
-      detectorCorroboration:{available:true,corroborated:true,frameCapturedAtMs:100,
+      detectorCorroboration:{available:true,corroborated:true,selectedMarkerMatch:true,frameCapturedAtMs:100,
         playerIdentityVerified:false,canGuideMovement:false,reason:'same-frame test evidence'},
       brightOrientationSequence:{available:true,stable:true,axisMeanDegrees:42,dominantPolarity:'positive_axis'},
       markerAxisRotationRelation:{available:true,relation:'co_rotates_with_background'},
@@ -181,7 +181,7 @@ test('exposes marker shape and background rotation diagnostics without claiming 
   assert.equal(perception.orientationAssessment.playerIdentityVerified,false);
   assert.equal(perception.orientationAssessment.canGuideMovement,false);
   assert.deepEqual(perception.markerCorroboration,{
-    available:true,corroborated:true,playerIdentityVerified:false,canGuideMovement:false,
+    available:true,corroborated:true,selectedMarkerMatch:true,playerIdentityVerified:false,canGuideMovement:false,
     frameCapturedAtMs:100,reason:'same-frame test evidence'
   });
 });
