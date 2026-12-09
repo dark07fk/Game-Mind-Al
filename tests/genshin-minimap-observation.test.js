@@ -1250,3 +1250,23 @@ test('requires stable axis strength and meaningful polarity evidence for a shape
   assert.equal(weakPolarityResult.shapeDirectionCandidateAvailable,false);
   assert.equal(weakPolarityResult.canGuideMovement,false);
 });
+
+
+test('compares stable marker shape axis with rotation-compensated relative motion without inferring facing',()=>{
+  const {compareMarkerShapeAxisWithRelativeMotion}=require('../core/genshin-minimap-observation');
+  const orientation={available:true,stable:true,shapeDirectionCandidateAvailable:true,
+    axisMeanDegrees:0,dominantPolarity:'positive_axis'};
+  const motion={available:true,stable:true,relativeMotionObserved:true,rotationCompensated:true,
+    relativeDisplacementPixels:{x:5,y:0}};
+  const aligned=compareMarkerShapeAxisWithRelativeMotion(orientation,motion);
+  assert.equal(aligned.available,true);
+  assert.equal(aligned.relation,'aligned');
+  assert.equal(aligned.angleDifferenceDegrees,0);
+  assert.equal(aligned.facingDirectionAvailable,false);
+  assert.equal(aligned.canGuideMovement,false);
+  const opposed=compareMarkerShapeAxisWithRelativeMotion({...orientation,dominantPolarity:'negative_axis'},motion);
+  assert.equal(opposed.relation,'opposed');
+  const noRotation=compareMarkerShapeAxisWithRelativeMotion(orientation,{...motion,rotationCompensated:false});
+  assert.equal(noRotation.available,false);
+  assert.equal(noRotation.ambiguous,true);
+});
