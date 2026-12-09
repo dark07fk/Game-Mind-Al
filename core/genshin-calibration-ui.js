@@ -682,7 +682,7 @@
           confirm.onclick=()=>{
             const checks=Array.from(panel.querySelectorAll('input[type="checkbox"]'));
             if(checks.length!==anchors.length||checks.some(input=>!input.checked)){
-              status.textContent='يجب مراجعة وتأكيد كل نقطة على حدة؛ لم يتم اعتماد المجموعة.';
+              overlay.querySelector('[data-world-status]').textContent='يجب مراجعة وتأكيد كل نقطة على حدة؛ لم يتم اعتماد المجموعة.';
               return;
             }
             reviewedWorldAnchors=anchors.map((anchor,index)=>({...anchor,provenance:{
@@ -690,7 +690,7 @@
               confirmedByUser:true,confirmedAtMs:Date.now()
             }}));
             calibrateWorldButton.disabled=false;
-            status.textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. اضغط تحقق وحفظ تحويل العالم لإجراء الفحص الهندسي.';
+            overlay.querySelector('[data-world-status]').textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. اضغط تحقق وحفظ تحويل العالم لإجراء الفحص الهندسي.';
             confirm.disabled=true;
           };
           panel.appendChild(confirm);
