@@ -583,6 +583,8 @@ class MainActivity : ComponentActivity() {
     private fun cancelVoiceCapture(requestId: String) {
         if (pendingVoiceStartRequestId == requestId) {
             pendingVoiceStartRequestId = null
+            dispatchVoiceEvent(requestId, "cancelled")
+            return
         }
         if (activeVoiceCaptureRequestId == requestId) {
             voiceCaptureLimitRunnable?.let(mainHandler::removeCallbacks)
