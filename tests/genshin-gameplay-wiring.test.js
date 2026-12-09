@@ -161,9 +161,10 @@ test('world position projection is displayed as read-only diagnostics and never 
   const block = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
   assert.ok(block.includes('window.renderGenshinPositionProjection='));
-  assert.ok(block.includes('result.position.x.toFixed(2)'));
-  assert.ok(block.includes('result.position.y.toFixed(2)'));
-  assert.ok(block.includes('عرض تشخيصي فقط، لا يوجّه الحركة'));
+  assert.ok(block.includes('result.x.toFixed(2)'));
+  assert.ok(block.includes('result.y.toFixed(2)'));
+  assert.ok(block.includes('إسقاط هندسي غير مؤكّد'));
+  assert.ok(block.includes('ليس موقعاً موثوقاً ولا يوجّه الحركة'));
   assert.ok(!block.includes('executeCalibratedGenshinAction'));
   assert.ok(!block.includes('dispatch('));
   assert.ok(html.includes('onObservation:observation=>{window.latestGenshinMinimapObservation=observation;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}'));
