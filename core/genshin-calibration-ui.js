@@ -12,7 +12,9 @@
     ['movement-top-left', 'منطقة الحركة: الزاوية العلوية اليسرى'],
     ['movement-bottom-right', 'منطقة الحركة: الزاوية السفلية اليمنى'],
     ['camera-top-left', 'منطقة الكاميرا: الزاوية العلوية اليسرى'],
-    ['camera-bottom-right', 'منطقة الكاميرا: الزاوية السفلية اليمنى'],\n    ['minimap-top-left', 'الخريطة المصغّرة: الزاوية العلوية اليسرى'],\n    ['minimap-bottom-right', 'الخريطة المصغّرة: الزاوية السفلية اليمنى']
+    ['camera-bottom-right', 'منطقة الكاميرا: الزاوية السفلية اليمنى'],
+    ['minimap-top-left', 'الخريطة المصغّرة: الزاوية العلوية اليسرى'],
+    ['minimap-bottom-right', 'الخريطة المصغّرة: الزاوية السفلية اليمنى']
   ];
 
   function pointFromClient(clientX, clientY, rect) {
