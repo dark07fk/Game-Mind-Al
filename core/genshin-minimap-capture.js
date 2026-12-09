@@ -51,6 +51,13 @@
         ...observationApi.estimateBackgroundTranslation(frames[index].imageData,frame.imageData,{rect})
       }))
       :[];
+    const backgroundScale=typeof observationApi.estimateBackgroundScale==='function'
+      ?frames.slice(1).map((frame,index)=>Object.freeze({
+        fromFrame:index+1,toFrame:index+2,
+        fromCapturedAtMs:frames[index].capturedAtMs,toCapturedAtMs:frame.capturedAtMs,
+        ...observationApi.estimateBackgroundScale(frames[index].imageData,frame.imageData,{rect})
+      }))
+      :[];
     const tracking=observationApi.analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:latest.capturedAtMs,minFrames});
     const chromaticFrames=frames.map(frame=>({
       candidates:Array.isArray(frame.chromaticDetection?.candidates)?frame.chromaticDetection.candidates:[],
@@ -82,7 +89,7 @@
         index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
         aspectRatio:candidate.aspectRatio,meanColor:Object.freeze({...candidate.meanColor})
       })): [];
-    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),diagnostics,chromaticDiagnostics,
+    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
