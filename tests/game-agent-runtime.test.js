@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -566,6 +566,41 @@ test('clears visited map memory when the stopped session goal changes',()=>{
  assert.equal(runtime.confirmMapCandidateVisited('marker-a',{userConfirmed:true}).available,true);
  runtime.setGoal('Find a statue');
  assert.equal(runtime.getSessionMemory().visitedMapCandidateCount,0);
+});
+
+test('separates scene changes from unverified objective text signals',()=>{
+ const first=classifyTaskProgressChange('Find a chest','','PLAY');
+ assert.equal(first.status,'initial_observation');
+ const same=classifyTaskProgressChange('Find a chest','PLAY','PLAY');
+ assert.equal(same.status,'same_scene');
+ const objective=classifyTaskProgressChange('Find a chest','PLAY','Chest');
+ assert.equal(objective.status,'objective_text_signal_unverified');
+ assert.equal(objective.verified,false);
+ const changed=classifyTaskProgressChange('Find a chest','PLAY','A new region');
+ assert.equal(changed.status,'scene_changed_unconfirmed');
+ assert.equal(changed.verified,false);
+ assert.equal(classifyTaskProgressChange('Find a chest','PLAY','').status,'unknown');
+});
+
+test('tracks objective text signals without treating them as verified task progress',async()=>{
+ const provider=makeProvider();
+ const texts=['PLAY','Chest','A new region'];
+ provider.recognizeLatestFrame=async()=>({text:texts.shift(),lines:[]});
+ const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ provider.setCapturedAtMs(100);
+ const first=await runtime.getAdapter().observe();
+ assert.equal(first.taskProgressSignal.status,'initial_observation');
+ provider.setCapturedAtMs(200);
+ const second=await runtime.getAdapter().observe();
+ assert.equal(second.taskProgressSignal.status,'objective_text_signal_unverified');
+ assert.equal(runtime.getTaskProgress().progressSignal.verified,false);
+ await runtime.getAdapter().perceive(second);
+ assert.ok(runtime.getTaskProgress().evidence.some(item=>item.type==='objective_text_signal_unverified'));
+ provider.setCapturedAtMs(300);
+ const third=await runtime.getAdapter().observe();
+ assert.equal(third.taskProgressSignal.status,'scene_changed_unconfirmed');
+ assert.equal(runtime.getTaskProgress().completionVerified,false);
 });
 
 test('keeps a bounded in-session context of recent observations and clears it on goal change',async()=>{
