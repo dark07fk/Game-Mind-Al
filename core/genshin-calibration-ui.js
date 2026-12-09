@@ -214,7 +214,8 @@
             ? 'استمرارية اللون والشكل: ' + (chromaticTracking.available
               ? 'مسار واحد متسق عبر ' + chromaticTracking.framesObserved + ' إطارات · تغير اللون ' +
                 Number(chromaticTracking.maxObservedColorDelta).toFixed(1) + ' · تغير الشكل ' +
-                Number(chromaticTracking.maxObservedAspectDelta).toFixed(2)
+                Number(chromaticTracking.maxObservedAspectDelta).toFixed(2) +
+                ' · تغير الحجم النسبي ' + Number(chromaticTracking.maxObservedAreaRatioDelta).toFixed(2)
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\n\n') +
