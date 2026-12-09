@@ -72,6 +72,7 @@ test('الإيقاف المؤقت يمنع تنفيذ الخطة حتى استئ
   assert.equal(result.state, STATES.STOPPED);
   assert.equal(result.actionCount, 1);
   assert.equal(executed.length, 1);
+  assert.equal(plans, 2);
 });
 
 test('stops a stalled planner after the configured consecutive wait limit', async () => {
@@ -201,9 +202,10 @@ test('الإيقاف المؤقت أثناء التحقق ينتظر استئن�
   // Resume immediately after validation resolves to exercise the fast-resume race.
   assert.equal(agent.resume(), true);
   const result = await completion;
-  assert.equal(executed, true);
+  assert.equal(executed, false);
   assert.equal(result.state, STATES.STOPPED);
-  assert.equal(result.actionCount, 1);
+  assert.equal(result.actionCount, 0);
+  assert.equal(planCount, 2);
 });
 
 
