@@ -73,7 +73,9 @@
       results.push({
         marker:{...marker},
         evidence:{goalTitleMatch:inGoal,screenTitleMatch:inScreen},
-        navigable:Number.isFinite(marker.x)&&Number.isFinite(marker.y)
+        hasCoordinates:Number.isFinite(marker.x)&&Number.isFinite(marker.y),
+        requiresScreenConfirmation:!inScreen,
+        autoNavigationAllowed:false
       });
     }
     results.sort((a,b)=>
