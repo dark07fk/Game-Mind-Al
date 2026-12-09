@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pointFromClient, pointFromContainedImage, normalizePointWithinRect, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
+const { pointFromClient, pointFromContainedImage, normalizePointWithinRect, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
 
 test('maps a screen tap to normalized image coordinates', () => {
   assert.deepEqual(
@@ -39,6 +39,18 @@ test('rejects calibration taps outside the image', () => {
   );
 });
 
+
+
+test('binds annotation clicks to the exact loaded screenshot data URL',()=>{
+ const frame={capturedAtMs:1234,dataUrl:'data:image/png;base64,frame-one'};
+ const image={complete:true,naturalWidth:1920,naturalHeight:1080,
+  src:frame.dataUrl,currentSrc:frame.dataUrl};
+ assert.equal(validateCalibrationImageBinding(frame,image).stable,true);
+ const stale={...image,src:'data:image/png;base64,older-frame',currentSrc:'data:image/png;base64,older-frame'};
+ assert.equal(validateCalibrationImageBinding(frame,stale).available,false);
+ const loading={...image,complete:false};
+ assert.equal(validateCalibrationImageBinding(frame,loading).available,false);
+});
 
 test('requires exact calibration image dimensions and matching aspect ratio across snapshots',()=>{
  const first={width:1920,height:1080};
