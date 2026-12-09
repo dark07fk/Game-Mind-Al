@@ -103,4 +103,7 @@ test('landscape calibration is unavailable to gameplay input after rotation to p
   assert.ok(block.includes('getCalibration:getActiveGenshinCalibration'));
   assert.ok(block.includes("if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً')"));
   assert.equal((block.match(/if\(!getActiveGenshinCalibration\(\)\)throw new Error/g) || []).length, 2);
+  assert.ok(html.includes('window.getActiveGenshinCalibration=()=>{const calibration=genshinCalibrationUi.load()'));
+  assert.ok(html.includes('window.getGenshinCalibration=()=>window.getActiveGenshinCalibration()'));
+  assert.ok(html.includes('window.executeCalibratedGenshinAction=action=>{\n      const calibration=window.getActiveGenshinCalibration();'));
 });
