@@ -30,7 +30,9 @@
       previous=snapshot.capturedAtMs;
       const imageData=await decodeImageData(snapshot.dataUrl);
       const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
-      frames.push({...detection,capturedAtMs:snapshot.capturedAtMs});
+      const chromaticDetection=typeof observationApi.findChromaticMarkerCandidates==='function'
+        ?observationApi.findChromaticMarkerCandidates(imageData,{rect}):null;
+      frames.push({...detection,chromaticDetection,capturedAtMs:snapshot.capturedAtMs});
     }
     const latest=await getFrameSnapshot();
     if(!latest||!Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs<previous)
@@ -42,7 +44,15 @@
       reason:typeof frame.reason==='string'?frame.reason:'لا يوجد سبب مسجل.',
       detector:frame.diagnostics||null
     }));
-    return Object.freeze({tracking,diagnostics,previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
+    const chromaticDiagnostics=frames.map((frame,index)=>Object.freeze({
+      frame:index+1,capturedAtMs:frame.capturedAtMs,
+      available:frame.chromaticDetection?.available===true,
+      ambiguous:frame.chromaticDetection?.ambiguous===true,
+      candidateCount:Array.isArray(frame.chromaticDetection?.candidates)?frame.chromaticDetection.candidates.length:0,
+      reason:frame.chromaticDetection?.reason||'كاشف الألوان غير متاح.',
+      detector:frame.chromaticDetection?.diagnostics||null
+    }));
+    return Object.freeze({tracking,diagnostics,chromaticDiagnostics,previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
       frameCount:frames.length,canGuideMovement:false});
   }
 
