@@ -170,18 +170,27 @@
           return {verified:false,canGuideMovement:false,reason:'أداة التحقق من موقع اللاعب غير متاحة'};
         return window.GenshinMapCatalog.assessPlayerRelativeWaypoint(candidate,playerPosition,options);
       };
-      window.reviewSelectedGenshinWaypointProjection=async function(){
+      window.reviewSelectedGenshinWaypointProjection=function(){
         const output=$('genshinWaypointProjectionResult');
+        const markerInfo=$('genshinWaypointSelectedInfo');
         try{
           if(!selectedMarker)throw new Error('حدد علامة من الخريطة أولاً.');
-          const raw=$('genshinWaypointPlayerProjection').value;
+          markerInfo.textContent='العلامة: '+selectedMarker.title+' · الخريطة '+selectedMarker.mapId+
+            ' · '+selectedMarker.region+' · '+(selectedMarker.floor||'طابق غير محدد')+
+            ' · ('+selectedMarker.x+', '+selectedMarker.y+')';
+          const raw=$('genshinWaypointPlayerProjection').value.trim();
+          if(!raw)throw new Error('ألصق ناتج إسقاط موضع اللاعب غير المؤكد أولاً.');
           const playerPosition=JSON.parse(raw);
           const result=window.GenshinMapCatalog.assessProjectedWaypointCandidate(
             {marker:selectedMarker},playerPosition,{maxAgeMs:1500}
           );
-          output.textContent=result.available
-            ? 'مرشح مكاني غير مؤكد: '+result.distanceMapUnits.toFixed(2)+' وحدة خريطة · اتجاه تقريبي '+result.bearingDegrees.toFixed(1)+'° · يتطلب مراجعتك. لا يوجّه الحركة.'
-            : 'لم تُقبل المقارنة: '+result.reason;
+          if(result.available!==true){
+            output.textContent='لم تُقبل المقارنة: '+(result.reason||'البيانات لا تستوفي شروط المقارنة.');
+            return;
+          }
+          output.textContent='مرشح مكاني غير مؤكد · المسافة: '+result.distanceMapUnits.toFixed(2)+
+            ' وحدة خريطة · الاتجاه التقريبي: '+result.bearingDegrees.toFixed(1)+
+            '° · يتطلب تأكيداً يدوياً. '+result.reason;
         }catch(error){output.textContent='تعذرت المراجعة: '+(error.message||'بيانات غير صالحة');}
       };
       const state=await store.load();
