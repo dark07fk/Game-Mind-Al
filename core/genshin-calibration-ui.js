@@ -359,6 +359,8 @@
       let minimapRect = null;
       let trackingIdentitySnapshot = null;
       let mapIdentityGeneration = 0;
+      let pendingRegionSuggestion = null;
+      let pendingFloorSuggestion = null;
       let markerAnalysisInFlight = false;
       let catalogComparisonInFlight = false;
       const readTrackingIdentity = () => ({
@@ -370,6 +372,10 @@
         left.mapId===right.mapId && left.region===right.region && left.floor===right.floor);
       const invalidateTrackingForMapIdentityChange = () => {
         mapIdentityGeneration++;
+        pendingRegionSuggestion=null;
+        pendingFloorSuggestion=null;
+        applyIdentityButton.disabled=true;
+        applyFloorButton.disabled=true;
         catalogResults.textContent='أُبطلت المقارنة السابقة بسبب تغيير هوية الخريطة.';
         trackedMarker=null;
         latestTrackingResult=null;
@@ -762,12 +768,14 @@
         return {frames,nowCapturedAtMs:Number(bridge.latestFrameCapturedAtMs())};
       };
 
-      let pendingRegionSuggestion = null;
       const suggestIdentityButton = overlay.querySelector('[data-suggest-map-identity]');
       const applyIdentityButton = overlay.querySelector('[data-apply-map-identity]');
       const identityStatus = overlay.querySelector('[data-map-identity-status]');
       suggestIdentityButton.onclick = async () => {
         const sessionGenerationAtSuggestionStart=calibrationSessionGeneration;
+        const identityGenerationAtSuggestionStart=mapIdentityGeneration;
+        const identityAtSuggestionStart=readTrackingIdentity();
+        const suggestionStillCurrent=()=>suggestionStillCurrent()&&identityGenerationAtSuggestionStart===mapIdentityGeneration&&sameTrackingIdentity(identityAtSuggestionStart,readTrackingIdentity());
         suggestIdentityButton.disabled = true;
         applyIdentityButton.disabled = true;
         pendingRegionSuggestion = null;
@@ -816,12 +824,14 @@
         pendingRegionSuggestion = null;
       };
 
-      let pendingFloorSuggestion = null;
       const suggestFloorButton = overlay.querySelector('[data-suggest-map-floor]');
       const applyFloorButton = overlay.querySelector('[data-apply-map-floor]');
       const floorStatus = overlay.querySelector('[data-map-floor-status]');
       suggestFloorButton.onclick = async () => {
         const sessionGenerationAtFloorStart=calibrationSessionGeneration;
+        const identityGenerationAtFloorStart=mapIdentityGeneration;
+        const identityAtFloorStart=readTrackingIdentity();
+        const floorSuggestionStillCurrent=()=>floorSuggestionStillCurrent()&&identityGenerationAtFloorStart===mapIdentityGeneration&&sameTrackingIdentity(identityAtFloorStart,readTrackingIdentity());
         suggestFloorButton.disabled = true;
         applyFloorButton.disabled = true;
         pendingFloorSuggestion = null;
