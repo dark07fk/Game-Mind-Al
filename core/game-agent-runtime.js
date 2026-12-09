@@ -1112,6 +1112,9 @@
       }
       let positionAssessment={status:'unavailable',verified:false,canGuideMovement:false,confidence:null,
         reason:'لا يوجد إسقاط حديث متطابق مع إطار الملاحظة.'};
+      let orientationAssessment={status:'unavailable',available:false,shapeDirectionCandidateAvailable:false,
+        facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,
+        canGuideMovement:false,reason:'لا توجد أدلة اتجاه متعددة الإطارات مرتبطة بالملاحظة الحالية.'};
       if(typeof provider.getMinimapPositionProjection==='function'){
         try{
           const projected=await provider.getMinimapPositionProjection({
@@ -1136,6 +1139,33 @@
               mapId:projected.mapId,region:projected.region,floor:projected.floor,
               source:projected.source||'manual_minimap_projection',
               reason:'إسقاط هندسي من مؤشر اختاره المستخدم؛ لم تثبت هوية اللاعب أو اتجاهه، ولا يسمح بالحركة.'};
+            const orientation=projected.orientationDiagnostics;
+            if(orientation&&orientation.frameCapturedAtMs===observation.frameCapturedAtMs&&
+              orientation.frameCount>=3){
+              const shape=orientation.brightOrientationSequence||{};
+              const axisCamera=orientation.markerAxisRotationRelation||{};
+              const shapeMotion=orientation.markerShapeMotionRelation||{};
+              const rotation=orientation.backgroundRotationSummary||{};
+              orientationAssessment={
+                status:'shape_axis_diagnostic_only',
+                available:shape.available===true&&axisCamera.available===true,
+                frameCapturedAtMs:orientation.frameCapturedAtMs,
+                frameCount:orientation.frameCount,
+                shapeAxisStable:shape.stable===true,
+                shapeAxisDegrees:Number.isFinite(shape.axisMeanDegrees)?shape.axisMeanDegrees:null,
+                shapeAxisPolarity:['positive_axis','negative_axis'].includes(shape.dominantPolarity)
+                  ?shape.dominantPolarity:'indeterminate',
+                backgroundRelation:['co_rotates_with_background','screen_axis_stable_during_background_rotation',
+                  'mixed_or_low_rotation','divergent'].includes(axisCamera.relation)?axisCamera.relation:'indeterminate',
+                relativeMotionRelation:['aligned','opposed','transverse','oblique'].includes(shapeMotion.relation)
+                  ?shapeMotion.relation:'indeterminate',
+                backgroundRotationMedianDegrees:Number.isFinite(rotation.medianDegrees)?rotation.medianDegrees:null,
+                backgroundRotationDirectionConsistent:rotation.directionConsistent===true,
+                facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,
+                canGuideMovement:false,
+                reason:'محور الشكل ومقارنته بدوران الخلفية والحركة النسبية تشخيصات بصرية فقط؛ لا تثبت مقدمة اللاعب أو اتجاه مواجهته.'
+              };
+            }
           }else if(projected&&typeof projected.reason==='string'){
             positionAssessment={...positionAssessment,reason:projected.reason};
           }
@@ -1154,6 +1184,7 @@
         // The native capture provider already rejects frames older than its freshness window.
         minimapIdentityAssessment: assessMinimapIdentity(getCurrentMapIdentity(), observation.frameCapturedAtMs, observation.frameCapturedAtMs),
         positionAssessment,
+        orientationAssessment,
         combatUiState: classifyCombatUiState(observation.ocr.text),
         combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text)),
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
