@@ -20,7 +20,7 @@
     if(!canvas||!canvas.getContext)throw new Error('عنصر لوحة الخريطة غير متاح');
     const ctx=canvas.getContext('2d');
     if(!ctx)throw new Error('تعذر إنشاء سياق رسم الخريطة');
-    let meta=null,slug='',markers=[],markerStatuses={},zoom=-3,cx=0,cy=0,raf=0,destroyed=false;
+    let meta=null,slug='',markers=[],markerStatuses={},highlightedMarkerIds=new Set(),zoom=-3,cx=0,cy=0,raf=0,destroyed=false;
     const images=new Map(),pointers=new Map(),pointerStarts=new Map(),buckets=new Map();
     let lastPinch=0,lastMid=null;
     function key(x,y){return Math.floor(x/BUCKET)+','+Math.floor(y/BUCKET);}
@@ -80,6 +80,12 @@
         const state=markerStatuses[marker.id]||'pending';
         ctx.fillStyle=state==='done'?'#55d68b':state==='skipped'?'#8b9290':(COLORS[marker.type]||COLORS.other);ctx.fill();
         ctx.lineWidth=state==='done'?2.5:1;ctx.strokeStyle=state==='done'?'#f4fff7':'#17211b';ctx.stroke();
+        if(highlightedMarkerIds.has(marker.id)){
+          ctx.beginPath();ctx.arc(q.x,q.y,radius+5,0,Math.PI*2);
+          ctx.strokeStyle='#ffe082';ctx.lineWidth=2.5;ctx.stroke();
+          ctx.beginPath();ctx.arc(q.x,q.y,radius+9,0,Math.PI*2);
+          ctx.strokeStyle='rgba(255,224,130,.55)';ctx.lineWidth=1.5;ctx.stroke();
+        }
         if(state==='skipped'){
           ctx.beginPath();ctx.moveTo(q.x-radius*.65,q.y-radius*.65);ctx.lineTo(q.x+radius*.65,q.y+radius*.65);
           ctx.moveTo(q.x+radius*.65,q.y-radius*.65);ctx.lineTo(q.x-radius*.65,q.y+radius*.65);
@@ -156,7 +162,7 @@
     canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',pointerUp);
     canvas.addEventListener('wheel',wheel,{passive:false});
     const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(resize):null;observer?.observe(canvas);resize();
-    return Object.freeze({setMeta,setMarkers,setMarkerStatuses,setMarkerStatus,zoomIn:()=>zoomBy(.5),zoomOut:()=>zoomBy(-.5),reset,draw,destroy(){
+    return Object.freeze({setMeta,setMarkers,setMarkerStatuses,setMarkerStatus,setHighlightedMarkers(ids){highlightedMarkerIds=new Set(Array.isArray(ids)?ids.filter(id=>typeof id==='string'):[]);queue();return highlightedMarkerIds.size;},zoomIn:()=>zoomBy(.5),zoomOut:()=>zoomBy(-.5),reset,draw,destroy(){
       destroyed=true;if(raf)cancelAnimationFrame(raf);observer?.disconnect();
       canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);
       canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',wheel);
