@@ -580,6 +580,17 @@ test('rejects chromatic tracks when candidate size changes sharply across frames
  assert.equal(result.canGuideMovement,false);
 });
 
+test('passes a caller-provided size tolerance into chromatic sequence tracking',()=>{
+ const {analyzeChromaticCandidateSequence}=require('../core/genshin-minimap-observation');
+ const candidate=area=>({center:{x:0.4,y:0.5},meanColor:{r:210,g:90,b:40},aspectRatio:1,pixelArea:area});
+ const frames=[10,12,12].map((area,i)=>({capturedAtMs:100+i*50,candidates:[candidate(area)]}));
+ const strict=analyzeChromaticCandidateSequence(frames,{nowCapturedAtMs:200,maxAreaRatioDelta:0.1});
+ const permissive=analyzeChromaticCandidateSequence(frames,{nowCapturedAtMs:200,maxAreaRatioDelta:0.3});
+ assert.equal(strict.available,false);
+ assert.equal(permissive.available,true);
+ assert.equal(permissive.canGuideMovement,false);
+});
+
 test('rejects chromatic sequences with duplicate or future timestamps',()=>{
  const {analyzeChromaticCandidateSequence}=require('../core/genshin-minimap-observation');
  const candidate={center:{x:0.4,y:0.5},meanColor:{r:210,g:90,b:40},aspectRatio:1,pixelArea:10};
