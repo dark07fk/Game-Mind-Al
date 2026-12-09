@@ -1007,7 +1007,8 @@
       window.getGameMindOcrProviders=()=>ocrProvider?ocrProvider.listProviders():[];
       window.getGameMindNativeOcrBackends=()=>nativeProvider?nativeProvider.listOcrBackends():[];
       window.selectGameMindNativeOcrBackend=name=>nativeProvider?nativeProvider.selectOcrBackend(name):false;
-      window.armGameMindInput=()=>{
+      window.armGameMindInput=(requestGeneration)=>{
+        if(requestGeneration!==undefined&&window.GameMindAndroid?.isAgentStartRequestCurrent?.(requestGeneration)!==true)throw new Error('طلب تشغيل قديم؛ أُهمل');
         if(window.GameMindAndroid?.isInputReady?.()!==true)throw new Error('خدمة Accessibility ليست متصلة باللعبة المحددة؛ أعد اختيار اللعبة وتفعيل التحكم');
         if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
         if(!nativeProvider?.setGameInputEnabled(true))throw new Error('موصل التحكم غير جاهز؛ أعد الاتصال بالنموذج');
@@ -1022,7 +1023,8 @@
         try{window.GameMindAndroid?.disarmInput?.();}catch(_){}
         return true;
       };
-      window.startGameMindAgent=()=>{
+      window.startGameMindAgent=(requestGeneration)=>{
+        if(requestGeneration!==undefined&&window.GameMindAndroid?.isAgentStartRequestCurrent?.(requestGeneration)!==true)throw new Error('طلب تشغيل قديم؛ أُهمل');
         if(!gameplayAgent)throw new Error('حمّل النموذج المحلي أولاً');
         const goal=document.getElementById('genshinAgentGoal')?.value.trim()||'';
         if(!goal)throw new Error('اكتب هدف جلسة Genshin Impact أولاً');
