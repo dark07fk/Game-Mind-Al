@@ -55,6 +55,15 @@
     };
   }
 
+  function sameCalibrationViewport(left,right) {
+    return Boolean(left&&right&&Number.isInteger(left.width)&&Number.isInteger(left.height)&&
+      Number.isInteger(right.width)&&Number.isInteger(right.height)&&
+      left.width>0&&left.height>0&&right.width>0&&right.height>0&&
+      left.width===right.width&&left.height===right.height&&
+      (left.orientationType||'')===(right.orientationType||'')&&
+      (left.orientationAngle??null)===(right.orientationAngle??null));
+  }
+
   function validateCalibrationImageBinding(frame,image) {
     if(!frame||typeof frame.dataUrl!=='string'||!frame.dataUrl.startsWith('data:image/')||
       !image||image.complete!==true||!Number.isFinite(image.naturalWidth)||image.naturalWidth<=0||
@@ -736,6 +745,7 @@
       let liveCalibrationSnapshots=[];
       let calibrationCaptureIdentity=null;
       let calibrationCaptureDimensions=null;
+      let calibrationViewportSignature=null;
       let activeCalibrationFrame=null;
       let activeCalibrationFrameIndex=0;
       let activeCalibrationAnchorIndex=0;
@@ -744,11 +754,25 @@
       const captureCalibrationStatus=overlay.querySelector('[data-capture-calibration-status]');
       const captureCalibrationImage=overlay.querySelector('[data-capture-calibration-image]');
       const stabilityOutput=overlay.querySelector('[data-snapshot-stability]');
+      const readCalibrationViewportSignature=()=>({
+        width:window.innerWidth,height:window.innerHeight,
+        orientationType:window.screen?.orientation?.type||'',
+        orientationAngle:Number.isFinite(window.screen?.orientation?.angle)
+          ?window.screen.orientation.angle
+          :(Number.isFinite(window.orientation)?window.orientation:null)
+      });
+      const invalidateCalibrationOnViewportChange=()=>{
+        if(!calibrationViewportSignature||
+          sameCalibrationViewport(calibrationViewportSignature,readCalibrationViewportSignature()))return;
+        clearStabilityReview();
+        captureCalibrationStatus.textContent='تغيّر اتجاه الشاشة أو أبعاد نافذة العرض أثناء المعايرة؛ أُلغيت اللقطات والنقاط المرتبطة بها. أعد التقاط المجموعة.';
+      };
       const clearStabilityReview=()=>{
         stableSnapshotReview=null;
         liveCalibrationSnapshots=[];
         calibrationCaptureIdentity=null;
         calibrationCaptureDimensions=null;
+        calibrationViewportSignature=null;
         activeCalibrationFrame=null;
         activeCalibrationFrameIndex=0;
         activeCalibrationAnchorIndex=0;
@@ -759,6 +783,8 @@
         calibrateWorldButton.disabled=true;
         stabilityOutput.textContent='';
       };
+      window.addEventListener('resize',invalidateCalibrationOnViewportChange);
+      window.screen?.orientation?.addEventListener?.('change',invalidateCalibrationOnViewportChange);
       const clearWorldAnchorReview=()=>{
         reviewedWorldAnchors=null;
         stabilityButton.disabled=true;
@@ -788,12 +814,17 @@
               ?{capturedAtMs:previous.capturedAtMs}
               :await getFrameSnapshot();
             if(!calibrationCaptureIdentity)calibrationCaptureIdentity={...identityNow};
+            if(!calibrationViewportSignature)calibrationViewportSignature=readCalibrationViewportSignature();
+            if(!sameCalibrationViewport(calibrationViewportSignature,readCalibrationViewportSignature()))
+              throw new Error('تغيّر اتجاه الشاشة أو أبعاد العرض؛ أعد بدء مجموعة المعايرة.');
             if(!baseline||!Number.isFinite(baseline.capturedAtMs))
               throw new Error('تعذر تحديد توقيت إطار البداية.');
             const snapshot=await captureApi.waitForNewSnapshot(getFrameSnapshot,baseline.capturedAtMs,{timeoutMs:4000,pollMs:100});
             if(!snapshot||typeof snapshot.dataUrl!=='string'||!snapshot.dataUrl.startsWith('data:image/')||
               !Number.isFinite(snapshot.capturedAtMs)||snapshot.capturedAtMs<=baseline.capturedAtMs)
               throw new Error('لم يصل إطار شاشة أحدث صالح؛ لم تُسجل لقطة.');
+            if(!sameCalibrationViewport(calibrationViewportSignature,readCalibrationViewportSignature()))
+              throw new Error('تغيّر اتجاه الشاشة أو أبعاد العرض أثناء انتظار الإطار؛ أُلغيت هذه المجموعة.');
             activeCalibrationFrame={capturedAtMs:snapshot.capturedAtMs,dataUrl:snapshot.dataUrl,anchors:[]};
             activeCalibrationFrameIndex=liveCalibrationSnapshots.length;
             activeCalibrationAnchorIndex=0;
@@ -811,6 +842,8 @@
         try{
           if(!activeCalibrationFrame||!reviewedWorldAnchors||
             activeCalibrationAnchorIndex>=reviewedWorldAnchors.length)return;
+          if(!sameCalibrationViewport(calibrationViewportSignature,readCalibrationViewportSignature()))
+            throw new Error('تغيّر اتجاه الشاشة أو أبعاد العرض؛ أعد التقاط مجموعة المعايرة.');
           if(!sameTrackingIdentity(calibrationCaptureIdentity,readTrackingIdentity()))
             throw new Error('تغيّرت هوية الخريطة أثناء التقاط النقاط؛ ألغِ المجموعة وابدأ من جديد.');
           const imageBinding=validateCalibrationImageBinding(activeCalibrationFrame,captureCalibrationImage);
@@ -853,6 +886,8 @@
         stabilityOutput.textContent='';
         try{
           if(!reviewedWorldAnchors)throw new Error('راجع مصادر النقاط من الفهرس أولاً.');
+          if(!sameCalibrationViewport(calibrationViewportSignature,readCalibrationViewportSignature()))
+            throw new Error('تغيّر اتجاه الشاشة أو أبعاد العرض؛ لا يمكن اعتماد هذه اللقطات.');
           const snapshots=liveCalibrationSnapshots;
           if(snapshots.length!==3||snapshots.some(snapshot=>snapshot.anchors.length!==reviewedWorldAnchors.length))
             throw new Error('التقط ثلاث لقطات شاشة فعلية وحدد كل نقطة مرجعية في كل لقطة.');
@@ -1074,5 +1109,5 @@
     return { open, close, load, clear };
   }
 
-  return { STEPS, pointFromClient, pointFromContainedImage, normalizePointWithinRect, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
+  return { STEPS, pointFromClient, pointFromContainedImage, normalizePointWithinRect, sameCalibrationViewport, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
 });
