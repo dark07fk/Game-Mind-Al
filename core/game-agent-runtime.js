@@ -168,6 +168,47 @@
     return { status:'unknown', confidence:'insufficient_ocr', verified:false };
   }
 
+  function matchCombatControlLabels(ocrLines, calibration, { maxDistance = 0.16, ambiguityMargin = 0.035 } = {}) {
+    const labels = [
+      { control:'attack', patterns:[/^(?:attack|normal attack|الهجوم|هجوم عادي)$/i] },
+      { control:'skill', patterns:[/^(?:elemental skill|skill|المهارة العنصرية|المهارة)$/i] },
+      { control:'burst', patterns:[/^(?:elemental burst|burst|الانفجار العنصري|الانفجار)$/i] },
+      { control:'jump', patterns:[/^(?:jump|القفز)$/i] },
+      { control:'dash', patterns:[/^(?:dash|sprint|الاندفاع)$/i] },
+      { control:'interact', patterns:[/^(?:interact|talk|التفاعل|تحدث)$/i] }
+    ];
+    if (!Array.isArray(ocrLines) || !calibration || !calibration.controls ||
+        !Number.isFinite(maxDistance) || maxDistance <= 0 || maxDistance > 0.3 ||
+        !Number.isFinite(ambiguityMargin) || ambiguityMargin < 0 || ambiguityMargin >= maxDistance) {
+      return { status:'unavailable', matches:[], verified:false, canDispatch:false };
+    }
+    const matches = [];
+    for (const line of ocrLines) {
+      if (!line || typeof line.text !== 'string' || !line.normalizedBox) continue;
+      const box = line.normalizedBox;
+      if (![box.left,box.top,box.right,box.bottom].every(Number.isFinite) ||
+          box.right <= box.left || box.bottom <= box.top) continue;
+      const label = labels.find(item => item.patterns.some(pattern => pattern.test(line.text.trim())));
+      if (!label) continue;
+      const point = calibration.controls[label.control];
+      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+      const center = { x:(box.left+box.right)/2, y:(box.top+box.bottom)/2 };
+      const distance = Math.hypot(center.x-point.x,center.y-point.y);
+      if (distance > maxDistance) continue;
+      const alternatives = Object.entries(calibration.controls)
+        .filter(([name,value]) => name !== label.control && value &&
+          Number.isFinite(value.x) && Number.isFinite(value.y))
+        .map(([name,value]) => ({control:name,distance:Math.hypot(center.x-value.x,center.y-value.y)}))
+        .sort((a,b)=>a.distance-b.distance);
+      const ambiguous = alternatives.length>0 && distance+ambiguityMargin>=alternatives[0].distance;
+      matches.push({ control:label.control, text:line.text, distance,
+        status:ambiguous?'ambiguous':'label_near_calibrated_point',
+        verified:false, canDispatch:false });
+    }
+    return { status:matches.length?'candidates_found':'no_matching_labels',
+      matches, verified:false, canDispatch:false };
+  }
+
   function createGameMindAgentRuntime({
     provider,
     gameName = 'اللعبة المحددة',
@@ -663,6 +704,7 @@
         visionReady: observation.visionReady === true,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
         combatUiState: classifyCombatUiState(observation.ocr.text),
+        calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
         activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
         mapCandidates
       };
@@ -893,5 +935,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, matchCombatControlLabels, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
