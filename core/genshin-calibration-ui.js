@@ -148,8 +148,11 @@
         '<fieldset data-world-calibration><legend>معايرة إحداثيات العالم (اختيارية)</legend>' +
         '<p>أدخل أربع نقاط أو أكثر من مواقع متطابقة على الخريطة المصغّرة والخريطة العالمية. لا تستخدم إحداثيات تقديرية.</p>' +
         '<p>minimap.x و minimap.y إحداثيان نسبيان للصورة الكاملة من 0 إلى 1، وworld.x و world.y من مصدر خريطة موثوق وبنفس نظام الوحدات لكل النقاط.</p>' +
-        '<textarea data-world-anchors rows="7" spellcheck="false" placeholder=\'[{"minimap":{"x":0.2,"y":0.3},"world":{"x":100,"y":200}}, ...]\'></textarea>' +
-        '<button type="button" data-calibrate-world>تحقق وحفظ تحويل العالم</button>' +
+        '<textarea data-world-anchors rows="7" spellcheck="false" placeholder=\'[{"minimap":{"x":0.2,"y":0.3},"world":{"x":100,"y":200},"referenceId":"اسم/رابط المرجع"}, ...]\'></textarea>' +
+        '<p>أضف referenceId يحدد مصدر إحداثيات العالم لكل نقطة. بعد ذلك راجع كل نقطة وحدد مربع التأكيد بنفسك؛ لا يُقبل مجرد وجود اسم مصدر داخل JSON.</p>' +
+        '<button type="button" data-review-world-anchors>مراجعة مصادر النقاط</button>' +
+        '<div data-world-anchor-review aria-live="polite"></div>' +
+        '<button type="button" data-calibrate-world disabled>تحقق وحفظ تحويل العالم</button>' +
         '<p data-world-status aria-live="polite">لم تُعاير إحداثيات العالم بعد.</p></fieldset>' +
         '<strong data-step></strong><span data-progress></span>' +
         '<div class="gm-calibration-image-wrap"><img alt="إطار شاشة اللعبة للمعايرة"></div>' +
@@ -640,11 +643,68 @@
         pendingFloorSuggestion = null;
       };
 
-      overlay.querySelector('[data-calibrate-world]').onclick = () => {
+      const reviewWorldAnchorsButton=overlay.querySelector('[data-review-world-anchors]');
+      const worldAnchorReview=overlay.querySelector('[data-world-anchor-review]');
+      const calibrateWorldButton=overlay.querySelector('[data-calibrate-world]');
+      let reviewedWorldAnchors=null;
+      const clearWorldAnchorReview=()=>{
+        reviewedWorldAnchors=null;
+        calibrateWorldButton.disabled=true;
+        worldAnchorReview.replaceChildren();
+      };
+      overlay.querySelector('[data-world-anchors]').addEventListener('input',clearWorldAnchorReview);
+      reviewWorldAnchorsButton.onclick=()=>{
+        clearWorldAnchorReview();
+        try{
+          const anchors=JSON.parse(overlay.querySelector('[data-world-anchors]').value);
+          if(!Array.isArray(anchors)||anchors.length<4)throw new Error('أدخل أربع نقاط على الأقل.');
+          const ids=anchors.map(anchor=>typeof anchor?.referenceId==='string'?anchor.referenceId.trim():'');
+          if(ids.some(id=>!id||id.length>180))throw new Error('أضف referenceId صالحاً لكل نقطة قبل المراجعة.');
+          const panel=document.createElement('div');
+          const heading=document.createElement('p');
+          heading.textContent='راجع مصدر كل نقطة على حدة. لا تؤكد نقطة إذا لم تطابق إحداثياتها المرجع المذكور.';
+          panel.appendChild(heading);
+          anchors.forEach((anchor,index)=>{
+            const label=document.createElement('label');
+            const checkbox=document.createElement('input');
+            checkbox.type='checkbox';
+            checkbox.dataset.anchorIndex=String(index);
+            const detail=document.createElement('span');
+            detail.textContent=' النقطة '+(index+1)+' — المرجع: '+ids[index]+' — minimap ('+
+              anchor.minimap?.x+', '+anchor.minimap?.y+') / world ('+
+              anchor.world?.x+', '+anchor.world?.y+')';
+            label.append(checkbox,detail);
+            panel.appendChild(label);
+          });
+          const confirm=document.createElement('button');
+          confirm.type='button';
+          confirm.textContent='اعتماد النقاط المحددة للمراجعة';
+          confirm.onclick=()=>{
+            const checks=Array.from(panel.querySelectorAll('input[type="checkbox"]'));
+            if(checks.length!==anchors.length||checks.some(input=>!input.checked)){
+              status.textContent='يجب مراجعة وتأكيد كل نقطة على حدة؛ لم يتم اعتماد المجموعة.';
+              return;
+            }
+            reviewedWorldAnchors=anchors.map((anchor,index)=>({...anchor,provenance:{
+              kind:'user_confirmed_reference',referenceId:ids[index],
+              confirmedByUser:true,confirmedAtMs:Date.now()
+            }}));
+            calibrateWorldButton.disabled=false;
+            status.textContent='تم تأكيد مصادر النقاط '+anchors.length+' يدوياً. اضغط تحقق وحفظ تحويل العالم لإجراء الفحص الهندسي.';
+            confirm.disabled=true;
+          };
+          panel.appendChild(confirm);
+          worldAnchorReview.appendChild(panel);
+          status.textContent='راجع كل مصدر ثم أكد جميع النقاط.';
+        }catch(error){
+          status.textContent=error?.message||'تعذرت مراجعة مصادر النقاط.';
+        }
+      };
+      calibrateWorldButton.onclick = () => {
         const status = overlay.querySelector('[data-world-status]');
         try {
-          const raw = overlay.querySelector('[data-world-anchors]').value;
-          const anchors = JSON.parse(raw);
+          if(!reviewedWorldAnchors)throw new Error('راجع مصادر جميع النقاط وأكدها أولاً.');
+          const anchors = reviewedWorldAnchors;
           const identity = readTrackingIdentity();
           const transform = buildWorldTransform(anchors,identity,window.GameMindGenshinMinimapObservation);
           onWorldTransform(transform,anchors);
