@@ -2084,3 +2084,20 @@ test('normalizes global assignment ambiguity margins across different candidate 
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects an exact global assignment tie even when the configured ambiguity margin is zero',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=()=>({center:{x:0.5,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const result=trackChromaticCandidatesAcrossFrames([
+  {candidates:[make(),make()]},
+  {candidates:[make(),make()]},
+  {candidates:[make(),make()]}
+ ],{minMatchScoreMargin:0});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/توزيعات كاملة متقاربة/);
+ assert.equal(result.assignmentScoreMargin,0);
+ assert.equal(result.requiredMatchScoreMargin,0);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
