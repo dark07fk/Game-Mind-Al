@@ -362,6 +362,11 @@
       !Number.isFinite(ambiguityScoreMargin)||ambiguityScoreMargin<0)
       return reject('عدد الإطارات أو حدود مقارنة المرشحات المتعددة غير صالحة.');
     const frames=frameResults.slice(-minFrames);
+    const dimensions=frames.map(frame=>[frame?.imageWidth,frame?.imageHeight]);
+    const hasDimensions=dimensions.some(([width,height])=>Number.isFinite(width)||Number.isFinite(height));
+    if(hasDimensions&&(dimensions.some(([width,height])=>!Number.isFinite(width)||width<=0||!Number.isFinite(height)||height<=0)||
+      new Set(dimensions.map(([width,height])=>width+'x'+height)).size!==1))
+      return reject('أبعاد الصور غير مكتملة أو تغيّرت بين الإطارات؛ لا يمكن مقارنة الإحداثيات بأمان.');
     const valid=c=>c&&c.center&&Number.isFinite(c.center.x)&&Number.isFinite(c.center.y)&&
       c.center.x>=0&&c.center.x<=1&&c.center.y>=0&&c.center.y<=1&&
       c.meanColor&&['r','g','b'].every(k=>Number.isFinite(c.meanColor[k])&&c.meanColor[k]>=0&&c.meanColor[k]<=255)&&
@@ -659,15 +664,16 @@
 
   function associateChromaticTracksWithCatalogAcrossFrames({
     tracks,markers,minimapRect,transform,confirmedType,maxDistance,
-    minFrames=3,nowMs,maxAgeMs=1500,ambiguityMargin=0.5
+    minFrames=3,nowMs,maxAgeMs=1500,ambiguityMargin=0.5,maxCatalogDrift=0.012
   }={}){
     const reject=(reason,ambiguous=true)=>({available:false,ambiguous,matches:[],
       temporalConsistencyVerified:false,worldPositionVerified:false,typeIdentityVerified:false,
       requiresUserConfirmation:true,canGuideMovement:false,reason});
     if(!Array.isArray(tracks)||!tracks.length||!Array.isArray(markers)||!markers.length||
       !Number.isInteger(minFrames)||minFrames<2||!Number.isFinite(nowMs)||
-      !Number.isFinite(maxAgeMs)||maxAgeMs<=0)
-      return reject('بيانات المسارات أو الإطارات غير كافية للتحقق الزمني.');
+      !Number.isFinite(maxAgeMs)||maxAgeMs<=0||
+      !Number.isFinite(maxCatalogDrift)||maxCatalogDrift<=0||maxCatalogDrift>0.1)
+      return reject('بيانات المسارات أو حدود حركة الخريطة غير صالحة للتحقق الزمني.');
     const persistent=tracks.filter(track=>track&&track.status==='persistent'&&
       Array.isArray(track.frameObservations)&&track.frameObservations.length>=minFrames);
     if(!persistent.length)return reject('لا توجد مسارات مستمرة مع سجل إطارات كامل.');
@@ -679,6 +685,8 @@
     const matches=[];
     for(const track of persistent){
       const observations=track.frameObservations.slice(0,minFrames);
+      if(Number.isFinite(track.maxObservedDrift)&&track.maxObservedDrift>maxCatalogDrift)
+        return reject('تحرك المرشح أكثر من الحد المسموح بين الإطارات؛ قد تكون الخريطة المصغرة تحركت أو تغيّر منظورها.');
       if(observations.length!==minFrames||observations.some((item,index)=>
         item.frameIndex!==index||item.capturedAtMs!==timestamps[index]||
         !item.center||!Number.isFinite(item.center.x)||!Number.isFinite(item.center.y)))
