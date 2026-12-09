@@ -132,10 +132,15 @@
       ?observationApi.assessBackgroundTransformStability(backgroundMotion,backgroundScale,backgroundRotation)
       :Object.freeze({available:false,stable:false,canInferPlayerPosition:false,canGuideMovement:false,
         reason:'تقييم استقرار التحول الهندسي غير متاح.'});
+    const finalSnapshot=await getFrameSnapshot();
+    if(!finalSnapshot||typeof finalSnapshot.dataUrl!=='string'||!finalSnapshot.dataUrl.startsWith('data:image/')||
+      !Number.isFinite(finalSnapshot.capturedAtMs)||finalSnapshot.capturedAtMs!==previous||
+      finalSnapshot.dataUrl!==lastCapturedFrame.dataUrl)
+      throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
     return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
-      previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
+      previewDataUrl:finalSnapshot.dataUrl,latestCapturedAtMs:finalSnapshot.capturedAtMs,
       frameCount:frames.length,captureRestartCount:restartCount,canGuideMovement:false});
   }
 
