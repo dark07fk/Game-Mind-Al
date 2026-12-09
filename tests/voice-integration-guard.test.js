@@ -156,3 +156,13 @@ test('cancelling while Android microphone permission is pending resolves the sta
   assert.ok(html.includes('voiceCaptureStartPending=false;'));
   assert.ok(activity.includes('if (pendingVoiceStartRequestId == requestId) {\n            pendingVoiceStartRequestId = null\n            dispatchVoiceEvent(requestId, "cancelled")\n            return'));
 });
+
+
+test('voice UI exposes cancellation while the Android permission prompt is pending', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('let pendingNativeVoiceCaptureId=null;'));
+  assert.ok(html.includes('cancelButton.disabled=false;\n      const requestId='));
+  assert.ok(html.includes('pendingNativeVoiceCaptureId=requestId;'));
+  assert.ok(html.includes('const requestId=activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId;'));
+  assert.ok(html.includes('if(pendingNativeVoiceCaptureId===data.requestId)pendingNativeVoiceCaptureId=null;'));
+});
