@@ -259,6 +259,23 @@
         y:solve3(matrix,[sums[9],sums[10],sums[11]])
       };
     };
+    const spread=values=>{
+      const xs=values.map(a=>a.mini.x),ys=values.map(a=>a.mini.y);
+      const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+      const meanX=xs.reduce((a,b)=>a+b,0)/xs.length,meanY=ys.reduce((a,b)=>a+b,0)/ys.length;
+      const covXX=xs.reduce((a,x)=>a+(x-meanX)**2,0)/xs.length;
+      const covYY=ys.reduce((a,y)=>a+(y-meanY)**2,0)/ys.length;
+      const covXY=xs.reduce((a,x,i)=>a+(x-meanX)*(ys[i]-meanY),0)/xs.length;
+      const trace=covXX+covYY,disc=Math.sqrt(Math.max(0,(covXX-covYY)**2+4*covXY*covXY));
+      const major=(trace+disc)/2,minor=(trace-disc)/2;
+      return {minX,maxX,minY,maxY,majorVariance:major,minorVariance:minor,
+        coverageRatio:major>0?minor/major:0};
+    };
+    const geometry=spread(clean);
+    if(geometry.maxX-geometry.minX<0.25||geometry.maxY-geometry.minY<0.25||
+      geometry.minorVariance<1e-4||geometry.coverageRatio<0.01) {
+      throw new RangeError('نقاط المعايرة متقاربة أو شبه خطية؛ وزّعها على مساحة أوسع من الخريطة المصغرة.');
+    }
     const residuals=[];
     for(let omitted=0;omitted<clean.length;omitted++){
       const training=clean.filter((_,index)=>index!==omitted);
@@ -277,6 +294,7 @@
       mapId:mapId.trim(),region:region.trim(),floor:floor.trim(),
       coefficients:Object.freeze({x:Object.freeze(x),y:Object.freeze(y)}),
       anchorCount:clean.length,validationAnchorCount:residuals.length,
+      geometry:Object.freeze(geometry),
       maxValidationResidual:maxResidual,meanValidationResidual:meanResidual,
       tolerance
     });
