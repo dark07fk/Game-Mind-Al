@@ -59,14 +59,23 @@ object ArabicOcrModelInstaller {
         maxBytes = 16L * 1024L
     )
 
-    suspend fun install(context: Context): InstalledModels = withContext(Dispatchers.IO) {
+    suspend fun install(
+        context: Context,
+        isCurrent: () -> Boolean = { true }
+    ): InstalledModels = withContext(Dispatchers.IO) {
+        fun ensureCurrent() {
+            currentCoroutineContext().ensureActive()
+            check(isCurrent()) { "OCR model installation session is no longer current" }
+        }
+        ensureCurrent()
         val directory = File(context.applicationContext.filesDir, "ocr/paddle-arabic").apply {
             if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد نماذج OCR")
         }
 
-        val detectorFile = installArtifact(directory, detector)
-        val recognizerFile = installArtifact(directory, arabicRecognizer)
-        val configurationFile = installArtifact(directory, recognizerConfig)
+        val detectorFile = installArtifact(directory, detector, ::ensureCurrent)
+        val recognizerFile = installArtifact(directory, arabicRecognizer, ::ensureCurrent)
+        val configurationFile = installArtifact(directory, recognizerConfig, ::ensureCurrent)
+        ensureCurrent()
         InstalledModels(
             detector = detectorFile,
             recognizer = recognizerFile,
@@ -74,7 +83,12 @@ object ArabicOcrModelInstaller {
         )
     }
 
-    private suspend fun installArtifact(directory: File, artifact: Artifact): File {
+    private suspend fun installArtifact(
+        directory: File,
+        artifact: Artifact,
+        ensureCurrent: () -> Unit
+    ): File {
+        ensureCurrent()
         val destination = File(directory, artifact.fileName)
         if (destination.isFile && destination.length() in 1L..artifact.maxBytes &&
             sha256(destination) == artifact.sha256
@@ -123,7 +137,7 @@ object ArabicOcrModelInstaller {
                 FileOutputStream(temporary).use { output ->
                     val buffer = ByteArray(BUFFER_BYTES)
                     while (true) {
-                        currentCoroutineContext().ensureActive()
+                        ensureCurrent()
                         val count = input.read(buffer)
                         if (count < 0) break
                         if (count == 0) continue
@@ -148,7 +162,7 @@ object ArabicOcrModelInstaller {
                 error("فشل التحقق من سلامة نموذج OCR (SHA-256)")
             }
 
-            currentCoroutineContext().ensureActive()
+            ensureCurrent()
             Files.move(
                 temporary.toPath(),
                 destination.toPath(),
