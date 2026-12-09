@@ -1156,8 +1156,7 @@
         const rotation=backgroundRotation[index],before=frames[index],after=frames[index+1];
         if(!rotation||rotation.available!==true||!Number.isFinite(rotation.rotationDegrees)||
           !Number.isFinite(rotation.dx)||!Number.isFinite(rotation.dy)||
-          (Number.isFinite(rotation.fromCapturedAtMs)&&rotation.fromCapturedAtMs!==before.capturedAtMs)||
-          (Number.isFinite(rotation.toCapturedAtMs)&&rotation.toCapturedAtMs!==after.capturedAtMs))
+          rotation.fromCapturedAtMs!==before.capturedAtMs||rotation.toCapturedAtMs!==after.capturedAtMs)
           return reject('تقدير دوران الخلفية مفقود أو غير متزامن؛ أُلغيت مقارنة الحركة.');
       }
     }
@@ -1167,8 +1166,7 @@
       for(let index=0;index<minFrames-1;index++){
         const scale=backgroundScale[index],before=frames[index],after=frames[index+1];
         if(!scale||scale.available!==true||!Number.isFinite(scale.scale)||
-          (Number.isFinite(scale.fromCapturedAtMs)&&scale.fromCapturedAtMs!==before.capturedAtMs)||
-          (Number.isFinite(scale.toCapturedAtMs)&&scale.toCapturedAtMs!==after.capturedAtMs))
+          scale.fromCapturedAtMs!==before.capturedAtMs||scale.toCapturedAtMs!==after.capturedAtMs)
           return reject('تقدير مقياس الخلفية مفقود أو لا يطابق توقيت الإطارات.');
         if(Math.abs(scale.scale-1)>0.015)
           return reject('تغير مقياس الخلفية خارج حد التعادل؛ لا يمكن دمج تقديرات المقياس والدوران المستقلة بأمان.');
@@ -1181,8 +1179,7 @@
         return reject('تغيرت أبعاد الإطارات؛ لا يمكن مقارنة الإزاحات.');
       if(!background||background.available!==true||
         !Number.isFinite(background.dx)||!Number.isFinite(background.dy)||
-        (Number.isFinite(background.fromCapturedAtMs)&&background.fromCapturedAtMs!==before.capturedAtMs)||
-        (Number.isFinite(background.toCapturedAtMs)&&background.toCapturedAtMs!==after.capturedAtMs))
+        background.fromCapturedAtMs!==before.capturedAtMs||background.toCapturedAtMs!==after.capturedAtMs)
         return reject('تقدير حركة الخلفية لإحدى الفترات غير متاح أو لا يطابق توقيت الإطارات.');
       const markerDx=(after.candidates[0].center.x-before.candidates[0].center.x)*before.imageWidth;
       const markerDy=(after.candidates[0].center.y-before.candidates[0].center.y)*before.imageHeight;
