@@ -319,6 +319,47 @@ test('rejects unstable marker polarity and ambiguous multi-candidate frames',()=
   assert.equal(ambiguous.facingDirectionAvailable,false);
 });
 
+test('measures marker displacement relative to background without claiming camera separation',()=>{
+  const {assessMarkerMotionRelativeToBackground}=require('../core/genshin-minimap-observation');
+  const frames=[0,1,2].map(index=>({
+    capturedAtMs:1000+index*100,imageWidth:100,imageHeight:100,
+    candidates:[{center:{x:0.1+index*0.02,y:0.3}}]
+  }));
+  const backgroundMotion=[
+    {available:true,dx:1,dy:0,fromCapturedAtMs:1000,toCapturedAtMs:1100},
+    {available:true,dx:1,dy:0,fromCapturedAtMs:1100,toCapturedAtMs:1200}
+  ];
+  const result=assessMarkerMotionRelativeToBackground(frames,backgroundMotion);
+  assert.equal(result.available,true);
+  assert.equal(result.stable,true);
+  assert.equal(result.relativeMotionObserved,false);
+  assert.equal(result.relativeDisplacementPixels.x,1);
+  assert.equal(result.relativeDisplacementPixels.y,0);
+  assert.equal(result.cameraMotionSeparated,false);
+  assert.equal(result.worldMotionVerified,false);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects inconsistent marker-relative-background motion and missing background estimates',()=>{
+  const {assessMarkerMotionRelativeToBackground}=require('../core/genshin-minimap-observation');
+  const frames=[0,1,2].map(index=>({
+    capturedAtMs:2000+index*100,imageWidth:100,imageHeight:100,
+    candidates:[{center:{x:index===1?0.14:0.1,y:0.3}}]
+  }));
+  const inconsistent=[
+    {available:true,dx:0,dy:0,fromCapturedAtMs:2000,toCapturedAtMs:2100},
+    {available:true,dx:0,dy:0,fromCapturedAtMs:2100,toCapturedAtMs:2200}
+  ];
+  const result=assessMarkerMotionRelativeToBackground(frames,inconsistent);
+  assert.equal(result.available,true);
+  assert.equal(result.stable,false);
+  assert.equal(result.canGuideMovement,false);
+  const missing=assessMarkerMotionRelativeToBackground(frames,[inconsistent[0],{available:false}]);
+  assert.equal(missing.available,false);
+  assert.equal(missing.ambiguous,true);
+  assert.equal(missing.cameraMotionSeparated,false);
+});
+
 test('bright marker detection is confined to the calibrated minimap rectangle and returns whole-frame normalized coordinates',()=>{
   const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
   const width=40,height=30,data=new Uint8ClampedArray(width*height*4);
