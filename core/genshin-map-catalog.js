@@ -51,8 +51,8 @@
   }
   function normalizeMatchText(value){
     return typeof value==='string'
-      ? value.toLocaleLowerCase().replace(/[\\u200f\\u200e]/g,'')
-        .replace(/[ًٌٍَُِّْـ]/g,'').replace(/[\\s\\p{P}]+/gu,' ').trim()
+      ? value.toLocaleLowerCase().replace(/[\u200f\u200e]/g,'')
+        .replace(/[ًٌٍَُِّْـ]/g,'').replace(/[\s\p{P}]+/gu,' ').trim()
       : '';
   }
   function findObjectiveCandidates(markers,{goal='',visibleText='',region='',limit=10}={}){
@@ -82,6 +82,10 @@
       a.marker.title.length-b.marker.title.length
     );
     return results.slice(0,limit);
+  }
+
+  function findObjectiveCandidatesForStore(options,markers){
+    return findObjectiveCandidates(markers||[],options);
   }
 
   function createGenshinMapCatalogStore({storage=null,key=DEFAULT_KEY}={}){
@@ -116,6 +120,9 @@
       commit([...markers,...additions],nextSources);
       return {added:additions.length,duplicates:doc.markers.length-additions.length,total:markers.length,source:doc.source.name};
     }
+    function findObjectiveCandidates(options={}){
+      return findObjectiveCandidatesForStore(options,markers);
+    }
     function stats(region){
       const selected=markers.filter(m=>!region||m.region===region);
       return {region:region||null,total:selected.length,byType:TYPES.map(type=>({type,count:selected.filter(m=>m.type===type).length})).filter(x=>x.count)};
@@ -123,7 +130,7 @@
     function exportData(){
       return JSON.stringify({version:VERSION,source:{name:'Game-Mind-Al local catalog',url:'',license:'user-managed'},markers},null,2);
     }
-    return Object.freeze({load,list,importData,stats,exportData});
+    return Object.freeze({load,list,importData,findObjectiveCandidates,stats,exportData});
   }
   return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,findObjectiveCandidates,createGenshinMapCatalogStore});
 });
