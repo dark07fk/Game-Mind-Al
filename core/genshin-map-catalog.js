@@ -105,8 +105,10 @@
       if(region&&marker.region!==region)continue;
       const title=normalizeMatchText(marker.title);
       if(!title||title.length<3)continue;
-      const inGoal=objective.includes(title);
-      const inScreen=screen.includes(title);
+      // Match complete normalized title phrases only. A short catalog title
+      // must not match as an accidental substring inside a longer OCR token.
+      const inGoal=(' '+objective+' ').includes(' '+title+' ');
+      const inScreen=(' '+screen+' ').includes(' '+title+' ');
       if(!inGoal&&!inScreen)continue;
       results.push({
         marker:{...marker},
