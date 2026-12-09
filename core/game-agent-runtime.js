@@ -1121,9 +1121,15 @@
           const frameStillCurrent=Number(provider.getLatestFrameCapturedAtMs?.())===observation.frameCapturedAtMs&&
             JSON.stringify(getCalibration())===observation.calibrationSnapshot;
           const identity=getCurrentMapIdentity();
+          const normalizeMapId=value=>{
+            const raw=typeof value==='string'?value.trim():value;
+            return typeof raw==='string'&&/^\\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))
+              ?String(Number(raw)):String(raw??'');
+          };
           if(projected&&projected.available===true&&frameStillCurrent&&
             projected.capturedAtMs===observation.frameCapturedAtMs&&
-            projected.mapId===identity?.mapId&&projected.region===identity?.region&&projected.floor===identity?.floor&&
+            normalizeMapId(projected.mapId)===normalizeMapId(identity?.mapId)&&
+            projected.region===identity?.region&&projected.floor===identity?.floor&&
             Number.isFinite(projected.x)&&Number.isFinite(projected.y)){
             positionAssessment={status:'world_projection_unverified',verified:false,canGuideMovement:false,
               confidence:null,x:projected.x,y:projected.y,frameCapturedAtMs:projected.capturedAtMs,
