@@ -114,6 +114,7 @@ test('captures three strictly newer stable frames before suggesting map identity
   assert.ok(ui.includes('captureIdentityOcrFrames'));
   assert.ok(ui.includes('current <= previous'));
   assert.ok(ui.includes('afterOcr < capturedAtMs'));
+  assert.ok(ui.includes('Number(ocr && ocr.capturedAtMs)'));
   assert.ok(ui.includes('frames.push({ocr,capturedAtMs}'));
   assert.ok(ui.includes('analyzeIdentitySequence'));
   assert.ok(ui.includes('اقتراح OCR ثابت عبر'));
