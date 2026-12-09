@@ -125,16 +125,44 @@
       reason:candidates.length?'نتائج مطابقة للنوع والمنطقة والقيود المحددة؛ يلزم التحقق من الموقع على الخريطة.':'لا توجد علامات مطابقة في الفهرس الحالي.'};
   }
 
-  function findObjectiveCandidates(markers,{goal='',visibleText='',region='',limit=10}={}){
+  const GOAL_TYPE_TERMS=Object.freeze({
+    waypoint:['teleport waypoint','waypoint','نقطة انتقال','نقطة النقل'],
+    statue:['statue of the seven','statue','تمثال السبعة','تمثال'],
+    chest:['chest','treasure chest','صندوق'],
+    oculus:['anemoculus','geoculus','electroculus','dendroculus','hydroculus','pyroculus','oculus','عين'],
+    puzzle:['puzzle','mechanism','لغز','آلية'],
+    world_quest:['world quest','side quest','مهمة عالمية','مهمة جانبية'],
+    archon_quest:['archon quest','مهمة الأركون','مهمة ارخون'],
+    hidden_area:['hidden area','secret area','منطقة مخفية','منطقة سرية']
+  });
+  function inferObjectiveTypeFromGoal(goal){
+    const text=normalizeMatchText(goal);
+    if(!text)return {available:false,ambiguous:false,reason:'هدف الجلسة فارغ.'};
+    const matches=[];
+    for(const [type,terms] of Object.entries(GOAL_TYPE_TERMS)){
+      if(terms.some(term=>(' '+text+' ').includes(' '+normalizeMatchText(term)+' ')))matches.push(type);
+    }
+    if(matches.length!==1)return {available:false,ambiguous:matches.length>1,types:matches,
+      reason:matches.length?'الهدف يذكر أكثر من نوع علامة؛ لن نفرض تصنيفاً واحداً.':'لا يتضمن الهدف نوع علامة صريحاً.'};
+    return {available:true,type:matches[0],source:'explicit_goal_terms'};
+  }
+
+  function findObjectiveCandidates(markers,{goal='',visibleText='',region='',mapId,floor,limit=10}={}){
     if(!Array.isArray(markers))throw new TypeError('قائمة مواقع الخريطة غير صالحة');
     if(!Number.isInteger(limit)||limit<1||limit>50)throw new TypeError('حد نتائج البحث غير صالح');
     const objective=normalizeMatchText(goal),screen=normalizeMatchText(visibleText);
     if(!objective&&!screen)return [];
+    if(mapId!==undefined&&(!Number.isInteger(mapId)||mapId<0))throw new TypeError('معرّف الخريطة غير صالح');
+    if(floor!==undefined&&floor!==null&&(typeof floor!=='string'||!floor.trim()))throw new TypeError('قيمة الطابق غير صالحة');
+    const intent=inferObjectiveTypeFromGoal(goal);
     const results=[];
     for(const raw of markers){
       let marker;
       try{marker=normalizeMarker(raw);}catch(_){continue;}
       if(region&&marker.region!==region)continue;
+      if(mapId!==undefined&&marker.mapId!==mapId)continue;
+      if(floor!==undefined&&(marker.floor||null)!==(floor===null?null:floor.trim()))continue;
+      if(intent.available&&marker.type!==intent.type)continue;
       const title=normalizeMatchText(marker.title);
       if(!title||title.length<3)continue;
       // Match complete normalized title phrases only. A short catalog title
@@ -144,6 +172,7 @@
       if(!inGoal&&!inScreen)continue;
       results.push({
         marker:{...marker},
+        intentType:intent.available?intent.type:null,
         evidence:{goalTitleMatch:inGoal,screenTitleMatch:inScreen},
         hasCoordinates:Number.isFinite(marker.x)&&Number.isFinite(marker.y),
         screenTitleVisible:inScreen,
@@ -207,5 +236,5 @@
     }
     return Object.freeze({load,list,importData,findObjectiveCandidates,stats,exportData});
   }
-  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,findObjectiveCandidates,findMarkersByConfirmedType,assessPlayerRelativeWaypoint,createGenshinMapCatalogStore});
+  return Object.freeze({VERSION,TYPES,DEFAULT_KEY,normalizeDocument,normalizeMatchText,inferObjectiveTypeFromGoal,findObjectiveCandidates,findMarkersByConfirmedType,assessPlayerRelativeWaypoint,createGenshinMapCatalogStore});
 });
