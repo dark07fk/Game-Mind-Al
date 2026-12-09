@@ -10,7 +10,16 @@ function observationApi(){
       return {available:true,ambiguous:false,candidates:[{center:{x:0.82,y:0.17}}],reason:'مرشح واحد',diagnostics:{componentsScanned:2,rejected:{tooSmall:1,tooLarge:0,shape:0,density:0},thresholds:{maxArea:90}}};
     },
     findChromaticMarkerCandidates(){
-      return {available:true,ambiguous:true,candidates:[{center:{x:0.8,y:0.16}},{center:{x:0.84,y:0.18}}],reason:'مرشحان ملونان',diagnostics:{componentsScanned:2}};
+      return {available:true,ambiguous:false,candidates:[{
+        center:{x:0.82,y:0.17},meanColor:{r:210,g:80,b:50},aspectRatio:1.2,pixelArea:12,density:0.75
+      }],reason:'مرشح ملون',diagnostics:{componentsScanned:1}};
+    },
+    analyzeChromaticCandidateSequence(frames,{nowCapturedAtMs,minFrames}){
+      assert.equal(frames.length,minFrames);
+      assert.deepEqual(frames.map(x=>x.capturedAtMs),[100,200,300]);
+      assert.equal(nowCapturedAtMs,300);
+      return {available:true,stable:true,framesObserved:3,maxObservedColorDelta:2,maxObservedAspectDelta:0.1,
+        iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false};
     },
     analyzeMarkerFrameSequence(frames,{nowCapturedAtMs,minFrames}){
       assert.equal(frames.length,minFrames);
@@ -37,7 +46,10 @@ test('captures three strictly newer frames and returns a preview without enablin
   assert.equal(result.diagnostics[0].reason,'مرشح واحد');
   assert.equal(result.chromaticDiagnostics.length,3);
   assert.equal(result.chromaticDiagnostics[0].candidateCount,2);
-  assert.equal(result.chromaticDiagnostics[0].ambiguous,true);
+  assert.equal(result.chromaticDiagnostics[0].ambiguous,false);
+  assert.equal(result.chromaticTracking.available,true);
+  assert.equal(result.chromaticTracking.iconTypeRecognized,false);
+  assert.equal(result.chromaticTracking.canGuideMovement,false);
   assert.equal(result.previewDataUrl.startsWith('data:image/'),true);
   assert.equal(result.canGuideMovement,false);
 });
