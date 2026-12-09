@@ -159,6 +159,14 @@
         reason:'تحليل ثبات قطبية المؤشر عبر الإطارات غير متاح.'
       };
 
+    const markerAxisRotationRelation=typeof observationApi.compareMarkerAxisChangesWithBackgroundRotation==='function'
+      ?observationApi.compareMarkerAxisChangesWithBackgroundRotation(frames.map(frame=>({
+        capturedAtMs:frame.capturedAtMs,candidates:Array.isArray(frame.candidates)?frame.candidates:[]
+      })),backgroundRotation.slice(-(Math.min(3,frames.length)-1)),{minFrames:Math.min(3,frames.length),maxFrameGapMs})
+      :{available:false,ambiguous:true,stable:false,relation:'indeterminate',
+        shapeAxisFacingAvailable:false,cameraRotationVerified:false,canGuideMovement:false,
+        requiresVisualReview:true,reason:'مقارنة تغير محور الشكل بدوران الخلفية غير متاحة.'};
+
     const markerShapeMotionRelation=typeof observationApi.compareMarkerShapeAxisWithRelativeMotion==='function'
       ?observationApi.compareMarkerShapeAxisWithRelativeMotion(brightOrientationSequence,markerBackgroundMotion)
       :{available:false,ambiguous:true,relation:'indeterminate',facingDirectionAvailable:false,
@@ -218,6 +226,7 @@
       brightOrientationSequence:Object.freeze(brightOrientationSequence),
       markerBackgroundMotion:Object.freeze(markerBackgroundMotion),
       markerShapeMotionRelation:Object.freeze(markerShapeMotionRelation),
+      markerAxisRotationRelation:Object.freeze(markerAxisRotationRelation),
       chromaticFrameCapturedAtMs:latestChromaticFrame?.capturedAtMs??null,
       previewDataUrl:finalSnapshot.dataUrl,latestCapturedAtMs:finalSnapshot.capturedAtMs,
       frameCount:frames.length,captureRestartCount:restartCount,canGuideMovement:false});
