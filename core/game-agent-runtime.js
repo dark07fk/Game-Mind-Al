@@ -317,7 +317,8 @@
     getCalibration = () => null,
     isInputArmed = () => false,
     useVision = false,
-    onTaskProgressChange = () => {}
+    onTaskProgressChange = () => {},
+    onPerception = () => {}
   } = {}) {
     if (!touchActions || typeof touchActions.dispatch !== 'function' ||
         typeof getCalibration !== 'function' || typeof isInputArmed !== 'function' ||
@@ -810,7 +811,7 @@
           }else healthBarAnalysis={status:'stale_frame_or_calibration',bars:[],verified:false};
         }catch(_){healthBarAnalysis={status:'image_decode_unavailable',bars:[],verified:false};}
       }
-      return {
+      const perceptionResult = {
         sessionMemory:getSessionMemory(),
         text: observation.ocr.text || '',
         lines,
@@ -819,11 +820,14 @@
         visionReady: observation.visionReady === true,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
         combatUiState: classifyCombatUiState(observation.ocr.text),
-        combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),\n        healthBarAnalysis,
+        combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
+        healthBarAnalysis,
         calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
         activeTaskStep:activeTaskStep?{id:activeTaskStep.id,label:activeTaskStep.label,status:activeTaskStep.status}:null,
         mapCandidates
       };
+      try { onPerception(perceptionResult); } catch (_) {}
+      return perceptionResult;
     };
     const plan = async (perception, { signal } = {}) => {
       const prompt = [
