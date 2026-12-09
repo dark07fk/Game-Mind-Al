@@ -350,6 +350,8 @@
       let minimapRect = null;
       let trackingIdentitySnapshot = null;
       let mapIdentityGeneration = 0;
+      let markerAnalysisInFlight = false;
+      let catalogComparisonInFlight = false;
       const readTrackingIdentity = () => ({
         mapId:overlay.querySelector('[data-map-id]').value.trim(),
         region:overlay.querySelector('[data-map-region]').value.trim(),
@@ -359,6 +361,7 @@
         left.mapId===right.mapId && left.region===right.region && left.floor===right.floor);
       const invalidateTrackingForMapIdentityChange = () => {
         mapIdentityGeneration++;
+        catalogResults.textContent='أُبطلت المقارنة السابقة بسبب تغيير هوية الخريطة.';
         trackedMarker=null;
         latestTrackingResult=null;
         trackingIdentitySnapshot=null;
@@ -398,6 +401,10 @@
       const catalogResults = overlay.querySelector('[data-catalog-results]');
       const catalogType = overlay.querySelector('[data-catalog-type]');
       compareCatalogButton.onclick = async () => {
+        if(catalogComparisonInFlight)return;
+        catalogComparisonInFlight=true;
+        const comparisonGenerationAtStart=mapIdentityGeneration;
+        const trackingResultAtStart=latestTrackingResult;
         compareCatalogButton.disabled = true;
         catalogResults.textContent = 'جارٍ مقارنة المرشحات بالفهرس…';
         try {
@@ -421,6 +428,8 @@
             confirmedType:catalogType.value,region:identity.region,
             mapId:Number(identity.mapId),floor:identity.floor,limit:100
           });
+          if(comparisonGenerationAtStart!==mapIdentityGeneration||trackingResultAtStart!==latestTrackingResult)
+            throw new Error('تغيّرت هوية الخريطة أو نتيجة التحليل أثناء تحميل الفهرس؛ أُبطلت المقارنة.');
           if (!catalog || !catalog.available) throw new Error(catalog?.reason || 'تعذر قراءة فهرس العلامات.');
           if (!catalog.candidates || !catalog.candidates.length)
             throw new Error(catalog.reason || 'لا توجد علامات مطابقة في الفهرس.');
@@ -452,9 +461,19 @@
             '\\nلا يثبت هذا التطابق نوع الأيقونة أو هوية الموقع، ولا يسمح بتوجيه الحركة.';
         } catch (error) {
           catalogResults.textContent = error && error.message ? error.message : 'تعذرت مقارنة الفهرس.';
-        } finally { compareCatalogButton.disabled = false; }
+        } finally {
+          catalogComparisonInFlight=false;
+          const currentTracks=latestTrackingResult?.multiCandidateTracking?.available
+            ?latestTrackingResult.multiCandidateTracking.tracks.filter(track=>track.status==='persistent'&&
+              track.framesObserved===latestTrackingResult.multiCandidateTracking.framesObserved&&
+              track.lastFrameIndex===latestTrackingResult.frameCount-1):[];
+          compareCatalogButton.disabled=currentTracks.length===0;
+        }
       };
       analyzeButton.onclick = async () => {
+        if(markerAnalysisInFlight)return;
+        markerAnalysisInFlight=true;
+        analyzeButton.disabled=true;
         trackedMarker = null;
         latestTrackingResult = null;
         trackingIdentitySnapshot = null;
@@ -467,7 +486,6 @@
         const capture = window.GameMindGenshinMinimapCapture;
         if (!first || !last) { showMessage('حدد زاويتي الخريطة المصغّرة أولاً.'); return; }
         if (typeof getFrameSnapshot !== 'function' || !api || !capture) { showMessage('مصدر الإطارات أو محلل الخريطة غير متاح.'); return; }
-        analyzeButton.disabled = true;
         try {
           const rect = {left:first.x,top:first.y,right:last.x,bottom:last.y};
           minimapRect = rect;
@@ -685,7 +703,7 @@
             : 'لم يثبت مرشح ساطع واحد؛ عُرضت المرشحات الملونة الخام للمراجعة فقط دون تأكيد مؤشر اللاعب.');
         } catch (error) {
           showMessage(error && error.message ? error.message : 'تعذر تحليل الخريطة المصغّرة.');
-        } finally { analyzeButton.disabled = false; }
+        } finally { markerAnalysisInFlight=false; analyzeButton.disabled = false; }
       };
       const captureIdentityOcrFrames = async () => {
         const bridge = window.GameMindAndroid;
