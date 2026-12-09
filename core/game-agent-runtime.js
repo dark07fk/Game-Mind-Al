@@ -76,13 +76,17 @@
       // after each asynchronous stage and retry the whole observation once.
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const frameBefore = provider.getLatestFrameDataUrl();
-        if (!frameBefore) throw new Error('لا توجد صورة شاشة؛ ابدأ مراقبة الشاشة أولاً');
+        const capturedAtBefore = Number(provider.getLatestFrameCapturedAtMs?.());
+        if (!frameBefore || !Number.isFinite(capturedAtBefore) || capturedAtBefore <= 0) {
+          throw new Error('لا توجد صورة شاشة حديثة ذات توقيت التقاط موثوق؛ ابدأ مراقبة الشاشة أولاً');
+        }
         // Bind this observation to the exact calibration active when perception begins.
         const calibrationSnapshot = JSON.stringify(getCalibration());
         const ocr = await provider.recognizeLatestFrame({ signal });
         const frameAfterOcr = provider.getLatestFrameDataUrl();
-        if (!frameAfterOcr) throw new Error('اختفت صورة الشاشة أثناء تحليل OCR؛ أعد المحاولة');
-        if (frameBefore !== frameAfterOcr) continue;
+        const capturedAtAfterOcr = Number(provider.getLatestFrameCapturedAtMs?.());
+        if (!frameAfterOcr || !Number.isFinite(capturedAtAfterOcr)) throw new Error('اختفت صورة الشاشة أثناء تحليل OCR؛ أعد المحاولة');
+        if (frameBefore !== frameAfterOcr || capturedAtBefore !== capturedAtAfterOcr) continue;
 
         let vision = '';
         let visionReady = false;
@@ -107,13 +111,14 @@
           }
           const frameAfterVision = provider.getLatestFrameDataUrl();
           if (!frameAfterVision) throw new Error('اختفت صورة الشاشة أثناء تحليل الرؤية؛ أعد المحاولة');
-          if (frameAfterOcr !== frameAfterVision) continue;
+          const capturedAtAfterVision = Number(provider.getLatestFrameCapturedAtMs?.());
+          if (frameAfterOcr !== frameAfterVision || capturedAtAfterOcr !== capturedAtAfterVision) continue;
         }
         if (JSON.stringify(getCalibration()) !== calibrationSnapshot) {
           throw new Error('تغيرت معايرة الشاشة أثناء الملاحظة؛ أعد قراءة المشهد قبل التخطيط');
         }
         lastObservedOcrText = typeof ocr.text === 'string' ? ocr.text.trim() : '';
-        return { frame: frameAfterOcr, ocr, vision, visionReady, calibrationSnapshot };
+        return { frame: frameAfterOcr, frameCapturedAtMs: capturedAtAfterOcr, ocr, vision, visionReady, calibrationSnapshot };
       }
       throw new Error('تغيرت الشاشة أثناء تحليل OCR أو الرؤية؛ أعد المحاولة للحصول على قراءة متطابقة');
     };
@@ -177,10 +182,17 @@
       const result = touchActions.dispatch(action, getCalibration(), provider);
       if (!result.accepted) throw new Error('رفض محول اللمس: ' + result.reason);
     };
-    const verifyAction = async (action, { signal } = {}) => {
-      // Re-read OCR after the action and ensure it belongs to a stable captured frame.
-      // Text change is only a feedback signal, never proof that the game objective succeeded.
+    const verifyAction = async (action, { signal, observation } = {}) => {
+      // Verification must use a frame captured strictly after the observation that produced the action.
+      // A stable but old frame is not evidence that the game reacted.
       if (action.type !== 'wait' && !isInputArmed()) return false;
+      const observedAt = Number(observation?.frameCapturedAtMs);
+      const capturedAtBeforeOcr = Number(provider.getLatestFrameCapturedAtMs?.());
+      if (!Number.isFinite(observedAt) || !Number.isFinite(capturedAtBeforeOcr) ||
+          capturedAtBeforeOcr <= observedAt) {
+        lastActionFeedback = { status: 'stale_frame', detail: 'لم تصل صورة جديدة بعد الإجراء؛ لا يمكن تأكيد استجابة اللعبة' };
+        return false;
+      }
       const frameBeforeOcr = provider.getLatestFrameDataUrl();
       if (typeof frameBeforeOcr !== 'string' || !frameBeforeOcr.startsWith('data:image/') || frameBeforeOcr.length <= 20) return false;
       let afterOcr;
@@ -191,8 +203,11 @@
         return false;
       }
       const frameAfterOcr = provider.getLatestFrameDataUrl();
+      const capturedAtAfterOcr = Number(provider.getLatestFrameCapturedAtMs?.());
       if (typeof frameAfterOcr !== 'string' || !frameAfterOcr.startsWith('data:image/') ||
-          frameAfterOcr.length <= 20 || frameBeforeOcr !== frameAfterOcr) return false;
+          frameAfterOcr.length <= 20 || frameBeforeOcr !== frameAfterOcr ||
+          !Number.isFinite(capturedAtAfterOcr) || capturedAtAfterOcr <= observedAt ||
+          capturedAtAfterOcr !== capturedAtBeforeOcr) return false;
       if (!afterOcr || typeof afterOcr.text !== 'string' || !Array.isArray(afterOcr.lines)) return false;
       const beforeText = typeof lastObservedOcrText === 'string' ? lastObservedOcrText : '';
       const afterText = afterOcr.text.trim();
