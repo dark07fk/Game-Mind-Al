@@ -719,7 +719,7 @@
       for(const item of observations){
         const comparison=associateMinimapBlobsWithCatalog({
           visualCandidates:[{center:item.center}],markers,minimapRect,transform,confirmedType,
-          frameCapturedAtMs:item.capturedAtMs,currentFrameCapturedAtMs:nowMs,
+          frameCapturedAtMs:item.capturedAtMs,currentFrameCapturedAtMs:item.capturedAtMs,
           maxDistance,ambiguityMargin,nowMs,maxAgeMs
         });
         if(!comparison.available||comparison.ambiguous||
