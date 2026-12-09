@@ -445,6 +445,6 @@ test('refuses to start a gameplay agent without a concrete objective', async () 
   const runtime = createGameMindAgentRuntime({
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>false
   });
-  await assert.rejects(runtime.start(), /هدف جلسة واضحاً/);
+  assert.throws(() => runtime.start(), /هدف جلسة واضحاً/);
   assert.equal(runtime.getStatus().state, 'stopped');
 });
