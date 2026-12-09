@@ -38,6 +38,13 @@
     if(!latest||!Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs<previous)
       throw new Error('تعذر التحقق من توقيت أحدث إطار.');
     const tracking=observationApi.analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:latest.capturedAtMs,minFrames});
+    const chromaticFrames=frames.map(frame=>({
+      candidates:Array.isArray(frame.chromaticDetection?.candidates)?frame.chromaticDetection.candidates:[],
+      capturedAtMs:frame.capturedAtMs
+    }));
+    const chromaticTracking=typeof observationApi.analyzeChromaticCandidateSequence==='function'
+      ?observationApi.analyzeChromaticCandidateSequence(chromaticFrames,{nowCapturedAtMs:latest.capturedAtMs,minFrames})
+      :{available:false,ambiguous:true,stable:false,canGuideMovement:false,reason:'تحليل استمرارية المرشحات الملونة غير متاح.'};
     const diagnostics=frames.map((frame,index)=>Object.freeze({
       frame:index+1,capturedAtMs:frame.capturedAtMs,available:frame.available===true,
       ambiguous:frame.ambiguous===true,candidateCount:Array.isArray(frame.candidates)?frame.candidates.length:0,
@@ -52,7 +59,7 @@
       reason:frame.chromaticDetection?.reason||'كاشف الألوان غير متاح.',
       detector:frame.chromaticDetection?.diagnostics||null
     }));
-    return Object.freeze({tracking,diagnostics,chromaticDiagnostics,previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
+    return Object.freeze({tracking,chromaticTracking,diagnostics,chromaticDiagnostics,previewDataUrl:latest.dataUrl,latestCapturedAtMs:latest.capturedAtMs,
       frameCount:frames.length,canGuideMovement:false});
   }
 
