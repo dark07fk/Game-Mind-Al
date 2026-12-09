@@ -29,18 +29,25 @@
       const snapshot=await waitForNewSnapshot(getFrameSnapshot,previous,{timeoutMs});
       previous=snapshot.capturedAtMs;
       const imageData=await decodeImageData(snapshot.dataUrl);
+      if(!imageData||!Number.isFinite(imageData.width)||imageData.width<=0||
+        !Number.isFinite(imageData.height)||imageData.height<=0)
+        throw new Error('أبعاد صورة أحد الإطارات غير صالحة.');
       const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
       const chromaticDetection=typeof observationApi.findChromaticMarkerCandidates==='function'
         ?observationApi.findChromaticMarkerCandidates(imageData,{rect}):null;
-      frames.push({...detection,chromaticDetection,capturedAtMs:snapshot.capturedAtMs});
+      frames.push({...detection,chromaticDetection,capturedAtMs:snapshot.capturedAtMs,
+        imageWidth:imageData.width,imageHeight:imageData.height});
     }
+    const dimensions=new Set(frames.map(frame=>frame.imageWidth+'x'+frame.imageHeight));
+    if(dimensions.size!==1)
+      throw new Error('تغيّر حجم إطارات الشاشة أثناء الالتقاط؛ أُلغيت المقارنة لتجنب إحداثيات غير متوافقة.');
     const latest=await getFrameSnapshot();
     if(!latest||!Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs<previous)
       throw new Error('تعذر التحقق من توقيت أحدث إطار.');
     const tracking=observationApi.analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:latest.capturedAtMs,minFrames});
     const chromaticFrames=frames.map(frame=>({
       candidates:Array.isArray(frame.chromaticDetection?.candidates)?frame.chromaticDetection.candidates:[],
-      capturedAtMs:frame.capturedAtMs
+      capturedAtMs:frame.capturedAtMs,imageWidth:frame.imageWidth,imageHeight:frame.imageHeight
     }));
     const chromaticTracking=typeof observationApi.analyzeChromaticCandidateSequence==='function'
       ?observationApi.analyzeChromaticCandidateSequence(chromaticFrames,{nowCapturedAtMs:latest.capturedAtMs,minFrames})
