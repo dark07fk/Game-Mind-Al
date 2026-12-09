@@ -146,3 +146,13 @@ test('local Arabic TTS resolves the single pending promise with the native resul
   assert.ok(html.includes('nativeArabicTtsRequests.delete(data.requestId);pending.resolve(data);'));
   assert.ok(!html.includes('nativeArabicTtsRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));'));
 });
+
+
+test('cancelling while Android microphone permission is pending resolves the start request', () => {
+  const html = read('index.html');
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  assert.ok(html.includes('const result=await pending;'));
+  assert.ok(html.includes('return result&&result.event==="started";'));
+  assert.ok(html.includes('voiceCaptureStartPending=false;'));
+  assert.ok(activity.includes('if (pendingVoiceStartRequestId == requestId) {\n            pendingVoiceStartRequestId = null\n            dispatchVoiceEvent(requestId, "cancelled")\n            return'));
+});
