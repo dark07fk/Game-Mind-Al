@@ -448,3 +448,37 @@ test('refuses to start a gameplay agent without a concrete objective', async () 
   assert.throws(() => runtime.start(), /هدف جلسة واضحاً/);
   assert.equal(runtime.getStatus().state, 'stopped');
 });
+
+test('passes the agent AbortSignal into an in-flight OCR request', async () => {
+  let receivedSignal;
+  const provider = {
+    getLatestFrameDataUrl: () => 'data:image/jpeg;base64,ZmFrZQ==',
+    recognizeLatestFrame: ({ signal } = {}) => {
+      receivedSignal = signal;
+      return new Promise((resolve, reject) => {
+        if (signal.aborted) return reject(new Error('aborted'));
+        signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      });
+    },
+    generateText: async () => '{"done":true}',
+    analyzeLatestFrame: async () => '',
+    isVisionReady: () => false,
+    executeGameAction: () => true
+  };
+  const runtime = createGameMindAgentRuntime({
+    provider,
+    touchActions,
+    getCalibration: () => calibration,
+    isInputArmed: () => true,
+    goal: 'قراءة واجهة اللعبة'
+  });
+  const running = runtime.start();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(receivedSignal);
+  assert.equal(receivedSignal.aborted, false);
+  const stopped = runtime.stop();
+  assert.equal(receivedSignal.aborted, true);
+  const result = await running;
+  assert.equal(result.state, 'STOPPED');
+  await stopped;
+});
