@@ -19,15 +19,14 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   emit('permission',{granted:permissionGranted});return snapshot();
  }
  async function pressToTalk(){
-  requirePermission();
   if(state!==STATE.IDLE&&state!==STATE.READY)throw new Error('جلسة الصوت مشغولة');
   const token=++generation;
   transcript='';lastError=null;state=STATE.STARTING;emit('capture-starting');
   try{await captureStart();}
   catch(error){if(token===generation){state=STATE.ERROR;lastError=String(error&&error.message||error);emit('capture-error',{message:lastError});}throw error;}
   if(token!==generation||!permissionGranted){
-   try{await captureStop();}finally{if(token===generation){state=STATE.IDLE;emit('capture-cancelled',{reason:'stale-start'});}}
-   if(!permissionGranted)throw new Error('أُلغي التسجيل لأن إذن الميكروفون سُحب');
+   try{await captureCancel();}finally{if(token===generation){state=STATE.IDLE;emit('capture-cancelled',{reason:'stale-start'});}}
+   if(!permissionGranted)throw new Error('لم يمنح Android إذن الميكروفون أو أُلغي طلب التسجيل');
    return snapshot();
   }
   state=STATE.RECORDING;emit('capture-started');return snapshot();
