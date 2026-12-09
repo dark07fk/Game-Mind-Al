@@ -170,6 +170,58 @@ test('does not return map candidates without a complete exact marker title',()=>
   assert.throws(()=>store.findObjectiveCandidates({goal:'Windrise',limit:0}),/حد نتائج/);
 });
 
+test('ranks exact current-screen matches above goal-only matches with explicit reasons',()=>{
+ const candidates=[
+  {marker:{id:'goal',type:'chest',region:'Mondstadt',mapId:4,floor:'Surface',title:'Windrise Chest'},
+   evidence:{goalTitleMatch:true,screenTitleMatch:false}},
+  {marker:{id:'screen',type:'chest',region:'Mondstadt',mapId:4,floor:'Surface',title:'Nearby Chest'},
+   evidence:{goalTitleMatch:false,screenTitleMatch:true}}
+ ];
+ const ranked=require('../core/genshin-map-catalog').rankObjectiveCandidates(candidates,{
+  region:'Mondstadt',mapId:4,floor:'Surface',frameCapturedAtMs:1000,currentFrameCapturedAtMs:1200
+ });
+ assert.equal(ranked[0].marker.id,'screen');
+ assert.equal(ranked[0].ranking.score,100);
+ assert.equal(ranked[0].ranking.eligibleForManualReview,true);
+ assert.match(ranked[0].ranking.reasons.join(' '),/ظاهر نصياً/);
+ assert.equal(ranked[1].marker.id,'goal');
+ assert.equal(ranked[1].ranking.score,60);
+ assert.equal(ranked.every(item=>item.autoNavigationAllowed===false),true);
+ assert.equal(ranked.every(item=>item.requiresWorldPositionConfirmation===true),true);
+});
+
+test('blocks candidate ranking when map identity is incomplete or mismatched',()=>{
+ const {rankObjectiveCandidates}=require('../core/genshin-map-catalog');
+ const candidate={marker:{id:'m',type:'chest',region:'Mondstadt',mapId:4,floor:'Surface'},
+  evidence:{goalTitleMatch:true}};
+ const incomplete=rankObjectiveCandidates([candidate],{
+  region:'Mondstadt',mapId:4,floor:'',frameCapturedAtMs:100,currentFrameCapturedAtMs:100
+ })[0];
+ assert.equal(incomplete.ranking.eligibleForManualReview,false);
+ assert.equal(incomplete.ranking.status,'incomplete_map_identity');
+ const mismatch=rankObjectiveCandidates([candidate],{
+  region:'Liyue',mapId:4,floor:'Surface',frameCapturedAtMs:100,currentFrameCapturedAtMs:100
+ })[0];
+ assert.equal(mismatch.ranking.eligibleForManualReview,false);
+ assert.equal(mismatch.ranking.status,'map_identity_mismatch');
+});
+
+test('blocks stale or replaced OCR frames and mismatched explicit objective types',()=>{
+ const {rankObjectiveCandidates}=require('../core/genshin-map-catalog');
+ const candidate={marker:{id:'m',type:'statue',region:'Mondstadt',mapId:4,floor:'Surface'},
+  intentType:'chest',evidence:{screenTitleMatch:true}};
+ const stale=rankObjectiveCandidates([candidate],{
+  region:'Mondstadt',mapId:4,floor:'Surface',frameCapturedAtMs:100,currentFrameCapturedAtMs:1800
+ })[0];
+ assert.equal(stale.ranking.status,'stale_frame');
+ assert.equal(stale.ranking.eligibleForManualReview,false);
+ const wrongType=rankObjectiveCandidates([candidate],{
+  region:'Mondstadt',mapId:4,floor:'Surface',frameCapturedAtMs:100,currentFrameCapturedAtMs:100
+ })[0];
+ assert.equal(wrongType.ranking.status,'objective_type_mismatch');
+ assert.equal(wrongType.ranking.eligibleForManualReview,false);
+});
+
 test('persists and restores catalog entries',()=>{
   const s=storage(),first=createGenshinMapCatalogStore({storage:s});
   first.importData(doc([{id:'saved',region:'Fontaine',title:'محفوظ'}]));
