@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -640,6 +640,45 @@ test('rejects restoring a checkpoint after goal or map identity changes',()=>{
  const wrongMap=createGameMindAgentRuntime({goal:'Find a chest',provider:makeProvider({plan:'{"type":"wait","durationMs":500}'}),
   touchActions,getCalibration:()=>({...calibration,mapIdentity:{mapId:8,region:'Mondstadt',floor:'surface'}}),isInputArmed:()=>false});
  assert.equal(wrongMap.restoreSessionCheckpoint(checkpoint).available,false);
+});
+
+test('parses only bounded plain-text task step suggestions',()=>{
+ assert.deepEqual(parseTaskStepSuggestions('{"steps":["Reach the entrance","Complete the trial"]}'),
+  ['Reach the entrance','Complete the trial']);
+ assert.throws(()=>parseTaskStepSuggestions('{"steps":["ok",3]}'));
+ assert.throws(()=>parseTaskStepSuggestions('{"steps":[]}'));
+ assert.throws(()=>parseTaskStepSuggestions(JSON.stringify({steps:Array(13).fill('step')})));
+});
+
+test('AI task suggestions remain unapproved until explicit user approval',async()=>{
+ const provider=makeProvider();
+ provider.generateText=async prompt=>{
+  assert.match(prompt,/لا تخترع أسماء أماكن/);
+  return '{"steps":["Reach the entrance","Complete the trial"]}';
+ };
+ const runtime=createGameMindAgentRuntime({goal:'Complete the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ const suggestion=await runtime.suggestTaskSteps();
+ assert.equal(suggestion.available,true);
+ assert.equal(suggestion.approved,false);
+ assert.equal(runtime.getTaskProgress().steps.length,0);
+ assert.deepEqual(runtime.getTaskProgress().suggestedSteps,['Reach the entrance','Complete the trial']);
+ assert.equal(runtime.approveSuggestedTaskSteps().available,false);
+ const approved=runtime.approveSuggestedTaskSteps({userConfirmed:true});
+ assert.equal(approved.available,true);
+ assert.equal(runtime.getTaskProgress().steps.length,2);
+ assert.equal(runtime.getTaskProgress().suggestedSteps.length,0);
+ assert.ok(runtime.getTaskProgress().evidence.some(item=>item.type==='task_steps_approved'));
+});
+
+test('clears AI step suggestions when the goal changes',async()=>{
+ const provider=makeProvider();
+ provider.generateText=async()=>'{"steps":["Find the entrance"]}';
+ const runtime=createGameMindAgentRuntime({goal:'Explore the domain',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ assert.equal((await runtime.suggestTaskSteps()).available,true);
+ runtime.setGoal('Find a waypoint');
+ assert.deepEqual(runtime.getTaskProgress().suggestedSteps,[]);
 });
 
 test('sets ordered task steps and distinguishes user confirmation from verification',async()=>{
