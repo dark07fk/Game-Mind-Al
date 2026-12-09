@@ -1377,3 +1377,34 @@ test('rejects crossing marker paths when multiple global assignments are near ti
  assert.equal(result.available,false);
  assert.match(result.reason,/توزيعات كاملة متقاربة/);
 });
+
+
+test('uses recent trajectory to disambiguate marker paths through a crossing',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=x=>({center:{x,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const frames=[
+  {candidates:[make(0.20),make(0.80)]},
+  {candidates:[make(0.40),make(0.60)]},
+  {candidates:[make(0.60),make(0.40)]}
+ ];
+ const result=trackChromaticCandidatesAcrossFrames(frames,{maxDrift:0.25,minMatchScoreMargin:0.01});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/أكثر من مسار/);
+ assert.ok(result.minimumAssignmentMargin>0.01);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+test('includes assignment ambiguity details in rejected marker tracking results',()=>{
+ const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=x=>({center:{x,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10});
+ const frames=[
+  {candidates:[make(0.40),make(0.60)]},
+  {candidates:[make(0.49),make(0.51)]},
+  {candidates:[make(0.40),make(0.60)]}
+ ];
+ const result=trackChromaticCandidatesAcrossFrames(frames,{maxDrift:0.2,minMatchScoreMargin:0.15});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/توزيعات كاملة متقاربة/);
+ assert.ok(Number.isFinite(result.assignmentScoreMargin));
+ assert.equal(result.requiredMatchScoreMargin,0.15);
+});
