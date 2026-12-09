@@ -74,7 +74,8 @@
         marker:{...marker},
         evidence:{goalTitleMatch:inGoal,screenTitleMatch:inScreen},
         hasCoordinates:Number.isFinite(marker.x)&&Number.isFinite(marker.y),
-        requiresScreenConfirmation:!inScreen,
+        screenTitleVisible:inScreen,
+        requiresWorldPositionConfirmation:true,
         autoNavigationAllowed:false
       });
     }
