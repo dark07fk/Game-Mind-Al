@@ -1668,3 +1668,42 @@ test('rejects repeated catalog marker ids across otherwise valid calibration anc
   assert.throws(()=>calibrateWorldTransform({mapId:'4',region:'Mondstadt',floor:'Surface',anchors}),
     /تكرر معرّف مرجع/);
 });
+
+
+test('assesses calibration anchor stability across consecutive minimap snapshots',()=>{
+  const {assessCalibrationSnapshotStability}=require('../core/genshin-minimap-observation');
+  const make=(capturedAtMs,shift=0)=>({capturedAtMs,anchors:[
+    {referenceId:'a',minimap:{x:0.1+shift,y:0.1}},
+    {referenceId:'b',minimap:{x:0.9+shift,y:0.1}},
+    {referenceId:'c',minimap:{x:0.1+shift,y:0.9}},
+    {referenceId:'d',minimap:{x:0.9+shift,y:0.9}}
+  ]});
+  const stable=assessCalibrationSnapshotStability([
+    make(100),make(300,0.001),make(500,0.002)
+  ]);
+  assert.equal(stable.available,true);
+  assert.equal(stable.stable,true);
+  assert.equal(stable.framesObserved,3);
+  assert.equal(stable.canGuideMovement,false);
+  const unstable=assessCalibrationSnapshotStability([
+    make(100),make(300,0.02),make(500,0.04)
+  ]);
+  assert.equal(unstable.available,true);
+  assert.equal(unstable.stable,false);
+  assert.equal(unstable.status,'unstable');
+  assert.equal(unstable.canGuideMovement,false);
+});
+
+test('rejects calibration snapshot sequences with mismatched references or timing gaps',()=>{
+  const {assessCalibrationSnapshotStability}=require('../core/genshin-minimap-observation');
+  const make=(capturedAtMs,ids=['a','b','c','d'])=>({capturedAtMs,anchors:ids.map((referenceId,index)=>({
+    referenceId,minimap:{x:index%2?0.9:0.1,y:index>1?0.9:0.1}
+  }))});
+  const mismatch=assessCalibrationSnapshotStability([
+    make(100),make(300,['a','b','c','x']),make(500)
+  ]);
+  assert.equal(mismatch.available,false);
+  assert.equal(mismatch.canGuideMovement,false);
+  const gap=assessCalibrationSnapshotStability([make(100),make(300),make(3000)]);
+  assert.equal(gap.available,false);
+});
