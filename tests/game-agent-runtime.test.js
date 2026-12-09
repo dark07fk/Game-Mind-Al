@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, classifyCombatStatusSignals } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, classifyCombatStatusSignals, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -564,6 +564,26 @@ test('classifies combat UI only from explicit OCR objective and result labels', 
   assert.equal(classifyCombatUiState('Switch Character').status,'combat_controls_visible');
   assert.equal(classifyCombatUiState('Bright red health bar').status,'unknown');
   assert.equal(classifyCombatUiState('Attack Skill Burst').status,'unknown');
+});
+
+test('analyzes calibrated player and enemy health-bar color regions conservatively', () => {
+  const width=20,height=10,data=new Uint8ClampedArray(width*height*4);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=(y*width+x)*4;
+    if(x<10){data[i]=30;data[i+1]=210;data[i+2]=45;data[i+3]=255;}
+    else {data[i]=210;data[i+1]=35;data[i+2]=30;data[i+3]=255;}
+  }
+  const result=analyzeCalibratedHealthBars({width,height,data},[
+    {role:'player',left:0,top:0,right:0.5,bottom:1},
+    {role:'enemy',left:0.5,top:0,right:1,bottom:1}
+  ]);
+  assert.equal(result.status,'calibrated_color_regions_analyzed');
+  assert.equal(result.bars[0].role,'player');
+  assert.equal(result.bars[0].fillRatio,1);
+  assert.equal(result.bars[1].role,'enemy');
+  assert.equal(result.bars[1].fillRatio,1);
+  assert.ok(result.bars.every(bar=>bar.verified===false));
+  assert.equal(analyzeCalibratedHealthBars(null,[]).status,'unavailable');
 });
 
 test('reports explicit combat HP and level OCR without estimating health bars', () => {
