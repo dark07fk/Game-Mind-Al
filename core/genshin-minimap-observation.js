@@ -263,7 +263,7 @@
         let error=0;
         for(const [px,py,value] of patch)error+=Math.abs((gray(currentImageData,cx+dx+px,cy+dy+py)-mean)-(value-mean));
         error/=patch.length;
-        if(error<best?.error){second=best.error;best={dx,dy,error};}
+        if(!best||error<best.error){if(best)second=best.error;best={dx,dy,error};}
         else if(error<second)second=error;
       }
       if(best&&best.error<=maxMedianError&&second-best.error>0.35)
