@@ -591,10 +591,12 @@
         markerIds:suggestedIds
       });
       const matchedStepCandidates=mapCandidates.filter(candidate=>candidate.taskStepMatch);
-      if(matchedStepCandidates.length)addTaskEvidence({
+      if(activeTaskStep)addTaskEvidence({
         type:'step_map_candidates',source:'catalog_step_title_match',
         capturedAtMs:observation.frameCapturedAtMs,
-        summary:'مرشحات تطابق عنوان الخطوة الفرعية نصياً؛ لا تثبت وجود الموقع أو زيارته.',
+        summary:matchedStepCandidates.length
+          ?'مرشحات تطابق عنوان الخطوة الفرعية نصياً؛ لا تثبت وجود الموقع أو زيارته.'
+          :'لم تظهر مرشحات تطابق عنوان الخطوة الفرعية في هذه الملاحظة.',
         markerIds:matchedStepCandidates.map(candidate=>candidate.marker.id),
         stepId:activeTaskStep.id,stepLabel:activeTaskStep.label
       });
