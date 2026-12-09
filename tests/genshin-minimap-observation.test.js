@@ -41,3 +41,54 @@ test('rejects stale or invalid frame timestamps',()=>{
     assert.equal(result.worldPositionVerified,false);
   }
 });
+
+test('calibrates minimap-to-world affine transform with an independent validation anchor',()=>{
+  const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
+  const transform=calibrateWorldTransform({
+    mapId:'teyvat-main',region:'Mondstadt',floor:'Ground',
+    anchors:[
+      {minimap:{x:0,y:0},world:{x:0,y:0}},
+      {minimap:{x:1,y:0},world:{x:100,y:0}},
+      {minimap:{x:0,y:1},world:{x:0,y:100}},
+      {minimap:{x:1,y:1},world:{x:100,y:100}}
+    ]
+  });
+  const rect=rectangle({x:0,y:0},{x:1,y:1});
+  const observation=buildObservation({rect,playerMarker:{x:0.25,y:0.75},frameCapturedAtMs:9000,nowMs:9500});
+  const projected=projectPlayerPosition(observation,transform,{nowMs:9500});
+  assert.equal(projected.available,true);
+  assert.equal(projected.x,25);
+  assert.equal(projected.y,75);
+  assert.equal(projected.verified,false);
+  assert.equal(projected.canGuideMovement,false);
+});
+
+test('rejects degenerate or inconsistent world calibration anchors',()=>{
+  const {calibrateWorldTransform}=require('../core/genshin-minimap-observation');
+  assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
+    {minimap:{x:0,y:0},world:{x:0,y:0}},
+    {minimap:{x:0.5,y:0},world:{x:1,y:0}},
+    {minimap:{x:1,y:0},world:{x:2,y:0}},
+    {minimap:{x:0,y:1},world:{x:0,y:1}}
+  ]}),/خط واحد/);
+  assert.throws(()=>calibrateWorldTransform({mapId:'m',region:'A',anchors:[
+    {minimap:{x:0,y:0},world:{x:0,y:0}},
+    {minimap:{x:1,y:0},world:{x:100,y:0}},
+    {minimap:{x:0,y:1},world:{x:0,y:100}},
+    {minimap:{x:1,y:1},world:{x:150,y:100}}
+  ]}),/فشل تحقق/);
+});
+
+test('rejects stale minimap observations during world projection',()=>{
+  const {calibrateWorldTransform,projectPlayerPosition}=require('../core/genshin-minimap-observation');
+  const transform=calibrateWorldTransform({mapId:'m',region:'A',anchors:[
+    {minimap:{x:0,y:0},world:{x:0,y:0}},
+    {minimap:{x:1,y:0},world:{x:10,y:0}},
+    {minimap:{x:0,y:1},world:{x:0,y:10}},
+    {minimap:{x:1,y:1},world:{x:10,y:10}}
+  ]});
+  const observation=buildObservation({rect:rectangle({x:0,y:0},{x:1,y:1}),playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:1000,nowMs:1100});
+  const result=projectPlayerPosition(observation,transform,{nowMs:5000});
+  assert.equal(result.available,false);
+  assert.equal(result.canGuideMovement,false);
+});
