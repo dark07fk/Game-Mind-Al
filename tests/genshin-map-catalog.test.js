@@ -267,3 +267,23 @@ test('rejects projected catalog matches for mismatched map identity, region, flo
   assert.equal(result.canGuideMovement,false);
  }
 });
+
+
+test('reports region map and floor identity checks independently for manual review',()=>{
+ const {rankObjectiveCandidates}=require('../core/genshin-map-catalog');
+ const candidate={marker:{id:'m',type:'chest',region:'Mondstadt',mapId:4,floor:'Surface'},
+  evidence:{screenTitleMatch:true}};
+ const cases=[
+  {identity:{regionMatch:false,mapIdMatch:true,floorMatch:true},options:{region:'Liyue',mapId:4,floor:'Surface'}},
+  {identity:{regionMatch:true,mapIdMatch:false,floorMatch:true},options:{region:'Mondstadt',mapId:5,floor:'Surface'}},
+  {identity:{regionMatch:true,mapIdMatch:true,floorMatch:false},options:{region:'Mondstadt',mapId:4,floor:'Underground'}}
+ ];
+ for(const item of cases){
+  const result=rankObjectiveCandidates([candidate],{
+   ...item.options,frameCapturedAtMs:100,currentFrameCapturedAtMs:100
+  })[0];
+  assert.deepEqual(result.ranking.identityChecks,item.identity);
+  assert.equal(result.ranking.eligibleForManualReview,false);
+  assert.equal(result.autoNavigationAllowed,false);
+ }
+});
