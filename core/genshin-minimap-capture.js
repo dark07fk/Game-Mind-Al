@@ -17,7 +17,19 @@
     throw new Error('لم يصل إطار شاشة أحدث خلال المهلة.');
   }
 
-  async function analyzeRecentFrames({getFrameSnapshot,decodeImageData,rect,observationApi,minFrames=3,timeoutMs=4000,maxFrameGapMs=750}={}){
+  const activeSnapshotSources=new WeakSet();
+
+  async function analyzeRecentFrames(options={}){
+    const source=options&&options.getFrameSnapshot;
+    if(typeof source!=='function')throw new TypeError('مصدر الإطارات غير صالح.');
+    if(activeSnapshotSources.has(source))
+      throw new Error('يوجد تحليل آخر يستخدم مصدر الإطارات نفسه؛ انتظر اكتماله لتجنب تداخل مجموعات الالتقاط.');
+    activeSnapshotSources.add(source);
+    try{return await analyzeRecentFramesUnlocked(options);}
+    finally{activeSnapshotSources.delete(source);}
+  }
+
+  async function analyzeRecentFramesUnlocked({getFrameSnapshot,decodeImageData,rect,observationApi,minFrames=3,timeoutMs=4000,maxFrameGapMs=750}={}){
     if(typeof decodeImageData!=='function'||!observationApi||
       typeof observationApi.findBrightMarkerCandidates!=='function'||
       typeof observationApi.analyzeMarkerFrameSequence!=='function'||
@@ -30,11 +42,13 @@
     while(frames.length<minFrames){
       const snapshot=await waitForNewSnapshot(getFrameSnapshot,previous,{timeoutMs});
       previous=snapshot.capturedAtMs;
-      const imageData=await decodeImageData(snapshot.dataUrl);
-      if(!imageData||!Number.isInteger(imageData.width)||imageData.width<=0||
-        !Number.isInteger(imageData.height)||imageData.height<=0||!imageData.data||
-        imageData.data.length!==imageData.width*imageData.height*4)
+      const decodedImageData=await decodeImageData(snapshot.dataUrl);
+      if(!decodedImageData||!Number.isInteger(decodedImageData.width)||decodedImageData.width<=0||
+        !Number.isInteger(decodedImageData.height)||decodedImageData.height<=0||!decodedImageData.data||
+        decodedImageData.data.length!==decodedImageData.width*decodedImageData.height*4)
         throw new Error('أبعاد صورة أحد الإطارات غير صالحة.');
+      const imageData={width:decodedImageData.width,height:decodedImageData.height,
+        data:new Uint8ClampedArray(decodedImageData.data)};
       const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
       const chromaticDetection=typeof observationApi.findChromaticMarkerCandidates==='function'
         ?observationApi.findChromaticMarkerCandidates(imageData,{rect}):null;
