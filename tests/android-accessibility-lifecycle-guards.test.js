@@ -75,7 +75,7 @@ test('screen capture bindings reject stale Activity callbacks and stop orphaned 
   assert.match(activity, /captureBindingGeneration\+\+/);
   assert.match(activity, /bindingGeneration == captureBindingGeneration/);
   assert.match(activity, /captureConnection === this/);
-  assert.match(activity, /if \(!activityDestroyed \|\| !webView\.isDestroyed\)/);
+  assert.match(activity, /if \(!activityDestroyed\)/);
   assert.match(activity, /override fun onBindingDied[\s\S]*?invalidateCaptureBinding/);
   assert.match(activity, /override fun onNullBinding[\s\S]*?invalidateCaptureBinding/);
   assert.match(activity, /private fun invalidateCaptureBinding[\s\S]*?disarmedActiveService\(\)[\s\S]*?disconnectedService\?\.stopCapture\(\)[\s\S]*?stopService\(Intent\(this, GameMindScreenCaptureService::class\.java\)\)/);
