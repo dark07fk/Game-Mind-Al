@@ -109,6 +109,23 @@
       reason:'تغير نص OCR؛ لا يثبت ذلك وحده تغير الموقع أو إحراز تقدم في الهدف.'};
   }
 
+  function assessMinimapIdentity(identity, frameCapturedAtMs, nowMs=Date.now()) {
+    const validIdentity=!!identity&&typeof identity==='object'&&
+      Number.isInteger(identity.mapId)&&identity.mapId>=0&&
+      typeof identity.region==='string'&&identity.region.trim().length>0&&
+      typeof identity.floor==='string'&&identity.floor.trim().length>0;
+    const validFrame=Number.isFinite(frameCapturedAtMs)&&frameCapturedAtMs>0&&
+      Number.isFinite(nowMs)&&nowMs>=frameCapturedAtMs&&nowMs-frameCapturedAtMs<=1500;
+    if(!validIdentity)return {status:'map_identity_incomplete',mapId:null,region:null,floor:null,
+      verified:false,canGuideMovement:false,reason:'يلزم تعريف الخريطة والمنطقة والطابق في المعايرة قبل ربط مرشحات المواقع.'};
+    if(!validFrame)return {status:'minimap_frame_stale_or_invalid',mapId:identity.mapId,
+      region:identity.region.trim(),floor:identity.floor.trim(),verified:false,canGuideMovement:false,
+      reason:'إطار الخريطة غير صالح أو قديم؛ لا تستخدمه لتقدير الموقع.'};
+    return {status:'calibrated_map_identity_available',mapId:identity.mapId,
+      region:identity.region.trim(),floor:identity.floor.trim(),verified:false,canGuideMovement:false,
+      reason:'هوية المعايرة متاحة فقط؛ لا تثبت موقع اللاعب ولا تسمح بالحركة.'};
+  }
+
   function classifyOcrSceneState(beforeText, afterText) {
     const normalize = value => typeof value === 'string'
       ? value.toLocaleLowerCase().replace(/[\s\u200f\u200e]+/g, ' ').trim()
