@@ -23,6 +23,13 @@ test('Genshin planner receives map candidates only through the bounded catalog l
   assert.match(html,/lookup\({goal,visibleText,limit:10}\)/);
 });
 
+test('waypoint position assessment requires the optional verified Android map-position bridge', () => {
+  assert.match(html,/getVerifiedPlayerMapPosition\\(\\)/);
+  assert.match(html,/assessGenshinWaypointFromPlayerPosition/);
+  assert.match(html,/positionAssessment:/);
+  assert.match(html,/canGuideMovement:false/);
+});
+
 test('Genshin goal completion requires fresh OCR and stable active-game accessibility evidence', () => {
   const connect = html.indexOf('gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({');
   const end = html.indexOf('const genshinAdapter=gameplayAgent.getAdapter()', connect);
