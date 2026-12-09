@@ -175,3 +175,22 @@ test('failed model and projector imports delete their incomplete candidate files
   assert.match(manager, /catch \(error: Exception\) \{\s*modelFile\.delete\(\)\s*throw error/);
   assert.match(manager, /catch \(error: Exception\) \{\s*candidate\.delete\(\)\s*throw error/);
 });
+
+test('failed projector replacement is never advertised as vision-ready', () => {
+  const manager = read('android/app/src/main/java/ai/gamemind/model/GameMindModelManager.kt');
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  assert.match(manager, /private var projectorReady = false/);
+  assert.match(manager, /projectorReady = false[\\s\\S]*?activeEngine\\.loadVisionProjector/);
+  assert.match(manager, /activeEngine\\.loadVisionProjector\\(candidate\\.absolutePath\\)[\\s\\S]*?projectorReady = true/);
+  assert.match(manager, /activeProjectorFile\\?\\.takeIf \\{ projectorReady && it\\.exists\\(\\) \\}/);
+  assert.match(activity, /modelManager\\.currentVisionProjector\\(\\) != null/);
+});
+
+test('failed model replacement revokes the bridge unless the engine remains ModelReady', () => {
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const block = activity.slice(activity.indexOf('private fun loadSelectedModel'), activity.indexOf('private fun loadSelectedVisionProjector'));
+  assert.match(block, /currentEngine\\(\\)\\?\\.takeIf \\{[\\s\\S]*?InferenceEngine\\.State\\.ModelReady/);
+  assert.match(block, /modelEngine = stillReadyEngine/);
+  assert.match(block, /if \\(stillReadyEngine == null\\)[\\s\\S]*?jsBridge\\?\\.close\\(\\)[\\s\\S]*?removeJavascriptInterface\\("GameMindAndroid"\\)/);
+  assert.match(block, /else[\\s\\S]*?النموذج السابق ما زال جاهزاً[\\s\\S]*?connectJavascriptBridge\\(\\)/);
+});
