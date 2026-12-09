@@ -35,7 +35,11 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
  async function release(){
   if(state!==STATE.RECORDING)return snapshot();
   const token=generation;
-  try{await captureStop();if(token!==generation)return snapshot();state=STATE.TRANSCRIPT_PENDING;emit('capture-stopped');return snapshot();}
+  // Native ASR emits its transcript only after captureStop has returned to
+  // Android and local recognition has completed. Enter the pending state
+  // before awaiting that operation so the transcript event is accepted.
+  state=STATE.TRANSCRIPT_PENDING;emit('capture-stopping');
+  try{await captureStop();if(token!==generation)return snapshot();emit('capture-stopped');return snapshot();}
   catch(error){if(token===generation){state=STATE.ERROR;lastError=String(error&&error.message||error);emit('capture-error',{message:lastError});}throw error;}
  }
  function receiveTranscript(value){
