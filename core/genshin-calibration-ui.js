@@ -209,8 +209,17 @@
             (item.ambiguous ? 'ملتبس' : item.available ? 'متاح' : 'لا يوجد') +
             '\nالسبب: ' + item.reason
           );
+          const chromaticTracking = result.chromaticTracking;
+          const chromaticSummary = chromaticTracking
+            ? 'استمرارية اللون والشكل: ' + (chromaticTracking.available
+              ? 'مسار واحد متسق عبر ' + chromaticTracking.framesObserved + ' إطارات · تغير اللون ' +
+                Number(chromaticTracking.maxObservedColorDelta).toFixed(1) + ' · تغير الشكل ' +
+                Number(chromaticTracking.maxObservedAspectDelta).toFixed(2)
+              : 'غير متحققة · ' + chromaticTracking.reason)
+            : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\n\n') +
-            '\n\nتنبيه: المرشحات الملونة أو الساطعة ليست تعرّفاً على الأيقونات ولا تثبت هوية اللاعب.';
+            '\n\n' + chromaticSummary +
+            '\n\nتنبيه: اتساق اللون والشكل لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب.';
           if (!result.tracking.available) throw new Error(result.tracking.reason || 'لم يثبت وجود مرشح واحد ثابت.');
           trackedMarker = result.tracking;
           latestTrackingResult = result;
