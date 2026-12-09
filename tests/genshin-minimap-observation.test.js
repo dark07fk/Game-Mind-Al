@@ -1290,3 +1290,24 @@ test('rejects relative marker motion when any background rotation estimate is mi
   assert.equal(accepted.available,true);
   assert.equal(accepted.rotationCompensated,true);
 });
+
+
+test('compares marker axis changes with timestamp-matched background rotation conservatively',()=>{
+  const {compareMarkerAxisChangesWithBackgroundRotation}=require('../core/genshin-minimap-observation');
+  const frames=[0,1,2].map((n)=>({capturedAtMs:1000+n*100,
+    candidates:[{orientationAxisDegrees:n*5}]}));
+  const rotations=[0,1].map((n)=>({available:true,rotationDegrees:5,
+    fromCapturedAtMs:frames[n].capturedAtMs,toCapturedAtMs:frames[n+1].capturedAtMs}));
+  const follows=compareMarkerAxisChangesWithBackgroundRotation(frames,rotations);
+  assert.equal(follows.available,true);
+  assert.equal(follows.relation,'co_rotates_with_background');
+  assert.equal(follows.shapeAxisFacingAvailable,false);
+  assert.equal(follows.canGuideMovement,false);
+  const stableAxis=compareMarkerAxisChangesWithBackgroundRotation(
+    frames.map(frame=>({...frame,candidates:[{orientationAxisDegrees:0}]})),
+    rotations);
+  assert.equal(stableAxis.relation,'screen_axis_stable_during_background_rotation');
+  const mismatch=compareMarkerAxisChangesWithBackgroundRotation(frames,
+    [{...rotations[0]},{...rotations[1],toCapturedAtMs:9999}]);
+  assert.equal(mismatch.available,false);
+});
