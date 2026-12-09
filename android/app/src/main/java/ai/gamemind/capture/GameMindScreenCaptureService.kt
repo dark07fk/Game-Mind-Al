@@ -195,15 +195,21 @@ class GameMindScreenCaptureService : Service() {
             return
         }
 
-        // Do not expose a pre-rotation frame while the reader is being replaced.
+        // Invalidate the old reader before any replacement work. If resize fails,
+        // callbacks from the old surface must never republish mismatched geometry.
         latestFrame = null
+        val previous = imageReader
+        imageReader = null
         val replacement = try {
             createImageReader(safeWidth, safeHeight)
         } catch (_: Exception) {
+            ai.gamemind.input.GameMindInputAccessibilityService.disarmActiveService()
+            previous?.setOnImageAvailableListener(null, null)
+            previous?.close()
+            stopCapture()
             return
         }
 
-        val previous = imageReader
         try {
             virtualDisplay?.resize(safeWidth, safeHeight, density)
             virtualDisplay?.setSurface(replacement.surface)
@@ -215,8 +221,12 @@ class GameMindScreenCaptureService : Service() {
             previous?.setOnImageAvailableListener(null, null)
             previous?.close()
         } catch (_: Exception) {
+            ai.gamemind.input.GameMindInputAccessibilityService.disarmActiveService()
             replacement.setOnImageAvailableListener(null, null)
             replacement.close()
+            previous?.setOnImageAvailableListener(null, null)
+            previous?.close()
+            stopCapture()
         }
     }
 
