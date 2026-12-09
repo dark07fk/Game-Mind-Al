@@ -53,3 +53,18 @@ test('MainActivity invalidates delayed start requests and native bridge rejects 
   assert.match(page, /window\.armGameMindInput=\(requestGeneration\)=>[\s\S]*?isAgentStartRequestCurrent\?\.\(requestGeneration\)/);
   assert.match(page, /window\.startGameMindAgent=\(requestGeneration\)=>[\s\S]*?isAgentStartRequestCurrent\?\.\(requestGeneration\)/);
 });
+
+test('WebView recreation never restores an armed JavaScript session', () => {
+  const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
+  const connect = activity.slice(activity.indexOf('private fun connectJavascriptBridge()'), activity.indexOf('override fun onStop()'));
+  const destroy = activity.slice(activity.indexOf('override fun onDestroy()'));
+  assert.match(connect, /cancelPendingAgentStart\(\)/);
+  assert.match(connect, /GameMindInputAccessibilityService\.disarmActiveService\(\)/);
+  assert.match(connect, /jsBridge\?\.close\(\)/);
+  assert.match(activity, /webView = WebView\(this\)/);
+  assert.doesNotMatch(activity, /webView\.restoreState\(/);
+  assert.doesNotMatch(activity, /webView\.saveState\(/);
+  assert.match(destroy, /cancelPendingAgentStart\(\)/);
+  assert.match(destroy, /GameMindInputAccessibilityService\.disarmActiveService\(\)/);
+  assert.match(destroy, /webView\.stopLoading\(\)[\s\S]*?webView\.loadUrl\("about:blank"\)[\s\S]*?webView\.destroy\(\)/);
+});
