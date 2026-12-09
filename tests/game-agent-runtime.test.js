@@ -28,7 +28,8 @@ function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', acce
     executeGameAction: action => {
       actions.push(action);
       return accepted;
-    }
+    },
+    waitForGestureCompletion: async () => ({ completed: true, status: 'completed' })
   };
 }
 
@@ -212,6 +213,25 @@ test('does not treat an accepted adapter response as dispatched without explicit
     /لم يؤكد موصل Android قبول الإيماءة/
   );
   assert.equal(provider.actions.length, 0);
+});
+
+test('stops execution when Android reports a cancelled gesture', async () => {
+  const provider = makeProvider();
+  provider.waitForGestureCompletion = async () => ({ completed: false, status: 'cancelled' });
+  const runtime = createGameMindAgentRuntime({
+    goal: 'test objective',
+    provider,
+    touchActions,
+    getCalibration: () => calibration,
+    isInputArmed: () => true
+  });
+  const adapter = runtime.getAdapter();
+  const observation = await adapter.observe();
+  await assert.rejects(
+    adapter.execute({ type: 'tap_button', button: 'interact' }, { observation }),
+    /لم تكتمل إيماءة Android/
+  );
+  assert.equal(provider.actions.length, 1);
 });
 
 test('cancels a planned input when the agent is aborted before dispatch', async () => {
