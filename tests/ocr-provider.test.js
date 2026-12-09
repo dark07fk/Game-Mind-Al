@@ -116,3 +116,43 @@ test('does not reverse Arabic unless provider explicitly marks raw Paddle CTC or
 test('keeps Arabic diacritics attached to their letters while reversing CTC output', () => {
   assert.equal(reverseArabicPrediction('ابًحَرْمَ'), 'مَرْحَبًا');
 });
+
+
+test('does not retry the same OCR backend when it is registered under multiple script aliases', async () => {
+  let calls = 0;
+  const sharedNativeBridge = {
+    recognizeLatestFrame: async () => {
+      calls += 1;
+      throw new Error('native OCR failed');
+    }
+  };
+  const router = createOcrProvider({
+    preferred: 'latin',
+    providers: {
+      latin: sharedNativeBridge,
+      arabic: sharedNativeBridge
+    }
+  });
+  await assert.rejects(router.recognizeLatestFrame(), /native OCR failed/);
+  assert.equal(calls, 1);
+});
+
+test('still falls back to a distinct OCR backend after the preferred backend fails', async () => {
+  const calls = [];
+  const router = createOcrProvider({
+    preferred: 'arabic',
+    providers: {
+      arabic: { recognizeLatestFrame: async () => {
+        calls.push('arabic');
+        throw new Error('arabic unavailable');
+      } },
+      latin: { recognizeLatestFrame: async () => {
+        calls.push('latin');
+        return { script: 'latin', text: 'PLAY', lines: [] };
+      } }
+    }
+  });
+  const result = await router.recognizeLatestFrame();
+  assert.equal(result.provider, 'latin');
+  assert.deepEqual(calls, ['arabic', 'latin']);
+});
