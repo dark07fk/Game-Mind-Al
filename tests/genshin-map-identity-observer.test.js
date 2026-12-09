@@ -1,12 +1,32 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity,analyzeIdentitySequence}=require('../core/genshin-map-identity-observer');
+const {suggestMarkerTypeFromOcr,confirmMarkerTypeSuggestion,suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity,analyzeIdentitySequence}=require('../core/genshin-map-identity-observer');
 const regions=[
  {id:'Mondstadt',name:'Mondstadt',label:'موندشتات',aliases:['City of Freedom']},
  {id:'Liyue',name:'Liyue',label:'ليوِييه'},
  {id:'Enkanomiya',name:'Enkanomiya',label:'إنكانوميا'}
 ];
+
+test('suggests marker type only from an explicit unique OCR label and requires confirmation',()=>{
+ const result=suggestMarkerTypeFromOcr('Precious Chest');
+ assert.equal(result.available,true);
+ assert.equal(result.candidate.type,'chest');
+ assert.equal(result.confirmed,false);
+ assert.equal(confirmMarkerTypeSuggestion(result).available,false);
+ const confirmed=confirmMarkerTypeSuggestion(result,{userConfirmed:true});
+ assert.equal(confirmed.available,true);
+ assert.equal(confirmed.type,'chest');
+});
+
+test('supports explicit Arabic marker labels and rejects ambiguous or visual-only evidence',()=>{
+ assert.equal(suggestMarkerTypeFromOcr('تمثال السبعة').candidate.type,'statue');
+ const ambiguous=suggestMarkerTypeFromOcr('Chest beside a Statue');
+ assert.equal(ambiguous.available,false);
+ assert.equal(ambiguous.ambiguous,true);
+ assert.equal(suggestMarkerTypeFromOcr('bright circular icon').available,false);
+ assert.equal(suggestMarkerTypeFromOcr('teleportwaypoint').available,false);
+});
 
 test('suggests one region from an explicit OCR label without auto-confirming it',()=>{
  const result=suggestRegionFromOcr({text:'Mondstadt City'},regions);
