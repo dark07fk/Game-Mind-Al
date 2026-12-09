@@ -1511,15 +1511,17 @@
     window.pauseManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"pause"):false;
     window.resumeManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"resume"):false;
     window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
-    const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
+    let confirmedCurrentGenshinMapIdentity=null;
+     const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
       getFrameSnapshot:()=>{const bridge=window.GameMindAndroid;if(!nativeProvider||!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')return null;const before=Number(bridge.latestFrameCapturedAtMs());const dataUrl=nativeProvider.getLatestFrameDataUrl();const after=Number(bridge.latestFrameCapturedAtMs());return dataUrl&&Number.isFinite(before)&&before===after?{dataUrl,capturedAtMs:after}:null;},
       validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
       onSaved:()=>{document.getElementById('genshinCalibrationStatus').textContent='المعايرة محفوظة على هذا الجهاز.'},
       onObservation:observation=>{window.latestGenshinMinimapObservation=observation;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
-      onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform||null;window.latestGenshinWorldAnchors=anchors||null;if(transform&&anchors){localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}))}else{localStorage.removeItem('game-mind-genshin-world-anchors-v1')}window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}
+      onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform||null;window.latestGenshinWorldAnchors=anchors||null;if(transform&&anchors){localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}))}else{localStorage.removeItem('game-mind-genshin-world-anchors-v1')}window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
+       onMapIdentityConfirmed:identity=>{confirmedCurrentGenshinMapIdentity=identity&&typeof identity==='object'?{mapId:String(identity.mapId||'').trim(),region:String(identity.region||'').trim(),floor:String(identity.floor||'').trim()}:null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}
     });
-    window.openGenshinCalibration=()=>genshinCalibrationUi.open();
+    window.openGenshinCalibration=()=>{confirmedCurrentGenshinMapIdentity=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;return genshinCalibrationUi.open();};
     window.clearGenshinCalibration=()=>{
       if(!confirm('هل تريد مسح معايرة Genshin المحفوظة؟'))return;
       genshinCalibrationUi.clear();
@@ -1529,7 +1531,7 @@
       window.latestGenshinMinimapObservation=null;
       document.getElementById('genshinCalibrationStatus').textContent='تم مسح المعايرة ونقاط العالم والرصد.';
     };
-    window.getActiveGenshinCalibration=()=>{const calibration=genshinCalibrationUi.load();const currentRatio=window.innerWidth/window.innerHeight;return window.innerWidth>window.innerHeight&&calibration&&calibration.orientation==='landscape'&&Number.isFinite(calibration.viewportAspectRatio)&&calibration.viewportAspectRatio>1&&Math.abs(calibration.viewportAspectRatio-currentRatio)<=0.015?calibration:null;};
+    window.getActiveGenshinCalibration=()=>{const currentRatio=window.innerWidth/window.innerHeight;const viewport={width:window.innerWidth,height:window.innerHeight,orientationType:window.screen?.orientation?.type||'',orientationAngle:Number.isFinite(window.screen?.orientation?.angle)?window.screen.orientation.angle:(Number.isFinite(window.orientation)?window.orientation:null)};const calibration=confirmedCurrentGenshinMapIdentity?genshinCalibrationUi.load({mapIdentity:confirmedCurrentGenshinMapIdentity,viewport}):null;return window.innerWidth>window.innerHeight&&calibration&&calibration.orientation==='landscape'&&Number.isFinite(calibration.viewportAspectRatio)&&calibration.viewportAspectRatio>1&&Math.abs(calibration.viewportAspectRatio-currentRatio)<=0.015?calibration:null;};
     const invalidateMinimapObservationForViewportChange=()=>{
       if(window.getActiveGenshinCalibration())return;
       window.latestGenshinMinimapObservation=null;
