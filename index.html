@@ -777,6 +777,11 @@
             enemySummary.textContent=(enemyLabels[enemy.status]||'حالة الخصوم: '+enemy.status)+'؛ لا توجيه قتالي تلقائي.';
             const sequence=perception.enemyCombatSequence||{status:'unavailable',framesUsed:0,opponentCount:null,verified:false};
             enemyList.replaceChildren();
+            const sceneState=perception.sceneState||'unknown';
+            const sceneLabels={loading:'المشهد: تحميل؛ انتظر ظهور إطار جديد.',reward:'المشهد: مكافأة محتملة؛ لا استلام تلقائي.',dialogue:'المشهد: حوار محتمل؛ لا اختيار تلقائي.',menu:'المشهد: قائمة؛ لا اختيار تلقائي.',combat:'المشهد: قتال محتمل من نص OCR فقط؛ لا تفعيل تلقائي.',exploration_signal_unverified:'المشهد: استكشاف محتمل من نص واجهة غير مؤكد.',completion_text_unverified:'نص إكمال ظاهر؛ لا يثبت إنجاز الهدف.',same_scene:'المشهد النصي لم يتغير.',text_changed:'تغير النص المرئي دون تحديد نوع المشهد.',unknown:'نوع المشهد غير معروف.'};
+            const sceneRow=document.createElement('div');sceneRow.className='notice';
+            sceneRow.textContent=(sceneLabels[sceneState]||'المشهد: '+sceneState)+' — تصنيف OCR غير مؤكد.';
+            enemyList.appendChild(sceneRow);
             const sequenceRow=document.createElement('div');sequenceRow.className='notice';
             const sequenceLabels={count_signal_stable_across_frames:'إشارة العدد تكررت عبر إطارات متتابعة، لكنها غير مؤكدة.',count_signal_changed_or_conflicted:'تغير عدد OCR بين الإطارات؛ لا يمكن اعتماد قراءة مستقرة.',count_signal_temporarily_missing:'اختفى نص العدد في إطار؛ قد يكون حجباً مؤقتاً أو إخفاق OCR، وليس دليلاً على هزيمة الخصم.',count_signal_absent:'لم يظهر نص العدد في الإطارات الحالية؛ لا يمكن استنتاج حالة الخصوم.',insufficient_frames:'إطارات غير كافية لمقارنة العدد.',invalid_frame_sequence:'تسلسل الإطارات غير صالح.'};
             sequenceRow.textContent='التتبع الزمني: '+(sequenceLabels[sequence.status]||sequence.status)+' ('+(sequence.framesUsed||0)+' إطارات)'+(sequence.zeroCountSignal?' — قراءة صفرية غير مؤكدة، وليست إثباتاً لانتهاء القتال.':'');
