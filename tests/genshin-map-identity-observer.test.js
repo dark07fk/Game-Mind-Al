@@ -159,3 +159,22 @@ test('rejects floor analysis when OCR consistently names a different region than
  });
  assert.equal(result.available,false);
 });
+
+test('rejects even a single contradictory region or floor reading during a sequence',()=>{
+ const regionConflict=analyzeIdentitySequence([
+  {ocr:'Mondstadt Ground',capturedAtMs:100},
+  {ocr:'Liyue Ground',capturedAtMs:200},
+  {ocr:'Mondstadt Ground',capturedAtMs:300}
+ ],{regions,floorRecords:[{name:'Ground'}],nowCapturedAtMs:300});
+ assert.equal(regionConflict.available,false);
+ assert.match(regionConflict.reason,/منطقتان مختلفتان/);
+
+ const floorConflict=analyzeIdentitySequence([
+  {ocr:'Mondstadt Ground',capturedAtMs:100},
+  {ocr:'Mondstadt Underground',capturedAtMs:200},
+  {ocr:'Mondstadt Ground',capturedAtMs:300}
+ ],{regions,floorRecords:[{name:'Ground'},{name:'Underground'}],
+   currentIdentity:{region:'Mondstadt'},nowCapturedAtMs:300,requireRegion:false});
+ assert.equal(floorConflict.available,false);
+ assert.match(floorConflict.reason,/طوابق مختلفة/);
+});
