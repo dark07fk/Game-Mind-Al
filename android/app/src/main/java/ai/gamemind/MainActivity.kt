@@ -672,6 +672,9 @@ class MainActivity : ComponentActivity() {
             .setTitle("اختر اللعبة التي تريد تشغيلها")
             .setItems(labels) { _, index ->
                 val info = games[index].activityInfo
+                // A game switch ends the previous gameplay session before changing
+                // the armed package; native input is disarmed immediately below.
+                webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
                 cancelPendingAgentStart()
                 GameMindInputAccessibilityService.disarmActiveService()
                 selectedGamePackage = info.packageName
