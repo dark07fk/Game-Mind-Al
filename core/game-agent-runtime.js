@@ -252,7 +252,7 @@
         addTaskEvidence({type:'task_steps_suggested',source:visionUsed?'ai_planner_with_current_frame_ocr_and_vision':'ai_planner_with_current_frame_ocr',
           capturedAtMs:capturedAtAfter,
           summary:'اقترح النموذج '+steps.length+' خطوات اعتماداً على OCR'+(visionUsed?' والرؤية متعددة الوسائط':' فقط')+' للإطار الحالي ('+sceneState+')؛ الملاحظات غير مؤكدة والاقتراح ينتظر مراجعة المستخدم.'});
-        return {available:true,approved:false,steps:[...steps]};
+        return {available:true,approved:false,visionUsed,steps:[...steps]};
       }catch(error){
         if(requestId===taskSuggestionRequestId){
           suggestedTaskSteps=[];
