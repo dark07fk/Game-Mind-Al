@@ -1841,3 +1841,53 @@ test('rejects calibration snapshot sequences with mismatched references or timin
   const gap=assessCalibrationSnapshotStability([make(100),make(300),make(3000)]);
   assert.equal(gap.available,false);
 });
+
+
+test('projects a stable minimap marker axis into a world-heading candidate without verifying facing',()=>{
+  const {calibrateWorldTransform,assessWorldHeadingCandidate}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'a',catalogMarkerId:'a',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'b',catalogMarkerId:'b',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'c',catalogMarkerId:'c',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'d',catalogMarkerId:'d',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}}
+  ];
+  const transform=calibrateWorldTransform({mapId:'2',region:'Mondstadt',floor:'Ground',anchors});
+  const result=assessWorldHeadingCandidate({
+    transform,mapIdentity:{mapId:2,region:'Mondstadt',floor:'Ground'},frameCapturedAtMs:12000,
+    orientationSequence:{available:true,stable:true,shapeDirectionCandidateAvailable:true,
+      axisMeanDegrees:0,dominantPolarity:'positive_axis',frameCapturedAtMs:12000}
+  });
+  assert.equal(result.available,true);
+  assert.equal(result.verified,false);
+  assert.equal(result.worldHeadingCandidateAvailable,true);
+  assert.ok(Math.abs(result.worldHeadingCandidateDegrees)<0.01);
+  assert.equal(result.facingDirectionAvailable,false);
+  assert.equal(result.playerIdentityVerified,false);
+  assert.equal(result.cameraRotationVerified,false);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects world-heading projection when the marker axis frame or map identity differs',()=>{
+  const {calibrateWorldTransform,assessWorldHeadingCandidate}=require('../core/genshin-minimap-observation');
+  const anchors=[
+    {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'a',catalogMarkerId:'a',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'b',catalogMarkerId:'b',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'c',catalogMarkerId:'c',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+    {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'d',catalogMarkerId:'d',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}}
+  ];
+  const transform=calibrateWorldTransform({mapId:'2',region:'Mondstadt',floor:'Ground',anchors});
+  const base={transform,mapIdentity:{mapId:2,region:'Mondstadt',floor:'Ground'},frameCapturedAtMs:12000,
+    orientationSequence:{available:true,stable:true,shapeDirectionCandidateAvailable:true,
+      axisMeanDegrees:0,dominantPolarity:'positive_axis',frameCapturedAtMs:11999}};
+  assert.equal(assessWorldHeadingCandidate(base).available,false);
+  assert.equal(assessWorldHeadingCandidate({...base,
+    mapIdentity:{mapId:2,region:'Liyue',floor:'Ground'},
+    orientationSequence:{...base.orientationSequence,frameCapturedAtMs:12000}
+  }).available,false);
+  const unverified=calibrateWorldTransform({mapId:'2',region:'Mondstadt',floor:'Ground',anchors:anchors.map(a=>({
+    minimap:a.minimap,world:a.world,provenance:{kind:'user_confirmed_reference',referenceId:a.provenance.referenceId,confirmedByUser:true,confirmedAtMs:9000}
+  }))});
+  assert.equal(assessWorldHeadingCandidate({...base,transform:unverified,
+    orientationSequence:{...base.orientationSequence,frameCapturedAtMs:12000}
+  }).available,false);
+});
