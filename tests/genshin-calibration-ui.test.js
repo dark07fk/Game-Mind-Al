@@ -72,6 +72,14 @@ test('cancels stale asynchronous capture work after calibration state invalidati
 });
 
 
+test('startup reports saved calibration as requiring fresh map identity confirmation',()=>{
+ const fs=require('node:fs');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ assert.ok(html.includes('const hasSavedGenshinCalibration='));
+ assert.ok(html.includes('يلزم تأكيد هوية الخريطة الحالية قبل استخدامها'));
+ assert.ok(!html.includes('const existingGenshinCalibration=genshinCalibrationUi.load()'));
+});
+
 test('does not preload a saved map identity into a newly opened calibration session',()=>{
  const fs=require('node:fs');
  const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
