@@ -264,3 +264,13 @@ test('OCR backend replacement and bridge close defer disposal until active recog
   assert.match(close, /retiredOcrBackends\.addAll\(backends\)[\s\S]*?backends\.filter \{ \(activeOcrCalls\[it\] \?: 0\) == 0 \}/);
   assert.match(close, /backendsToClose\.forEach \{ it\.close\(\) \}/);
 });
+
+
+test('OCR requests are rejected when no backend is available instead of remaining pending', () => {
+  const bridge = read('android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt');
+  const recognize = bridge.slice(bridge.indexOf('fun recognizeLatestFrame(requestId: String)'), bridge.indexOf('fun installArabicOcrModels'));
+  assert.match(recognize, /val selectedBackend = acquireActiveOcrBackend\(\)/);
+  assert.match(recognize, /if \(selectedBackend == null\) \{[\s\S]*?recycle\(\)[\s\S]*?rejectOcr\(requestId, "محرك OCR غير متاح حالياً"\) \{ isOcrContextCurrent\(\) \}[\s\S]*?return/);
+  assert.match(recognize, /val completion = AtomicBoolean\(false\)/);
+  assert.match(recognize, /if \(completion\.compareAndSet\(false, true\)\) releaseOcrBackend\(selectedBackend\)/);
+});
