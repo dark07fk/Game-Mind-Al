@@ -544,6 +544,46 @@ test('requires an explicit type filter and never infers icon type from bright pi
  assert.equal(filtered.typeIdentityVerified,false);
  assert.equal(filtered.worldPositionVerified,false);
  assert.equal(filtered.canGuideMovement,false);
+ assert.equal(filtered.matches[0].status,'spatial_match_unverified');
+ assert.equal(filtered.matches[0].markerId,'chest-1');
+ assert.equal(filtered.matches[0].distance,0);
+ assert.equal(filtered.requiresUserConfirmation,true);
+});
+
+test('marks nearby catalog alternatives ambiguous within a configurable distance margin',()=>{
+ const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
+ const args={
+  visualCandidates:[{center:{x:0.2,y:0.3}}],
+  markers:[
+   {id:'chest-a',type:'chest',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'},
+   {id:'chest-b',type:'chest',x:20.2,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}
+  ],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',coefficients:{x:[100,0,0],y:[0,100,0]}},
+  frameCapturedAtMs:1000,currentFrameCapturedAtMs:1000,maxDistance:2,ambiguityMargin:0.5,nowMs:1000
+ };
+ const result=associateMinimapBlobsWithCatalog({...args,confirmedType:'chest'});
+ assert.equal(result.available,true);
+ assert.equal(result.ambiguous,true);
+ assert.equal(result.matches[0].status,'ambiguous');
+ assert.equal(result.matches[0].nearestMarkerId,'chest-a');
+ assert.equal(result.matches[0].alternativeMarkerId,'chest-b');
+ assert.equal(result.typeIdentityVerified,false);
+ assert.equal(result.worldPositionVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects invalid ambiguity margins and stale catalog comparisons',()=>{
+ const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
+ const args={
+  visualCandidates:[{center:{x:0.2,y:0.3}}],
+  markers:[{id:'chest-1',type:'chest',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',coefficients:{x:[100,0,0],y:[0,100,0]}},
+  frameCapturedAtMs:1000,currentFrameCapturedAtMs:1000,maxDistance:2,nowMs:1000,confirmedType:'chest'
+ };
+ assert.equal(associateMinimapBlobsWithCatalog({...args,ambiguityMargin:3}).available,false);
+ assert.equal(associateMinimapBlobsWithCatalog({...args,nowMs:3000}).available,false);
 });
 
 test('rejects near-collinear world calibration anchors even when their ranges appear broad',()=>{
