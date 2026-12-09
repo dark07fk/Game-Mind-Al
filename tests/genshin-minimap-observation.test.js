@@ -127,3 +127,27 @@ test('bright pixel candidate detector rejects malformed image buffers',()=>{
   assert.equal(result.available,false);
   assert.equal(result.canGuideMovement,false);
 });
+
+test('tracks a single minimap candidate across consecutive frames without verifying identity',()=>{
+  const {trackMarkerAcrossFrames}=require('../core/genshin-minimap-observation');
+  const frames=[0,1,2].map(offset=>({candidates:[{center:{x:0.4+offset*0.001,y:0.6}}]}));
+  const result=trackMarkerAcrossFrames(frames);
+  assert.equal(result.available,true);
+  assert.equal(result.stable,true);
+  assert.equal(result.framesObserved,3);
+  assert.equal(result.playerIdentityVerified,false);
+  assert.equal(result.canGuideMovement,false);
+});
+
+test('rejects unstable or ambiguous candidate sequences',()=>{
+  const {trackMarkerAcrossFrames}=require('../core/genshin-minimap-observation');
+  const unstable=trackMarkerAcrossFrames([0,1,2].map(i=>({candidates:[{center:{x:i*0.1,y:0.5}}]})));
+  assert.equal(unstable.available,false);
+  const ambiguous=trackMarkerAcrossFrames([
+    {candidates:[{center:{x:0.2,y:0.5}},{center:{x:0.8,y:0.5}}]},
+    {candidates:[{center:{x:0.2,y:0.5}}]},
+    {candidates:[{center:{x:0.2,y:0.5}}]}
+  ]);
+  assert.equal(ambiguous.available,false);
+  assert.equal(ambiguous.canGuideMovement,false);
+});
