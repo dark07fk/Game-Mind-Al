@@ -57,5 +57,71 @@
     });
   }
 
-  return {VERSION,point,rectangle,buildObservation};
+
+  function solve3(matrix,values){
+    const a=matrix.map((row,i)=>[...row,values[i]]);
+    for(let col=0;col<3;col++){
+      let pivot=col;
+      for(let row=col+1;row<3;row++)if(Math.abs(a[row][col])>Math.abs(a[pivot][col]))pivot=row;
+      if(Math.abs(a[pivot][col])<1e-9)throw new RangeError('نقاط المعايرة متطابقة أو على خط واحد.');
+      [a[col],a[pivot]]=[a[pivot],a[col]];
+      const divisor=a[col][col];
+      for(let j=col;j<4;j++)a[col][j]/=divisor;
+      for(let row=0;row<3;row++){
+        if(row===col)continue;
+        const factor=a[row][col];
+        for(let j=col;j<4;j++)a[row][j]-=factor*a[col][j];
+      }
+    }
+    return a.map(row=>row[3]);
+  }
+
+  function calibrateWorldTransform({mapId,region,floor='Ground',anchors,tolerance=3}={}){
+    if((typeof mapId!=='string'&&typeof mapId!=='number')||String(mapId).trim()===''||
+      typeof region!=='string'||!region.trim()||!Array.isArray(anchors)||anchors.length<4||
+      !Number.isFinite(tolerance)||tolerance<=0)throw new TypeError('تتطلب المعايرة هوية خريطة وأربع نقاط مرجعية على الأقل.');
+    const clean=anchors.map((anchor,index)=>{
+      const mini=point(anchor?.minimap,'إحداثيات الخريطة المصغرة للنقطة '+(index+1));
+      if(!Number.isFinite(anchor.world?.x)||!Number.isFinite(anchor.world?.y))throw new TypeError('إحداثيات العالم للنقطة '+(index+1)+' غير صالحة.');
+      return {mini,world:{x:anchor.world.x,y:anchor.world.y}};
+    });
+    const matrix=clean.slice(0,3).map(a=>[a.mini.x,a.mini.y,1]);
+    const x=solve3(matrix,clean.slice(0,3).map(a=>a.world.x));
+    const y=solve3(matrix,clean.slice(0,3).map(a=>a.world.y));
+    const residuals=clean.slice(3).map(a=>{
+      const px=x[0]*a.mini.x+x[1]*a.mini.y+x[2];
+      const py=y[0]*a.mini.x+y[1]*a.mini.y+y[2];
+      return Math.hypot(px-a.world.x,py-a.world.y);
+    });
+    const maxResidual=Math.max(...residuals);
+    if(maxResidual>tolerance)throw new RangeError('فشل تحقق المعايرة: اختلاف النقاط المرجعية أكبر من الحد المسموح.');
+    return Object.freeze({
+      source:'user_calibrated_affine_map',
+      mapId:String(mapId),region:region.trim(),floor:String(floor),
+      coefficients:Object.freeze({x:Object.freeze(x),y:Object.freeze(y)}),
+      anchorCount:clean.length,maxValidationResidual:maxResidual,
+      tolerance
+    });
+  }
+
+  function projectPlayerPosition(observation,transform,{nowMs=Date.now(),maxAgeMs=1500}={}){
+    const reject=reason=>({available:false,verified:false,canGuideMovement:false,reason});
+    if(!observation?.available||observation.source!=='manually_calibrated_minimap_pixels'||
+      !observation.minimapRelativePoint)return reject('لا يوجد رصد صالح لموضع المؤشر.');
+    if(!transform?.coefficients||!transform.mapId||!transform.region)return reject('لا توجد معايرة عالمية صالحة.');
+    if(!Number.isFinite(observation.frameCapturedAtMs)||!Number.isFinite(nowMs)||
+      nowMs<observation.frameCapturedAtMs||nowMs-observation.frameCapturedAtMs>maxAgeMs)return reject('رصد المؤشر قديم.');
+    const p=observation.minimapRelativePoint,cx=transform.coefficients.x,cy=transform.coefficients.y;
+    const world={x:cx[0]*p.x+cx[1]*p.y+cx[2],y:cy[0]*p.x+cy[1]*p.y+cy[2]};
+    if(!Number.isFinite(world.x)||!Number.isFinite(world.y))return reject('تعذر تحويل موضع المؤشر.');
+    return {
+      available:true,verified:false,source:'manually_selected_marker_with_calibrated_transform',
+      mapId:transform.mapId,region:transform.region,floor:transform.floor,
+      x:world.x,y:world.y,capturedAtMs:observation.frameCapturedAtMs,
+      calibrationSource:transform.source,canGuideMovement:false,
+      reason:'الإحداثيات إسقاط هندسي لمؤشر اختير يدوياً؛ لا تُعد موقع لاعب موثوقاً ولا تسمح بتوجيه الحركة.'
+    };
+  }
+
+  return {VERSION,point,rectangle,buildObservation,calibrateWorldTransform,projectPlayerPosition};
 });
