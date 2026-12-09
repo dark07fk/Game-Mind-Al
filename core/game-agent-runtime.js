@@ -1170,6 +1170,25 @@
                 reason:'محور الشكل ومقارنته بدوران الخلفية والحركة النسبية تشخيصات بصرية فقط؛ لا تثبت مقدمة اللاعب أو اتجاه مواجهته.'
               };
             }
+            const candidate=projected.worldHeadingCandidate;
+            if(candidate&&candidate.available===true&&
+              candidate.frameCapturedAtMs===observation.frameCapturedAtMs&&
+              normalizeMapId(candidate.mapId)===normalizeMapId(identity?.mapId)&&
+              candidate.region===identity?.region&&candidate.floor===identity?.floor){
+              headingAssessment={
+                status:'world_heading_candidate_unverified',
+                verified:false,worldHeadingCandidateAvailable:candidate.worldHeadingCandidateAvailable===true,
+                worldHeadingCandidateDegrees:Number.isFinite(candidate.worldHeadingCandidateDegrees)
+                  ?candidate.worldHeadingCandidateDegrees:null,
+                worldDirectionVector:candidate.worldDirectionVector&&
+                  Number.isFinite(candidate.worldDirectionVector.x)&&Number.isFinite(candidate.worldDirectionVector.y)
+                  ?{x:candidate.worldDirectionVector.x,y:candidate.worldDirectionVector.y}:null,
+                facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,
+                canGuideMovement:false,frameCapturedAtMs:candidate.frameCapturedAtMs,
+                mapId:candidate.mapId,region:candidate.region,floor:candidate.floor,
+                reason:candidate.reason||'اتجاه مرشح هندسي فقط؛ يحتاج تأكيداً مستقلاً لهوية اللاعب ومقدمة الشخصية واتجاه الكاميرا.'
+              };
+            }
           }else if(projected&&typeof projected.reason==='string'){
             positionAssessment={...positionAssessment,reason:projected.reason};
           }
