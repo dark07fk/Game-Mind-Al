@@ -305,6 +305,8 @@ class GameMindScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
+        // Service teardown must never leave gameplay input armed.
+        ai.gamemind.input.GameMindInputAccessibilityService.disarmActiveService()
         stopCapture()
         super.onDestroy()
     }
