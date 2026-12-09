@@ -535,6 +535,39 @@ test('adds exact map marker candidates to perception as non-authoritative contex
   assert.match(prompt,/calibrated_minimap/);
 });
 
+test('remembers only user-confirmed map visits and hides visited candidates for the current session', async()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ provider.getObjectiveMapCandidates=async()=>[
+  {marker:{id:'marker-a',title:'Windrise Chest'},autoNavigationAllowed:false},
+  {marker:{id:'marker-b',title:'Windrise Statue'},autoNavigationAllowed:false}
+ ];
+ const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ const adapter=runtime.getAdapter();
+ let observation=await adapter.observe();
+ let perception=await adapter.perceive(observation);
+ assert.equal(perception.mapCandidates.length,2);
+ assert.equal(runtime.getSessionMemory().visitedMapCandidateCount,0);
+ assert.equal(runtime.confirmMapCandidateVisited('marker-a').available,false);
+ assert.equal(runtime.confirmMapCandidateVisited('not-in-results',{userConfirmed:true}).available,false);
+ assert.equal(runtime.confirmMapCandidateVisited('marker-a',{userConfirmed:true}).available,true);
+ observation=await adapter.observe();
+ perception=await adapter.perceive(observation);
+ assert.deepEqual(perception.mapCandidates.map(x=>x.marker.id),['marker-b']);
+ assert.deepEqual(perception.sessionMemory.visitedMapCandidateIds,['marker-a']);
+});
+
+test('clears visited map memory when the stopped session goal changes',()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ provider.getObjectiveMapCandidates=async()=>[{marker:{id:'marker-a',title:'Chest'}}];
+ const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ runtime.getAdapter().perceive({ocr:{text:'PLAY',lines:[]}});
+ assert.equal(runtime.confirmMapCandidateVisited('marker-a',{userConfirmed:true}).available,true);
+ runtime.setGoal('Find a statue');
+ assert.equal(runtime.getSessionMemory().visitedMapCandidateCount,0);
+});
+
 test('grounds gameplay planning and completion claims in current visible evidence', async () => {
   const provider = makeProvider({plan:'{"type":"wait","durationMs":500}'});
   let capturedPrompt = '';
