@@ -280,27 +280,23 @@ class GameMindScreenCaptureService : Service() {
     }
 
     /**
-     * Returns only a recent frame. A paused/stalled projection must not feed an old
-     * screen to OCR or the gameplay agent as if it were current.
+     * Returns an atomic snapshot so OCR can report the exact source frame timestamp.
+     * A paused/stalled projection must not feed an old screen as if it were current.
      */
-    fun latestFrameBase64(): String? {
+    fun latestFrameSnapshot(): Pair<String, Long>? {
         val frame = latestFrame ?: return null
         if (SystemClock.elapsedRealtime() - frame.capturedAtMs > MAX_FRAME_AGE_MS) {
-            latestFrame = null
+            if (latestFrame === frame) latestFrame = null
             return null
         }
-        return Base64.encodeToString(frame.jpeg, Base64.NO_WRAP)
+        return Base64.encodeToString(frame.jpeg, Base64.NO_WRAP) to frame.capturedAtMs
     }
 
+    /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
+    fun latestFrameBase64(): String? = latestFrameSnapshot()?.first
+
     /** Monotonic capture time for the currently valid frame, or null when stale. */
-    fun latestFrameCapturedAtMs(): Long? {
-        val frame = latestFrame ?: return null
-        if (SystemClock.elapsedRealtime() - frame.capturedAtMs > MAX_FRAME_AGE_MS) {
-            latestFrame = null
-            return null
-        }
-        return frame.capturedAtMs
-    }
+    fun latestFrameCapturedAtMs(): Long? = latestFrameSnapshot()?.second
 
     fun stopCapture() {
         latestFrame = null
