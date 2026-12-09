@@ -198,3 +198,24 @@ test('rejects even a single contradictory region or floor reading during a seque
  assert.equal(floorConflict.available,false);
  assert.match(floorConflict.reason,/طوابق مختلفة/);
 });
+
+
+test('strict identity mode requires the same recognized region in every OCR frame',()=>{
+ const result=analyzeIdentitySequence([
+  {ocr:'Mondstadt Ground',capturedAtMs:100},
+  {ocr:'',capturedAtMs:200},
+  {ocr:'Mondstadt Ground',capturedAtMs:300}
+ ],{regions,floorRecords:[{name:'Ground'}],nowCapturedAtMs:300,requireRegionEveryFrame:true});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/كل إطار/);
+});
+
+test('strict identity mode requires the same recognized floor in every OCR frame',()=>{
+ const result=analyzeIdentitySequence([
+  {ocr:'Ground',capturedAtMs:100},
+  {ocr:'',capturedAtMs:200},
+  {ocr:'Ground',capturedAtMs:300}
+ ],{regions,floorRecords:[{name:'Ground'}],currentIdentity:{region:'Mondstadt'},nowCapturedAtMs:300,requireRegion:false,requireFloorEveryFrame:true});
+ assert.equal(result.available,false);
+ assert.match(result.reason,/كل إطار/);
+});
