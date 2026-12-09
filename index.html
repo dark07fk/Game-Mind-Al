@@ -620,6 +620,11 @@
           getLatestFrameDataUrl:nativeProvider.getLatestFrameDataUrl,
           getLatestFrameCapturedAtMs:()=>window.GameMindAndroid.latestFrameCapturedAtMs(),
           executeGameAction:nativeProvider.executeGameAction,
+          getObjectiveMapCandidates:async ({goal,visibleText})=>{
+            const lookup=window.findGenshinObjectiveMapCandidates;
+            if(typeof lookup!=='function')return [];
+            try{return await lookup({goal,visibleText,limit:10});}catch(_){return [];}
+          },
           verifyGoalCompletion:async ({goal,observation})=>{
             const bridge=window.GameMindAndroid;
             if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function'||!observation||!Number.isFinite(observation.frameCapturedAtMs))return false;
