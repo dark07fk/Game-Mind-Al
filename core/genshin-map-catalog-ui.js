@@ -219,8 +219,9 @@
           for(const item of ranked){
             const li=document.createElement('li');
             const marker=item.marker,result=item.comparison;
-            li.textContent=marker.title+' · '+result.distanceMapUnits.toFixed(2)+
-              ' وحدة خريطة · اتجاه '+result.bearingDegrees.toFixed(1)+'° · يتطلب تأكيداً يدوياً';
+            li.textContent=marker.title+' · مسافة '+result.distanceMapUnits.toFixed(2)+
+              ' · ΔX '+result.delta.x.toFixed(2)+' · ΔY '+result.delta.y.toFixed(2)+
+              ' · زاوية إحداثيات الفهرس '+result.bearingDegrees.toFixed(1)+'° · تأكيد يدوي مطلوب';
             list.appendChild(li);
           }
         }catch(error){
