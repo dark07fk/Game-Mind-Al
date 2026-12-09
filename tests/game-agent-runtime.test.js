@@ -8,8 +8,11 @@ const touchActions = require('../core/genshin-touch-actions');
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
 function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', accepted = true } = {}) {
   const actions = [];
+  let capturedAtMs = 100;
   return {
     actions,
+    setCapturedAtMs: value => { capturedAtMs = value; },
+    getLatestFrameCapturedAtMs: () => capturedAtMs,
     getLatestFrameDataUrl: () => 'data:image/jpeg;base64,ZmFrZQ==',
     recognizeLatestFrame: async () => ({
       text: 'PLAY',
@@ -359,12 +362,27 @@ test('يتحقق من بقاء إطار الشاشة والتحكم بعد ال�
     isInputArmed:()=>true, maxActionsPerSession:1
   });
   const adapter = runtime.getAdapter();
-  assert.equal(await adapter.verifyAction({type:'tap_button',button:'interact'}), true);
+  const observation = await adapter.observe();
+  provider.setCapturedAtMs(101);
+  assert.equal(await adapter.verifyAction({type:'tap_button',button:'interact'},{observation}), true);
   provider.getLatestFrameDataUrl = () => null;
-  assert.equal(await adapter.verifyAction({type:'tap_button',button:'interact'}), false);
-  assert.equal(await adapter.verifyAction({type:'wait',durationMs:200}), false);
+  assert.equal(await adapter.verifyAction({type:'tap_button',button:'interact'},{observation}), false);
+  assert.equal(await adapter.verifyAction({type:'wait',durationMs:200},{observation}), false);
 });
 
+
+test('rejects post-action verification when no newer frame has been captured', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({ goal: 'test objective',
+    provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
+  });
+  const adapter = runtime.getAdapter();
+  const observation = await adapter.observe();
+  assert.equal(await adapter.verifyAction(
+    { type:'tap_button', button:'interact' }, { observation }
+  ), false);
+  assert.equal(adapter.getLastActionFeedback().status, 'stale_frame');
+});
 
 test('classifies post-action OCR feedback without treating text change as objective success', async () => {
   const provider = makeProvider();
@@ -374,14 +392,16 @@ test('classifies post-action OCR feedback without treating text change as object
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
   });
   const adapter = runtime.getAdapter();
-  await adapter.observe();
-  assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), true);
+  const observation = await adapter.observe();
+  provider.setCapturedAtMs(101);
+  assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' },{observation}), true);
   assert.deepEqual(adapter.getLastActionFeedback(), {
     status:'same_scene',
     detail:'نص OCR لم يتغير؛ المشهد النصي يبدو ثابتاً فقط'
   });
   ocrText = 'CONTINUE';
-  assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), true);
+  provider.setCapturedAtMs(102);
+  assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' },{observation}), true);
   assert.equal(adapter.getLastActionFeedback().status, 'text_changed');
   assert.match(adapter.getLastActionFeedback().detail, /لا تعتبر ذلك نجاحاً مؤكداً/);
 });
@@ -400,8 +420,9 @@ test('fails post-action feedback closed when OCR and captured frame do not match
     provider, touchActions, getCalibration:()=>calibration, isInputArmed:()=>true
   });
   const adapter = runtime.getAdapter();
-  await adapter.observe();
-  assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' }), false);
+  const observation = await adapter.observe();
+  provider.setCapturedAtMs(101);
+  assert.equal(await adapter.verifyAction({ type:'tap_button', button:'interact' },{observation}), false);
 });
 
 
