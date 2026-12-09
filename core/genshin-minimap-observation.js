@@ -121,6 +121,33 @@
     };
   }
 
+
+  function trackMarkerAcrossFrames(frameResults,{minFrames=3,maxDrift=0.025}={}){
+    const reject=reason=>({available:false,ambiguous:true,stable:false,playerIdentityVerified:false,canGuideMovement:false,reason});
+    if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
+      !Number.isFinite(maxDrift)||maxDrift<=0||frameResults.length<minFrames){
+      return reject('عدد الإطارات غير كافٍ لتتبع مؤشر مرشح.');
+    }
+    const frames=frameResults.slice(-minFrames);
+    if(frames.some(frame=>!frame||!Array.isArray(frame.candidates)||frame.candidates.length!==1||
+      !frame.candidates[0]?.center||!Number.isFinite(frame.candidates[0].center.x)||
+      !Number.isFinite(frame.candidates[0].center.y))){
+      return reject('يجب أن يحتوي كل إطار على مرشح واحد فقط؛ الإطارات الملتبسة مرفوضة.');
+    }
+    const first=frames[0].candidates[0].center;
+    const centers=frames.map(frame=>frame.candidates[0].center);
+    const maxObservedDrift=Math.max(...centers.map(center=>Math.hypot(center.x-first.x,center.y-first.y)));
+    if(maxObservedDrift>maxDrift)return reject('تحرك المرشح بين الإطارات أكثر من حد الثبات.');
+    return {
+      available:true,ambiguous:false,stable:true,framesObserved:minFrames,
+      center:{x:centers.reduce((sum,p)=>sum+p.x,0)/centers.length,
+        y:centers.reduce((sum,p)=>sum+p.y,0)/centers.length},
+      maxObservedDrift,requiresUserConfirmation:true,
+      playerIdentityVerified:false,canGuideMovement:false,
+      reason:'المرشح ثابت عبر عدة إطارات، لكن الثبات لا يثبت أنه مؤشر اللاعب؛ يلزم تأكيد المستخدم.'
+    };
+  }
+
   function solve3(matrix,values){
     const a=matrix.map((row,i)=>[...row,values[i]]);
     for(let col=0;col<3;col++){
@@ -186,5 +213,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,calibrateWorldTransform,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,trackMarkerAcrossFrames,calibrateWorldTransform,projectPlayerPosition};
 });
