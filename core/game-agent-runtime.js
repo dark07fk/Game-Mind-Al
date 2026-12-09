@@ -168,6 +168,25 @@
     return { status:'unknown', confidence:'insufficient_ocr', verified:false };
   }
 
+  function classifyCombatActionGate(combatUiState) {
+    const status=combatUiState&&typeof combatUiState.status==='string'
+      ?combatUiState.status:'unknown';
+    if(status==='combat_result_screen')
+      return {status:'hold_result_screen',allowGameInput:false,requiresUserReview:true,
+        reason:'ظهرت مؤشرات شاشة نتائج؛ لا تختَر متابعة أو إعادة محاولة تلقائياً.'};
+    if(status==='combat_choice_visible')
+      return {status:'hold_choice_screen',allowGameInput:false,requiresUserReview:true,
+        reason:'ظهرت خيارات قتال؛ اترك اختيارها للمستخدم.'};
+    if(status==='combat_objective_visible')
+      return {status:'objective_visible_unverified',allowGameInput:true,requiresUserReview:false,
+        reason:'نص الهدف ظاهر فقط؛ لا يثبت حالة الخصوم أو نجاح القتال.'};
+    if(status==='combat_controls_visible')
+      return {status:'controls_visible_unverified',allowGameInput:false,requiresUserReview:false,
+        reason:'تسميات أزرار القتال ظاهرة؛ لا يُسمح بتفعيل أزرار القتال تلقائياً.'};
+    return {status:'combat_state_unknown',allowGameInput:false,requiresUserReview:false,
+      reason:'حالة القتال غير واضحة؛ يلزم رصد جديد دون إدخال يغيّر اللعبة.'};
+  }
+
   function classifyCombatStatusSignals(ocrText) {
     const lines = (typeof ocrText === 'string' ? ocrText : '')
       .split(/[\n\r]+/).map(line=>line.trim()).filter(Boolean);
@@ -902,6 +921,7 @@
         visionReady: observation.visionReady === true,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
         combatUiState: classifyCombatUiState(observation.ocr.text),
+        combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text)),
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
         healthBarAnalysis,
         calibratedCombatControls: matchCombatControlLabels(observation.ocr.lines, getCalibration()),
@@ -913,6 +933,8 @@
       return perceptionResult;
     };
     const plan = async (perception, { signal } = {}) => {
+      const combatGate=perception.combatActionGate||classifyCombatActionGate(perception.combatUiState);
+      if(combatGate.allowGameInput!==true)return {type:'wait',durationMs:500};
       const prompt = [
         'أنت وكيل يتحكم في لعبة على شاشة Android.',
         'استخدم وصف الرؤية متعدد الوسائط إن توفر لفهم الأيقونات وتخطيط المشهد، واستخدم OCR للنصوص ومربعاتها. لا تفترض عناصر غير ظاهرة ولا تتعامل مع وصف الرؤية كدليل على إحداثيات الضغط.',
@@ -1138,5 +1160,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatStatusSignals, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
