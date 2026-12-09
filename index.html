@@ -714,11 +714,12 @@
     let voiceCaptureStartPending=false;
     let voiceCaptureStopPending=false;
     let voiceCaptureCancelPending=false;
+    let voiceCaptureProcessing=false;
     window._onGameMindVoiceCaptureEvent=function(payload){
       let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
       const pending=nativeVoiceCaptureRequests.get(data.requestId);
       const status=document.getElementById("voiceCaptureStatus");
-      if(data.event==="processing"){if(status)status.textContent="جارٍ التعرف على الكلام محلياً...";return;}
+      if(data.event==="processing"){voiceCaptureProcessing=true;if(status)status.textContent="جارٍ التعرف على الكلام محلياً...";return;}
       if(data.event==="limit"){if(status)status.textContent="وصل التسجيل إلى الحد الأقصى (20 ثانية)؛ جارٍ استخراج النص.";return;}
       if(data.event==="started"){
         voiceCaptureStartPending=false;
@@ -727,12 +728,13 @@
         document.getElementById("voiceCaptureStart").disabled=true;
         document.getElementById("voiceCaptureStop").disabled=false;
         document.getElementById("voiceCaptureCancel").disabled=false;
-        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.resolve(data);}
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));}
         return;
       }
       if(data.event==="transcript"){
         voiceCaptureStopPending=false;
         voiceCaptureCancelPending=false;
+        voiceCaptureProcessing=false;
         if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
         if(status)status.textContent="اكتمل التعرف المحلي. راجع النص قبل إرساله.";
         document.getElementById("voiceTranscriptReview").value=data.transcript||"";
@@ -746,6 +748,7 @@
       if(data.event==="cancelled"){
         voiceCaptureStopPending=false;
         voiceCaptureCancelPending=false;
+        voiceCaptureProcessing=false;
         if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
         if(status)status.textContent="تم إلغاء التسجيل ومسح الصوت المؤقت.";
         document.getElementById("voiceCaptureStart").disabled=false;
@@ -758,16 +761,21 @@
         voiceCaptureStartPending=false;
         voiceCaptureStopPending=false;
         voiceCaptureCancelPending=false;
+        voiceCaptureProcessing=false;
         if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
         if(status)status.textContent=data.error||"تعذر تنفيذ عملية الصوت.";
         document.getElementById("voiceCaptureStart").disabled=false;
         document.getElementById("voiceCaptureStop").disabled=true;
         document.getElementById("voiceCaptureCancel").disabled=true;
-        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.reject(new Error(data.error||"تعذر تنفيذ عملية الصوت"));}
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.forEach(waiter=>waiter.reject(new Error(data.error||"تعذر تنفيذ عملية الصوت")));}
       }
     };
     function createNativeVoiceCaptureRequest(requestId){
-      return new Promise((resolve,reject)=>nativeVoiceCaptureRequests.set(requestId,{resolve,reject}));
+      return new Promise((resolve,reject)=>{
+        const waiters=nativeVoiceCaptureRequests.get(requestId)||[];
+        waiters.push({resolve,reject});
+        nativeVoiceCaptureRequests.set(requestId,waiters);
+      });
     }
     window.startArabicVoiceCapture=async function(){
       const status=document.getElementById("voiceCaptureStatus");
@@ -815,7 +823,7 @@
     };
     window.cancelArabicVoiceCapture=async function(){
       const cancelButton=document.getElementById("voiceCaptureCancel");
-      if(voiceCaptureCancelPending||voiceCaptureStopPending)return false;
+      if(voiceCaptureCancelPending||(voiceCaptureStopPending&&!voiceCaptureProcessing))return false;
       if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.cancel!=="function")return false;
       const requestId=activeNativeVoiceCaptureId;
       if(!requestId)return false;
