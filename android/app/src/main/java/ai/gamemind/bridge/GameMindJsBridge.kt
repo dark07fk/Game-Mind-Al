@@ -442,9 +442,15 @@ class GameMindJsBridge(
             rejectVision(requestId, "تعليمات تحليل الصورة فارغة أو طويلة أكثر من الحد المسموح")
             return
         }
-        val encoded = frameProvider()
-        if (encoded.isNullOrBlank()) {
-            rejectVision(requestId, "لا توجد صورة شاشة حديثة؛ ابدأ مراقبة الشاشة أولاً")
+        val contextGeneration = try { ocrContextGenerationProvider() } catch (_: Exception) { -1L }
+        val snapshot = ocrFrameSnapshotProvider()
+        val encoded = snapshot?.first ?: frameProvider()
+        val capturedAtMs = snapshot?.second ?: frameTimestampProvider()
+        fun isVisionContextCurrent(): Boolean = try {
+            !closed.get() && (contextGeneration < 0L || ocrContextGenerationProvider() == contextGeneration)
+        } catch (_: Exception) { false }
+        if (!isVisionContextCurrent() || encoded.isNullOrBlank() || capturedAtMs == null) {
+            rejectVision(requestId, "تغيرت جلسة التقاط الشاشة؛ أعد طلب تحليل إطار جديد")
             return
         }
         if (encoded.length > MAX_IMAGE_BASE64_CHARS) {
@@ -483,6 +489,10 @@ class GameMindJsBridge(
             rejectVision(requestId, "أبعاد صورة الشاشة أو تنسيقها غير مدعومين")
             return
         }
+        if (!isVisionContextCurrent()) {
+            image.fill(0)
+            return
+        }
 
         val job = scope.launch {
             try {
@@ -493,6 +503,9 @@ class GameMindJsBridge(
                     check(isVisionProjectorReady()) {
                         "Vision projector is no longer ready"
                     }
+                    check(isVisionContextCurrent()) {
+                        "Screen capture session changed before vision inference"
+                    }
                     engine.sendImagePrompt(prompt, image).collect { token ->
                         output.append(token)
                         if (output.length > MAX_VISION_OUTPUT_CHARS) {
@@ -500,11 +513,15 @@ class GameMindJsBridge(
                         }
                     }
                 }
-                resolveVision(requestId, output.toString())
+                if (isVisionContextCurrent()) {
+                    resolveVision(requestId, output.toString())
+                }
             } catch (_: CancellationException) {
                 // Activity teardown or explicit provider disposal cancels this request.
             } catch (_: Exception) {
-                rejectVision(requestId, "تعذر تحليل صورة الشاشة؛ تحقق من تحميل mmproj وتوافقه مع النموذج")
+                if (isVisionContextCurrent()) {
+                    rejectVision(requestId, "تعذر تحليل صورة الشاشة؛ تحقق من تحميل mmproj وتوافقه مع النموذج")
+                }
             } finally {
                 image.fill(0)
             }
