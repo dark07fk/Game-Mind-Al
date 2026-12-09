@@ -1362,9 +1362,25 @@
           if (!observation.available) throw new Error(observation.reason || 'تعذر إنشاء الرصد.');
           const latestDetectorCorroboration=Array.isArray(latestTrackingResult?.detectorCorroboration)
             ?latestTrackingResult.detectorCorroboration[latestTrackingResult.detectorCorroboration.length-1]:null;
-          const detectorCorroboration=latestDetectorCorroboration&&
-            latestDetectorCorroboration.frameCapturedAtMs===latestTrackingResult.latestCapturedAtMs
-            ?Object.freeze({...latestDetectorCorroboration,frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs})
+          const corroborationCenter=latestDetectorCorroboration?.center;
+          const selectedMarkerDistance=corroborationCenter&&confirmed.center&&
+            [corroborationCenter.x,corroborationCenter.y,confirmed.center.x,confirmed.center.y].every(Number.isFinite)
+            ?Math.hypot(corroborationCenter.x-confirmed.center.x,corroborationCenter.y-confirmed.center.y):Infinity;
+          const detectorCorroboration=latestDetectorCorroboration
+            ?Object.freeze({
+              ...latestDetectorCorroboration,
+              frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
+              selectedMarkerMatch:latestDetectorCorroboration.available===true&&
+                latestDetectorCorroboration.corroborated===true&&
+                latestDetectorCorroboration.frameCapturedAtMs===markerFrameTime&&
+                latestTrackingResult.latestCapturedAtMs===markerFrameTime&&
+                selectedMarkerDistance<=0.012,
+              selectedMarkerDistance:Number.isFinite(selectedMarkerDistance)?Number(selectedMarkerDistance.toFixed(6)):null,
+              reason:latestDetectorCorroboration.available===true&&
+                latestDetectorCorroboration.corroborated===true&&selectedMarkerDistance<=0.012
+                ?'تطابق المرشح المختار يدوياً مع اتفاق الكاشفين في الإطار نفسه؛ لا يثبت ذلك هوية اللاعب.'
+                :'لم يثبت أن المرشح المختار يدوياً هو المرشح نفسه الذي اتفق عليه الكاشفان في الإطار الحالي.'
+            })
             :null;
           const orientationDiagnostics=latestTrackingResult?{
             frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
