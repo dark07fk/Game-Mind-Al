@@ -187,11 +187,14 @@ class MainActivity : ComponentActivity() {
         if (!activityDestroyed && !webView.isDestroyed) {
             webView.evaluateJavascript("window.stopGameMindAgent && window.stopGameMindAgent()", null)
         }
+        val disconnectedService = captureService
         captureService = null
         captureBound = false
         captureConnection = null
         captureBindingGeneration++
+        runCatching { disconnectedService?.stopCapture() }
         runCatching { unbindService(connection) }
+        stopService(Intent(this, GameMindScreenCaptureService::class.java))
         if (!activityDestroyed) {
             captureButton.text = "بدء رؤية الشاشة"
             statusView.text = message
