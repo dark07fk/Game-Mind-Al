@@ -850,7 +850,21 @@ class MainActivity : ComponentActivity() {
                     visionStatusView.text = "لم يتم تحميل mmproj لهذا النموذج"
                     if (pageReady) connectJavascriptBridge()
                 } catch (error: Exception) {
-                    statusView.text = "تعذر تحميل النموذج"
+                    // Keep the previous model only when the shared native engine
+                    // explicitly reports ModelReady; otherwise revoke the UI bridge.
+                    val stillReadyEngine = modelManager.currentEngine()?.takeIf {
+                        it.state.value is InferenceEngine.State.ModelReady
+                    }
+                    modelEngine = stillReadyEngine
+                    if (stillReadyEngine == null) {
+                        jsBridge?.close()
+                        jsBridge = null
+                        webView.removeJavascriptInterface("GameMindAndroid")
+                        statusView.text = "فشل التحميل؛ لا يوجد نموذج جاهز حالياً"
+                    } else {
+                        statusView.text = "تعذر تبديل النموذج؛ النموذج السابق ما زال جاهزاً"
+                        if (pageReady) connectJavascriptBridge()
+                    }
                     android.widget.Toast.makeText(
                         this@MainActivity,
                         error.message ?: "فشل تحميل النموذج",
