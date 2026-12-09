@@ -66,7 +66,7 @@ function createGameAgent({
   plan,
   execute,
   validateAction = () => true,
-  validateCompletion = async () => true,
+  validateCompletion = async () => false,
   verifyAction = () => true,
   onStateChange = () => {},
   maxActionsPerSession = 500,
