@@ -44,7 +44,7 @@
     return { version: 1, orientation: 'landscape', controls, zones, viewportAspectRatio: Number.isFinite(viewportAspectRatio) && viewportAspectRatio > 1 ? viewportAspectRatio : null, savedAt: new Date().toISOString() };
   }
 
-  function createCalibrationUi({ getFrame, validateCalibration, onSaved = () => {} } = {}) {
+  function createCalibrationUi({ getFrame, getFrameSnapshot, validateCalibration, onSaved = () => {} } = {}) {
     let overlay = null;
     let points = {};
     let stepIndex = 0;
