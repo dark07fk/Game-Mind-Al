@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pointFromClient, pointFromContainedImage, normalizePointWithinRect, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
+const { pointFromClient, pointFromContainedImage, normalizePointWithinRect, sameCalibrationViewport, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, STEPS } = require('../core/genshin-calibration-ui');
 
 test('maps a screen tap to normalized image coordinates', () => {
   assert.deepEqual(
@@ -40,6 +40,17 @@ test('rejects calibration taps outside the image', () => {
 });
 
 
+
+
+test('invalidates calibration viewport when dimensions or orientation change',()=>{
+ const portrait={width:393,height:873,orientationType:'portrait-primary',orientationAngle:0};
+ assert.equal(sameCalibrationViewport(portrait,{...portrait}),true);
+ assert.equal(sameCalibrationViewport(portrait,{...portrait,width:873,height:393,
+  orientationType:'landscape-primary',orientationAngle:90}),false);
+ assert.equal(sameCalibrationViewport(portrait,{...portrait,orientationAngle:180}),false);
+ assert.equal(sameCalibrationViewport(portrait,{...portrait,width:400}),false);
+ assert.equal(sameCalibrationViewport(portrait,null),false);
+});
 
 test('binds annotation clicks to the exact loaded screenshot data URL',()=>{
  const frame={capturedAtMs:1234,dataUrl:'data:image/png;base64,frame-one'};
