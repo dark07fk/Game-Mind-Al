@@ -55,6 +55,17 @@
     };
   }
 
+  function awaitWithTimeout(value, timeoutMs, message='انتهت مهلة العملية.') {
+    if(!Number.isFinite(timeoutMs)||timeoutMs<=0)
+      throw new TypeError('مدة المهلة يجب أن تكون رقماً موجباً.');
+    let timeoutId;
+    const timeout=new Promise((_,reject)=>{
+      timeoutId=setTimeout(()=>reject(new Error(message)),timeoutMs);
+    });
+    return Promise.race([Promise.resolve(value),timeout])
+      .finally(()=>clearTimeout(timeoutId));
+  }
+
   function sameCalibrationViewport(left,right) {
     return Boolean(left&&right&&Number.isInteger(left.width)&&Number.isInteger(left.height)&&
       Number.isInteger(right.width)&&Number.isInteger(right.height)&&
@@ -756,7 +767,7 @@
           if (!Number.isFinite(current) || current <= previous)
             throw new Error('لم يصل إطار شاشة جديد؛ تأكد من استمرار مشاركة الشاشة.');
           const requestedFrameCapturedAtMs=current;
-          const ocr = await window.recognizeGameMindScreen();
+          const ocr = await awaitWithTimeout(window.recognizeGameMindScreen(),5000,'انتهت مهلة OCR؛ أُوقف هذا الاقتراح ويمكنك المحاولة مجدداً.');
           ensureSession();
           const capturedAtMs = Number(ocr && ocr.capturedAtMs);
           const afterOcr = Number(bridge.latestFrameCapturedAtMs());
@@ -862,7 +873,7 @@
               !window.GenshinMapIdentityObserver) {
             throw new Error('OCR أو فهرس الطوابق المستوردة غير متاح.');
           }
-          const floorRecords = await window.getGenshinCatalogFloorCandidates(regionId);
+          const floorRecords = await awaitWithTimeout(window.getGenshinCatalogFloorCandidates(regionId),8000,'انتهت مهلة تحميل طوابق الفهرس؛ أعد المحاولة.');
           if(!floorSuggestionStillCurrent())return;
           if (!floorRecords.length) throw new Error('لا توجد طوابق مسجلة في فهرس المواقع لهذه المنطقة. استورد بيانات الخريطة أولاً.');
           const captured = await captureIdentityOcrFrames();
@@ -1331,5 +1342,5 @@
     return { open, close, load, clear };
   }
 
-  return { STEPS, pointFromClient, pointFromContainedImage, normalizePointWithinRect, assessSavedCalibrationContext, sameCalibrationViewport, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
+  return { STEPS, awaitWithTimeout, pointFromClient, pointFromContainedImage, normalizePointWithinRect, assessSavedCalibrationContext, sameCalibrationViewport, validateCalibrationImageBinding, validateCalibrationFrameDimensions, validateCalibrationRotationStability, buildCalibration, buildWorldTransform, createCalibrationUi };
 });
