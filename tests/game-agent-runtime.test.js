@@ -68,6 +68,21 @@ test('accepts string map identifiers from the Genshin calibration UI', async () 
   assert.equal(perception.minimapIdentityAssessment.canGuideMovement,false);
 });
 
+test('normalizes numeric-string map IDs for the numeric map catalog', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    goal:'استكشف المنطقة',
+    provider,
+    touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:'007',region:'Mondstadt',floor:'Ground'}}),
+    isInputArmed:()=>false
+  });
+  const observation = await runtime.getAdapter().observe();
+  const perception = await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.minimapIdentityAssessment.status,'calibrated_map_identity_available');
+  assert.equal(perception.minimapIdentityAssessment.mapId,7);
+});
+
 test('retries observation when the screen changes during OCR and returns a matching frame', async () => {
   const provider = makeProvider();
   const frames = [
