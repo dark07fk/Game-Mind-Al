@@ -611,17 +611,31 @@
     const polarityStable=dominantPolarity!=='indeterminate'&&polarityAgreement>=minPolarityAgreement&&
       votes.length>=Math.ceil(minFrames*minPolarityAgreement);
     const axisStable=axisDeviationDegrees<=maxAxisDeviationDegrees;
-    const stable=axisStable&&polarityStable;
+    const axisConfidenceValues=candidates.map(candidate=>candidate.orientationAxisConfidence)
+      .filter(Number.isFinite);
+    const axisConfidenceMean=axisConfidenceValues.length===candidates.length
+      ?axisConfidenceValues.reduce((sum,value)=>sum+value,0)/axisConfidenceValues.length:null;
+    const axisConfidenceSpread=axisConfidenceValues.length===candidates.length
+      ?Math.max(...axisConfidenceValues)-Math.min(...axisConfidenceValues):null;
+    const axisShapeReliable=axisConfidenceMean===null||axisConfidenceMean>=0.12;
+    const axisConfidenceConsistent=axisConfidenceSpread===null||axisConfidenceSpread<=0.35;
+    const polarityConfidenceValues=votes.map(candidate=>candidate.orientationPolarityConfidence);
+    const polarityConfidenceMean=polarityConfidenceValues.length
+      ?polarityConfidenceValues.reduce((sum,value)=>sum+value,0)/polarityConfidenceValues.length:0;
+    const polarityEvidenceStrong=polarityConfidenceMean>=0.25;
+    const stable=axisStable&&polarityStable&&axisShapeReliable&&axisConfidenceConsistent&&polarityEvidenceStrong;
     return Object.freeze({available:true,ambiguous:false,stable,framesObserved:minFrames,
       axisMeanDegrees:Number(axisMeanDegrees.toFixed(2)),axisDeviationDegrees:Number(axisDeviationDegrees.toFixed(2)),
-      axisStable,dominantPolarity,polarityVotes:votes.length,
+      axisStable,axisConfidenceMean:axisConfidenceMean===null?null:Number(axisConfidenceMean.toFixed(3)),
+      axisConfidenceSpread:axisConfidenceSpread===null?null:Number(axisConfidenceSpread.toFixed(3)),
+      axisShapeReliable,axisConfidenceConsistent,dominantPolarity,polarityVotes:votes.length,
       polarityAgreement:Number(polarityAgreement.toFixed(3)),polarityStable,
-      meanPolarityConfidence:Number((votes.reduce((sum,item)=>sum+item.orientationPolarityConfidence,0)/
-        Math.max(1,votes.length)).toFixed(3)),
+      meanPolarityConfidence:Number(polarityConfidenceMean.toFixed(3)),polarityEvidenceStrong,
+      shapeDirectionCandidateAvailable:stable,
       facingDirectionAvailable:false,playerIdentityVerified:false,canGuideMovement:false,
       requiresVisualReview:true,
-      reason:stable?'محور الشكل وقطبيته متسقان عبر الإطارات؛ هذا ثبات شكلي فقط ولا يحدد اتجاه مواجهة الشخصية.'
-        :'قرائن محور الشكل أو قطبيته غير مستقرة بما يكفي؛ لا تستنتج اتجاه مواجهة.'});
+      reason:stable?'محور الشكل وقطبيته وقوة أدلته متسقة عبر الإطارات؛ هذا مرشح اتجاه شكلي فقط ولا يحدد مواجهة الشخصية.'
+        :'أدلة الشكل أو قوة المحور أو القطبية غير مستقرة؛ لا تستنتج اتجاه مواجهة.'});
   }
 
 
