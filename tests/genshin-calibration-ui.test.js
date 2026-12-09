@@ -69,3 +69,21 @@ test('stores explicit map identity and rejects partial identity', () => {
     mapId: 'teyvat-main', region: '', floor: 'Ground'
   }), /إدخال المعرّف والمنطقة والطابق جميعاً/);
 });
+
+test('builds world transform only from explicit matching identity and four verified anchors', () => {
+  const { buildWorldTransform } = require('../core/genshin-calibration-ui');
+  const { calibrateWorldTransform } = require('../core/genshin-minimap-observation');
+  const anchors = [
+    { minimap:{x:0,y:0}, world:{x:0,y:0} },
+    { minimap:{x:1,y:0}, world:{x:100,y:0} },
+    { minimap:{x:0,y:1}, world:{x:0,y:100} },
+    { minimap:{x:1,y:1}, world:{x:100,y:100} }
+  ];
+  const identity = { mapId:'map-test', region:'Mondstadt', floor:'Ground' };
+  const transform = buildWorldTransform(anchors,identity,{calibrateWorldTransform});
+  assert.equal(transform.mapId,'map-test');
+  assert.equal(transform.anchorCount,4);
+  assert.throws(() => buildWorldTransform(anchors,{...identity,floor:''},{calibrateWorldTransform}),/هوية الخريطة غير مكتملة/);
+  assert.throws(() => buildWorldTransform(anchors.slice(0,3),identity,{calibrateWorldTransform}),/أربع نقاط/);
+  assert.throws(() => buildWorldTransform(anchors,identity,{}),/غير متاح/);
+});
