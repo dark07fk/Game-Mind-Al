@@ -139,3 +139,10 @@ test('voice session accepts a native transcript while release is awaiting local 
   assert.equal(session.snapshot().state, STATE.READY);
   assert.equal(session.snapshot().transcript, 'افتح الخريطة');
 });
+
+
+test('local Arabic TTS resolves the single pending promise with the native result', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('nativeArabicTtsRequests.delete(data.requestId);pending.resolve(data);'));
+  assert.ok(!html.includes('nativeArabicTtsRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));'));
+});
