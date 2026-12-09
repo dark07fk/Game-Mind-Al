@@ -1246,9 +1246,10 @@
         reason:'لا يمكن اعتماد هوية المؤشر دون تتبع صالح وتأكيد صريح من المستخدم.'};
     }
     return Object.freeze({available:true,center:Object.freeze({...tracking.center}),
-      framesObserved:tracking.framesObserved,playerIdentityVerified:true,
+      framesObserved:tracking.framesObserved,playerIdentityVerified:false,
+      userConfirmedCandidate:true,identityEvidence:'user_attested_visual_candidate',
       confirmedBy:'explicit_user_confirmation',canGuideMovement:false,
-      reason:'أكد المستخدم أن المرشح هو مؤشر اللاعب؛ لا يثبت ذلك إحداثيات العالم ولا يسمح بتوجيه الحركة.'});
+      reason:'أكد المستخدم أن هذا المرشح يبدو كمؤشر اللاعب؛ هذا إسناد يدوي وليس تحققاً آلياً مستقلاً من الهوية، ولا يثبت اتجاه المواجهة أو يسمح بتوجيه الحركة.'});
   }
 
   function solve3(matrix,values){
