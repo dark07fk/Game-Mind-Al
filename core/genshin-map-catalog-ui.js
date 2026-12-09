@@ -181,8 +181,48 @@
             throw new Error(projection?.reason||'لا يوجد إسقاط حديث صالح.');
           $('genshinWaypointPlayerProjection').value=JSON.stringify(projection,null,2);
           window.reviewSelectedGenshinWaypointProjection();
+          window.renderNearestGenshinWaypointCandidates(projection);
         }catch(error){
           output.textContent='تعذر جلب الإسقاط الحالي: '+(error.message||'الرصد أو المعايرة غير متاحين.');
+        }
+      };
+      window.renderNearestGenshinWaypointCandidates=async function(playerPosition){
+        const list=$('genshinWaypointCandidates');
+        const summary=$('genshinWaypointCandidatesSummary');
+        if(!list||!summary)return;
+        list.replaceChildren();
+        try{
+          if(!playerPosition||playerPosition.available!==true){
+            summary.textContent='لا يوجد إسقاط حديث صالح للمقارنة.';
+            return;
+          }
+          const all=await store.list({region:playerPosition.region});
+          const sameIdentity=all.filter(marker=>
+            marker.mapId===Number(playerPosition.mapId)&&
+            (marker.floor||null)===(playerPosition.floor||null)
+          );
+          const ranked=sameIdentity.map(marker=>({
+            marker,
+            comparison:window.GenshinMapCatalog.assessProjectedWaypointCandidate(
+              {marker},playerPosition,{nowMs:Date.now(),maxAgeMs:1500}
+            )
+          })).filter(item=>item.comparison.available===true)
+            .sort((a,b)=>a.comparison.distanceMapUnits-b.comparison.distanceMapUnits)
+            .slice(0,8);
+          if(!ranked.length){
+            summary.textContent='لا توجد علامات متوافقة مكانياً في الخريطة والمنطقة والطابق الحالي.';
+            return;
+          }
+          summary.textContent='أقرب '+ranked.length+' علامات مرشحة · نتائج تقريبية غير مؤكدة:';
+          for(const item of ranked){
+            const li=document.createElement('li');
+            const marker=item.marker,result=item.comparison;
+            li.textContent=marker.title+' · '+result.distanceMapUnits.toFixed(2)+
+              ' وحدة خريطة · اتجاه '+result.bearingDegrees.toFixed(1)+'° · يتطلب تأكيداً يدوياً';
+            list.appendChild(li);
+          }
+        }catch(error){
+          summary.textContent='تعذر ترتيب العلامات: '+(error.message||'خطأ غير معروف');
         }
       };
       window.reviewSelectedGenshinWaypointProjection=function(){
