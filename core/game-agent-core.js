@@ -70,6 +70,7 @@ function createGameAgent({
   verifyAction = () => true,
   onStateChange = () => {},
   maxActionsPerSession = 500,
+  maxConsecutiveWaitActions = 8,
   maxActionDurationMs = 1000,
   postActionDelayMs = 200,
   delay = abortableDelay
@@ -87,6 +88,9 @@ function createGameAgent({
   if (!Number.isInteger(maxActionsPerSession) || maxActionsPerSession < 1) {
     throw new RangeError('maxActionsPerSession is invalid');
   }
+  if (!Number.isInteger(maxConsecutiveWaitActions) || maxConsecutiveWaitActions < 1) {
+    throw new RangeError('maxConsecutiveWaitActions is invalid');
+  }
   if (!Number.isInteger(maxActionDurationMs) || maxActionDurationMs < 100 || maxActionDurationMs > 5000) {
     throw new RangeError('maxActionDurationMs is invalid');
   }
@@ -94,6 +98,7 @@ function createGameAgent({
   let state = STATES.STOPPED;
   let reason = 'not_started';
   let actionCount = 0;
+  let consecutiveWaitActions = 0;
   let controller = null;
   let resumeWaiter = null;
   let pausePromise = null;
@@ -170,6 +175,15 @@ function createGameAgent({
         if (signal.aborted) break;
         if (actionVerified !== true) {
           throw new Error('تعذر التحقق من استمرار استجابة اللعبة بعد الإجراء؛ أوقف الوكيل للمراجعة');
+        }
+        if (action.type === 'wait') {
+          consecutiveWaitActions += 1;
+          if (consecutiveWaitActions >= maxConsecutiveWaitActions) {
+            setState(STATES.STOPPED, 'wait_limit');
+            break;
+          }
+        } else {
+          consecutiveWaitActions = 0;
         }
         if (actionCount >= maxActionsPerSession) {
           setState(STATES.STOPPED, 'action_limit');
