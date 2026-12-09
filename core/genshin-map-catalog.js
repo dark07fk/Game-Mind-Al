@@ -234,6 +234,13 @@
       const mapMatch=identityComplete&&marker.mapId===mapId;
       const floorMatch=identityComplete&&(marker.floor||'')===floor.trim();
       const mapIdentityMatch=regionMatch&&mapMatch&&floorMatch;
+      const identityChecks=Object.freeze({
+        complete:identityComplete,
+        regionMatch:!!regionMatch,
+        mapIdMatch:!!mapMatch,
+        floorMatch:!!floorMatch,
+        allMatch:!!mapIdentityMatch
+      });
       const typeMatch=!candidate?.intentType||candidate.intentType===marker.type;
       const screenMatch=candidate?.evidence?.screenTitleMatch===true;
       const goalMatch=candidate?.evidence?.goalTitleMatch===true;
@@ -255,7 +262,7 @@
           status:eligibleForManualReview?'eligible_for_manual_review':
             !frameFresh?'stale_frame':!identityComplete?'incomplete_map_identity':
             !mapIdentityMatch?'map_identity_mismatch':!typeMatch?'objective_type_mismatch':'no_exact_title_match',
-          frameFresh,mapIdentityMatch,typeMatch
+          frameFresh,mapIdentityMatch,identityChecks,typeMatch
         },
         requiresWorldPositionConfirmation:true,
         autoNavigationAllowed:false
