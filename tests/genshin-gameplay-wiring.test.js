@@ -223,6 +223,18 @@ test('saved world calibration is restored only after matching the active map ide
   assert.match(block, /بيانات معايرة العالم المحفوظة ناقصة أو غير صالحة/);
 });
 
+
+test('screen calibration requires matching landscape viewport and drops stale minimap observations after resize', () => {
+  assert.match(html, /calibration\.orientation==='landscape'/);
+  assert.match(html, /Number\.isFinite\(calibration\.viewportAspectRatio\)/);
+  assert.match(html, /calibration\.viewportAspectRatio>1/);
+  assert.match(html, /Math\.abs\(calibration\.viewportAspectRatio-currentRatio\)<=0\.015/);
+  assert.match(html, /const invalidateMinimapObservationForViewportChange=\(\)=>\{/);
+  assert.match(html, /window\.latestGenshinMinimapObservation=null/);
+  assert.match(html, /window\.addEventListener\('resize',invalidateMinimapObservationForViewportChange\)/);
+  assert.match(html, /window\.addEventListener\('orientationchange',invalidateMinimapObservationForViewportChange\)/);
+});
+
 test('world position projection is displayed as read-only diagnostics and never dispatches movement', () => {
   const start = html.indexOf('window.projectLatestGenshinPlayerPosition=');
   const end = html.indexOf('window.executeCalibratedGenshinAction=', start);
