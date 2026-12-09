@@ -907,8 +907,28 @@
     const allTracks=[...tracks];
     for(let fi=1;fi<frames.length;fi++){
       const candidates=frames[fi].candidates,claimed=new Set(),next=[];
-      for(const track of tracks.filter(t=>
-        Number.isInteger(t.lastFrame)&&fi-t.lastFrame>=1&&fi-t.lastFrame<=maxGapFrames+1)){
+      const eligibleTracks=tracks.filter(t=>
+        Number.isInteger(t.lastFrame)&&fi-t.lastFrame>=1&&fi-t.lastFrame<=maxGapFrames+1);
+      // A returning candidate must not be silently assigned to one of two plausible tracks.
+      for(let ci=0;ci<candidates.length;ci++){
+        const owners=eligibleTracks.map(track=>{
+          const isRecovery=fi-track.lastFrame>1;
+          const colorDelta=colorDistance(track.last.meanColor,candidates[ci].meanColor);
+          const aspectDelta=Math.abs(track.last.aspectRatio-candidates[ci].aspectRatio);
+          const areaRatioDelta=Math.abs(track.last.pixelArea-candidates[ci].pixelArea)/
+            Math.max(track.last.pixelArea,candidates[ci].pixelArea);
+          const recoveryCompatible=!isRecovery||
+            (colorDelta<=maxRecoveryColorDistance&&aspectDelta<=maxRecoveryAspectDelta&&
+              areaRatioDelta<=maxRecoveryAreaRatioDelta);
+          return {track,score:recoveryCompatible?score(track.last,candidates[ci]):Infinity};
+        }).filter(item=>Number.isFinite(item.score)).sort((a,b)=>a.score-b.score);
+        if(owners.length>1&&owners[1].score-owners[0].score<=ambiguityScoreMargin)
+          return reject('العلامة العائدة تناسب أكثر من مسار محتمل؛ رُفض ربطها لتجنب تبديل الهوية.',{
+            candidateIndex:ci,competingTrackIds:owners.slice(0,2).map(item=>item.track.id),
+            recoveryAmbiguityMargin:Number((owners[1].score-owners[0].score).toFixed(4))
+          });
+      }
+      for(const track of eligibleTracks){
         const isRecovery=fi-track.lastFrame>1;
         const options=candidates.map((candidate,index)=>{
           const colorDelta=colorDistance(track.last.meanColor,candidate.meanColor);
