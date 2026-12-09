@@ -50,14 +50,18 @@
         frames.length=0;
       }
       frames.push({...detection,chromaticDetection,imageData,capturedAtMs:snapshot.capturedAtMs,
-        imageWidth:imageData.width,imageHeight:imageData.height});
+        imageWidth:imageData.width,imageHeight:imageData.height,dataUrl:snapshot.dataUrl});
     }
     const dimensions=new Set(frames.map(frame=>frame.imageWidth+'x'+frame.imageHeight));
     if(dimensions.size!==1)
       throw new Error('تغيّر حجم إطارات الشاشة أثناء الالتقاط؛ أُلغيت المقارنة لتجنب إحداثيات غير متوافقة.');
     const latest=await getFrameSnapshot();
-    if(!latest||!Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs<previous)
-      throw new Error('تعذر التحقق من توقيت أحدث إطار.');
+    const lastCapturedFrame=frames[frames.length-1];
+    if(!latest||typeof latest.dataUrl!=='string'||!latest.dataUrl.startsWith('data:image/')||
+      !Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs!==previous||
+      latest.dataUrl!==lastCapturedFrame.dataUrl)
+      throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء التحليل؛ أُلغيت النتيجة لتجنب خلط المعاينة بمجموعة الإطارات.');
+
     const backgroundMotion=typeof observationApi.estimateBackgroundTranslation==='function'
       ?frames.slice(1).map((frame,index)=>Object.freeze({
         fromFrame:index+1,toFrame:index+2,
