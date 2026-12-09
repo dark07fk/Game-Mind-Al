@@ -504,8 +504,22 @@ test('captures user-entered manual movement reference endpoints without issuing 
  assert.ok(ui.includes("kind:'user_guided_manual_movement'"));
  assert.ok(ui.includes("coordinateSource:'user_entered_from_world_map'"));
  assert.ok(ui.includes('onMovementReference(reference)'));
+ assert.ok(ui.includes("bridge.latestFrameCapturedAtMs!=='function'"));
+ assert.ok(ui.includes('const startedAtMs=Number(bridge.latestFrameCapturedAtMs())'));
+ assert.ok(ui.includes('const endedAtMs=Number(bridge.latestFrameCapturedAtMs())'));
+ assert.equal(ui.includes('performance.now()'),false);
  assert.ok(ui.includes('movementReferenceStart=null;'));
  assert.ok(ui.includes('movementEndButton.disabled=true;'));
  assert.ok(ui.includes('لا تثبت اتجاه مواجهة الشخصية ولا تسمح بالحركة'));
  assert.equal(ui.includes('executeGameAction('),false);
+});
+
+
+test('connects the manual movement reference to the heading diagnostic without enabling movement',()=>{
+ const fs=require('node:fs');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ assert.ok(html.includes('api.assessUserGuidedHeadingReference'));
+ assert.ok(html.includes('manualMovementHeadingAssessment'));
+ assert.ok(html.includes('window.latestGenshinManualMovementReference'));
+ assert.ok(html.includes('لا تثبت اتجاه المواجهة أو تسمح بالحركة'));
 });
