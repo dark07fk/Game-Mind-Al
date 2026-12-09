@@ -739,7 +739,7 @@
 
 
   function trackChromaticCandidatesAcrossFrames(frameResults,{
-    minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,maxFrameGapMs=750
+    minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,maxFrameGapMs=750,minMatchScoreMargin=0.15
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,matches:[],
       iconTypeRecognized:false,playerIdentityVerified:false,canGuideMovement:false,reason});
@@ -748,7 +748,8 @@
       !Number.isFinite(maxColorDistance)||maxColorDistance<=0||
       !Number.isFinite(maxAspectDelta)||maxAspectDelta<=0||
       !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1||
-      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0)
+      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||
+      !Number.isFinite(minMatchScoreMargin)||minMatchScoreMargin<0||minMatchScoreMargin>2)
       return reject('عدد الإطارات أو حدود مقارنة اللون والشكل والحجم غير صالحة.');
     const frames=frameResults.slice(-minFrames);
     const expectedCandidateCount=frames[0]?.candidates?.length;
@@ -795,8 +796,11 @@
         if(possible.length>1){
           const score=item=>item.distance/maxDrift+item.colorDistance/maxColorDistance+
             item.aspectDelta/maxAspectDelta+item.areaRatioDelta/maxAreaRatioDelta;
-          if(Math.abs(score(possible[0])-score(possible[1]))<0.05)
-            return reject('توجد مطابقتان متقاربتان في الموقع واللون والشكل؛ النتيجة ملتبسة.');
+          const scoreMargin=score(possible[1])-score(possible[0]);
+          if(scoreMargin<minMatchScoreMargin)
+            return reject('أفضل مطابقة لا تتفوق بهامش كافٍ على البديل القريب؛ احتمال تبديل هوية العلامات قائم.',{
+              matchScoreMargin:Number(scoreMargin.toFixed(4)),requiredMatchScoreMargin:minMatchScoreMargin
+            });
         }
         if(!possible.length)continue;
         const match=possible[0];
@@ -824,6 +828,7 @@
     return Object.freeze({
       available:true,ambiguous:false,stable:true,framesObserved:minFrames,
       candidatesTrackedPerFrame:expectedCandidateCount,allCandidatesTracked:true,
+      minMatchScoreMargin,
       center:Object.freeze({x:track.centers.reduce((s,p)=>s+p.x,0)/minFrames,
         y:track.centers.reduce((s,p)=>s+p.y,0)/minFrames}),
       maxObservedDrift,maxObservedColorDelta,maxObservedAspectDelta,maxObservedAreaRatioDelta,
