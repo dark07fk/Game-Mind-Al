@@ -62,7 +62,7 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   const token=generation,approvedText=transcript;
   state=STATE.CONFIRMING;emit('transcript-confirming');
   try{await submitConfirmedText(approvedText);if(token!==generation)return snapshot();transcript='';state=STATE.IDLE;emit('transcript-confirmed');return snapshot();}
-  catch(error){if(token===generation){state=STATE.ERROR;lastError=String(error&&error.message||error);emit('transcript-submit-error',{message:lastError});}throw error;}
+  catch(error){if(token===generation){state=STATE.READY;lastError=String(error&&error.message||error);emit('transcript-submit-error',{message:lastError});}throw error;}
  }
  async function speak(text){
   if(typeof text!=='string'||!text.trim()||text.length>MAX_TRANSCRIPT_CHARS)throw new Error('نص النطق فارغ أو طويل جداً');
