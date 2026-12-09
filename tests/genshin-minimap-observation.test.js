@@ -1916,13 +1916,16 @@ test('compares a user-confirmed manual movement reference with a world heading c
 test('rejects unconfirmed, stale-order, mismatched-map, or zero-displacement manual heading references',()=>{
   const candidate={available:true,verified:false,worldDirectionVector:{x:1,y:0},
     mapId:'2',region:'Mondstadt',floor:'Ground',frameCapturedAtMs:12000};
-  const reference={kind:'user_guided_manual_movement',confirmedByUser:true,
+  const reference={kind:'user_guided_manual_movement',confirmedByUser:true,coordinateSource:'user_entered_from_world_map',
     startedAtMs:12000,endedAtMs:14000,
     startWorldPosition:{x:10,y:20},endWorldPosition:{x:15,y:20},
     mapId:'2',region:'Mondstadt',floor:'Ground'};
   const identity={mapId:2,region:'Mondstadt',floor:'Ground'};
   assert.equal(assessUserGuidedHeadingReference({
     worldHeadingCandidate:candidate,movementReference:{...reference,confirmedByUser:false},mapIdentity:identity
+  }).available,false);
+  assert.equal(assessUserGuidedHeadingReference({
+    worldHeadingCandidate:candidate,movementReference:{...reference,coordinateSource:'unverified'},mapIdentity:identity
   }).available,false);
   assert.equal(assessUserGuidedHeadingReference({
     worldHeadingCandidate:candidate,movementReference:{...reference,endedAtMs:11000},mapIdentity:identity
