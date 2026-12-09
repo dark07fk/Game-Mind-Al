@@ -310,6 +310,11 @@
             (item.available ? 'تغيّر تقريبي ×' + item.scale.toFixed(3) + ' · ' +
               item.matchedPatches + ' رقع · خطأ ' + item.meanError : 'غير متاح · ' + item.reason)
           );
+          const backgroundRotationText = (result.backgroundRotation || []).map(item =>
+            'دوران الخلفية بين الإطارين ' + item.fromFrame + ' و' + item.toFrame + ': ' +
+            (item.available ? 'زاوية تقريبية ' + item.rotationDegrees.toFixed(2) + '° · ' +
+              item.matchedPatches + ' رقع · خطأ ' + item.meanError : 'غير متاح · ' + item.reason)
+          );
           const chromaticTracking = result.chromaticTracking;
           const chromaticSummary = chromaticTracking
             ? 'استمرارية اللون والشكل: ' + (chromaticTracking.available
@@ -320,7 +325,7 @@
               : 'غير متحققة · ' + chromaticTracking.reason)
             : 'استمرارية اللون والشكل غير متاحة.';
           diagnosticsBox.textContent = brightText.concat(chromaticText).join('\\n\\n') +
-            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') +
+            '\\n\\n' + candidateSummary + '\\n' + multiTrackSummary + '\\n' + chromaticSummary + '\\n' + backgroundMotionText.concat(backgroundScaleText).join('\\n') + '\\n' + backgroundRotationText.join('\\n') +
             '\\n\\nتنبيه: تصنيف مستمر/متقطع/عابر يصف الظهور عبر الإطارات فقط؛ لا يتعرف على نوع الأيقونة ولا يثبت هوية اللاعب أو موقع العلامة.';
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
