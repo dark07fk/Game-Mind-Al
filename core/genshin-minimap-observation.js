@@ -906,7 +906,7 @@
 
   function analyzeChromaticCandidateSetAcrossFrames(frameResults,{
     minFrames=3,maxDrift=0.025,maxColorDistance=65,maxAspectDelta=0.8,maxAreaRatioDelta=0.75,
-    ambiguityScoreMargin=0.05,maxGapFrames=1,predictionWeight=0.5,
+    ambiguityScoreMargin=0.05,maxGapFrames=1,predictionWeight=0.5,maxRecoveryPredictionErrorRatio=0.75,
     maxRecoveryColorDistance=24,maxRecoveryAspectDelta=0.25,maxRecoveryAreaRatioDelta=0.3,
     maxFrameGapMs=750
   }={}){
@@ -919,6 +919,7 @@
       !Number.isFinite(maxAreaRatioDelta)||maxAreaRatioDelta<=0||maxAreaRatioDelta>1||
       !Number.isFinite(ambiguityScoreMargin)||ambiguityScoreMargin<0||
       !Number.isFinite(predictionWeight)||predictionWeight<0||predictionWeight>1||
+      !Number.isFinite(maxRecoveryPredictionErrorRatio)||maxRecoveryPredictionErrorRatio<0||maxRecoveryPredictionErrorRatio>1||
       !Number.isInteger(maxGapFrames)||maxGapFrames<0||maxGapFrames>1||
       !Number.isFinite(maxRecoveryColorDistance)||maxRecoveryColorDistance<=0||
       !Number.isFinite(maxRecoveryAspectDelta)||maxRecoveryAspectDelta<=0||
@@ -962,6 +963,8 @@
         const predicted={x:last.center.x+(last.center.x-previous.center.x)/span*steps,
           y:last.center.y+(last.center.y-previous.center.y)/span*steps};
         predictionError=Math.hypot(candidate.center.x-predicted.x,candidate.center.y-predicted.y);
+        if(frameIndex-track.lastFrame>1&&predictionError>maxDrift*maxRecoveryPredictionErrorRatio)
+          return Infinity;
       }
       return d/maxDrift+predictionWeight*predictionError/maxDrift+
         color/maxColorDistance+aspect/maxAspectDelta+area/maxAreaRatioDelta;
