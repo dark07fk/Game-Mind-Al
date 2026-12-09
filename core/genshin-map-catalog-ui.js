@@ -134,6 +134,10 @@
     try{
       if(!window.GenshinMapViewer)throw new Error('عارض الخريطة غير محمّل');
       store=window.GenshinMapCatalogIndexedDB.createGenshinMapCatalogIndexedDBStore();
+      window.findGenshinObjectiveMapCandidates=async({goal='',visibleText='',region='',limit=10}={})=>{
+        if(!store||typeof store.findObjectiveCandidates!=='function')return [];
+        return store.findObjectiveCandidates({goal,visibleText,region,limit});
+      };
       const state=await store.load();
       await render();
       status.textContent='قاعدة IndexedDB جاهزة · '+state.total+' موقع محفوظ.';
