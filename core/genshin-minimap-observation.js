@@ -135,6 +135,87 @@
   }
 
 
+  function findChromaticMarkerCandidates(imageData,{
+    rect,minArea=4,maxArea=120,minBrightness=70,minColorSpread=42,
+    minDensity=0.12,maxCandidates=30,minAlpha=160
+  }={}){
+    const reject=reason=>({available:false,ambiguous:true,candidates:[],requiresUserConfirmation:true,
+      playerIdentityVerified:false,canGuideMovement:false,reason});
+    if(!imageData||!Number.isInteger(imageData.width)||!Number.isInteger(imageData.height)||
+      imageData.width<1||imageData.height<1||!imageData.data||
+      imageData.data.length!==imageData.width*imageData.height*4||
+      !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+      rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
+      rect.right<=rect.left||rect.bottom<=rect.top||
+      !Number.isInteger(minArea)||!Number.isInteger(maxArea)||minArea<1||maxArea<minArea||
+      !Number.isFinite(minBrightness)||minBrightness<0||minBrightness>255||
+      !Number.isFinite(minColorSpread)||minColorSpread<1||minColorSpread>255||
+      !Number.isFinite(minDensity)||minDensity<0||minDensity>1||
+      !Number.isInteger(maxCandidates)||maxCandidates<1||
+      !Number.isFinite(minAlpha)||minAlpha<0||minAlpha>255)
+      return reject('بيانات الصورة أو إعدادات المرشحات الملونة غير صالحة.');
+    const left=Math.max(0,Math.floor(rect.left*imageData.width));
+    const top=Math.max(0,Math.floor(rect.top*imageData.height));
+    const right=Math.min(imageData.width,Math.ceil(rect.right*imageData.width));
+    const bottom=Math.min(imageData.height,Math.ceil(rect.bottom*imageData.height));
+    const width=right-left,height=bottom-top;
+    if(width<8||height<8)return reject('منطقة الخريطة المصغرة صغيرة جداً للتحليل.');
+    const data=imageData.data,seen=new Uint8Array(width*height),candidates=[];
+    const isChromatic=(x,y)=>{
+      const i=((top+y)*imageData.width+left+x)*4;
+      const r=data[i],g=data[i+1],b=data[i+2];
+      return data[i+3]>=minAlpha&&Math.max(r,g,b)>=minBrightness&&
+        Math.max(r,g,b)-Math.min(r,g,b)>=minColorSpread;
+    };
+    const diagnostics={regionPixels:width*height,componentsScanned:0,
+      rejected:{tooSmall:0,tooLarge:0,shape:0,density:0},truncated:false,
+      thresholds:{minArea,maxArea,minBrightness,minColorSpread,minDensity,minAlpha,maxCandidates}};
+    for(let sy=0;sy<height&&candidates.length<maxCandidates;sy++){
+      for(let sx=0;sx<width&&candidates.length<maxCandidates;sx++){
+        const start=sy*width+sx;
+        if(seen[start]||!isChromatic(sx,sy))continue;
+        const queue=[start];seen[start]=1;diagnostics.componentsScanned++;
+        let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,sumX=0,sumY=0,sumR=0,sumG=0,sumB=0;
+        while(head<queue.length){
+          const index=queue[head++],x=index%width,y=Math.floor(index/width);
+          const pixel=((top+y)*imageData.width+left+x)*4;
+          count++;sumX+=x;sumY+=y;sumR+=data[pixel];sumG+=data[pixel+1];sumB+=data[pixel+2];
+          minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+          for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+            if(!dx&&!dy)continue;
+            const nx=x+dx,ny=y+dy;
+            if(nx<0||ny<0||nx>=width||ny>=height)continue;
+            const ni=ny*width+nx;
+            if(!seen[ni]&&isChromatic(nx,ny)){seen[ni]=1;queue.push(ni);}
+          }
+        }
+        if(count<minArea){diagnostics.rejected.tooSmall++;continue;}
+        if(count>maxArea){diagnostics.rejected.tooLarge++;continue;}
+        const boxW=maxX-minX+1,boxH=maxY-minY+1,aspectRatio=boxW/boxH;
+        const density=count/(boxW*boxH);
+        if(aspectRatio<0.35||aspectRatio>2.8){diagnostics.rejected.shape++;continue;}
+        if(density<minDensity){diagnostics.rejected.density++;continue;}
+        const meanColor={r:Math.round(sumR/count),g:Math.round(sumG/count),b:Math.round(sumB/count)};
+        candidates.push({
+          center:{x:(left+sumX/count+0.5)/imageData.width,y:(top+sumY/count+0.5)/imageData.height},
+          pixelArea:count,aspectRatio,density,meanColor,
+          colorSpread:Math.max(meanColor.r,meanColor.g,meanColor.b)-Math.min(meanColor.r,meanColor.g,meanColor.b),
+          bounds:{left:left+minX,top:top+minY,right:left+maxX+1,bottom:top+maxY+1}
+        });
+      }
+    }
+    return {
+      available:candidates.length>0,ambiguous:candidates.length!==1,candidates,
+      diagnostics:{...diagnostics,truncated:candidates.length>=maxCandidates},
+      requiresUserConfirmation:true,playerIdentityVerified:false,canGuideMovement:false,
+      source:'chromatic_connected_components_not_icon_recognition',
+      reason:candidates.length
+        ?'اكتُشفت مجموعات بكسلية ملونة بخصائص هندسية ولونية وصفية فقط؛ لا يحدد ذلك نوع الأيقونة أو هوية الموقع.'
+        :'لم تُكتشف مجموعات ملونة تستوفي الحدود المحددة.'
+    };
+  }
+
+
   function trackMarkerAcrossFrames(frameResults,{minFrames=3,maxDrift=0.025}={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,playerIdentityVerified:false,canGuideMovement:false,reason});
     if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
@@ -402,5 +483,5 @@
     };
   }
 
-  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,projectPlayerPosition};
+  return {VERSION,point,rectangle,buildObservation,findBrightMarkerCandidates,findChromaticMarkerCandidates,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,projectPlayerPosition};
 });
