@@ -47,6 +47,11 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   if(typeof value!=='string'||!value.trim()||value.length>MAX_TRANSCRIPT_CHARS)throw new Error('النص المستخرج فارغ أو يتجاوز الحد المسموح');
   transcript=value.trim();state=STATE.READY;emit('transcript-ready',{length:transcript.length});return snapshot();
  }
+ function setReviewedTranscript(value){
+  if(state!==STATE.READY)throw new Error('لا يوجد نص جاهز للمراجعة');
+  if(typeof value!=='string'||!value.trim()||value.length>MAX_TRANSCRIPT_CHARS)throw new Error('النص المعدل فارغ أو يتجاوز الحد المسموح');
+  transcript=value.trim();emit('transcript-edited',{length:transcript.length});return snapshot();
+ }
  async function confirmTranscript(confirmed){
   requirePermission();
   if(state!==STATE.READY||confirmed!==true)throw new Error('يجب تأكيد النص قبل إرساله');
@@ -79,7 +84,7 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   if(previous===STATE.SPEAKING){try{await stopSpeech();}catch(_){}}
   transcript='';state=STATE.IDLE;emit('stopped');return snapshot();
  }
- return Object.freeze({snapshot,grantPermission,pressToTalk,release,receiveTranscript,confirmTranscript,speak,stop,cancel,STATE});
+ return Object.freeze({snapshot,grantPermission,pressToTalk,release,receiveTranscript,setReviewedTranscript,confirmTranscript,speak,stop,cancel,STATE});
 }
 return {createVoiceSession,STATE,MAX_TRANSCRIPT_CHARS};
 });
