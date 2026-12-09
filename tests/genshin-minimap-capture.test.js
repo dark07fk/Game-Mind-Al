@@ -14,6 +14,13 @@ function observationApi(){
         center:{x:0.82,y:0.17},meanColor:{r:210,g:80,b:50},aspectRatio:1.2,pixelArea:12,density:0.75
       }],reason:'مرشح ملون',diagnostics:{componentsScanned:1}};
     },
+    corroborateMinimapMarkerDetectors({brightResult,chromaticResult,brightFrameCapturedAtMs,chromaticFrameCapturedAtMs}){
+      assert.equal(brightFrameCapturedAtMs,chromaticFrameCapturedAtMs);
+      assert.equal(brightResult.candidates.length,1);
+      assert.equal(chromaticResult.candidates.length,1);
+      return {available:true,corroborated:true,frameCapturedAtMs:brightFrameCapturedAtMs,
+        playerIdentityVerified:false,canGuideMovement:false};
+    },
     analyzeChromaticCandidateSequence(frames,{nowCapturedAtMs,minFrames}){
       assert.equal(frames.length,minFrames);
       assert.deepEqual(frames.map(x=>x.capturedAtMs),[100,200,300]);
@@ -51,6 +58,10 @@ test('captures three strictly newer frames and returns a preview without enablin
   assert.equal(result.chromaticTracking.available,true);
   assert.equal(result.chromaticTracking.iconTypeRecognized,false);
   assert.equal(result.chromaticTracking.canGuideMovement,false);
+  assert.equal(result.detectorCorroboration.length,3);
+  assert.equal(result.detectorCorroboration[0].available,true);
+  assert.equal(result.detectorCorroboration[0].frameCapturedAtMs,100);
+  assert.equal(result.detectorCorroboration[2].playerIdentityVerified,false);
   assert.equal(result.previewDataUrl.startsWith('data:image/'),true);
   assert.equal(result.canGuideMovement,false);
 });
