@@ -21,6 +21,28 @@ test('player marker confirmation requires the exact analyzed frame and image con
 });
 
 
+
+test('minimap tracking and confirmation remain bound to the map identity used at analysis start', () => {
+  const start = calibrationUi.indexOf('const readTrackingIdentity = () =>');
+  const end = calibrationUi.indexOf('const compareCatalogButton', start);
+  const state = calibrationUi.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(state, /trackingIdentitySnapshot = null/);
+  assert.match(state, /mapId:overlay\.querySelector\('\[data-map-id\]'\)\.value\.trim\(\)/);
+  assert.match(state, /region:overlay\.querySelector\('\[data-map-region\]'\)\.value\.trim\(\)/);
+  assert.match(state, /floor:overlay\.querySelector\('\[data-map-floor\]'\)\.value\.trim\(\)/);
+  const analyzeStart = calibrationUi.indexOf('analyzeButton.onclick = async () =>');
+  const confirmStart = calibrationUi.indexOf('confirmButton.onclick = async () =>');
+  const saveStart = calibrationUi.indexOf("overlay.querySelector('[data-save]').onclick", confirmStart);
+  const analyze = calibrationUi.slice(analyzeStart, confirmStart);
+  const confirm = calibrationUi.slice(confirmStart, saveStart);
+  assert.ok(analyze.includes('const identityAtAnalysisStart = readTrackingIdentity()'));
+  assert.ok(analyze.includes('sameTrackingIdentity(identityAtAnalysisStart,readTrackingIdentity())'));
+  assert.ok(analyze.includes('trackingIdentitySnapshot = Object.freeze({...identityAtAnalysisStart})'));
+  assert.ok(confirm.includes('sameTrackingIdentity(identity,trackingIdentitySnapshot)'));
+  assert.ok(confirm.indexOf('sameTrackingIdentity(identity,trackingIdentitySnapshot)') < confirm.indexOf('confirmTrackedPlayerMarker'));
+});
+
 test('Genshin gameplay loop uses original OCR output without localization rewriting', () => {
   const start = html.indexOf('const recognizeGenshinScreen=');
   assert.notEqual(start, -1);
