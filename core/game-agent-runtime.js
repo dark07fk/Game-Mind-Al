@@ -367,6 +367,7 @@
     const frames=[];
     let lastTimestamp=-Infinity;
     for(let attempt=0;attempt<maxAttempts&&frames.length<minFrames;attempt++){
+      if(attempt>0)await new Promise(resolve=>setTimeout(resolve,100));
       const beforeUrl=provider.getLatestFrameDataUrl();
       const beforeAt=Number(provider.getLatestFrameCapturedAtMs());
       if(!beforeUrl||!Number.isFinite(beforeAt)||beforeAt<=lastTimestamp)continue;
@@ -384,7 +385,7 @@
     if(currentUrl==null||currentAt!==frames[frames.length-1].capturedAtMs)
       return {...unavailable,status:'stale_sequence',framesUsed:frames.length};
     return analyzeCombatControlSequence(frames,calibration,{
-      minFrames,nowCapturedAtMs:Number(now())
+      minFrames,nowCapturedAtMs:currentAt
     });
   }
 
