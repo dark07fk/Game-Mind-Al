@@ -50,6 +50,15 @@
     return {available:true,confirmed:false,candidate:unique[0],
       reason:'اقتراح الطابق مستخرج من بيانات المواقع المستوردة وOCR؛ يحتاج تأكيد المستخدم.'};
   }
+  function compareFloorIdentity(currentFloor,suggestion){
+    if(!suggestion||suggestion.available!==true||!suggestion.candidate)
+      return {available:false,changed:false,reason:'لا يوجد اقتراح طابق للمقارنة.'};
+    const current=typeof currentFloor==='string'?currentFloor.trim():'';
+    if(!current)return {available:true,changed:false,firstDetection:true,candidate:suggestion.candidate};
+    const changed=current!==suggestion.candidate.floor;
+    return {available:true,changed,firstDetection:false,candidate:suggestion.candidate,
+      reason:changed?'اقتراح OCR يختلف عن الطابق الحالي؛ لا تغيّره قبل التأكيد.':'اقتراح OCR يطابق الطابق الحالي.'};
+  }
   function confirmFloorSuggestion(suggestion,{userConfirmed=false}={}){
     if(!suggestion||suggestion.available!==true||!suggestion.candidate)
       return {available:false,reason:'لا يوجد اقتراح طابق وحيد صالح.'};
@@ -78,5 +87,5 @@
       region:suggestion.candidate.region,floor:null,
       source:'user_confirmed_ocr_region_suggestion'};
   }
-  return {normalize,suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion};
+  return {normalize,suggestRegionFromOcr,suggestFloorFromOcr,compareRegionIdentity,confirmRegionSuggestion,confirmFloorSuggestion,compareFloorIdentity};
 });
