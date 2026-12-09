@@ -568,6 +568,47 @@ test('clears visited map memory when the stopped session goal changes',()=>{
  assert.equal(runtime.getSessionMemory().visitedMapCandidateCount,0);
 });
 
+test('records observations and map suggestions as evidence without claiming completion',async()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ provider.getObjectiveMapCandidates=async()=>[{marker:{id:'map-1',title:'Chest'}}];
+ const updates=[];
+ const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false,
+  onTaskProgressChange:value=>updates.push(value)});
+ const observation=await runtime.getAdapter().observe();
+ await runtime.getAdapter().perceive(observation);
+ const progress=runtime.getTaskProgress();
+ assert.equal(progress.status,'in_progress');
+ assert.equal(progress.completionVerified,false);
+ assert.equal(progress.observationCount,1);
+ assert.equal(progress.candidateSuggestionCount,1);
+ assert.ok(progress.evidence.some(item=>item.type==='map_candidates'&&item.source==='catalog_search_only'));
+ assert.ok(updates.length>=2);
+});
+
+test('records completion only after the independent completion verifier returns true',async()=>{
+ const provider=makeProvider({plan:'{"done":true}'});
+ provider.verifyGoalCompletion=async()=>true;
+ const runtime=createGameMindAgentRuntime({goal:'Open the named waypoint',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ const result=await runtime.start();
+ assert.equal(result.state,'stopped');
+ const progress=runtime.getTaskProgress();
+ assert.equal(progress.status,'completion_verified');
+ assert.equal(progress.completionVerified,true);
+ assert.ok(progress.evidence.some(item=>item.type==='completion_verified'));
+});
+
+test('does not record completion when the independent verifier rejects it',async()=>{
+ const provider=makeProvider({plan:'{"done":true}'});
+ provider.verifyGoalCompletion=async()=>false;
+ const runtime=createGameMindAgentRuntime({goal:'Open the named waypoint',provider,touchActions,
+  getCalibration:()=>calibration,isInputArmed:()=>false});
+ const result=await runtime.start();
+ assert.equal(result.state,'error');
+ assert.equal(runtime.getTaskProgress().completionVerified,false);
+});
+
 test('grounds gameplay planning and completion claims in current visible evidence', async () => {
   const provider = makeProvider({plan:'{"type":"wait","durationMs":500}'});
   let capturedPrompt = '';
