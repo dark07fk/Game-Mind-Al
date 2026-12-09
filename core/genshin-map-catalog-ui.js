@@ -149,6 +149,10 @@
         }
         return [...floors.values()];
       };
+      window.rankGenshinObjectiveMapCandidates=(candidates,options={})=>{
+        if(!window.GenshinMapCatalog||typeof window.GenshinMapCatalog.rankObjectiveCandidates!=='function')return [];
+        return window.GenshinMapCatalog.rankObjectiveCandidates(candidates,options);
+      };
       window.findGenshinObjectiveMapCandidates=async({goal='',visibleText='',region='',mapId,floor,limit=10}={})=>{
         if(!store||typeof store.findObjectiveCandidates!=='function')return [];
         return store.findObjectiveCandidates({goal,visibleText,region,mapId,floor,limit});
