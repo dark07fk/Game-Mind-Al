@@ -72,6 +72,15 @@ test('cancels stale asynchronous capture work after calibration state invalidati
 });
 
 
+test('loads saved screen calibration against the current viewport when no explicit context is supplied',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.match(source,/function load\(context\)/);
+ assert.match(source,/const currentContext=context\|\|\{/);
+ assert.match(source,/mapIdentity:value\.mapIdentity/);
+ assert.match(source,/width:window\.innerWidth,height:window\.innerHeight/);
+ assert.match(source,/assessSavedCalibrationContext\(value,currentContext\)/);
+});
 test('accepts saved calibration only for the exact map identity and viewport signature',()=>{
  const calibration={
   version:1,orientation:'landscape',
