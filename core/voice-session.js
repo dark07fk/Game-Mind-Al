@@ -42,6 +42,10 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   try{await captureStop();if(token!==generation)return snapshot();emit('capture-stopped');return snapshot();}
   catch(error){if(token===generation){state=STATE.ERROR;lastError=String(error&&error.message||error);emit('capture-error',{message:lastError});}throw error;}
  }
+ function markTranscriptPending(){
+  if(state===STATE.RECORDING){state=STATE.TRANSCRIPT_PENDING;emit('capture-stopping',{source:'native'});}
+  return snapshot();
+ }
  function receiveTranscript(value){
   if(state!==STATE.TRANSCRIPT_PENDING)throw new Error('لا توجد جلسة تسجيل تنتظر النص');
   if(typeof value!=='string'||!value.trim()||value.length>MAX_TRANSCRIPT_CHARS)throw new Error('النص المستخرج فارغ أو يتجاوز الحد المسموح');
@@ -84,7 +88,7 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   if(previous===STATE.SPEAKING){try{await stopSpeech();}catch(_){}}
   transcript='';state=STATE.IDLE;emit('stopped');return snapshot();
  }
- return Object.freeze({snapshot,grantPermission,pressToTalk,release,receiveTranscript,setReviewedTranscript,confirmTranscript,speak,stop,cancel,STATE});
+ return Object.freeze({snapshot,grantPermission,pressToTalk,release,markTranscriptPending,receiveTranscript,setReviewedTranscript,confirmTranscript,speak,stop,cancel,STATE});
 }
 return {createVoiceSession,STATE,MAX_TRANSCRIPT_CHARS};
 });
