@@ -243,3 +243,22 @@ test('capture resize clears the frame before invalidating the active reader', ()
   assert.ok(invalidateReader > clearFrame);
   assert.ok(createReplacement > invalidateReader);
 });
+
+
+test('display geometry changes disarm gameplay input before reading or resizing capture metrics', () => {
+  const capture = fs.readFileSync(
+    path.join(root, 'android/app/src/main/java/ai/gamemind/capture/GameMindScreenCaptureService.kt'),
+    'utf8'
+  );
+  const listener = capture.indexOf('override fun onDisplayChanged(displayId: Int)');
+  const listenerEnd = capture.indexOf('\n        }', listener);
+  const block = capture.slice(listener, listenerEnd);
+  const disarm = block.indexOf('GameMindInputAccessibilityService.disarmActiveService()');
+  const invalidateFrame = block.indexOf('latestFrame = null');
+  const readMetrics = block.indexOf('readDisplayMetrics()');
+  const resize = block.indexOf('resizeCapture(');
+  assert.ok(listener >= 0 && listenerEnd > listener);
+  assert.ok(disarm >= 0 && invalidateFrame > disarm);
+  assert.ok(readMetrics > invalidateFrame && resize > readMetrics);
+  assert.ok(block.includes('stopCapture()'));
+});
