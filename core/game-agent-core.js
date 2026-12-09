@@ -190,14 +190,26 @@ function createGameAgent({
   }
 
   function start() {
+    if (loopPromise) {
+      throw new Error(state === STATES.RUNNING || state === STATES.PAUSED
+        ? 'الوكيل يعمل بالفعل'
+        : 'الجلسة السابقة لم تنتهِ بعد؛ انتظر اكتمال الإيقاف');
+    }
     if (state === STATES.RUNNING || state === STATES.PAUSED) {
       throw new Error('الوكيل يعمل بالفعل');
     }
     actionCount = 0;
     controller = new AbortController();
     setState(STATES.RUNNING, 'started');
-    loopPromise = runLoop(controller.signal);
-    return loopPromise;
+    const activeLoop = runLoop(controller.signal);
+    loopPromise = activeLoop;
+    // Keep the session slot occupied until every asynchronous stage has settled.
+    // This also blocks a re-entrant start() from an onStateChange callback.
+    activeLoop.then(
+      () => { if (loopPromise === activeLoop) loopPromise = null; },
+      () => { if (loopPromise === activeLoop) loopPromise = null; }
+    );
+    return activeLoop;
   }
 
   function pause() {
