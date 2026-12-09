@@ -301,7 +301,9 @@ test('requires explicit user confirmation and still forbids movement guidance',(
   assert.equal(pending.available,false);
   const confirmed=confirmTrackedPlayerMarker(tracking,{userConfirmed:true});
   assert.equal(confirmed.available,true);
-  assert.equal(confirmed.playerIdentityVerified,true);
+  assert.equal(confirmed.playerIdentityVerified,false);
+  assert.equal(confirmed.userConfirmedCandidate,true);
+  assert.equal(confirmed.identityEvidence,'user_attested_visual_candidate');
   assert.equal(confirmed.canGuideMovement,false);
 });
 
