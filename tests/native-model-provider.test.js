@@ -121,3 +121,21 @@ test('rejects all new asynchronous work after dispose and makes sync accessors i
   assert.equal(callbackTarget._resolve, undefined);
   assert.equal(callbackTarget._resolveOCR, undefined);
 });
+
+test('aborts pending native generation and ignores its late callback', async () => {
+  const callbackTarget = {};
+  let sentId;
+  let nativeCalls = 0;
+  const provider = createNativeModelProvider({
+    nativeApi: { generate: (_prompt, id) => { nativeCalls += 1; sentId = id; } },
+    callbackTarget,
+    timeoutMs: 5000
+  });
+  const controller = new AbortController();
+  const pending = provider.generateText('طلب اختبار', { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(pending, /بسبب الإيقاف/);
+  assert.equal(nativeCalls, 1);
+  callbackTarget._resolve({ id: sentId, text: 'نتيجة متأخرة' });
+  provider.dispose();
+});
