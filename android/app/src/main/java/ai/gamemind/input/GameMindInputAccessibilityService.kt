@@ -11,6 +11,7 @@ import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * User-enabled gesture provider.
@@ -21,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class GameMindInputAccessibilityService : AccessibilityService() {
     private val gestureLock = Any()
     private val gestureInFlight = AtomicBoolean(false)
+    private val lastGestureOutcome = AtomicReference("idle")
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -83,10 +85,12 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             val accepted = try {
                 dispatchGesture(gesture, object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
+                        lastGestureOutcome.set("completed")
                         gestureInFlight.set(false)
                     }
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
+                        lastGestureOutcome.set("cancelled")
                         gestureInFlight.set(false)
                     }
                 }, null)
@@ -94,7 +98,12 @@ class GameMindInputAccessibilityService : AccessibilityService() {
                 gestureInFlight.set(false)
                 false
             }
-            if (!accepted) gestureInFlight.set(false)
+            if (accepted) {
+                lastGestureOutcome.set("pending")
+            } else {
+                lastGestureOutcome.set("rejected")
+                gestureInFlight.set(false)
+            }
             accepted
         }
 
@@ -273,6 +282,9 @@ class GameMindInputAccessibilityService : AccessibilityService() {
 
         /** Reports service availability without arming input. */
         fun isServiceConnected(): Boolean = activeService != null
+
+        /** Read-only lifecycle outcome of the most recently submitted gesture. */
+        fun getActiveGestureOutcome(): String = activeService?.lastGestureOutcome?.get() ?: "service_unavailable"
 
         /** True only when the selected package is armed and is the active accessibility window. */
         fun isTargetGameActive(packageName: String): Boolean {
