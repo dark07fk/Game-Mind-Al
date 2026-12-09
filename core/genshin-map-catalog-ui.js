@@ -153,6 +153,14 @@
         if(!store||typeof store.findObjectiveCandidates!=='function')return [];
         return store.findObjectiveCandidates({goal,visibleText,region,limit});
       };
+      window.findGenshinMarkersByConfirmedType=async({confirmedType='',region='',mapId,floor,limit=20}={})=>{
+        if(!store||!window.GenshinMapCatalog||
+          typeof window.GenshinMapCatalog.findMarkersByConfirmedType!=='function')
+          return {available:false,reason:'فهرس العلامات غير متاح.',candidates:[]};
+        return window.GenshinMapCatalog.findMarkersByConfirmedType(
+          await store.list(),{confirmedType,region,mapId,floor,limit}
+        );
+      };
       window.assessGenshinWaypointFromPlayerPosition=(candidate,playerPosition,options={})=>{
         if(!window.GenshinMapCatalog||typeof window.GenshinMapCatalog.assessPlayerRelativeWaypoint!=='function')
           return {verified:false,canGuideMovement:false,reason:'أداة التحقق من موقع اللاعب غير متاحة'};
