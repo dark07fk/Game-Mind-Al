@@ -40,6 +40,32 @@ test('rejects missing provenance, duplicate IDs, malformed coordinates and bad J
   assert.equal(store.list().length,0);
 });
 
+test('returns only exact title matches for objective and visible screen evidence',()=>{
+  const store=createGenshinMapCatalogStore();
+  store.importData(doc([
+    {id:'waypoint-1',type:'waypoint',region:'Mondstadt',title:'Windrise Statue',x:10,y:20},
+    {id:'quest-1',type:'world_quest',region:'Mondstadt',title:'The Outlander Who Caught the Wind',x:30,y:40},
+    {id:'other-1',type:'chest',region:'Mondstadt',title:'Ancient Chest',x:50,y:60}
+  ]));
+  const byGoal=store.findObjectiveCandidates({goal:'Complete The Outlander Who Caught the Wind'});
+  assert.deepEqual(byGoal.map(item=>item.marker.id),['quest-1']);
+  assert.deepEqual(byGoal[0].evidence,{goalTitleMatch:true,screenTitleMatch:false});
+  assert.equal(byGoal[0].navigable,true);
+  const byScreen=store.findObjectiveCandidates({visibleText:'Quest: The Outlander Who Caught the Wind'});
+  assert.deepEqual(byScreen.map(item=>item.marker.id),['quest-1']);
+  assert.deepEqual(byScreen[0].evidence,{goalTitleMatch:false,screenTitleMatch:true});
+  assert.deepEqual(store.findObjectiveCandidates({goal:'Explore the area',visibleText:'A quest is available'}),[]);
+  assert.deepEqual(store.findObjectiveCandidates({goal:'Complete The Outlander Who Caught the Wind',region:'Liyue'}),[]);
+});
+
+test('does not return map candidates without a complete exact marker title',()=>{
+  const store=createGenshinMapCatalogStore();
+  store.importData(doc([{id:'m',type:'waypoint',region:'Mondstadt',title:'Windrise Statue',x:1,y:2}]));
+  assert.deepEqual(store.findObjectiveCandidates({goal:'Go to Windrise'}),[]);
+  assert.deepEqual(store.findObjectiveCandidates({visibleText:'Statue discovered'}),[]);
+  assert.throws(()=>store.findObjectiveCandidates({goal:'Windrise',limit:0}),/حد نتائج/);
+});
+
 test('persists and restores catalog entries',()=>{
   const s=storage(),first=createGenshinMapCatalogStore({storage:s});
   first.importData(doc([{id:'saved',region:'Fontaine',title:'محفوظ'}]));
