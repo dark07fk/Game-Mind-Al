@@ -646,6 +646,26 @@ test('rejects catalog match when nearest marker changes between frames',()=>{
  assert.match(result.reason,/تغيّرت/);
  assert.equal(result.canGuideMovement,false);
 });
+test('rejects temporal catalog comparison when a candidate drifts across the minimap',()=>{
+ const {analyzeChromaticCandidateSetAcrossFrames,associateChromaticTracksWithCatalogAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate=x=>({center:{x,y:0.3},meanColor:{r:210,g:80,b:50},aspectRatio:1.1,pixelArea:12,density:0.75});
+ const tracking=analyzeChromaticCandidateSetAcrossFrames([
+  {capturedAtMs:100,candidates:[candidate(0.2)]},
+  {capturedAtMs:200,candidates:[candidate(0.21)]},
+  {capturedAtMs:300,candidates:[candidate(0.225)]}
+ ]);
+ const result=associateChromaticTracksWithCatalogAcrossFrames({
+  tracks:tracking.tracks,confirmedType:'chest',
+  markers:[{id:'chest-1',type:'chest',x:20,y:30,mapId:4,region:'Mondstadt',floor:'Surface'}],
+  minimapRect:{left:0,top:0,right:1,bottom:1},
+  transform:{mapId:'4',region:'Mondstadt',floor:'Surface',coefficients:{x:[100,0,0],y:[0,100,0]}},
+  maxDistance:3,nowMs:350
+ });
+ assert.equal(result.available,false);
+ assert.match(result.reason,/تحرك المرشح/);
+ assert.equal(result.temporalConsistencyVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
 test('rejects invalid ambiguity margins and stale catalog comparisons',()=>{
  const {associateMinimapBlobsWithCatalog}=require('../core/genshin-minimap-observation');
  const args={
