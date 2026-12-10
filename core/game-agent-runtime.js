@@ -1357,18 +1357,27 @@
       }
       if (!isInputArmed()) throw new Error('التحكم غير مسلح بموافقة المستخدم');
       if (signal && signal.aborted) throw new Error('تم إيقاف الوكيل قبل تنفيذ الإجراء');
+      // Verify that the native terminal-outcome observer exists before dispatch;
+      // otherwise Android could receive an unmonitored gesture.
+      if (typeof provider.waitForGestureCompletion !== 'function') {
+        try{onInputDisarm();}catch(_){}
+        lastActionFeedback={status:'gesture_outcome_unavailable',
+          detail:'لا تتوفر متابعة نتيجة إيماءة Android؛ أُوقف التحكم قبل إرسال أي إدخال.'};
+        throw new Error(lastActionFeedback.detail);
+      }
       const result = touchActions.dispatch(action, getCalibration(), provider);
       if (!result.accepted || result.dispatched !== true) {
-        throw new Error('لم يؤكد موصل Android قبول الإيماءة: ' + (result.reason || 'dispatch_not_confirmed'));
-      }
-      if (typeof provider.waitForGestureCompletion !== 'function') {
-        throw new Error('لا تتوفر متابعة اكتمال إيماءة Android؛ أُلغي تسلسل الأوامر');
+        try{onInputDisarm();}catch(_){}
+        lastActionFeedback={status:'gesture_dispatch_rejected',
+          detail:'رفض Android الإيماءة أو تعذر تأكيد إرسالها؛ أُوقف التحكم.'};
+        throw new Error(lastActionFeedback.detail + ' ' + (result.reason || 'dispatch_not_confirmed'));
       }
       const gestureOutcome = await provider.waitForGestureCompletion({ signal });
       if (!gestureOutcome || gestureOutcome.completed !== true || gestureOutcome.status !== 'completed') {
+        try{onInputDisarm();}catch(_){}
         lastActionFeedback = {
           status: 'gesture_' + (gestureOutcome?.status || 'unconfirmed'),
-          detail: 'لم تكتمل إيماءة Android؛ أُوقف إرسال الأوامر التالية'
+          detail: 'لم تكتمل إيماءة Android أو انقطعت خدمة الإدخال؛ أُوقف التحكم وإرسال الأوامر التالية'
         };
         throw new Error(lastActionFeedback.detail);
       }
