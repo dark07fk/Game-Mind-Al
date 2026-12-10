@@ -377,3 +377,16 @@ test('camera rotation diagnostics require a three-frame sequence ending at the c
   assert.match(block, /nativeCamera\.temporalLastFrameCapturedAtMs-nativeCamera\.temporalFirstFrameCapturedAtMs<=750/);
   assert.match(block, /Number\.isFinite\(nativeCamera\.temporalNetRotationDegrees\)/);
 });
+
+
+test('camera rotation and marker-axis candidates never certify facing or enable movement', () => {
+  const orientationStart = runtime.indexOf('nativeCameraRotationCandidate:{');
+  const headingStart = runtime.indexOf('headingAssessment: perception.headingAssessment', orientationStart);
+  const outputStart = runtime.indexOf('facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false', orientationStart);
+  assert.ok(orientationStart >= 0 && headingStart > orientationStart && outputStart > orientationStart);
+  const cameraBlock = runtime.slice(orientationStart, headingStart);
+  assert.match(cameraBlock, /verified:false,cameraRotationVerified:false,facingDirectionAvailable:false/);
+  assert.match(cameraBlock, /playerIdentityVerified:false,canGuideMovement:false/);
+  const headingBlock = runtime.slice(headingStart, runtime.indexOf('markerCorroboration:', headingStart));
+  assert.match(headingBlock, /facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false/);
+});
