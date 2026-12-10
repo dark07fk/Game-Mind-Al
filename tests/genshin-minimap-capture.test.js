@@ -508,9 +508,10 @@ test('reuses decoded pixel buffers across minimap detectors without copying them
 });
 
 test('releases decoded frame buffers and older data URLs after background analysis',async()=>{
- const stamps=[100,200,300,300],frameUrls=[
+ const stamps=[100,200,300,300,300],frameUrls=[
   'data:image/jpeg;base64,AA==','data:image/jpeg;base64,BB==','data:image/jpeg;base64,CC=='
  ];
+ let snapshotIndex=0;
  const api=observationApi();
  let observedFrames=null;
  const analyze=api.analyzeMarkerFrameSequence;
@@ -521,7 +522,9 @@ test('releases decoded frame buffers and older data URLs after background analys
  const result=await analyzeRecentFrames({
   getFrameSnapshot:async()=>{
    const capturedAtMs=stamps.shift();
-   return {dataUrl:capturedAtMs===300&&stamps.length===0?'data:image/jpeg;base64,CC==':frameUrls.shift(),capturedAtMs};
+   const dataUrl=frameUrls[Math.min(snapshotIndex,frameUrls.length-1)];
+   snapshotIndex++;
+   return {dataUrl,capturedAtMs};
   },
   decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
   rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
