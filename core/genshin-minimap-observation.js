@@ -2082,11 +2082,12 @@
 
   
 
-  function assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration,maxDistance=0.012}={}){
+  function assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration,maxDistance=0.012,maxFrameGapMs=750}={}){
     const reject=reason=>Object.freeze({available:false,corroborated:false,selectedMarkerMatch:false,
       playerIdentityVerified:false,canGuideMovement:false,frameCapturedAtMs:null,matchedFrameCount:0,reason});
     if(!tracking?.available||tracking.stable!==true||!Array.isArray(tracking.trackedFrames)||
-      !Array.isArray(detectorCorroboration)||!Number.isFinite(maxDistance)||maxDistance<=0||maxDistance>0.1)
+      !Array.isArray(detectorCorroboration)||!Number.isFinite(maxDistance)||maxDistance<=0||maxDistance>0.1||
+      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||maxFrameGapMs>5000)
       return reject('مسار المرشح أو بيانات توافق الكاشفين غير مكتملة.');
     if(tracking.trackedFrames.length<3||detectorCorroboration.length!==tracking.trackedFrames.length)
       return reject('عدد إطارات مسار المرشح لا يطابق عدد نتائج توافق الكاشفين.');
@@ -2094,12 +2095,15 @@
     for(let i=0;i<tracking.trackedFrames.length;i++){
       const tracked=tracking.trackedFrames[i],detected=detectorCorroboration[i];
       if(!tracked||!Number.isFinite(tracked.frameCapturedAtMs)||tracked.frameCapturedAtMs<=previous||
-        !tracked.center||!Number.isFinite(tracked.center.x)||!Number.isFinite(tracked.center.y))
+        !tracked.center||!Number.isFinite(tracked.center.x)||!Number.isFinite(tracked.center.y)||
+        tracked.center.x<0||tracked.center.x>1||tracked.center.y<0||tracked.center.y>1||
+        (i>0&&tracked.frameCapturedAtMs-previous>maxFrameGapMs))
         return reject('توقيت أو مركز أحد إطارات مسار المرشح غير صالح.');
       previous=tracked.frameCapturedAtMs;
       if(!detected||detected.available!==true||detected.corroborated!==true||
         detected.frameCapturedAtMs!==tracked.frameCapturedAtMs||!detected.center||
-        !Number.isFinite(detected.center.x)||!Number.isFinite(detected.center.y))
+        !Number.isFinite(detected.center.x)||!Number.isFinite(detected.center.y)||
+        detected.center.x<0||detected.center.x>1||detected.center.y<0||detected.center.y>1)
         return reject('أحد الإطارات لا يملك توافقاً صالحاً ومتزامناً بين الكاشفين.');
       const distance=Math.hypot(tracked.center.x-detected.center.x,tracked.center.y-detected.center.y);
       if(distance>maxDistance)
@@ -2108,7 +2112,7 @@
     return Object.freeze({available:true,corroborated:true,selectedMarkerMatch:true,
       playerIdentityVerified:false,canGuideMovement:false,
       frameCapturedAtMs:tracking.trackedFrames[tracking.trackedFrames.length-1].frameCapturedAtMs,
-      matchedFrameCount:tracking.trackedFrames.length,maxDistance,
+      matchedFrameCount:tracking.trackedFrames.length,maxDistance,maxFrameGapMs,
       reason:'تطابق مسار المرشح المختار مع اتفاق الكاشفين في جميع الإطارات؛ يثبت اتساق المسار فقط ولا يثبت هوية اللاعب.'});
   }
 
