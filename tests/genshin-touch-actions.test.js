@@ -223,7 +223,7 @@ test('blocks traversal movement when visual evidence is stale or stamina reserve
   };
   assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, frameAgeMs: 1501 } }, calibration).reason,
     'traversal_visual_evidence_stale_or_unverified');
-  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, visionVerified: false } }, calibration).reason,
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, consensusReady: false } }, calibration).reason,
     'traversal_visual_evidence_stale_or_unverified');
   assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, staminaRatio: 0.2 } }, calibration).reason,
     'traversal_stamina_reserve_insufficient_or_uncertain');
