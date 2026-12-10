@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, assessTraversalSafetyPolicy } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
@@ -2289,4 +2289,61 @@ test('minimap identity readiness requires calibrated map, region, floor, and a f
   assert.equal(ready.region, 'Mondstadt');
   assert.equal(ready.verified, false);
   assert.equal(ready.canGuideMovement, false);
+});
+
+
+test('climbing safety policy pauses across transitions and critical stamina, and limits low-stamina movement', () => {
+  const climbing = {
+    status:'repeated_climbing_visual_candidate',
+    framesUsed:3,
+    movementMode:'climbing',
+    staminaStatus:'high',
+    staminaFraction:0.7,
+    staminaTrend:'stable',
+    verified:false,
+    canGuideMovement:false
+  };
+
+  const transition = assessTraversalSafetyPolicy(
+    {...climbing, staminaStatus:'critical', staminaFraction:0.05},
+    {transitionCandidate:true}
+  );
+  assert.equal(transition.decision,'pause_during_transition');
+  assert.equal(transition.forceWait,true);
+
+  const critical = assessTraversalSafetyPolicy(
+    {...climbing, staminaStatus:'critical', staminaFraction:0.08},
+    {transitionCandidate:false}
+  );
+  assert.equal(critical.decision,'stop_movement_and_reobserve');
+  assert.equal(critical.forceWait,true);
+
+  const low = assessTraversalSafetyPolicy(
+    {...climbing, staminaStatus:'low', staminaFraction:0.25, staminaTrend:'decreasing'},
+    {transitionCandidate:false}
+  );
+  assert.equal(low.decision,'short_cautious_movement_only');
+  assert.equal(low.cautiousMovement,true);
+
+  const stable = assessTraversalSafetyPolicy(climbing,{transitionCandidate:false});
+  assert.equal(stable.decision,'continue_observation_only');
+  assert.equal(stable.cautiousMovement,false);
+});
+
+test('unconfirmed or incomplete traversal observations never authorize movement', () => {
+  const unavailable = assessTraversalSafetyPolicy(null,{transitionCandidate:false});
+  assert.equal(unavailable.decision,'observe_only');
+  assert.equal(unavailable.forceWait,false);
+
+  const insufficient = assessTraversalSafetyPolicy({
+    status:'insufficient_distinct_frames',
+    framesUsed:2,
+    movementMode:'unknown',
+    staminaStatus:'uncertain',
+    staminaFraction:null,
+    verified:false,
+    canGuideMovement:false
+  },{transitionCandidate:false});
+  assert.equal(insufficient.decision,'observe_only');
+  assert.equal(insufficient.cautiousMovement,undefined);
 });
