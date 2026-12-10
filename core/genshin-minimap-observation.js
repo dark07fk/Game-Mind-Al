@@ -1833,7 +1833,7 @@
 
   function associateMinimapBlobsWithCatalog({
     visualCandidates,markers,minimapRect,transform,confirmedType,
-    frameCapturedAtMs,currentFrameCapturedAtMs,maxDistance,ambiguityMargin=0.5,nowMs=Date.now(),maxAgeMs=1500
+    frameCapturedAtMs,currentFrameCapturedAtMs,maxDistance,ambiguityMargin=0.5,nowMs,maxAgeMs=1500
   }={}){
     const reject=reason=>({available:false,ambiguous:true,matches:[],requiresUserConfirmation:true,
       worldPositionVerified:false,typeIdentityVerified:false,canGuideMovement:false,reason});
