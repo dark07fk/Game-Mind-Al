@@ -447,5 +447,5 @@
     });
   }
 
-  return {waitForNewSnapshot,analyzeRecentFrames,decodeDataUrlToImageData};
+  return {waitForNewSnapshot,analyzeRecentFrames,buildBrightCandidateReferenceSequences,decodeDataUrlToImageData};
 });
