@@ -390,3 +390,22 @@ test('rejects truncated bright-candidate scans before exporting reference tracks
  assert.deepEqual(result.markerReferenceCandidateSequences,[]);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects ambiguous candidate scans even when the detector did not mark truncation',async()=>{
+ const stamps=[100,200,300,300];
+ const api=observationApi();
+ api.findBrightMarkerCandidates=()=>{
+  const base=observationApi().findBrightMarkerCandidates(null,{rect:{left:0.7,top:0.05,right:0.95,bottom:0.3}});
+  return {...base,ambiguous:true,diagnostics:{...base.diagnostics,truncated:false}};
+ };
+ const result=await analyzeRecentFrames({
+  getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+  decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+  rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
+ });
+ assert.equal(result.candidateScansComplete,false);
+ assert.deepEqual(result.markerReferenceFrames,[]);
+ assert.deepEqual(result.markerReferenceCandidateSequences,[]);
+ assert.equal(result.canGuideMovement,false);
+});
