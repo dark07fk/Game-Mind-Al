@@ -15,6 +15,10 @@ if (!html.includes('لا تُعد المطابقة تأكيداً لهوية ا�
 }
 
 const runtime = fs.readFileSync(path.join(__dirname, '..', 'core', 'game-agent-runtime.js'), 'utf8');
+if (!runtime.includes(".filter(Boolean).join('\\n')")) {
+  throw new Error('Final OCR text must join detected lines with real newline separators');
+}
+
 for (const required of [
   'combat_controls_sequence_stable_unverified',
   'match.control===action.button',
