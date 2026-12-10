@@ -1912,7 +1912,9 @@ test('projects a stable minimap marker axis into a world-heading candidate witho
   const result=assessWorldHeadingCandidate({
     transform,mapIdentity:{mapId:2,region:'Mondstadt',floor:'Ground'},frameCapturedAtMs:12000,
     orientationSequence:{available:true,stable:true,shapeDirectionCandidateAvailable:true,
-      axisMeanDegrees:0,axisConfidenceMean:0.8,axisConfidenceSpread:0.1,dominantPolarity:'positive_axis',frameCapturedAtMs:12000}
+      axisMeanDegrees:0,axisConfidenceMean:0.8,axisConfidenceSpread:0.1,axisShapeReliable:true,axisConfidenceConsistent:true,axisStable:true,
+      polarityStable:true,polarityEvidenceStrong:true,meanPolarityConfidence:0.8,
+      dominantPolarity:'positive_axis',frameCapturedAtMs:12000}
   });
   assert.equal(result.available,true);
   assert.equal(result.verified,false);
@@ -1950,6 +1952,31 @@ test('rejects world-heading candidates without reliable axis confidence evidence
  assert.equal(accepted.canGuideMovement,false);
 });
 
+test('rejects heading projection when summary confidence flags or polarity evidence are missing',()=>{
+ const {calibrateWorldTransform,assessWorldHeadingCandidate}=require('../core/genshin-minimap-observation');
+ const anchors=[
+  {minimap:{x:0,y:0},world:{x:0,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'a',catalogMarkerId:'a',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+  {minimap:{x:1,y:0},world:{x:100,y:0},provenance:{kind:'user_confirmed_reference',referenceId:'b',catalogMarkerId:'b',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+  {minimap:{x:0,y:1},world:{x:0,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'c',catalogMarkerId:'c',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}},
+  {minimap:{x:1,y:1},world:{x:100,y:100},provenance:{kind:'user_confirmed_reference',referenceId:'d',catalogMarkerId:'d',source:'imported_genshin_map_catalog',sourceVerified:true,confirmedByUser:true,confirmedAtMs:9000}}
+ ];
+ const transform=calibrateWorldTransform({mapId:'2',region:'Mondstadt',floor:'Ground',anchors});
+ const base={transform,mapIdentity:{mapId:2,region:'Mondstadt',floor:'Ground'},frameCapturedAtMs:12000,
+  orientationSequence:{available:true,stable:true,shapeDirectionCandidateAvailable:true,
+   axisMeanDegrees:0,axisConfidenceMean:0.8,axisConfidenceSpread:0.1,
+   axisShapeReliable:true,axisConfidenceConsistent:true,axisStable:true,polarityStable:true,
+   polarityEvidenceStrong:true,meanPolarityConfidence:0.8,
+   dominantPolarity:'positive_axis',frameCapturedAtMs:12000}};
+ for(const patch of [
+  {axisShapeReliable:false},{axisConfidenceConsistent:false},{axisStable:false},
+  {polarityStable:false},{polarityEvidenceStrong:false},
+  {meanPolarityConfidence:undefined},{meanPolarityConfidence:0.249}
+ ]){
+  assert.equal(assessWorldHeadingCandidate({...base,orientationSequence:{...base.orientationSequence,...patch}}).available,false);
+ }
+ assert.equal(assessWorldHeadingCandidate(base).available,true);
+});
+
 test('rejects world-heading projection when the marker axis frame or map identity differs',()=>{
   const {calibrateWorldTransform,assessWorldHeadingCandidate}=require('../core/genshin-minimap-observation');
   const anchors=[
@@ -1961,7 +1988,9 @@ test('rejects world-heading projection when the marker axis frame or map identit
   const transform=calibrateWorldTransform({mapId:'2',region:'Mondstadt',floor:'Ground',anchors});
   const base={transform,mapIdentity:{mapId:2,region:'Mondstadt',floor:'Ground'},frameCapturedAtMs:12000,
     orientationSequence:{available:true,stable:true,shapeDirectionCandidateAvailable:true,
-      axisMeanDegrees:0,axisConfidenceMean:0.8,axisConfidenceSpread:0.1,dominantPolarity:'positive_axis',frameCapturedAtMs:11999}};
+      axisMeanDegrees:0,axisConfidenceMean:0.8,axisConfidenceSpread:0.1,axisShapeReliable:true,axisConfidenceConsistent:true,axisStable:true,
+      polarityStable:true,polarityEvidenceStrong:true,meanPolarityConfidence:0.8,
+      dominantPolarity:'positive_axis',frameCapturedAtMs:11999}};
   assert.equal(assessWorldHeadingCandidate(base).available,false);
   assert.equal(assessWorldHeadingCandidate({...base,
     mapIdentity:{mapId:2,region:'Liyue',floor:'Ground'},
