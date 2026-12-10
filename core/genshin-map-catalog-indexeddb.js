@@ -72,13 +72,18 @@
       const db=await open(),tx=db.transaction([MARKERS,SOURCES],'readwrite');
       const done=transactionDone(tx),markerStore=tx.objectStore(MARKERS),sourceStore=tx.objectStore(SOURCES);
       const existing=await requestResult(markerStore.getAllKeys());
-      const known=new Set(existing),additions=doc.markers.filter(m=>!known.has(m.id));
-      for(const marker of additions)markerStore.put({...marker});
+      const known=new Set(existing);
+      let added=0,updated=0;
+      for(const marker of doc.markers){
+        if(known.has(marker.id))updated++;
+        else{added++;known.add(marker.id);}
+        markerStore.put({...marker});
+      }
       const sourceKey=doc.source.name+'|'+doc.source.url;
       const sourceExists=await requestResult(sourceStore.get(sourceKey));
       if(!sourceExists)sourceStore.put({key:sourceKey,source:doc.source});
       await done;
-      return {added:additions.length,duplicates:doc.markers.length-additions.length,total:existing.length+additions.length,source:doc.source.name};
+      return {added,updated,total:known.size,source:doc.source.name};
     }
     async function findObjectiveCandidates(options={}){
       if(!root.GenshinMapCatalog||typeof root.GenshinMapCatalog.findObjectiveCandidates!=='function')
