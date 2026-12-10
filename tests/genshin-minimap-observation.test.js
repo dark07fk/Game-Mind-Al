@@ -2306,8 +2306,26 @@ test('compares marker shape descriptors as diagnostics without verifying player 
  assert.equal(invalidThreshold.available,false);
 });
 
+
+test('compares normalized marker color descriptors without claiming identity',()=>{
+ const {compareMarkerColorDescriptor}=require('../core/genshin-minimap-observation');
+ const reference={version:1,chromaticity:{r:0.2,g:0.3,b:0.5},meanLuminance:0.55};
+ const similar={version:1,chromaticity:{r:0.21,g:0.29,b:0.5},meanLuminance:0.62};
+ const different={version:1,chromaticity:{r:0.7,g:0.2,b:0.1},meanLuminance:0.55};
+ const match=compareMarkerColorDescriptor(similar,reference);
+ assert.equal(match.available,true);
+ assert.equal(match.colorSimilar,true);
+ assert.equal(match.playerIdentityVerified,false);
+ assert.equal(match.canGuideMovement,false);
+ const mismatch=compareMarkerColorDescriptor(different,reference);
+ assert.equal(mismatch.colorSimilar,false);
+ const malformed=compareMarkerColorDescriptor({...similar,chromaticity:{r:1,g:1,b:1}},reference);
+ assert.equal(malformed.available,false);
+ assert.equal(compareMarkerColorDescriptor(reference,reference,{maxLuminanceDelta:2}).available,false);
+});
+
  
-test('selects only a unique geometric marker reference candidate and rejects ambiguous matches',()=>{
+test('selects only a unique geometric marker reference and rejects ambiguous matches',()=>{
  const {assessUniqueMarkerReferenceMatch}=require('../core/genshin-minimap-observation');
  const shape={version:1,compactness:0.72,normalizedWidth:0.8,normalizedHeight:1};
  const referenceFrames=[1000,1100,1200].map(frameCapturedAtMs=>({frameCapturedAtMs,shapeDescriptor:{...shape}}));
