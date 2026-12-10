@@ -691,3 +691,13 @@ test('rejects marker confirmation when capture generation differs from the analy
  assert.ok(ui.includes('latestTrackingResult.captureGeneration!==currentSnapshot.captureGeneration'));
  assert.ok(ui.includes('تغيّرت جلسة التقاط الشاشة منذ تحليل المؤشر'));
 });
+
+test('binds marker reference comparison to the same Android capture generation',()=>{
+  const ui=fs.readFileSync(path.join(__dirname,'..','core','genshin-calibration-ui.js'),'utf8');
+  assert.ok(ui.includes('let markerReferenceCaptureGeneration = null;'));
+  assert.ok(ui.includes('markerReferenceCaptureGeneration=latestTrackingResult.captureGeneration;'));
+  assert.ok(ui.includes('latestTrackingResult.captureGeneration!==markerReferenceCaptureGeneration'));
+  assert.ok(ui.includes('result.captureGeneration!==markerReferenceCaptureGeneration'));
+  assert.ok(ui.includes('markerReferenceCaptureGeneration=null;'));
+  assert.ok(ui.includes('result.captureGenerationAvailable===true'));
+});
