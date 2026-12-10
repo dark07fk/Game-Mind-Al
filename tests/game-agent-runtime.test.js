@@ -441,23 +441,74 @@ test('does not treat an accepted adapter response as dispatched without explicit
   assert.equal(provider.actions.length, 0);
 });
 
-test('stops execution when Android reports a cancelled gesture', async () => {
+test('disarms input when Android reports a cancelled gesture', async () => {
   const provider = makeProvider();
   provider.waitForGestureCompletion = async () => ({ completed: false, status: 'cancelled' });
+  let armed = true;
+  let disarmed = 0;
   const runtime = createGameMindAgentRuntime({
     goal: 'test objective',
     provider,
     touchActions,
     getCalibration: () => calibration,
-    isInputArmed: () => true
+    isInputArmed: () => armed,
+    onInputDisarm: () => { armed = false; disarmed++; }
   });
   const adapter = runtime.getAdapter();
   const observation = await adapter.observe();
   await assert.rejects(
     adapter.execute({ type: 'tap_button', button: 'interact' }, { observation }),
-    /لم تكتمل إيماءة Android/
+    /أُوقف التحكم وإرسال الأوامر التالية/
   );
+  assert.equal(armed, false);
+  assert.equal(disarmed, 1);
   assert.equal(provider.actions.length, 1);
+});
+
+test('disarms input when Android gesture monitoring reports service unavailable', async () => {
+  const provider = makeProvider();
+  provider.waitForGestureCompletion = async () => ({ completed: false, status: 'service_unavailable' });
+  let armed = true;
+  let disarmed = 0;
+  const runtime = createGameMindAgentRuntime({
+    goal: 'test objective',
+    provider,
+    touchActions,
+    getCalibration: () => calibration,
+    isInputArmed: () => armed,
+    onInputDisarm: () => { armed = false; disarmed++; }
+  });
+  const observation = await runtime.getAdapter().observe();
+  await assert.rejects(
+    runtime.getAdapter().execute({ type: 'tap_button', button: 'interact' }, { observation }),
+    /انقطعت خدمة الإدخال/
+  );
+  assert.equal(armed, false);
+  assert.equal(disarmed, 1);
+  assert.equal(provider.actions.length, 1);
+});
+
+test('does not dispatch when Android gesture outcome monitoring is unavailable', async () => {
+  const provider = makeProvider();
+  delete provider.waitForGestureCompletion;
+  let armed = true;
+  let disarmed = 0;
+  const runtime = createGameMindAgentRuntime({
+    goal: 'test objective',
+    provider,
+    touchActions,
+    getCalibration: () => calibration,
+    isInputArmed: () => armed,
+    onInputDisarm: () => { armed = false; disarmed++; }
+  });
+  const observation = await runtime.getAdapter().observe();
+  await assert.rejects(
+    runtime.getAdapter().execute({ type: 'tap_button', button: 'interact' }, { observation }),
+    /أُوقف التحكم قبل إرسال أي إدخال/
+  );
+  assert.equal(armed, false);
+  assert.equal(disarmed, 1);
+  assert.equal(provider.actions.length, 0);
 });
 
 test('cancels a planned input when the agent is aborted before dispatch', async () => {
