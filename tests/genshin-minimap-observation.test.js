@@ -356,7 +356,7 @@ test('asymmetric bright marker shapes produce opposite polarity hints without cl
 
 test('summarizes stable marker shape polarity across frames without inferring player heading',()=>{
   const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
-  const frames=[0,1,2,3].map(offset=>({candidates:[{
+  const frames=[0,1,2,3].map(offset=>({capturedAtMs:1000+offset*100,candidates:[{
     orientationAxisDegrees:42+offset*1.5,orientationAxisConfidence:0.8,
     orientationPolarityHint:'positive_axis',
     orientationPolarityConfidence:0.72+offset*0.03
@@ -374,9 +374,9 @@ test('summarizes stable marker shape polarity across frames without inferring pl
 test('rejects unstable marker polarity and ambiguous multi-candidate frames',()=>{
   const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
   const unstable=[
-    {candidates:[{orientationAxisDegrees:20,orientationAxisConfidence:0.8,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]},
-    {candidates:[{orientationAxisDegrees:22,orientationAxisConfidence:0.8,orientationPolarityHint:'negative_axis',orientationPolarityConfidence:0.8}]},
-    {candidates:[{orientationAxisDegrees:21,orientationAxisConfidence:0.8,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]}
+    {capturedAtMs:1000,candidates:[{orientationAxisDegrees:20,orientationAxisConfidence:0.8,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]},
+    {capturedAtMs:1100,candidates:[{orientationAxisDegrees:22,orientationAxisConfidence:0.8,orientationPolarityHint:'negative_axis',orientationPolarityConfidence:0.8}]},
+    {capturedAtMs:1200,candidates:[{orientationAxisDegrees:21,orientationAxisConfidence:0.8,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]}
   ];
   const result=summarizeBrightMarkerOrientationAcrossFrames(unstable);
   assert.equal(result.stable,false);
@@ -1424,7 +1424,7 @@ test('rejects stale gaps in shape-only marker reference matching',()=>{
 
 test('requires stable axis strength and meaningful polarity evidence for a shape-direction candidate',()=>{
   const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
-  const weakAxis=[0,1,2].map(()=>({candidates:[{
+  const weakAxis=[0,1,2].map((_,index)=>({capturedAtMs:1000+index*100,candidates:[{
     orientationAxisDegrees:35,orientationAxisConfidence:0.04,
     orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8
   }]}));
@@ -1432,7 +1432,7 @@ test('requires stable axis strength and meaningful polarity evidence for a shape
   assert.equal(weakAxisResult.axisShapeReliable,false);
   assert.equal(weakAxisResult.shapeDirectionCandidateAvailable,false);
   assert.equal(weakAxisResult.facingDirectionAvailable,false);
-  const weakPolarity=[0,1,2].map(()=>({candidates:[{
+  const weakPolarity=[0,1,2].map((_,index)=>({capturedAtMs:1000+index*100,candidates:[{
     orientationAxisDegrees:35,orientationAxisConfidence:0.8,
     orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.1
   }]}));
@@ -2594,4 +2594,25 @@ test('marks chromatic candidate scans truncated at the configured limit as ambig
  assert.equal(result.diagnostics.truncated,true);
  assert.equal(result.playerIdentityVerified,false);
  assert.equal(result.canGuideMovement,false);
+});
+
+
+test('rejects missing, non-monotonic, and stale timestamps in marker orientation summaries',()=>{
+ const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate={orientationAxisDegrees:35,orientationAxisConfidence:0.8,
+  orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8};
+ const frame=capturedAtMs=>({capturedAtMs,candidates:[candidate]});
+ for(const frames of [
+  [{candidates:[candidate]},frame(1100),frame(1200)],
+  [frame(1000),frame(1000),frame(1200)],
+  [frame(1000),frame(1900),frame(2000)]
+ ]){
+  const result=summarizeBrightMarkerOrientationAcrossFrames(frames);
+  assert.equal(result.available,false);
+  assert.equal(result.ambiguous,true);
+  assert.equal(result.facingDirectionAvailable,false);
+  assert.equal(result.canGuideMovement,false);
+ }
+ assert.equal(summarizeBrightMarkerOrientationAcrossFrames(
+  [frame(1000),frame(1750),frame(2500)]).available,true);
 });
