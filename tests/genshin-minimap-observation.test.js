@@ -2559,3 +2559,39 @@ test('rejects shape-direction candidates when axis confidence is missing or inva
   assert.equal(result.canGuideMovement,false);
  }
 });
+
+
+test('marks bright candidate scans truncated at the configured limit as ambiguous',()=>{
+ const {findBrightMarkerCandidates}=require('../core/genshin-minimap-observation');
+ const width=24,height=16,data=new Uint8ClampedArray(width*height*4);
+ for(const [x0,y0] of [[3,5],[17,5]])for(let y=y0;y<y0+3;y++)for(let x=x0;x<x0+3;x++){
+  const i=(y*width+x)*4;data[i]=250;data[i+1]=250;data[i+2]=250;data[i+3]=255;
+ }
+ const result=findBrightMarkerCandidates({width,height,data},{
+  rect:{left:0,top:0,right:1,bottom:1},maxCandidates:1
+ });
+ assert.equal(result.available,true);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.ambiguous,true);
+ assert.equal(result.diagnostics.truncated,true);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
+
+test('marks chromatic candidate scans truncated at the configured limit as ambiguous',()=>{
+ const {findChromaticMarkerCandidates}=require('../core/genshin-minimap-observation');
+ const width=24,height=16,data=new Uint8ClampedArray(width*height*4);
+ for(let i=0;i<width*height;i++){data[i*4]=15;data[i*4+1]=15;data[i*4+2]=15;data[i*4+3]=255;}
+ for(const [x0,y0] of [[3,5],[17,5]])for(let y=y0;y<y0+3;y++)for(let x=x0;x<x0+3;x++){
+  const i=(y*width+x)*4;data[i]=60;data[i+1]=190;data[i+2]=100;data[i+3]=255;
+ }
+ const result=findChromaticMarkerCandidates({width,height,data},{
+  rect:{left:0,top:0,right:1,bottom:1},minArea:3,maxArea:20,maxCandidates:1
+ });
+ assert.equal(result.available,true);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.ambiguous,true);
+ assert.equal(result.diagnostics.truncated,true);
+ assert.equal(result.playerIdentityVerified,false);
+ assert.equal(result.canGuideMovement,false);
+});
