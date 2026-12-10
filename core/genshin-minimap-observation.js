@@ -721,7 +721,7 @@
 
   function compareMarkerAxisChangesWithBackgroundRotation(frameResults,backgroundRotation,{
     minFrames=3,maxFrameGapMs=750,maxObservationSpanMs=750,stableAngleToleranceDegrees=2
-  }={})
+  }={}){
     const reject=reason=>Object.freeze({available:false,ambiguous:true,stable:false,
       relation:'indeterminate',transitions:0,shapeAxisFacingAvailable:false,
       cameraRotationVerified:false,canGuideMovement:false,requiresVisualReview:true,reason});
