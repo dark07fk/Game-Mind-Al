@@ -52,7 +52,9 @@ class GameMindJsBridge(
     private val accessibilitySnapshot: () -> String = { JSONObject().put("available", false).toString() },
     private val accessibilityClick: (String) -> String = { JSONObject().put("success", false).toString() },
     private val ocrBackend: GameMindOcrBackend = MlKitLatinOcrBackend(),
-    private val inferenceMutex: Mutex = Mutex()
+    private val inferenceMutex: Mutex = Mutex(),
+    private val genshinCalibrationSink: (String) -> Boolean = { false },
+    private val genshinCalibrationSource: () -> String? = { null }
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ocrInstallMutex = Mutex()
@@ -176,6 +178,51 @@ class GameMindJsBridge(
     fun isVisionProjectorReady(): Boolean {
         if (closed.get()) return false
         return try { visionReadyProvider() } catch (_: Exception) { false }
+    }
+
+    /**
+     * Accepts only a bounded, structurally valid saved minimap calibration.
+     * This transports calibration metadata; it does not establish north alignment,
+     * player identity, or permission to move.
+     */
+    @JavascriptInterface
+    fun setGenshinMinimapCalibration(json: String): Boolean {
+        if (closed.get() || json.length !in 2..16_384) return false
+        return try {
+            val root = JSONObject(json)
+            if (root.optInt("version", -1) != 1 || root.optString("orientation") != "landscape") {
+                return false
+            }
+            val identity = root.optJSONObject("mapIdentity") ?: return false
+            if (listOf("mapId", "region", "floor").any { identity.optString(it).isBlank() }) {
+                return false
+            }
+            val zones = root.optJSONObject("zones") ?: return false
+            val minimap = zones.optJSONObject("minimap") ?: return false
+            val left = minimap.optDouble("left", Double.NaN)
+            val top = minimap.optDouble("top", Double.NaN)
+            val right = minimap.optDouble("right", Double.NaN)
+            val bottom = minimap.optDouble("bottom", Double.NaN)
+            if (listOf(left, top, right, bottom).any { !it.isFinite() || it !in 0.0..1.0 }) {
+                return false
+            }
+            if (right <= left || bottom <= top) return false
+            val ratio = (right - left) / (bottom - top)
+            if (ratio !in 0.80..1.25) return false
+            val viewport = root.optJSONObject("viewport") ?: return false
+            if (viewport.optInt("width", 0) <= viewport.optInt("height", 0) ||
+                viewport.optInt("height", 0) <= 0) return false
+            genshinCalibrationSink(json)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Returns the last calibration accepted by the owning Activity, if any. */
+    @JavascriptInterface
+    fun getGenshinMinimapCalibration(): String? {
+        if (closed.get()) return null
+        return try { genshinCalibrationSource() } catch (_: Exception) { null }
     }
 
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
