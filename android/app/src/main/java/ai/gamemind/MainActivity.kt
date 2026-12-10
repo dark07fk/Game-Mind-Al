@@ -11,6 +11,7 @@ import ai.gamemind.voice.GameMindAsrProvider
 import ai.gamemind.voice.GameMindLocalPcmRecorder
 import ai.gamemind.genshin.vision.GenshinMapPackArchiveImporter
 import ai.gamemind.genshin.vision.GenshinMinimapFramePipeline
+import ai.gamemind.genshin.vision.GenshinMinimapFramePreprocessor
 import ai.gamemind.genshin.vision.GenshinMinimapTemplateMatcher
 import android.Manifest
 import android.content.pm.PackageManager
