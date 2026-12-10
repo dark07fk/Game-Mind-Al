@@ -52,6 +52,7 @@
       Number.isFinite(chromaticity.r)&&Number.isFinite(chromaticity.g)&&Number.isFinite(chromaticity.b)&&
       chromaticity.r>=0&&chromaticity.r<=1&&chromaticity.g>=0&&chromaticity.g<=1&&
       chromaticity.b>=0&&chromaticity.b<=1&&
+      Math.abs(chromaticity.r+chromaticity.g+chromaticity.b-1)<=0.015&&
       Number.isFinite(color.meanLuminance)&&color.meanLuminance>=0&&color.meanLuminance<=1;
   }
 
