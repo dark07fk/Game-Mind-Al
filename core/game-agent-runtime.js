@@ -1420,7 +1420,7 @@
         'أعد كائن JSON واحداً فقط دون Markdown.',
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة القصيرة؛ camera_drag لتحريك الكاميرا بخطوة قصيرة؛ wait من 100 إلى 1000ms؛ أو done:true.',
         'لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
-        'الحركة القصيرة: move_vector بقيم x و y بين -0.5 و0.5 وبمحصلة لا تتجاوز 0.5. تحريك الكاميرا: camera_drag بقيم dx و dy بين -0.5 و0.5 ومدة بين 100 و350ms. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
+        'الحركة: move_vector بقيم x و y بين -0.5 و0.5 وبمحصلة لا تتجاوز 0.5، مع durationMs بين 300 و800ms. تحريك الكاميرا: camera_drag بقيم dx و dy بين -0.5 و0.5 ومدة بين 100 و350ms. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
         'الهدف: ' + currentGoal,
@@ -1624,7 +1624,9 @@
         if (context.perception.visionReady !== true || typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
         if (!Number.isFinite(action.x) || !Number.isFinite(action.y) ||
             Math.abs(action.x) > 0.5 || Math.abs(action.y) > 0.5 ||
-            Math.hypot(action.x, action.y) > 0.5) return false;
+            Math.hypot(action.x, action.y) > 0.5 ||
+            (action.durationMs !== undefined &&
+             (!Number.isInteger(action.durationMs) || action.durationMs < 300 || action.durationMs > 800))) return false;
       }
       if (action.type === 'camera_drag') {
         if (context.perception.visionReady !== true || typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
