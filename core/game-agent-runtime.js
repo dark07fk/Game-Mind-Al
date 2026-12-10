@@ -1574,20 +1574,24 @@
       const beforeText = typeof lastObservedOcrText === 'string' ? lastObservedOcrText : '';
       const afterText = afterOcr.text.trim();
       const sceneState = classifyOcrSceneState(beforeText, afterText);
+      const sceneDetail = ({
+        same_scene: 'وصل إطار جديد لكن نص OCR لم يتغير؛ هذا لا يثبت نجاح الإجراء',
+        text_changed: 'وصل إطار جديد وتغير نص OCR؛ هذا لا يثبت نجاح الهدف',
+        dialogue: 'ظهرت عبارة حوار؛ أوقف التخطيط الآلي حتى تُراجع الواجهة',
+        completion_text_unverified: 'ظهرت عبارة اكتمال محتملة؛ يلزم تحقق مستقل من الهدف',
+        menu: 'ظهرت قائمة؛ أوقف التحكم حتى تُراجع الواجهة',
+        loading: 'ظهرت حالة تحميل؛ أوقف التحكم وانتظر مراجعة الحالة',
+        unknown: 'لا توجد أدلة OCR كافية لتصنيف المشهد'
+      })[sceneState] || 'حالة المشهد غير معروفة';
       lastActionFeedback = {
-        status: sceneState,
-        detail: ({
-          same_scene: 'نص OCR لم يتغير؛ المشهد النصي يبدو ثابتاً فقط',
-          text_changed: 'تغير نص OCR؛ أعد تقييم المشهد ولا تعتبر ذلك نجاحاً مؤكداً',
-          dialogue: 'ظهرت عبارة حوار صريحة؛ لا تعتبرها دليلاً على تقدم المهمة',
-          completion_text_unverified: 'ظهرت عبارة اكتمال محتملة؛ يلزم التحقق من الهدف بشكل مستقل',
-          menu: 'ظهرت تسمية قائمة صريحة؛ لا تعتبرها دليلاً على نجاح الهدف',
-          loading: 'ظهرت حالة تحميل صريحة؛ انتظر ثم أعد الملاحظة',
-          unknown: 'لا توجد أدلة OCR كافية لتصنيف المشهد'
-        })[sceneState]
+        status: 'observed_unconfirmed',
+        sceneState,
+        detail: sceneDetail
       };
       lastObservedOcrText = afterText;
-      return true;
+      // A fresh frame permits replanning, but never counts as proof that the
+      // requested game action or objective succeeded. Ambiguous transitions stop.
+      return sceneState === 'same_scene' || sceneState === 'text_changed';
     };
     const validateAction = async (action, context) => {
       // Waiting has no device side effect and remains safe while input is disarmed.
