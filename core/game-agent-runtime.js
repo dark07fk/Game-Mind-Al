@@ -1400,25 +1400,36 @@
         // The planner and dispatcher must refer to the exact same final frame.
         const combatControlSequence=await captureCombatControlSequence(provider,getCalibration());
         const finalFrameIdentity=readFrameIdentity();
-        if(!finalFrameIdentity||!sameFrameIdentity({
-          dataUrl:combatControlSequence.frameDataUrl,
-          capturedAtMs:combatControlSequence.frameCapturedAtMs,
-          captureGeneration:combatControlSequence.captureGeneration
-        },finalFrameIdentity))continue;
-        const finalOcrLines=Array.isArray(combatControlSequence.lines)?combatControlSequence.lines:ocr.lines;
+        if(!finalFrameIdentity)continue;
+        const sequenceBoundToLatest=typeof combatControlSequence.frameDataUrl==='string'&&
+          sameFrameIdentity({
+            dataUrl:combatControlSequence.frameDataUrl,
+            capturedAtMs:combatControlSequence.frameCapturedAtMs,
+            captureGeneration:combatControlSequence.captureGeneration
+          },finalFrameIdentity);
+        if(sequenceBoundToLatest){
+          // Use the final OCR frame from the sequence so planning, perception,
+          // and dispatch all share one capture identity.
+        }else if(sameFrameIdentity(frameIdentityAfterOcr,finalFrameIdentity)){
+          // A missing sequence is non-fatal for ordinary observation; combat
+          // actions remain blocked by the unavailable sequence gate.
+        }else continue;
+        const finalOcrLines=sequenceBoundToLatest&&Array.isArray(combatControlSequence.lines)
+          ?combatControlSequence.lines:ocr.lines;
         const finalOcrText=finalOcrLines.map(line=>typeof line?.text==='string'?line.text:'').filter(Boolean).join('\\n');
-        const finalOcr={...ocr,lines:finalOcrLines,text:finalOcrText};
-        const frameChangedForSequence=finalFrameIdentity.dataUrl!==frameAfterOcr||
-          finalFrameIdentity.capturedAtMs!==capturedAtAfterOcr;
+        const finalOcr={...ocr,lines:finalOcrLines,text:sequenceBoundToLatest?finalOcrText:ocr.text};
+        const boundFrameIdentity=sequenceBoundToLatest?finalFrameIdentity:frameIdentityAfterOcr;
+        const frameChangedForSequence=boundFrameIdentity.dataUrl!==frameAfterOcr||
+          boundFrameIdentity.capturedAtMs!==capturedAtAfterOcr;
         const currentProgressText = finalOcrText.trim();
         lastTaskProgressSignal = {
           ...classifyTaskProgressChange(currentGoal,lastTaskProgressText,currentProgressText),
-          capturedAtMs:finalFrameIdentity.capturedAtMs
+          capturedAtMs:boundFrameIdentity.capturedAtMs
         };
         lastTaskProgressText = currentProgressText;
         lastObservedOcrText = currentProgressText;
-        return { frame: finalFrameIdentity.dataUrl, frameCapturedAtMs: finalFrameIdentity.capturedAtMs,
-          captureGeneration:finalFrameIdentity.captureGeneration, observedAtWallClockMs: Date.now(),
+        return { frame: boundFrameIdentity.dataUrl, frameCapturedAtMs: boundFrameIdentity.capturedAtMs,
+          captureGeneration:boundFrameIdentity.captureGeneration, observedAtWallClockMs: Date.now(),
           ocr:finalOcr, vision:frameChangedForSequence?'':vision,
           visionReady:frameChangedForSequence?false:visionReady, calibrationSnapshot,
           combatControlSequence, taskProgressSignal:{...lastTaskProgressSignal} };
