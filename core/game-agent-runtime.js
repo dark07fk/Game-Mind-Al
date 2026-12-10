@@ -1646,19 +1646,20 @@
             };
           }
           }
-          if(projected&&projected.available===true&&frameStillCurrent&&
+          if(projected&&frameStillCurrent&&
             projected.captureGenerationAvailable===true&&
             Number.isSafeInteger(projected.captureGeneration)&&projected.captureGeneration>=0&&
             projected.captureGeneration===observation.captureGeneration&&
             projected.capturedAtMs===observation.frameCapturedAtMs&&
             normalizeMapId(projected.mapId)===normalizeMapId(identity?.mapId)&&
-            projected.region===identity?.region&&projected.floor===identity?.floor&&
-            Number.isFinite(projected.x)&&Number.isFinite(projected.y)){
-            positionAssessment={status:'world_projection_unverified',verified:false,canGuideMovement:false,
-              confidence:null,x:projected.x,y:projected.y,frameCapturedAtMs:projected.capturedAtMs,
-              mapId:projected.mapId,region:projected.region,floor:projected.floor,
-              source:projected.source||'manual_minimap_projection',
-              reason:'إسقاط هندسي من مؤشر اختاره المستخدم؛ لم تثبت هوية اللاعب أو اتجاهه، ولا يسمح بالحركة.'};
+            projected.region===identity?.region&&projected.floor===identity?.floor){
+            if(projected.available===true&&Number.isFinite(projected.x)&&Number.isFinite(projected.y)){
+              positionAssessment={status:'world_projection_unverified',verified:false,canGuideMovement:false,
+                confidence:null,x:projected.x,y:projected.y,frameCapturedAtMs:projected.capturedAtMs,
+                mapId:projected.mapId,region:projected.region,floor:projected.floor,
+                source:projected.source||'manual_minimap_projection',
+                reason:'إسقاط هندسي من مؤشر اختاره المستخدم؛ لم تثبت هوية اللاعب أو اتجاهه، ولا يسمح بالحركة.'};
+            }
             const attestation=projected.playerIdentityAttestation;
             if(attestation&&attestation.status==='user_attested_candidate'&&
               attestation.frameCapturedAtMs===observation.frameCapturedAtMs&&
