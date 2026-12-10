@@ -35,7 +35,14 @@
           if(!db.objectStoreNames.contains(SOURCES))db.createObjectStore(SOURCES,{keyPath:'key'});
           if(!db.objectStoreNames.contains(MARKER_STATUS))db.createObjectStore(MARKER_STATUS,{keyPath:'markerId'});
         };
-        request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db);};
+        request.onsuccess=()=>{
+          const db=request.result;
+          db.onversionchange=()=>{
+            db.close();
+            if(databasePromise===cachedOpen)databasePromise=null;
+          };
+          resolve(db);
+        };
         request.onerror=()=>reject(request.error||new Error('تعذر فتح قاعدة بيانات الخرائط'));
         request.onblocked=()=>reject(new Error('قاعدة بيانات الخرائط محجوبة من تبويب آخر'));
       }).catch(error=>{databasePromise=null;throw error;});
