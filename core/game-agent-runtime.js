@@ -780,7 +780,11 @@
     return base;
   }
 
-  function assessTraversalSafetyPolicy(temporal) {
+  function assessTraversalSafetyPolicy(temporal, movementState) {
+    if (movementState && movementState.transitionCandidate === true) {
+      return {decision:'pause_during_transition',forceWait:true,cautiousMovement:false,
+        reason:'تغير وضع الحركة بين الإطارات؛ أوقف أوامر الحركة والكاميرا مؤقتاً حتى يستقر الرصد.'};
+    }
     if (!temporal || temporal.verified === true || temporal.canGuideMovement === true) {
       return {decision:'observe_only',forceWait:false,reason:'لا توجد مصادقة مستقلة تسمح بسياسة حركة.'};
     }
@@ -1552,7 +1556,7 @@
     };
     const plan = async (perception, { signal } = {}) => {
       const combatGate=perception.combatActionGate||classifyCombatActionGate(perception.combatUiState);
-      const traversalSafetyPolicy=assessTraversalSafetyPolicy(perception.traversalTemporalAssessment);
+      const traversalSafetyPolicy=assessTraversalSafetyPolicy(perception.traversalTemporalAssessment, perception.traversalMovementState);
       // Keep planning context bounded without dropping safety attestations or frame identity.
       // Large OCR/vision payloads are clipped at field boundaries, never mid-JSON.
       const boundedMapCandidates = (Array.isArray(perception.mapCandidates) ? perception.mapCandidates : [])
@@ -1810,7 +1814,7 @@
       // Menus and dialogue require a fresh explicit user-directed decision;
       // do not continue movement/camera exploration under a changed interface.
       if (['loading', 'menu', 'dialogue'].includes(context.perception.sceneState)) return false;
-      const traversalPolicy = assessTraversalSafetyPolicy(context.perception.traversalTemporalAssessment);
+      const traversalPolicy = assessTraversalSafetyPolicy(context.perception.traversalTemporalAssessment, context.perception.traversalMovementState);
       if (traversalPolicy.forceWait === true) return false;
       if (traversalPolicy.cautiousMovement === true &&
           (action.type === 'move_vector' || action.type === 'move_and_camera')) {
