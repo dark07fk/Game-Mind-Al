@@ -866,6 +866,25 @@ test('waits briefly for a delayed post-action frame before running OCR verificat
   assert.equal(adapter.getLastActionFeedback().status, 'same_scene');
 });
 
+test('rejects post-action verification when capture generation changes during OCR',async()=>{
+  const provider=makeProvider();
+  let generation=8;
+  provider.getCaptureContextGeneration=()=>generation;
+  provider.recognizeLatestFrame=async()=>{
+    generation=9;
+    return {text:'PLAY',script:'latin',lines:[{
+      text:'PLAY',normalizedBox:{left:0.2,top:0.2,right:0.8,bottom:0.8}
+    }]};
+  };
+  const runtime=createGameMindAgentRuntime({goal:'test objective',
+    provider,touchActions,getCalibration:()=>calibration,isInputArmed:()=>true
+  });
+  const adapter=runtime.getAdapter();
+  const observation=await adapter.observe();
+  provider.setCapturedAtMs(101);
+  assert.equal(await adapter.verifyAction({type:'tap_button',button:'interact'},{observation}),false);
+});
+
 test('rejects post-action verification when no newer frame has been captured', async () => {
   const provider = makeProvider();
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
