@@ -1555,6 +1555,13 @@ test('compares marker axis changes with timestamp-matched background rotation co
   const mismatch=compareMarkerAxisChangesWithBackgroundRotation(frames,
     [{...rotations[0]},{...rotations[1],toCapturedAtMs:9999}]);
   assert.equal(mismatch.available,false);
+  const spreadFrames=[1000,1400,1800].map(capturedAtMs=>({capturedAtMs,
+    candidates:[{orientationAxisDegrees:0}]}));
+  const spreadRotations=[0,1].map(n=>({available:true,rotationDegrees:0,
+    fromCapturedAtMs:spreadFrames[n].capturedAtMs,toCapturedAtMs:spreadFrames[n+1].capturedAtMs}));
+  const overlong=compareMarkerAxisChangesWithBackgroundRotation(spreadFrames,spreadRotations);
+  assert.equal(overlong.available,false);
+  assert.equal(overlong.canGuideMovement,false);
 });
 
 
