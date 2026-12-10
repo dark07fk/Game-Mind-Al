@@ -127,7 +127,8 @@ test('rejects crossing candidate paths instead of silently swapping track identi
   frame++;
   const xs=frame===1?[0.2,0.22]:frame===2?[0.22,0.2]:[0.2,0.22];
   return {available:true,ambiguous:false,candidates:xs.map((x,index)=>({
-   center:{x,y:0.2},shapeDescriptor:{...shape},colorDescriptor:{...color}
+   center:{x,y:0.2},shapeDescriptor:{...shape},
+   colorDescriptor:{...color,chromaticity:index===0?{r:0.8,g:0.1,b:0.1}:{r:0.1,g:0.8,b:0.1}}
   }))};
  };
  api.corroborateMinimapMarkerDetectors=()=>({available:false,corroborated:false,playerIdentityVerified:false,canGuideMovement:false});
