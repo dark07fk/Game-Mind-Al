@@ -257,7 +257,7 @@ class GenshinMinimapTemplateMatcher(
                 val maximum = Mat()
                 try {
                     templateEnergy += Core.norm(q, Core.NORM_L2SQR)
-                    Core.subtract(Scalar.all(255.0), q, inverted)
+                    Core.bitwise_not(q, inverted)
                     Core.max(q, inverted, maximum)
                     worstEnergy += Core.norm(maximum, Core.NORM_L2SQR, mask)
 
@@ -308,7 +308,7 @@ class GenshinMinimapTemplateMatcher(
         val inverted = Mat()
         val maximum = Mat()
         try {
-            Core.subtract(Scalar.all(255.0), template, inverted)
+            Core.bitwise_not(template, inverted)
             Core.max(template, inverted, maximum)
             val worst = Core.norm(maximum, Core.NORM_L2SQR, mask)
             if (!worst.isFinite() || worst <= 0.0 || !value.isFinite()) return 0.0
