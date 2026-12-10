@@ -377,3 +377,22 @@ test('reports coordinate conflict checks for unique catalog calibration referenc
  });
  assert.equal(result.matches.every(match=>typeof match.type==='string'),true);
 });
+
+
+test('normalizes and detects duplicate marker IDs in one pass without a second ID array',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog'),'utf8');
+  const start=source.indexOf('function normalizeDocument');
+  const end=source.indexOf('function normalizeMarker',start);
+  const normalizer=source.slice(start,end);
+  assert.match(normalizer,/const markers=\[\],ids=new Set\(\)/);
+  assert.match(normalizer,/for\(const rawMarker of data\.markers\)/);
+  assert.match(normalizer,/ids\.has\(marker\.id\)/);
+  assert.doesNotMatch(normalizer,/new Set\(markers\.map/);
+  const store=createGenshinMapCatalogStore();
+  assert.throws(()=>store.importData(doc([
+    {id:'duplicate',region:'Mondstadt',title:'A'},
+    {id:'duplicate',region:'Mondstadt',title:'B'}
+  ])),/معرّفات مكررة/);
+  assert.equal(store.list().length,0);
+});
