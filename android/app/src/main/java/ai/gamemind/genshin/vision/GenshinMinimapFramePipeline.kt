@@ -56,6 +56,7 @@ class GenshinMinimapFramePipeline(
         val mapIdentity: MapIdentity? = null,
         val candidate: GenshinMinimapFeatureMatcher.Candidate? = null,
         val cameraOrientation: GenshinCameraOrientation.Estimate? = null,
+        val cameraOrientationSequence: CameraOrientationSequence? = null,
     ) {
         fun toJson(): String = JSONObject().apply {
             put("available", available)
@@ -79,6 +80,17 @@ class GenshinMinimapFramePipeline(
                     put("playerIdentityVerified", false)
                     put("canGuideMovement", false)
                     orientation.reason?.let { put("reason", it) }
+                    cameraOrientationSequence?.let { sequence ->
+                        put("temporal", JSONObject().apply {
+                            put("available", sequence.available)
+                            put("frameCount", sequence.frameCount)
+                            put("firstFrameCapturedAtMs", sequence.firstFrameCapturedAtMs)
+                            put("lastFrameCapturedAtMs", sequence.lastFrameCapturedAtMs)
+                            put("netRotationDegrees", sequence.netRotationDegrees.toDouble())
+                            put("medianPeakScore", sequence.medianPeakScore)
+                            put("reason", sequence.reason)
+                        })
+                    }
                 })
             }
             candidate?.let { item ->
@@ -113,7 +125,25 @@ class GenshinMinimapFramePipeline(
         val candidate: GenshinMinimapFeatureMatcher.Candidate,
     )
 
+    data class CameraOrientationSequence(
+        val available: Boolean,
+        val frameCount: Int,
+        val firstFrameCapturedAtMs: Long,
+        val lastFrameCapturedAtMs: Long,
+        val netRotationDegrees: Float,
+        val medianPeakScore: Int,
+        val reason: String,
+    )
+
+    private data class CameraOrientationSample(
+        val capturedAtMs: Long,
+        val captureGeneration: Long,
+        val identity: MapIdentity,
+        val estimate: GenshinCameraOrientation.Estimate,
+    )
+
     private val recentCandidates = ArrayDeque<CandidateSample>()
+    private val recentCameraOrientations = ArrayDeque<CameraOrientationSample>()
 
     @Synchronized
     fun analyze(
@@ -223,18 +253,27 @@ class GenshinMinimapFramePipeline(
                 )
                 if (!candidate.available) {
                     recentCandidates.clear()
+                    recentCameraOrientations.clear()
                     return unavailable(candidate.reason)
                 }
+                // Estimate the minimap view-sector on every fresh frame, independently
+                // from player-position matching. Keep only a same-session temporal trace.
+                val cameraOrientation = GenshinCameraOrientation.estimate(it.minimapBgr)
+                val cameraSequence = recordCameraOrientationFrame(
+                    cameraOrientation,
+                    snapshot.capturedAtMs,
+                    context.expectedCaptureGeneration,
+                    identity,
+                )
                 val consensus = recordCandidateFrame(
                     candidate,
                     snapshot.capturedAtMs,
                     context.expectedCaptureGeneration,
                     identity,
-                ) ?: return unavailable("collecting_three_frame_position_consensus")
-                // Estimate minimap view-sector rotation independently from map matching.
-                // This remains a camera-rotation candidate only: it is not world north,
-                // player facing direction, or permission to dispatch camera/game input.
-                val cameraOrientation = GenshinCameraOrientation.estimate(it.minimapBgr)
+                ) ?: return unavailable("collecting_three_frame_position_consensus").copy(
+                    cameraOrientation = cameraOrientation,
+                    cameraOrientationSequence = cameraSequence,
+                )
                 return Result(
                     available = true,
                     reason = "stable_but_unverified_multi_frame_candidate",
@@ -243,6 +282,7 @@ class GenshinMinimapFramePipeline(
                     mapIdentity = identity,
                     candidate = consensus,
                     cameraOrientation = cameraOrientation,
+                    cameraOrientationSequence = cameraSequence,
                 )
             }
         } catch (_: Exception) {
@@ -252,6 +292,65 @@ class GenshinMinimapFramePipeline(
             bgr.release()
             bitmap.recycle()
         }
+    }
+
+    private fun recordCameraOrientationFrame(
+        estimate: GenshinCameraOrientation.Estimate,
+        capturedAtMs: Long,
+        captureGeneration: Long,
+        identity: MapIdentity,
+    ): CameraOrientationSequence? {
+        if (!estimate.available || estimate.angleDegrees == null ||
+            !estimate.angleDegrees.isFinite() || estimate.angleDegrees !in 0f..359.999f ||
+            estimate.peakScore <= 0
+        ) {
+            recentCameraOrientations.clear()
+            return null
+        }
+        val previous = recentCameraOrientations.lastOrNull()
+        if (previous != null && (
+            previous.identity != identity ||
+            previous.captureGeneration != captureGeneration ||
+            capturedAtMs <= previous.capturedAtMs ||
+            capturedAtMs - previous.capturedAtMs > MAX_CAMERA_SEQUENCE_GAP_MS
+        )) recentCameraOrientations.clear()
+        if (recentCameraOrientations.lastOrNull()?.capturedAtMs == capturedAtMs) return null
+
+        recentCameraOrientations.addLast(
+            CameraOrientationSample(capturedAtMs, captureGeneration, identity, estimate)
+        )
+        while (recentCameraOrientations.size > CAMERA_SEQUENCE_FRAME_COUNT) {
+            recentCameraOrientations.removeFirst()
+        }
+        val samples = recentCameraOrientations.toList()
+        if (samples.size < CAMERA_SEQUENCE_FRAME_COUNT ||
+            samples.last().capturedAtMs - samples.first().capturedAtMs > MAX_CAMERA_SEQUENCE_WINDOW_MS
+        ) return null
+
+        var netRotation = 0f
+        for (index in 1 until samples.size) {
+            val before = samples[index - 1].estimate.angleDegrees ?: return null
+            val after = samples[index].estimate.angleDegrees ?: return null
+            val delta = ((after - before + 540f) % 360f) - 180f
+            if (!delta.isFinite() || kotlin.math.abs(delta) > MAX_CAMERA_STEP_DEGREES) {
+                recentCameraOrientations.clear()
+                recentCameraOrientations.addLast(
+                    CameraOrientationSample(capturedAtMs, captureGeneration, identity, estimate)
+                )
+                return null
+            }
+            netRotation += delta
+        }
+        val scores = samples.map { it.estimate.peakScore }.sorted()
+        return CameraOrientationSequence(
+            available = true,
+            frameCount = samples.size,
+            firstFrameCapturedAtMs = samples.first().capturedAtMs,
+            lastFrameCapturedAtMs = samples.last().capturedAtMs,
+            netRotationDegrees = netRotation,
+            medianPeakScore = scores[scores.size / 2],
+            reason = "three_fresh_same_map_same_generation_frames_diagnostic_only",
+        )
     }
 
     private fun recordCandidateFrame(
@@ -345,6 +444,7 @@ class GenshinMinimapFramePipeline(
         if (closed) return
         closed = true
         recentCandidates.clear()
+        recentCameraOrientations.clear()
         featureMatcher.close()
     }
 
@@ -361,5 +461,9 @@ class GenshinMinimapFramePipeline(
         const val MAX_POSITION_SPREAD = 30.0
         const val MAX_ROTATION_SPREAD_DEGREES = 10f
         const val MAX_SCALE_RATIO = 1.25f
+        const val CAMERA_SEQUENCE_FRAME_COUNT = 3
+        const val MAX_CAMERA_SEQUENCE_GAP_MS = 400L
+        const val MAX_CAMERA_SEQUENCE_WINDOW_MS = 750L
+        const val MAX_CAMERA_STEP_DEGREES = 90f
     }
 }
