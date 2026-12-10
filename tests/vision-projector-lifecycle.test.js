@@ -274,7 +274,7 @@ test('display geometry changes disarm gameplay input before reading or resizing 
 
 test('captured frame monotonic timestamp is exposed through the native JavaScript bridge', () => {
   assert.ok(capture.includes('fun latestFrameCapturedAtMs(): Long?'));
-  assert.ok(capture.includes('return frame.capturedAtMs'));
+  assert.ok(capture.includes('fun latestFrameCapturedAtMs(): Long? = latestFrameSnapshot()?.second'));
   assert.ok(bridge.includes('fun latestFrameCapturedAtMs(): Long?'));
   assert.ok(bridge.includes('frameTimestampProvider()'));
   assert.ok(activity.includes('frameTimestampProvider = { captureService?.latestFrameCapturedAtMs() }'));
