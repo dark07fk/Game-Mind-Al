@@ -10,12 +10,11 @@
   let selectedMarker=null;
   async function render(){
     if(!store)return;
-    const all=await store.list();
     const progress=await store.statsByRegionType();
     const totals=progress.reduce((sum,row)=>({total:sum.total+row.total,done:sum.done+row.done,pending:sum.pending+row.pending,skipped:sum.skipped+row.skipped}),{total:0,done:0,pending:0,skipped:0});
-    summary.textContent='المواقع المحفوظة: '+all.length+' · المناطق: '+new Set(all.map(x=>x.region)).size+' · المكتمل: '+totals.done+' · غير المكتمل: '+totals.pending+' · المتروك: '+totals.skipped;
     const counts=new Map();
-    all.forEach(item=>counts.set(item.region,(counts.get(item.region)||0)+1));
+    progress.forEach(row=>counts.set(row.region,(counts.get(row.region)||0)+row.total));
+    summary.textContent='المواقع المحفوظة: '+totals.total+' · المناطق: '+counts.size+' · المكتمل: '+totals.done+' · غير المكتمل: '+totals.pending+' · المتروك: '+totals.skipped;
     regions.textContent=counts.size?[...counts.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([name,count])=>name+': '+count).join(' · '):'لم يُستورد فهرس مواقع بعد.';
   }
   function readFile(file){
@@ -107,7 +106,7 @@
       window.genshinMapViewerZoomIn=()=>mapViewer&&mapViewer.zoomIn();
       window.genshinMapViewerZoomOut=()=>mapViewer&&mapViewer.zoomOut();
       window.genshinMapViewerReset=()=>mapViewer&&mapViewer.reset();
-      const count=mapViewer.setMarkers(await store.list());
+      const count=mapViewer.setMarkers(await store.list({mapId:Number(map.id)}));
       mapViewer.setMarkerStatuses(await store.getAllMarkerStatuses());
       $('genshinMapViewerCard').style.display='block';
       $('genshinMapViewerCard').scrollIntoView({behavior:'smooth',block:'start'});
