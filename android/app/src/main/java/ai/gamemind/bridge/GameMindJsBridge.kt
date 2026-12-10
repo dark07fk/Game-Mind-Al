@@ -55,6 +55,7 @@ class GameMindJsBridge(
     private val inferenceMutex: Mutex = Mutex(),
     private val genshinCalibrationSink: (String) -> Boolean = { false },
     private val genshinCalibrationSource: () -> String? = { null }
+    private val genshinCalibrationClearer: () -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ocrInstallMutex = Mutex()
@@ -225,6 +226,18 @@ class GameMindJsBridge(
     fun getGenshinMinimapCalibration(): String? {
         if (closed.get()) return null
         return try { genshinCalibrationSource() } catch (_: Exception) { null }
+    }
+
+    /** Clears native calibration metadata when the user explicitly clears calibration. */
+    @JavascriptInterface
+    fun clearGenshinMinimapCalibration(): Boolean {
+        if (closed.get()) return false
+        return try {
+            genshinCalibrationClearer()
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
