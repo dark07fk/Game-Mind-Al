@@ -2065,6 +2065,17 @@
     };
     const execute = async (action, { observation, perception, signal } = {}) => {
       if (action.type === 'wait') return;
+      // Defense in depth: do not rely solely on planner/validator gating.
+      // Re-check edge and movement transitions immediately before any Android dispatch.
+      const executionTraversalPolicy = assessTraversalSafetyPolicy(
+        perception?.traversalTemporalAssessment, perception?.traversalMovementState);
+      if (executionTraversalPolicy.forceWait === true) {
+        lastActionFeedback = {
+          status: 'traversal_transition_pause',
+          detail: 'رُصد اقتراب من حافة أو انتقال في وضع الحركة؛ أُوقف إرسال الإيماءة حتى استقرار الرصد.'
+        };
+        throw new Error(lastActionFeedback.detail);
+      }
       if (signal && signal.aborted) throw new Error('تم إيقاف الوكيل قبل تنفيذ الإجراء');
       if (!observation || typeof observation.frame !== 'string' ||
           !observation.frame.startsWith('data:image/') || observation.frame.length <= 20) {
