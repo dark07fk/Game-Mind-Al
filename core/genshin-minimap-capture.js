@@ -259,7 +259,9 @@
       reason:frame.chromaticDetection?.reason||'كاشف الألوان غير متاح.',
       detector:frame.chromaticDetection?.diagnostics||null
     }));
-    const markerReferenceFrames=tracking?.available===true&&tracking.stable===true&&
+    const candidateScansComplete=frames.every(frame=>
+      frame.truncated!==true&&frame.diagnostics?.truncated!==true);
+    const markerReferenceFrames=candidateScansComplete&&tracking?.available===true&&tracking.stable===true&&
       frames.every(frame=>Array.isArray(frame.candidates)&&frame.candidates.length===1&&
         frame.candidates[0]?.shapeDescriptor?.version===1&&
         frame.candidates[0]?.colorDescriptor?.version===1)
@@ -356,7 +358,9 @@
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
     return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,detectorCorroboration:Object.freeze(detectorCorroboration),backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
-      markerReferenceFrames:Object.freeze(markerReferenceFrames),      markerReferenceCandidateSequences:buildBrightCandidateReferenceSequences(frames).sequences,
+      candidateScansComplete,
+      markerReferenceFrames:Object.freeze(markerReferenceFrames),
+      markerReferenceCandidateSequences:buildBrightCandidateReferenceSequences(frames).sequences,
       brightFrameCandidates:Object.freeze(latestBrightCandidates),
       brightOrientationSequence:Object.freeze(brightOrientationSequence),
       markerBackgroundMotion:Object.freeze(markerBackgroundMotion),
