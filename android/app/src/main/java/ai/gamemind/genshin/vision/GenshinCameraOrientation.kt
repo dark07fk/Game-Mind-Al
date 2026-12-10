@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package ai.gamemind.genshin.vision
 
 import org.opencv.core.Core
@@ -39,7 +40,6 @@ object GenshinCameraOrientation {
 
         val gray = Mat()
         val polar = Mat()
-        val radialBand = Mat()
         val rotated = Mat()
         val gradient = Mat()
         try {
@@ -130,7 +130,6 @@ object GenshinCameraOrientation {
         } finally {
             gray.release()
             polar.release()
-            radialBand.release()
             rotated.release()
             gradient.release()
         }
