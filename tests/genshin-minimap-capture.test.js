@@ -103,7 +103,7 @@ test('rejects non-mutual nearest-neighbor candidate assignments',async()=>{
  const api=observationApi();
  api.findBrightMarkerCandidates=()=>{
   frame++;
-  const xs=frame===1?[0.2,0.24]:[0.21,0.25];
+  const xs=frame===1?[0.2,0.22]:frame===2?[0.205,0.24]:[0.21,0.245];
   return {available:true,ambiguous:false,candidates:xs.map((x,index)=>({
    center:{x,y:0.2},shapeDescriptor:{...shape},colorDescriptor:{...color,chromaticity:{...color.chromaticity}}
   }))};
