@@ -68,14 +68,14 @@
         !states.has(context.state)) {
       return { accepted: false, required: true, reason: 'unknown_or_invalid_traversal_state' };
     }
-    if (context.visionVerified !== true ||
-        !Number.isSafeInteger(context.frameAgeMs) || context.frameAgeMs < 0 || context.frameAgeMs > 750 ||
+    if (context.consensusReady !== true ||
+        !Number.isSafeInteger(context.frameAgeMs) || context.frameAgeMs < 0 || context.frameAgeMs > 1500 ||
         !Number.isSafeInteger(context.captureGeneration) || context.captureGeneration < 0) {
       return { accepted: false, required: true, reason: 'traversal_visual_evidence_stale_or_unverified' };
     }
-    if (!Number.isFinite(context.staminaRatio) || context.staminaRatio < 0 ||
-        context.staminaRatio > 1 || context.staminaRatio < 0.25 ||
-        !['stable', 'rising'].includes(context.staminaTrend)) {
+    if (!Number.isFinite(context.staminaRatio) || context.staminaRatio < 0.25 ||
+        context.staminaRatio > 1 || !['high', 'medium'].includes(context.staminaStatus) ||
+        !['approximately_stable', 'increasing_or_noisy'].includes(context.staminaTrend)) {
       return { accepted: false, required: true, reason: 'traversal_stamina_reserve_insufficient_or_uncertain' };
     }
     return { accepted: true, required: true, reason: 'fresh_traversal_evidence_and_stamina_reserve' };
