@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var captureButton: Button
     private lateinit var visionStatusView: TextView
     private lateinit var mapPackStatusView: TextView
-    private var loadedMinimapAssets: GenshinMinimapTemplateMatcher.LoadedMapAssets? = null
+    private var loadedMinimapAssets: GenshinMapAssetLoader.LoadedMapAssets? = null
     @Volatile private var genshinMinimapCalibrationJson: String? = null
     private var modelEngine: InferenceEngine? = null
     private var jsBridge: GameMindJsBridge? = null
@@ -926,7 +926,7 @@ class MainActivity : ComponentActivity() {
                     loadedMinimapAssets?.close()
                     loadedMinimapAssets = imported
                 }
-                mapPackStatusView.text = "تم تحميل ${imported.layers.size} طبقة من ${imported.mapId}؛ المطابقة لم تُربط بعد"
+                mapPackStatusView.text = "تم تحميل ${imported.layers.size} طبقة من ${imported.mapId}؛ تحليل المرشح الأصلي متاح دون توجيه الحركة"
             } catch (error: Exception) {
                 mapPackStatusView.text = "فشل استيراد الخرائط: ${error.message ?: "ملف غير صالح"}"
             }
