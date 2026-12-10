@@ -577,6 +577,8 @@ test('provides session-only multi-frame marker reference capture and comparison 
  assert.ok(ui.includes('data-compare-marker-reference'));
  assert.ok(ui.includes('markerReferenceFrames=Object.freeze(samples.map'));
  assert.ok(ui.includes('assessCombinedMarkerReferenceMatch'));
+ assert.ok(ui.includes('markerReferenceCandidateSequences'));
+ assert.ok(ui.includes('تعذر تتبع جميع المرشحين'));
  assert.ok(ui.includes('colorDescriptor:Object.freeze'));
  assert.ok(ui.includes('أوصاف الشكل واللون غير مكتملة'));
  assert.ok(ui.includes('لا يثبت هذا التشابه هوية اللاعب'));
