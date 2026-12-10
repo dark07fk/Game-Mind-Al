@@ -409,3 +409,23 @@ test('rejects ambiguous candidate scans even when the detector did not mark trun
  assert.deepEqual(result.markerReferenceCandidateSequences,[]);
  assert.equal(result.canGuideMovement,false);
 });
+
+
+test('does not track chromatic candidates from truncated scans',async()=>{
+ const stamps=[100,200,300,300];
+ const api=observationApi();
+ api.findChromaticMarkerCandidates=()=>({
+  available:true,ambiguous:true,candidates:[{
+   center:{x:0.82,y:0.17},meanColor:{r:210,g:80,b:50},aspectRatio:1.2,pixelArea:12
+  }],diagnostics:{truncated:true}
+ });
+ const result=await analyzeRecentFrames({
+  getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+  decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+  rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
+ });
+ assert.equal(result.chromaticCandidateScansComplete,false);
+ assert.equal(result.chromaticTracking.available,false);
+ assert.equal(result.multiCandidateTracking.available,false);
+ assert.equal(result.canGuideMovement,false);
+});
