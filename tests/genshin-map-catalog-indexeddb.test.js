@@ -57,3 +57,11 @@ test('rejects cross-region marker ID collisions before changing any imported rec
   assert.match(source,/tx\.abort\(\);[\s\S]*?تعارض معرّف الموقع بين منطقتين/);
   assert.match(source,/const known=new Set\(existingById\.keys\(\)\);/);
 });
+
+
+test('loads large official map source files sequentially instead of retaining five raw texts together',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require('node:path').join(__dirname,'../core/genshin-map-catalog-ui.js'),'utf8');
+  assert.match(source,/for\(const key of keys\)\{\s*const raw=await readFile\(\$\(fileIds\[key\]\)\.files\[0\]\);\s*sourceFiles\[key\]=window\.GenshinOfficialMapAdapter\.parseRecords\(raw,key\);\s*\}/);
+  assert.doesNotMatch(source,/Promise\.all\(keys\.map\(key=>readFile/);
+});
