@@ -22,6 +22,22 @@ test('player marker confirmation requires the exact analyzed frame and image con
 
 
 
+test('manual player-marker confirmation never promotes visual candidate into verified identity', () => {
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', 'core/genshin-minimap-observation.js'),
+    'utf8'
+  );
+  const start = source.indexOf('function confirmTrackedPlayerMarker(');
+  const end = source.indexOf('function solve3(', start);
+  const block = source.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /userConfirmed!==true/);
+  assert.match(block, /playerIdentityVerified:false/);
+  assert.match(block, /userConfirmedCandidate:true/);
+  assert.match(block, /canGuideMovement:false/);
+  assert.match(block, /لا يثبت اتجاه المواجهة أو يسمح بتوجيه الحركة/);
+});
+
 test('minimap tracking and confirmation remain bound to the map identity used at analysis start', () => {
   const start = calibrationUi.indexOf('const readTrackingIdentity = () =>');
   const end = calibrationUi.indexOf('const compareCatalogButton', start);
