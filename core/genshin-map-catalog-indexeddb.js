@@ -142,8 +142,8 @@
         };
         processNext();
       });
-      if(signal)signal.removeEventListener('abort',onAbort);
       try{await done;}catch(error){if(!importError)importError=error;}
+      finally{if(signal)signal.removeEventListener('abort',onAbort);}
       if(importError)throw importError;
       return {added,updated,total,source:doc.source.name};
     }
