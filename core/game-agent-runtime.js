@@ -1561,7 +1561,7 @@
             nativeCamera.captureGenerationAvailable===true&&
             Number.isSafeInteger(nativeCamera.captureGeneration)&&nativeCamera.captureGeneration>=0&&
             nativeCamera.captureGeneration===observation.captureGeneration&&
-            nativeCamera.mapIdentity?.mapId===identity?.mapId&&
+            normalizeMapId(nativeCamera.mapIdentity?.mapId)===normalizeMapId(identity?.mapId)&&
             nativeCamera.mapIdentity?.region===identity?.region&&
             nativeCamera.mapIdentity?.floor===identity?.floor){
             orientationAssessment={
