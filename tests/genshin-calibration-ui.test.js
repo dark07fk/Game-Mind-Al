@@ -597,6 +597,23 @@ test('preserves explicit user marker attestation without upgrading it to verifie
  assert.ok(ui.includes("onObservation({...observation,playerIdentityAttestation,orientationDiagnostics})"));
 });
 
+test('forwards user marker attestation only for the same frame and confirmed map identity',()=>{
+ const fs=require('node:fs');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const start=html.indexOf('getMinimapPositionProjection:async');
+ const end=html.indexOf('executeGameAction:sessionProvider.executeGameAction',start);
+ const handoff=html.slice(start,end);
+ assert.ok(handoff.includes('attestation.frameCapturedAtMs===frameCapturedAtMs'));
+ assert.ok(handoff.includes('attestation.mapIdentity?.mapId===mapIdentity.mapId'));
+ assert.ok(handoff.includes('attestation.mapIdentity?.region===mapIdentity.region'));
+ assert.ok(handoff.includes('attestation.mapIdentity?.floor===mapIdentity.floor'));
+ assert.ok(handoff.includes("attestation.status==='user_attested_candidate'"));
+ assert.ok(handoff.includes('automatedVerification:false'));
+ assert.ok(handoff.includes('playerIdentityVerified:false'));
+ assert.ok(handoff.includes('canGuideMovement:false'));
+ assert.ok(handoff.includes('playerIdentityAttestation:sameFrameAttestation'));
+});
+
 test('clears stale marker diagnostics as soon as a new analysis invalidates the previous result',()=>{
  const fs=require('node:fs');
  const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
