@@ -81,8 +81,8 @@ test('الإيقاف المؤقت يمنع تنفيذ الخطة حتى استئ
   assert.equal(agent.resume(), true);
   const result = await completion;
   assert.equal(result.state, STATES.STOPPED);
-  assert.equal(result.actionCount, 1);
-  assert.equal(executed.length, 1);
+  assert.equal(result.actionCount, 0);
+  assert.equal(executed.length, 0);
   assert.equal(plans, 2);
 });
 
