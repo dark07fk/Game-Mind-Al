@@ -2402,6 +2402,23 @@ test('combines shape and color evidence and rejects ambiguous reference matches'
   {id:'a',frames:frames()},{id:'a',frames:frames()}
  ],referenceFrames});
  assert.equal(duplicate.available,false);
+  const staleCandidateFrames=frames().map((item,index)=>({...item,frameCapturedAtMs:[100,200,1200][index]}));
+  const staleReferenceFrames=referenceFrames.map((item,index)=>({...item,frameCapturedAtMs:[1000,1100,2100][index]}));
+  const staleGap=assessCombinedMarkerReferenceMatch({candidateSequences:[
+   {id:'a',frames:staleCandidateFrames}
+  ],referenceFrames:staleReferenceFrames});
+  assert.equal(staleGap.available,true);
+  assert.equal(staleGap.matchCount,0);
+  const invalidGap=assessCombinedMarkerReferenceMatch({candidateSequences:[
+   {id:'a',frames:frames()}
+  ],referenceFrames,maxFrameGapMs:0});
+  assert.equal(invalidGap.available,false);
+  const exactBoundaryFrames=frames().map((item,index)=>({...item,frameCapturedAtMs:[100,850,1600][index]}));
+  const exactBoundaryReference=referenceFrames.map((item,index)=>({...item,frameCapturedAtMs:[1000,1750,2500][index]}));
+  const boundary=assessCombinedMarkerReferenceMatch({candidateSequences:[
+   {id:'a',frames:exactBoundaryFrames}
+  ],referenceFrames:exactBoundaryReference});
+  assert.equal(boundary.matchedCandidateId,'a');
 });
 
 
