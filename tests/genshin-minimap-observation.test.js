@@ -1406,6 +1406,22 @@ test('rejects marker motion interpretation when background scale changes beyond 
 });
 
 
+
+test('rejects stale gaps in shape-only marker reference matching',()=>{
+ const {assessMarkerReferenceSequence,assessUniqueMarkerReferenceMatch}=require('../core/genshin-minimap-observation');
+ const shape={version:1,compactness:0.72,normalizedWidth:0.8,normalizedHeight:1};
+ const frames=[100,200,1200].map(frameCapturedAtMs=>({frameCapturedAtMs,shapeDescriptor:{...shape}}));
+ const referenceFrames=[1000,1100,2100].map(frameCapturedAtMs=>({frameCapturedAtMs,shapeDescriptor:{...shape}}));
+ const rejected=assessMarkerReferenceSequence({frames,referenceFrames});
+ assert.equal(rejected.available,false);
+ const unique=assessUniqueMarkerReferenceMatch({candidateSequences:[{id:'candidate',frames}],referenceFrames});
+ assert.equal(unique.matchCount,0);
+ const exactFrames=[100,850,1600].map(frameCapturedAtMs=>({frameCapturedAtMs,shapeDescriptor:{...shape}}));
+ const exactReference=[1000,1750,2500].map(frameCapturedAtMs=>({frameCapturedAtMs,shapeDescriptor:{...shape}}));
+ assert.equal(assessMarkerReferenceSequence({frames:exactFrames,referenceFrames:exactReference}).shapeSimilar,true);
+ assert.equal(assessMarkerReferenceSequence({frames:exactFrames,referenceFrames:exactReference,maxFrameGapMs:0}).available,false);
+});
+
 test('requires stable axis strength and meaningful polarity evidence for a shape-direction candidate',()=>{
   const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
   const weakAxis=[0,1,2].map(()=>({candidates:[{
