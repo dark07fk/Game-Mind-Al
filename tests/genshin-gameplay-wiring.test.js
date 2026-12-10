@@ -275,6 +275,10 @@ test('world projection and catalog comparison require the current complete catal
   assert.match(projection,/getGenshinMapCatalogSnapshot/);
   assert.match(projection,/catalogSnapshot\.available!==true/);
   assert.match(projection,/catalogMarkers:catalogSnapshot\.markers/);
+  assert.match(projection,/const nowMs=Number\(bridge\.monotonicTimeMs\(\)\)/);
+  assert.match(projection,/projectionNowMs=Number\(bridge\.monotonicTimeMs\(\)\)/);
+  assert.match(projection,/nowMs:projectionNowMs,maxAgeMs:1500/);
+  assert.doesNotMatch(projection,/const nowMs=Number\(bridge\.latestFrameCapturedAtMs\(\)\)/);
   const compareStart=end;
   const compareEnd=html.indexOf('window.renderGenshinPositionProjection=',compareStart);
   const compare=html.slice(compareStart,compareEnd);
