@@ -1472,6 +1472,8 @@
             confirmedBy:confirmed.confirmedBy,
             evidence:confirmed.identityEvidence,
             frameCapturedAtMs:markerFrameTime,
+            captureGenerationAvailable:latestTrackingResult.captureGenerationAvailable===true,
+            captureGeneration:latestTrackingResult.captureGenerationAvailable===true?latestTrackingResult.captureGeneration:null,
             mapIdentity:Object.freeze({...identity}),
             automatedVerification:false,
             playerIdentityVerified:false,
