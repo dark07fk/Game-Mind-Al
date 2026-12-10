@@ -858,6 +858,17 @@
       ? (fractions[2] < fractions[0] - 0.05 ? 'decreasing' :
          fractions[2] > fractions[0] + 0.05 ? 'increasing_or_noisy' : 'approximately_stable')
       : 'not_measurable';
+    const ledgeStates = frames.map(frame => frame.ledgeState || 'uncertain');
+    const ledgeTransitionStatus =
+      ledgeStates.every(state => state === 'approaching_edge') ? 'approach_persisting' :
+      ledgeStates.every(state => state === 'at_ledge') ? 'ledge_contact_persisting' :
+      ledgeStates[0] === 'approaching_edge' && ledgeStates[2] === 'at_ledge'
+        ? 'approach_to_ledge_candidate' :
+      ledgeStates[1] === 'at_ledge' && ledgeStates[2] === 'ledge_cleared' &&
+        ['grounded','airborne'].includes(last.movementMode) &&
+        last.surfaceContact === 'not_contact'
+        ? 'ledge_cleared_candidate' :
+      ledgeStates.includes('uncertain') ? 'ledge_state_uncertain' : 'mixed_ledge_observations';
     return {
       status: climbingConfirmedVisually ? 'repeated_climbing_visual_candidate' :
         groundedRepeated ? 'repeated_grounded_visual_candidate' :
@@ -875,9 +886,11 @@
       staminaStatus: last.staminaStatus,
       staminaFraction: last.staminaFraction,
       ledgeState: last.ledgeState || 'uncertain',
-      ledgeTransitionCandidate: frames.some((frame,index) => index > 0 &&
-        ['approaching_edge','at_ledge','ledge_cleared'].includes(frame.ledgeState) &&
-        frame.ledgeState !== frames[index-1].ledgeState),
+      observedLedgeStates: ledgeStates,
+      ledgeTransitionStatus,
+      ledgeTransitionCandidate: ledgeTransitionStatus === 'approach_to_ledge_candidate' ||
+        ledgeTransitionStatus === 'ledge_cleared_candidate',
+      ledgeClearedCandidate: ledgeTransitionStatus === 'ledge_cleared_candidate',
       staminaTrend,
       verified: false,
       canGuideMovement: false,
