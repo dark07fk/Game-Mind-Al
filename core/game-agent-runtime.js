@@ -2142,7 +2142,7 @@
     const validateAction = async (action, context) => {
       // Waiting has no device side effect and remains safe while input is disarmed.
       if (action && action.type === 'wait') {
-        return Number.isInteger(action.durationMs) && action.durationMs >= 0 && action.durationMs <= 1000;
+        return Number.isInteger(action.durationMs) && action.durationMs >= 100 && action.durationMs <= 1000;
       }
       // Re-check the combat gate at dispatch validation, not only during planning.
       // A stale or model-proposed action must never bypass a newly detected combat UI.
