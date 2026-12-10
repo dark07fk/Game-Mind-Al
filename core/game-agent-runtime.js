@@ -1064,10 +1064,13 @@
             stepLabel:activeTaskStep?activeTaskStep.label:null,
             mapIdentity:getCurrentMapIdentity(),
             frameCapturedAtMs:observation.frameCapturedAtMs,
+            captureGeneration:observation.captureGeneration,
             visibleText:observation.ocr.text||''
           });
-          const latestFrameAt=Number(provider.getLatestFrameCapturedAtMs?.());
-          if(latestFrameAt!==observation.frameCapturedAtMs)mapCandidates=[];
+          const latestFrameIdentity=readFrameIdentity();
+          const expectedFrameIdentity={dataUrl:observation.frame,capturedAtMs:observation.frameCapturedAtMs,
+            captureGeneration:observation.captureGeneration};
+          if(!sameFrameIdentity(expectedFrameIdentity,latestFrameIdentity))mapCandidates=[];
           else if(Array.isArray(found))mapCandidates=found.slice(0,10);
         }catch(_){mapCandidates=[];}
       }
@@ -1177,9 +1180,12 @@
         try{
           const projected=await provider.getMinimapPositionProjection({
             frameCapturedAtMs:observation.frameCapturedAtMs,
+            captureGeneration:observation.captureGeneration,
             mapIdentity:getCurrentMapIdentity()
           });
-          const frameStillCurrent=Number(provider.getLatestFrameCapturedAtMs?.())===observation.frameCapturedAtMs&&
+          const expectedFrameIdentity={dataUrl:observation.frame,capturedAtMs:observation.frameCapturedAtMs,
+            captureGeneration:observation.captureGeneration};
+          const frameStillCurrent=sameFrameIdentity(expectedFrameIdentity,readFrameIdentity())&&
             JSON.stringify(getCalibration())===observation.calibrationSnapshot;
           const identity=getCurrentMapIdentity();
           const normalizeMapId=value=>{
