@@ -96,6 +96,9 @@ test('calibrates minimap-to-world affine transform with an independent validatio
   const rect=rectangle({x:0,y:0},{x:1,y:1});
   const observation=buildObservation({rect,playerMarker:{x:0.25,y:0.75},frameCapturedAtMs:9000,mapId:'teyvat-main',region:'Mondstadt',floor:'Ground',nowMs:9500});
   const projected=projectPlayerPosition(observation,transform,{nowMs:9500});
+  const missingClockProjection=projectPlayerPosition(observation,transform);
+  assert.equal(missingClockProjection.available,false);
+  assert.equal(missingClockProjection.canGuideMovement,false);
   assert.equal(projected.available,true);
   assert.equal(projected.x,25);
   assert.equal(projected.y,75);
