@@ -199,8 +199,12 @@
           typeof window.GenshinMapCatalog.matchCalibrationAnchorsToCatalog!=='function')
           return {available:false,verified:false,canGuideMovement:false,
             reason:'مطابقة مراجع المعايرة مع فهرس الخرائط غير متاحة.',matches:[]};
+        if(typeof store.getMarkersByIds!=='function')return {available:false,verified:false,canGuideMovement:false,
+          reason:'القراءة المحددة لمراجع المعايرة غير متاحة.',matches:[]};
+        const referenceIds=Array.isArray(anchors)?anchors.map(anchor=>anchor?.referenceId):[];
+        const markers=await store.getMarkersByIds(referenceIds);
         return window.GenshinMapCatalog.matchCalibrationAnchorsToCatalog(
-          await store.list(),anchors,identity||{}
+          markers,anchors,identity||{}
         );
       };
       window.assessGenshinWaypointFromPlayerPosition=(candidate,playerPosition,options={})=>{
