@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parseTraversalVisionAssessment, parseCombatVisionAssessment, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, assessTraversalSafetyPolicy } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parseTraversalVisionAssessment, parseCombatVisionAssessment, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, assessTraversalSafetyPolicy, classifyTraversalMovementState } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
 test('summarizes character-facing candidates across three frames without authorizing movement', () => {
