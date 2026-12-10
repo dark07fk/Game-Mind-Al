@@ -5,14 +5,26 @@
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.GameMindGenshinMinimapCapture=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
+  function monotonicNowMs(){
+    if(typeof performance!=='undefined'&&performance&&typeof performance.now==='function')
+      return performance.now();
+    return Date.now();
+  }
+
   async function waitForNewSnapshot(getFrameSnapshot,afterTimestamp,{timeoutMs=4000,pollMs=100}={}){
-    if(typeof getFrameSnapshot!=='function'||!Number.isFinite(afterTimestamp))throw new TypeError('مصدر الإطارات أو الطابع الزمني غير صالح.');
-    const deadline=Date.now()+timeoutMs;
-    while(Date.now()<deadline){
+    if(typeof getFrameSnapshot!=='function'||!Number.isFinite(afterTimestamp))
+      throw new TypeError('مصدر الإطارات أو الطابع الزمني غير صالح.');
+    if(!Number.isFinite(timeoutMs)||timeoutMs<1||timeoutMs>30000||
+      !Number.isFinite(pollMs)||pollMs<1||pollMs>1000)
+      throw new RangeError('مهلة انتظار الإطار أو فترة الاستطلاع خارج الحدود المسموحة.');
+    const deadline=monotonicNowMs()+timeoutMs;
+    while(monotonicNowMs()<deadline){
       const snapshot=await getFrameSnapshot();
+      if(monotonicNowMs()>=deadline)break;
       if(snapshot&&typeof snapshot.dataUrl==='string'&&snapshot.dataUrl.startsWith('data:image/')&&
         Number.isFinite(snapshot.capturedAtMs)&&snapshot.capturedAtMs>afterTimestamp)return snapshot;
-      await new Promise(resolve=>setTimeout(resolve,pollMs));
+      const remaining=deadline-monotonicNowMs();
+      if(remaining>0)await new Promise(resolve=>setTimeout(resolve,Math.min(pollMs,remaining)));
     }
     throw new Error('لم يصل إطار شاشة أحدث خلال المهلة.');
   }
