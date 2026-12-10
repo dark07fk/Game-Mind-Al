@@ -1198,6 +1198,9 @@
               ?String(Number(raw)):String(raw??'');
           };
           if(projected&&projected.available===true&&frameStillCurrent&&
+            projected.captureGenerationAvailable===true&&
+            Number.isSafeInteger(projected.captureGeneration)&&projected.captureGeneration>=0&&
+            projected.captureGeneration===observation.captureGeneration&&
             projected.capturedAtMs===observation.frameCapturedAtMs&&
             normalizeMapId(projected.mapId)===normalizeMapId(identity?.mapId)&&
             projected.region===identity?.region&&projected.floor===identity?.floor&&
