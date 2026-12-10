@@ -92,6 +92,9 @@ class GenshinMinimapTemplateMatcher(
         minimapBgr: Mat,
         minimapMask: Mat,
         layers: List<MapLayer>,
+        expectedMapId: String,
+        expectedRegion: String,
+        expectedFloor: String,
         rank: Int = 2,
         previous: PreviousPosition? = null,
         minFineConfidence: Double = 0.95,
@@ -102,13 +105,17 @@ class GenshinMinimapTemplateMatcher(
             minimapMask.empty() || minimapMask.type() != CvType.CV_8UC1 ||
             minimapMask.rows() != minimapBgr.rows() ||
             minimapMask.cols() != minimapBgr.cols() ||
-            layers.isEmpty() || rank !in 0..2 ||
-            !minFineConfidence.isFinite() || minFineConfidence !in 0.0..1.0
+            layers.isEmpty() || expectedMapId.isBlank() || expectedMapId.length > 80 ||
+            expectedRegion.isBlank() || expectedRegion.length > 80 ||
+            expectedFloor.isBlank() || expectedFloor.length > 40 ||
+            rank !in 0..2 || !minFineConfidence.isFinite() || minFineConfidence !in 0.0..1.0
         ) return null
 
+        // Only search the exact map, region, and floor confirmed by the active calibration.
+        // A nearby-looking layer from another floor must never become the returned candidate.
         val validLayers = layers.filter {
-            it.layerId.isNotBlank() && it.mapId.isNotBlank() &&
-                it.region.isNotBlank() && it.floor.isNotBlank() &&
+            it.layerId.isNotBlank() && it.mapId == expectedMapId &&
+                it.region == expectedRegion && it.floor == expectedFloor &&
                 it.scale.isFinite() && it.scale > 0f &&
                 !it.colorMap.empty() && it.colorMap.type() == CvType.CV_8UC3 &&
                 !it.grayMap.empty() && it.grayMap.type() == CvType.CV_8UC1
