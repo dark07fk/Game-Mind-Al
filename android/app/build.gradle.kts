@@ -70,3 +70,57 @@ dependencies {
         implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))
     }
 }
+
+/*
+ * The pinned llama.cpp Android submodule contains two prompt-position accounting
+ * mistakes. Keep this narrow source patch in the parent project and apply it
+ * before any llamaRuntime CMake configuration/build task.
+ */
+val applyLlamaContextAccountingFix by tasks.registering {
+    doLast {
+        val nativeSource = rootProject.projectDir.parentFile.resolve(
+            "llama.cpp/examples/llama.android/lib/src/main/cpp/ai_chat.cpp"
+        )
+        check(nativeSource.isFile) {
+            "Pinned llama.cpp source is missing: ${nativeSource.absolutePath}"
+        }
+
+        val original = nativeSource.readText()
+        val alreadyPatched =
+            original.contains("int user_prompt_size = static_cast<int>(user_tokens.size());") &&
+            original.contains("user_tokens.resize(max_batch_size);\n        user_prompt_size = static_cast<int>(user_tokens.size());") &&
+            original.contains("stop_generation_position = current_position + n_predict;")
+        if (alreadyPatched) return@doLast
+
+        val oldDeclaration = "const int user_prompt_size = (int) user_tokens.size();"
+        val oldResize = "user_tokens.resize(max_batch_size);"
+        val oldStop = "stop_generation_position = current_position + user_prompt_size + n_predict;"
+        check(original.count { false } == 0) // Keep source validation below explicit and fail-closed.
+        check(oldDeclaration in original && oldResize in original && oldStop in original) {
+            "llama.cpp source differs from the pinned revision; refusing to apply an unsafe patch."
+        }
+
+        var patched = original.replace(
+            oldDeclaration,
+            "int user_prompt_size = static_cast<int>(user_tokens.size());"
+        )
+        patched = patched.replace(
+            oldResize,
+            oldResize + "\n        user_prompt_size = static_cast<int>(user_tokens.size());"
+        )
+        patched = patched.replace(
+            oldStop,
+            "stop_generation_position = current_position + n_predict;"
+        )
+        check(patched != original)
+        nativeSource.writeText(patched)
+    }
+}
+
+rootProject.allprojects {
+    tasks.configureEach {
+        if (name.startsWith("configureCMake") || name.startsWith("externalNativeBuild")) {
+            dependsOn(applyLlamaContextAccountingFix)
+        }
+    }
+}
