@@ -186,3 +186,13 @@ test('filters catalog cursor results by multiple exact region aliases without lo
   const ui=fs.readFileSync(require('node:path').join(__dirname,'../core/genshin-map-catalog-ui.js'),'utf8');
   assert.match(ui,/store\.list\(\{regions:\[region\.id,region\.name,region\.label\]/);
 });
+
+test('scopes confirmed marker lookup to the requested region, map, and type before reading candidates',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require('node:path').join(__dirname,'../core/genshin-map-catalog-ui.js'),'utf8');
+  const start=source.indexOf('window.findGenshinMarkersByConfirmedType');
+  const end=source.indexOf('window.matchGenshinCalibrationAnchorsToCatalog',start);
+  const lookup=source.slice(start,end);
+  assert.match(lookup,/store\.list\(\{region,mapId,type:confirmedType\}\)/);
+  assert.doesNotMatch(lookup,/store\.list\(\)/);
+});
