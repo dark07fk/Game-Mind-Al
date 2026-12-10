@@ -106,6 +106,27 @@ class GameMindInputAccessibilityService : AccessibilityService() {
      * Android cancels an in-progress gesture when another is dispatched.
      * Serialize gestures so a later action cannot silently interrupt an earlier one.
      */
+    /** Dispatches movement and camera drags together as two pointers in one gesture. */
+    fun multiSwipe(
+        moveStartX: Float, moveStartY: Float, moveEndX: Float, moveEndY: Float,
+        cameraStartX: Float, cameraStartY: Float, cameraEndX: Float, cameraEndY: Float,
+        durationMs: Long
+    ): Boolean {
+        if (!isTargetGameActive()) return false
+        if (!isInsideScreen(moveStartX, moveStartY) || !isInsideScreen(moveEndX, moveEndY) ||
+            !isInsideScreen(cameraStartX, cameraStartY) || !isInsideScreen(cameraEndX, cameraEndY)
+        ) return false
+
+        val safeDuration = durationMs.coerceIn(MIN_SWIPE_DURATION_MS, MAX_MULTI_SWIPE_DURATION_MS)
+        val movePath = Path().apply { moveTo(moveStartX, moveStartY); lineTo(moveEndX, moveEndY) }
+        val cameraPath = Path().apply { moveTo(cameraStartX, cameraStartY); lineTo(cameraEndX, cameraEndY) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(movePath, 0, safeDuration))
+            .addStroke(GestureDescription.StrokeDescription(cameraPath, 0, safeDuration))
+            .build()
+        return dispatchGestureGuarded(gesture)
+    }
+
     private fun dispatchGestureGuarded(gesture: GestureDescription): Boolean =
         synchronized(gestureLock) {
             if (!isTargetGameActive() || !gestureInFlight.compareAndSet(false, true)) {
@@ -296,6 +317,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         private const val TAP_DURATION_MS = 55L
         private const val MIN_SWIPE_DURATION_MS = 100L
         private const val MAX_SWIPE_DURATION_MS = 1000L
+        private const val MAX_MULTI_SWIPE_DURATION_MS = 1000L
         private const val MAX_ACCESSIBILITY_NODES = 80
         private const val MAX_ACCESSIBILITY_DEPTH = 10
         private const val MAX_NODE_TEXT_CHARS = 160
@@ -366,6 +388,15 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             durationMs: Long
         ): Boolean = activeService?.swipe(
             startX, startY, endX, endY, durationMs
+        ) ?: false
+
+        fun multiSwipeActiveGame(
+            moveStartX: Float, moveStartY: Float, moveEndX: Float, moveEndY: Float,
+            cameraStartX: Float, cameraStartY: Float, cameraEndX: Float, cameraEndY: Float,
+            durationMs: Long
+        ): Boolean = activeService?.multiSwipe(
+            moveStartX, moveStartY, moveEndX, moveEndY,
+            cameraStartX, cameraStartY, cameraEndX, cameraEndY, durationMs
         ) ?: false
 
         private val PACKAGE_NAME = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
