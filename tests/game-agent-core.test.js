@@ -25,6 +25,17 @@ test('ينفذ حلقة الملاحظة والتخطيط والتنفيذ حت�
   assert.equal(result.actionCount, 2);
 });
 
+test('accepts the combined movement and camera action shape within duration and vector bounds', () => {
+  const valid = { type:'move_and_camera', x:0.3, y:-0.2, dx:0.1, dy:0.25, durationMs:500 };
+  assert.equal(validateActionShape(valid, 1000), true);
+  assert.equal(validateActionShape({...valid, durationMs:299}, 1000), false);
+  assert.equal(validateActionShape({...valid, durationMs:801}, 1000), false);
+  assert.equal(validateActionShape({...valid, durationMs:700}, 600), false);
+  assert.equal(validateActionShape({...valid, dx:NaN}, 1000), false);
+  assert.equal(validateActionShape({...valid, x:0.9, y:0.9}, 1000), false);
+  assert.equal(validateActionShape({...valid, dy:1.2}, 1000), false);
+});
+
 test('يرفض الإحداثيات أو مدد الإيماءات خارج الحدود قبل التنفيذ', async () => {
   let executed = false;
   const agent = createGameAgent({
