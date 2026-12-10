@@ -55,11 +55,15 @@ test('captures three strictly newer frames and returns a preview without enablin
   assert.equal(result.canGuideMovement,false);
   assert.equal(result.diagnostics.length,3);
   assert.equal(result.diagnostics[0].candidateCount,1);
+  assert.equal(result.diagnostics[0].scanComplete,true);
+  assert.equal(result.diagnostics[0].truncated,false);
   assert.equal(result.diagnostics[0].detector.rejected.tooSmall,1);
   assert.equal(result.diagnostics[0].reason,'مرشح واحد');
   assert.equal(result.chromaticDiagnostics.length,3);
   assert.equal(result.chromaticDiagnostics[0].candidateCount,2);
   assert.equal(result.chromaticDiagnostics[0].ambiguous,false);
+  assert.equal(result.chromaticDiagnostics[0].scanComplete,true);
+  assert.equal(result.chromaticDiagnostics[0].truncated,false);
   assert.equal(result.chromaticTracking.available,true);
   assert.equal(result.chromaticTracking.iconTypeRecognized,false);
   assert.equal(result.chromaticTracking.canGuideMovement,false);
@@ -116,6 +120,7 @@ test('rejects non-mutual nearest-neighbor candidate assignments',async()=>{
  });
  assert.deepEqual(result.markerReferenceCandidateSequences,[]);
  assert.equal(result.candidateScansComplete,false);
+ assert.equal(result.diagnostics[0].scanComplete,false);
  assert.deepEqual(result.markerReferenceFrames,[]);
  assert.equal(result.canGuideMovement,false);
 });
@@ -427,6 +432,8 @@ test('does not track chromatic candidates from truncated scans',async()=>{
   rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
  });
  assert.equal(result.chromaticCandidateScansComplete,false);
+ assert.equal(result.chromaticDiagnostics[0].scanComplete,false);
+ assert.equal(result.chromaticDiagnostics[0].truncated,true);
  assert.deepEqual(result.chromaticFrameCandidates,[]);
  assert.equal(result.chromaticTracking.available,false);
  assert.equal(result.multiCandidateTracking.available,false);
