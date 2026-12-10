@@ -25,6 +25,8 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
+private val GENSHIN_MINIMAP_REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,80}$")
+
 /**
  * Thin WebView bridge for the already-loaded llama.cpp InferenceEngine.
  *
@@ -56,6 +58,9 @@ class GameMindJsBridge(
     private val genshinCalibrationSink: (String) -> Boolean = { false },
     private val genshinCalibrationSource: () -> String? = { null },
     private val genshinCalibrationClearer: () -> Unit = {},
+    private val genshinMinimapCandidateProvider: (String, Long, Long) -> String = { _, _, _ ->
+        JSONObject().put("available", false).put("reason", "native_minimap_provider_unavailable").toString()
+    },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ocrInstallMutex = Mutex()
@@ -238,6 +243,51 @@ class GameMindJsBridge(
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * Runs native minimap localization away from the WebView UI thread.
+     * The callback receives a JSON string; candidates are never movement authorization.
+     */
+    @JavascriptInterface
+    fun requestGenshinMinimapCandidate(
+        requestId: String,
+        mapIdentityJson: String,
+        frameCapturedAtMs: Long,
+        captureGeneration: Long,
+    ): Boolean {
+        if (closed.get() || !GENSHIN_MINIMAP_REQUEST_ID.matches(requestId) ||
+            mapIdentityJson.length !in 2..1024 || frameCapturedAtMs <= 0L ||
+            captureGeneration < 0L
+        ) return false
+        val identity = try {
+            JSONObject(mapIdentityJson).let { value ->
+                listOf("mapId", "region", "floor").all { value.optString(it).isNotBlank() }
+            }
+        } catch (_: Exception) { false }
+        if (!identity) return false
+
+        scope.launch(Dispatchers.Default) {
+            val result = try {
+                genshinMinimapCandidateProvider(
+                    mapIdentityJson,
+                    frameCapturedAtMs,
+                    captureGeneration,
+                )
+            } catch (_: Exception) {
+                JSONObject().put("available", false)
+                    .put("reason", "native_minimap_analysis_failed").toString()
+            }
+            if (!closed.get()) {
+                val callback = "window.onGenshinMinimapCandidateResult&&" +
+                    "window.onGenshinMinimapCandidateResult(" +
+                    JSONObject.quote(requestId) + "," + JSONObject.quote(result) + ");"
+                webView.post {
+                    if (!closed.get()) runCatching { webView.evaluateJavascript(callback, null) }
+                }
+            }
+        }
+        return true
     }
 
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
