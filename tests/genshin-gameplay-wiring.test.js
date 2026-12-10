@@ -410,3 +410,25 @@ test('camera rotation and marker-axis candidates never certify facing or enable 
   const headingBlock = runtime.slice(headingStart, runtime.indexOf('markerCorroboration:', headingStart));
   assert.match(headingBlock, /facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false/);
 });
+
+
+test('minimap capture composes marker-axis, background-rotation, and relative-motion diagnostics without authorizing facing or movement', () => {
+  const capture = fs.readFileSync(
+    path.join(__dirname, '..', 'core/genshin-minimap-capture.js'),
+    'utf8'
+  );
+  const observation = fs.readFileSync(
+    path.join(__dirname, '..', 'core/genshin-minimap-observation.js'),
+    'utf8'
+  );
+  assert.match(capture, /summarizeBrightMarkerOrientationAcrossFrames/);
+  assert.match(capture, /compareMarkerAxisChangesWithBackgroundRotation/);
+  assert.match(capture, /compareMarkerShapeAxisWithRelativeMotion/);
+  assert.match(capture, /assessBackgroundTransformStability/);
+  assert.match(capture, /markerAxisRotationRelation/);
+  assert.match(capture, /markerShapeMotionRelation/);
+  assert.match(observation, /shapeDirectionCandidateAvailable:stable/);
+  assert.match(observation, /facingDirectionAvailable:false/);
+  assert.match(observation, /playerIdentityVerified:false/);
+  assert.match(observation, /canGuideMovement:false/);
+});
