@@ -96,7 +96,7 @@ class GenshinMinimapFramePipeline(
         snapshot: GameMindScreenCaptureService.NativeJpegFrameSnapshot,
         context: FrameContext,
         identity: MapIdentity,
-        assets: GenshinMinimapTemplateMatcher.LoadedMapAssets,
+        assets: GenshinMapAssetLoader.LoadedMapAssets,
     ): Result {
         fun unavailable(reason: String) = Result(
             available = false,
