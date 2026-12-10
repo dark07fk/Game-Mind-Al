@@ -647,17 +647,17 @@
             status.textContent='تغيّرت هوية الخريطة أثناء التحليل؛ أُهملت النتيجة.';
             return;
           }
+          if(!result||result.available!==true||!result.candidate){
+            status.textContent='لا توجد نتيجة مرشحة: '+(result?.reason||'التحليل غير متاح');
+            return;
+          }
           const bridge=window.GameMindAndroid;
           const completedAt=Number(bridge?.monotonicTimeMs?.());
           const activeGeneration=Number(bridge?.captureContextGeneration?.());
-          if(!result||!Number.isFinite(completedAt)||completedAt<result.frameCapturedAtMs||
+          if(!Number.isFinite(completedAt)||completedAt<result.frameCapturedAtMs||
             completedAt-result.frameCapturedAtMs>1500||
             activeGeneration!==result.captureGeneration){
             status.textContent='أصبح الإطار قديماً أو تغيّرت جلسة الالتقاط أثناء التحليل؛ أُهملت النتيجة.';
-            return;
-          }
-          if(result.available!==true||!result.candidate){
-            status.textContent='لا توجد نتيجة مرشحة: '+(result?.reason||'التحليل غير متاح');
             return;
           }
           const candidate=result.candidate;
