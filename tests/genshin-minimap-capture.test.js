@@ -71,6 +71,31 @@ test('captures three strictly newer frames and returns a preview without enablin
   assert.equal(result.canGuideMovement,false);
 });
 
+test('tracks every bright candidate across frames and exports descriptors for unique reference matching',async()=>{
+ const stamps=[100,200,300,300],shape={version:1,compactness:0.7,normalizedWidth:0.8,normalizedHeight:0.9},
+  color={version:1,chromaticity:{r:0.2,g:0.3,b:0.5},meanLuminance:0.4};
+ let frame=0;
+ const api=observationApi();
+ api.findBrightMarkerCandidates=()=>{
+  frame++;
+  return {available:true,ambiguous:false,candidates:[
+   {center:{x:0.2+frame*0.001,y:0.2},shapeDescriptor:{...shape},colorDescriptor:{...color}},
+   {center:{x:0.7+frame*0.001,y:0.7},shapeDescriptor:{...shape,compactness:0.55},colorDescriptor:{...color,chromaticity:{r:0.6,g:0.25,b:0.15}}}
+  ]};
+ };
+ const result=await analyzeRecentFrames({
+  getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+  decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+  rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
+ });
+ assert.equal(result.markerReferenceCandidateSequences.length,2);
+ assert.deepEqual(result.markerReferenceCandidateSequences.map(x=>x.id),['bright-candidate-1','bright-candidate-2']);
+ assert.equal(result.markerReferenceCandidateSequences[0].frames.length,3);
+ assert.equal(result.markerReferenceCandidateSequences[1].frames[2].colorDescriptor.version,1);
+ assert.equal(result.markerReferenceCandidateSequences[1].frames[2].shapeDescriptor.compactness,0.55);
+ assert.equal(result.canGuideMovement,false);
+});
+
 test('rejects duplicate timestamps instead of reusing a captured frame',async()=>{
   const stamps=[100,100,100,100,100];
   await assert.rejects(()=>analyzeRecentFrames({
