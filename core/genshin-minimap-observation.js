@@ -962,6 +962,9 @@
       !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0)
       return reject('عدد الإطارات أو حدود استعادة المرشحات أو الفاصل الزمني غير صالحة.');
     const frames=frameResults.slice(-minFrames);
+    if(frames.some(frame=>!frame||frame.available===false||frame.scanComplete===false||
+      frame.ambiguous===true||frame.truncated===true||frame.diagnostics?.truncated===true))
+      return reject('إحدى مجموعات الإطارات الملونة غير مكتملة أو ملتبسة أو مقتطعة؛ رُفض التحليل المباشر.');
     const dimensions=frames.map(frame=>[frame?.imageWidth,frame?.imageHeight]);
     const hasDimensions=dimensions.some(([width,height])=>Number.isFinite(width)||Number.isFinite(height));
     if(hasDimensions&&(dimensions.some(([width,height])=>!Number.isFinite(width)||width<=0||!Number.isFinite(height)||height<=0)||
@@ -1147,6 +1150,9 @@
       !Number.isFinite(maxAgeMs)||maxAgeMs<=0||!Number.isInteger(minFrames)||minFrames<2||
       frameResults.length<minFrames)return reject('بيانات الإطارات أو توقيتها غير كافية للمقارنة الملونة.');
     const frames=frameResults.slice(-minFrames);
+    if(frames.some(frame=>!frame||frame.available===false||frame.scanComplete===false||
+      frame.ambiguous===true||frame.truncated===true||frame.diagnostics?.truncated===true))
+      return reject('أحد الإطارات الملونة غير متاح أو ملتبس أو مقتطع؛ رُفض التحليل المباشر.');
     let previous=-Infinity;
     for(const frame of frames){
       if(!Number.isFinite(frame?.capturedAtMs)||frame.capturedAtMs<=previous)
