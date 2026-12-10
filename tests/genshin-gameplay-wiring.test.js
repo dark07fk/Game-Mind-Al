@@ -364,3 +364,16 @@ test('live health analysis is surfaced as unverified UI feedback', () => {
   assert.match(html, /onPerception:perception=>/);
   assert.match(html, /غير مؤكد ولا تُستخدم لاتخاذ إجراء تحكم تلقائي/);
 });
+
+
+test('camera rotation diagnostics require a three-frame sequence ending at the current observation', () => {
+  const start = runtime.indexOf('nativeCameraRotationCandidate:{');
+  const end = runtime.indexOf('temporalFrameCount:', start);
+  const block = runtime.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /nativeCamera\.temporalFirstFrameCapturedAtMs>0/);
+  assert.match(block, /nativeCamera\.temporalFirstFrameCapturedAtMs<nativeCamera\.temporalLastFrameCapturedAtMs/);
+  assert.match(block, /nativeCamera\.temporalLastFrameCapturedAtMs===observation\.frameCapturedAtMs/);
+  assert.match(block, /nativeCamera\.temporalLastFrameCapturedAtMs-nativeCamera\.temporalFirstFrameCapturedAtMs<=750/);
+  assert.match(block, /Number\.isFinite\(nativeCamera\.temporalNetRotationDegrees\)/);
+});
