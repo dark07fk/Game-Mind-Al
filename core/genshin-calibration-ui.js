@@ -673,6 +673,7 @@
             'الإحداثيات: X='+Number(candidate.x).toFixed(2)+' · Y='+Number(candidate.y).toFixed(2)+'\n'+
             'الدوران المقدر: '+Number(candidate.rotationDegrees).toFixed(1)+'° · الثقة: '+Number(candidate.confidence).toFixed(3)+'\n'+
             'المطابقات: '+candidate.matches+' · المتوافق منها مع RANSAC: '+candidate.inliers+'\n'+
+            'الاتساق: ثلاثة إطارات متتابعة متقاربة؛ هذا لا يثبت هوية اللاعب.\\n'+
             'الإطار: '+result.frameCapturedAtMs+' · جيل الالتقاط: '+result.captureGeneration+'\n'+
             'التحقق: غير مؤكد · توجيه الحركة: معطّل. يلزم التحقق المستقل من هوية اللاعب.';
         }catch(error){
