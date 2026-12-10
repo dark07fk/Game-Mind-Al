@@ -118,6 +118,17 @@ test('rejects non-mutual nearest-neighbor candidate assignments',async()=>{
  assert.equal(result.canGuideMovement,false);
 });
 
+test('rejects malformed numeric marker descriptors before candidate matching',async()=>{
+ const frames=[0,1,2].map((index)=>({capturedAtMs:100+index*100,candidates:[{
+  center:{x:0.2,y:0.2},
+  shapeDescriptor:{version:1,compactness:0.7,normalizedWidth:0.8,normalizedHeight:0.9},
+  colorDescriptor:{version:1,chromaticity:{r:0.2,g:NaN,b:0.5},meanLuminance:0.4}
+ }]}));
+ const result=buildBrightCandidateReferenceSequences(frames);
+ assert.equal(result.available,false);
+ assert.deepEqual(result.sequences,[]);
+});
+
 test('rejects crossing candidate paths instead of silently swapping track identities',async()=>{
  const stamps=[100,200,300,300],shape={version:1,compactness:0.7,normalizedWidth:0.8,normalizedHeight:0.9},
   color={version:1,chromaticity:{r:0.2,g:0.3,b:0.5},meanLuminance:0.4};
