@@ -100,7 +100,7 @@
       const bestCandidate=costs.map((row,trackIndex)=>{
         const ranked=row.map((cost,index)=>({cost,distance:spatialDistances[trackIndex][index],index}))
           .filter(x=>x.distance<=maxDrift).sort((a,b)=>a.cost-b.cost);
-        if(!ranked.length||(ranked.length>1&&ranked[1].cost-ranked[0].cost<ambiguityMargin))
+        if(!ranked.length||(ranked.length>1&&ranked[1].cost-ranked[0].cost<=ambiguityMargin))
           return null;
         return ranked[0].index;
       });
@@ -110,7 +110,7 @@
         const ranked=costs.map((row,trackIndex)=>({cost:row[candidateIndex],
           distance:spatialDistances[trackIndex][candidateIndex],trackIndex}))
           .filter(x=>x.distance<=maxDrift).sort((a,b)=>a.cost-b.cost);
-        if(!ranked.length||(ranked.length>1&&ranked[1].cost-ranked[0].cost<ambiguityMargin))
+        if(!ranked.length||(ranked.length>1&&ranked[1].cost-ranked[0].cost<=ambiguityMargin))
           return null;
         return ranked[0].trackIndex;
       });
