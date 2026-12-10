@@ -188,7 +188,7 @@
         if(!store||!window.GenshinMapCatalog||
           typeof window.GenshinMapCatalog.findMarkersByConfirmedType!=='function')
           return {available:false,reason:'فهرس العلامات غير متاح.',candidates:[]};
-        const allMarkers=await store.list();
+        const allMarkers=await store.list({region,mapId,type:confirmedType});
         const filtered=window.GenshinMapCatalog.findMarkersByConfirmedType(
           allMarkers,{confirmedType,region,mapId,floor,limit}
         );
