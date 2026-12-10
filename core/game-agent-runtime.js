@@ -454,6 +454,17 @@
       reason:'تغير رقم الموجة مؤشر انتقال محتمل فقط؛ لا يثبت هزيمة الموجة السابقة أو اكتمال التحدي.'
     };
     const counts=assessments.map(item=>item.opponentCount);
+    const visibleCountPath=counts.filter(value=>Number.isInteger(value));
+    const countTransitions=[];
+    for(let index=1;index<visibleCountPath.length;index++){
+      const from=visibleCountPath[index-1],to=visibleCountPath[index];
+      if(from!==to)countTransitions.push({from,to,direction:to<from?'decreasing':'increasing'});
+    }
+    const countTrend=countTransitions.length===0
+      ?(visibleCountPath.length>=2?'approximately_stable':'not_measurable')
+      :countTransitions.every(item=>item.direction==='decreasing')?'decreasing'
+      :countTransitions.every(item=>item.direction==='increasing')?'increasing'
+      :'changing_or_noisy';
     const allVisible=counts.every(value=>Number.isInteger(value));
     const sameCount=allVisible&&counts.every(value=>value===counts[0]);
     const anyVisible=counts.some(value=>Number.isInteger(value));
@@ -468,6 +479,9 @@
       status,
       opponentCount:sameCount?counts[0]:null,
       frameCounts:counts,
+      visibleCountPath:visibleCountPath.slice(0,8),
+      countTransitions:countTransitions.slice(0,7),
+      countTrend,
       waveAssessment,
       framesUsed:frameResults.length,
       stableAcrossFrames:sameCount,
