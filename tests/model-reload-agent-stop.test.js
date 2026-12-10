@@ -10,6 +10,11 @@ const activity = fs.readFileSync(
   'utf8'
 );
 
+const bridge = fs.readFileSync(
+  path.join(__dirname, '../android/app/src/main/java/ai/gamemind/bridge/GameMindJsBridge.kt'),
+  'utf8'
+);
+
 test('replacing the text model awaits agent shutdown and disarms input before loading', () => {
   const helperStart = activity.indexOf('private suspend fun stopAgentAndAwait()');
   const modelStart = activity.indexOf('private fun loadSelectedModel(uri: android.net.Uri)');
@@ -58,4 +63,17 @@ test('serializes text-model and vision-projector replacement through one engine 
   assert.ok(mutexDeclaration >= 0);
   assert.match(modelBody, /engineChangeMutex\.withLock/);
   assert.match(visionBody, /engineChangeMutex\.withLock/);
+});
+
+test('closing the native JavaScript bridge revokes the Android input grant', () => {
+  const closeStart = bridge.indexOf('    fun close() {');
+  const closeEnd = bridge.indexOf('\n    companion object {', closeStart);
+  const closeBody = bridge.slice(closeStart, closeEnd);
+  const idempotentClose = closeBody.indexOf('closed.compareAndSet(false, true)');
+  const revokeInput = closeBody.indexOf('inputDisarmProvider()');
+  const retireBackends = closeBody.indexOf('synchronized(ocrLifecycleLock)');
+
+  assert.ok(closeStart >= 0 && closeEnd > closeStart);
+  assert.ok(idempotentClose >= 0 && revokeInput > idempotentClose);
+  assert.ok(retireBackends > revokeInput);
 });
