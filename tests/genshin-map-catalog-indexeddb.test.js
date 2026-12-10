@@ -174,3 +174,15 @@ test('does not start a catalog transaction when cancellation arrives while Index
   const importer=source.slice(start,end);
   assert.match(importer,/const db=await open\(\);\s*if\(signal&&signal\.aborted\)throw new Error\('أُلغي الاستيراد أثناء فتح قاعدة البيانات؛ لم تتغير البيانات'\);\s*const tx=db\.transaction\(\[MARKERS,SOURCES\],'readwrite'\)/);
 });
+
+test('filters catalog cursor results by multiple exact region aliases without loading unrelated markers',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  const start=source.indexOf('async function list(filters={})');
+  const end=source.indexOf('async function importData',start);
+  const listing=source.slice(start,end);
+  assert.match(listing,/Array\.isArray\(filters\.regions\)/);
+  assert.match(listing,/filters\.regions\.includes\(marker\.region\)/);
+  const ui=fs.readFileSync(require('node:path').join(__dirname,'../core/genshin-map-catalog-ui.js'),'utf8');
+  assert.match(ui,/store\.list\(\{regions:\[region\.id,region\.name,region\.label\]/);
+});
