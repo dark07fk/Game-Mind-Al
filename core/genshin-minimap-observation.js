@@ -28,7 +28,7 @@
     return !!rect&&p.x>=rect.left&&p.x<=rect.right&&p.y>=rect.top&&p.y<=rect.bottom;
   }
 
-  function buildObservation({rect,playerMarker,frameCapturedAtMs,mapId,region,floor,nowMs=Date.now(),maxAgeMs=1500}={}){
+  function buildObservation({rect,playerMarker,frameCapturedAtMs,mapId,region,floor,nowMs,maxAgeMs=1500}={}){
     const reject=reason=>({available:false,worldPositionVerified:false,canGuideMovement:false,reason});
     if(!rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
       rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
@@ -2104,7 +2104,7 @@
   }
 
 
-  function projectPlayerPosition(observation,transform,{nowMs=Date.now(),maxAgeMs=1500,catalogMarkers}={}){
+  function projectPlayerPosition(observation,transform,{nowMs,maxAgeMs=1500,catalogMarkers}={}){
     const reject=reason=>({available:false,verified:false,canGuideMovement:false,reason});
     if(!observation?.available||observation.source!=='manually_calibrated_minimap_pixels'||
       !observation.minimapRelativePoint)return reject('لا يوجد رصد صالح لموضع المؤشر.');
