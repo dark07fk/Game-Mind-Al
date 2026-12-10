@@ -181,17 +181,19 @@
       /^(?:اكتمل التحدي|تمت هزيمة جميع الخصوم|هُزم جميع الخصوم|فشل التحدي)$/
     ])) return { status:'combat_result_screen', confidence:'explicit_text', verified:false };
     if (has([
-      /^(?:defeat all opponents|defeat the opponents|remaining opponents:?\s*\d+|wave \d+\s*\/\s*\d+)$/,
-      /^(?:اهزم جميع الخصوم|اقض على جميع الخصوم|الخصوم المتبقون:?\s*\d+|الموجة \d+\s*\/\s*\d+)$/
-    ])) return { status:'combat_objective_visible', confidence:'explicit_text', verified:false };
-    if (has([
       /^(?:retry|leave domain|claim reward|continue challenge)$/,
       /^(?:إعادة المحاولة|مغادرة الدهليز|استلام المكافأة|متابعة التحدي)$/
     ])) return { status:'combat_choice_visible', confidence:'explicit_text', verified:false };
+    // In active encounters the objective text may remain on screen alongside
+    // the actual combat controls. Prefer the control state, but never over a result/choice.
     if (has([
       /^(?:normal attack|attack|elemental skill|skill|elemental burst|burst|switch character|character switch|jump|dash|sprint)$/,
       /^(?:الهجوم العادي|الهجوم|هجوم عادي|المهارة العنصرية|المهارة|الانفجار العنصري|الانفجار|تبديل الشخصية|القفز|الاندفاع)$/
     ])) return { status:'combat_controls_visible', confidence:'explicit_text', verified:false };
+    if (has([
+      /^(?:defeat all opponents|defeat the opponents|remaining opponents:?\s*\d+|wave \d+\s*\/\s*\d+)$/,
+      /^(?:اهزم جميع الخصوم|اقض على جميع الخصوم|الخصوم المتبقون:?\s*\d+|الموجة \d+\s*\/\s*\d+)$/
+    ])) return { status:'combat_objective_visible', confidence:'explicit_text', verified:false };
     return { status:'unknown', confidence:'insufficient_ocr', verified:false };
   }
 
@@ -237,7 +239,7 @@
     };
   }
 
-  function classifyCombatActionGate(combatUiState, sceneState='unknown') {
+  function classifyCombatActionGate(combatUiState, sceneState='unknown', combatControlSequence=null) {
     const status=combatUiState&&typeof combatUiState.status==='string'
       ?combatUiState.status:'unknown';
     if(status==='combat_result_screen')
@@ -249,9 +251,21 @@
     if(status==='combat_objective_visible')
       return {status:'objective_visible_unverified',allowGameInput:false,requiresUserReview:true,
         reason:'نص الهدف ظاهر فقط ولا يثبت حالة الخصوم؛ أوقف إدخال اللعبة حتى يراجع المستخدم الحالة.'};
-    if(status==='combat_controls_visible')
-      return {status:'controls_visible_unverified',allowGameInput:false,requiresUserReview:false,
-        reason:'تسميات أزرار القتال ظاهرة؛ لا يُسمح بتفعيل أزرار القتال تلقائياً.'};
+    if(status==='combat_controls_visible') {
+      const stableSequence=combatControlSequence&&
+        combatControlSequence.status==='persistent_candidates_unverified'&&
+        combatControlSequence.framesUsed>=3&&
+        Number.isFinite(combatControlSequence.capturedAtMs)&&
+        Array.isArray(combatControlSequence.matches)&&
+        combatControlSequence.matches.some(match=>
+          ['attack','skill','burst','jump','dash'].includes(match?.control)&&
+          match.status==='persistent_unverified'&&match.framesObserved>=3);
+      return stableSequence
+        ? {status:'combat_controls_sequence_stable_unverified',allowGameInput:true,requiresUserReview:false,
+            reason:'تسميات أزرار القتال ومعايرتها استمرت عبر ثلاثة إطارات حديثة؛ يسمح فقط بفعل يطابق الزر نفسه ويعاد التحقق منه قبل الإرسال.'}
+        : {status:'controls_visible_unverified',allowGameInput:false,requiresUserReview:false,
+            reason:'تسميات أزرار القتال ظاهرة دون تسلسل ثابت مطابق للمعايرة؛ لا يُسمح بالإدخال.'};
+    }
     if(status==='unknown'&&sceneState==='exploration_signal_unverified')
       return {status:'exploration_input_allowed_with_action_validation',allowGameInput:true,requiresUserReview:false,
         reason:'إشارة استكشاف صريحة فقط؛ تبقى كل حركة أو تفاعل خاضعة لمعايرة المستخدم والتحقق المستقل وحدود الإجراء.'};
@@ -1721,6 +1735,9 @@
       const traversalTemporalAssessment = assessTraversalTemporalConsensus(traversalHistory);
       const traversalMovementState = classifyTraversalMovementState(traversalTemporalAssessment);
       const combatControlSequence = await captureCombatControlSequence(provider, getCalibration());
+      const combatUiState=classifyCombatUiState(observation.ocr.text);
+      const combatActionGate=classifyCombatActionGate(combatUiState,
+        classifyOcrSceneState('',observation.ocr.text),combatControlSequence);
       const perceptionResult = {
         sessionMemory:getSessionMemory(),
         text: observation.ocr.text || '',
@@ -1742,9 +1759,8 @@
         headingAssessment,
         markerCorroboration,
         playerIdentityAttestation,
-        combatUiState: classifyCombatUiState(observation.ocr.text),
-        combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text),
-          classifyOcrSceneState('',observation.ocr.text)),
+        combatUiState,
+        combatActionGate,
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
         healthBarAnalysis,
         enemyCombatAssessment: assessEnemyCombatState(observation.ocr.text, healthBarAnalysis),
@@ -1960,7 +1976,7 @@
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة؛ camera_drag للكاميرا؛ move_and_camera للحركة والكاميرا بالتزامن؛ wait من 100 إلى 1000ms؛ أو done:true.',
         'التسلق في Genshin جزء من منظومة الحركة وليس زراً مستقلاً: لا تقترح tap_button باسم climb ولا تضف زر تسلق. يبدأ التسلق تلقائياً عند ملامسة سطح قابل للتسلق أثناء توجيه الحركة نحوه؛ مثّل الاقتراب من الجدار واتجاه الصعود كمتجه حركة عادي فقط عندما يظهر السطح والتلامس بوضوح في المشهد. نسّق الكاميرا مع الحركة عبر move_and_camera عند الحاجة لإبقاء مسار التسلق مرئياً، ولا تستنتج اتجاه اللاعب من دوران الكاميرا وحده. راقب التحمل عبر الإطارات المتتابعة؛ عند التحمل الحرج انتظر وأعد الرصد، وعند انخفاضه أو تناقصه اقترح دفعة صغيرة قصيرة فقط إذا اجتازت كل بوابات التحقق المستقلة. إذا لم يظهر سطح مناسب أو لم تتضح حالة التلامس، اختر wait ولا تخترع مساراً.',
         'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط، ويصنف traversalMovementState حالات الأرض والتسلق والهواء والسباحة أو تعارض الإطارات. هذه الحالات تشخيصية ولا تثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. عند ظهور تسلق متكرر مع تحمل حرج، ستفرض المنظومة انتظاراً قصيراً تلقائياً. وعند انخفاض التحمل أو تناقصه، ترفض الحركة ذات الدفعات الطويلة أو المتجهات الكبيرة، حتى لو اجتازت بقية بوابات التحقق. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
-        'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
+        'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. يمكن اقتراح tap_button لأزرار attack وskill وburst وjump وdash فقط إذا ظهرت تسميتها قرب نقطة المعايرة نفسها بثبات عبر ثلاثة إطارات حديثة؛ سيعيد runtime التحقق من تطابق الزر قبل الإرسال. لا تستخدم هذه الأزرار عند غياب التطابق أو ظهور شاشة نتيجة/اختيار.',
         'combatVisionAssessment يصف صناديق أجسام مرشحة من إطار واحد، بينما enemyTargetSequence يلخص التطابق المكاني التقريبي عبر ثلاثة إطارات متتابعة. التكرار لا يثبت هوية العدو أو اتجاهه أو موقعه العالمي؛ لا تستخدم أيّاً منهما وحده لتوجيه الكاميرا أو القتال. تبقى verified:false وcanGuideCamera:false وcanGuideCombat:false. إذا ظهر مرشح مستمر، اطلب ملاحظة بصرية أحدث وتحققاً مستقلاً من اتجاه الكاميرا بدلاً من إصدار حركة تصويب.',
         'تسلسل مرشحات أجسام الخصوم: '+JSON.stringify(perception.enemyTargetSequence||{status:'unavailable',persistentTargets:[],verified:false,canGuideCamera:false,canGuideCombat:false}),
         'أدلة اتجاه الكاميرا الحالية: '+JSON.stringify({orientation:perception.orientationAssessment||null,heading:perception.headingAssessment||null,markerCorroboration:perception.markerCorroboration||null,playerIdentity:perception.playerIdentityAttestation||null}),
@@ -2170,6 +2186,16 @@
       }
 
       if (action.type === 'tap_button') {
+        if (['attack','skill','burst','jump','dash'].includes(action.button)) {
+          const sequence=context.perception.combatControlSequence;
+          const candidate=sequence&&sequence.status==='persistent_candidates_unverified'&&
+            sequence.framesUsed>=3&&Number.isFinite(sequence.capturedAtMs)&&
+            Array.isArray(sequence.matches)&&sequence.matches.some(match=>
+              match&&match.control===action.button&&match.status==='persistent_unverified'&&
+              match.framesObserved>=3&&Number.isFinite(match.maxCenterDrift)&&
+              match.maxCenterDrift<=0.035);
+          return combatGate.status==='combat_controls_sequence_stable_unverified'&&candidate;
+        }
         if (action.button !== 'interact') return false;
         const visibleChoice = /^(?:play|talk(?: to [\p{L}\p{N} '’.-]{1,80})?|continue|confirm|interact|ابدأ|تحدث(?: مع .{1,60})?|متابعة|تأكيد|تفاعل)[.!…؟]*$/iu;
         return context.perception.lines.some(line =>
