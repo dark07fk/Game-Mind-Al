@@ -9,9 +9,9 @@ The estimator is an independently written Kotlin adaptation of the radial-polar 
 - Project: BetterGI
 - Source: `BetterGenshinImpact/GameTask/Common/Map/Camera/CameraOrientationFromGia.cs`
 - Repository: https://github.com/babalae/better-genshin-impact
-- License: GNU General Public License, version 3 (GPL-3.0-only)
+- License: GNU General Public License, version 3 (GNU GPL version 3)
 - License text: see `LICENSE` in this directory.
 
-The implementation in Game-Mind-Al is distributed under GPL-3.0-or-later as a derivative adaptation of the referenced algorithm. Changes and adaptations are maintained in this repository.
+The implementation in Game-Mind-Al is distributed under GNU GPL version 3 as a derivative adaptation of the referenced algorithm. Changes and adaptations are maintained in this repository.
 
 Important limitation: this estimates the minimap camera view-sector rotation only. It does not verify player identity, world position, or the character's facing direction, and must not be used as proof that autonomous movement is safe.
