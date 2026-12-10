@@ -483,12 +483,14 @@ test('combines OCR and multimodal vision only when enabled and keeps one matchin
   let reads = 0;
   let ocrCalls = 0;
   let visionCalls = 0;
+  let visionPrompt = '';
   provider.getLatestFrameDataUrl = () => frames[reads++] || frames[frames.length - 1];
   provider.recognizeLatestFrame = async () => { ocrCalls += 1; return {
     text: 'PLAY', script: 'latin', lines: []
   }; };
-  provider.analyzeLatestFrame = async () => {
+  provider.analyzeLatestFrame = async (description) => {
     visionCalls += 1;
+    visionPrompt = description;
     return 'تظهر أيقونة القائمة في أعلى الشاشة';
   };
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
@@ -502,6 +504,8 @@ test('combines OCR and multimodal vision only when enabled and keeps one matchin
   assert.equal(perception.visual, 'تظهر أيقونة القائمة في أعلى الشاشة');
   assert.equal(ocrCalls, 2);
   assert.equal(visionCalls, 2);
+  assert.match(visionPrompt, /,"characterFacing":/);
+  assert.doesNotMatch(visionPrompt, /,""characterFacing":/);
 });
 
 test('reads the explicit vision toggle for each new observation', async () => {
