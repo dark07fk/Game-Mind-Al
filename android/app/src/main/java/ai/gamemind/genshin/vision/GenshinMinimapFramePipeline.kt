@@ -177,10 +177,22 @@ class GenshinMinimapFramePipeline(
                 centerExclusionRadiusFraction = context.centerExclusionRadiusFraction,
             )
             prepared.use {
+                val referenceLayers = assets.layers.map { layer ->
+                    GenshinMinimapFeatureMatcher.ReferenceLayer(
+                        layerId = layer.layerId,
+                        mapId = layer.mapId,
+                        region = layer.region,
+                        floor = layer.floor,
+                        scale = layer.scale,
+                        top = layer.top,
+                        left = layer.left,
+                        grayMap = layer.grayMap,
+                    )
+                }
                 val candidate = featureMatcher.match(
                     minimapBgr = it.minimapBgr,
                     minimapMask = it.minimapMask,
-                    layers = assets.layers,
+                    layers = referenceLayers,
                     expectedMapId = identity.mapId,
                     expectedRegion = identity.region,
                     expectedFloor = identity.floor,
