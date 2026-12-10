@@ -569,3 +569,14 @@ test('passes only the latest same-frame detector corroboration from calibration 
  assert.ok(html.includes('markerCorroboration.frameCapturedAtMs===frameCapturedAtMs'));
  assert.ok(html.includes('markerCorroboration:sameFrameCorroboration'));
 });
+
+test('provides session-only multi-frame marker reference capture and comparison without enabling identity',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(ui.includes('data-save-marker-reference'));
+ assert.ok(ui.includes('data-compare-marker-reference'));
+ assert.ok(ui.includes('markerReferenceFrames=Object.freeze(samples.map'));
+ assert.ok(ui.includes('assessMarkerReferenceSequence'));
+ assert.ok(ui.includes('لا يثبت هذا التشابه هوية اللاعب'));
+ assert.ok(ui.includes('markerReferenceFrames=null'));
+});
