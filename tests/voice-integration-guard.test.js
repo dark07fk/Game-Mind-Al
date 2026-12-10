@@ -42,7 +42,8 @@ test('voice capture prevents overlapping start/stop/cancel and allows cancellati
   assert.ok(html.includes('if(!voiceSession||voiceCaptureCancelPending)return false;'));
   assert.ok(html.includes('await voiceSession.release()'));
   assert.ok(html.includes('await voiceSession.cancel()'));
-  assert.ok(html.includes('voiceCaptureStopPending&&!voiceCaptureProcessing'));
+  assert.ok(html.includes('if(!voiceSession||voiceCaptureStopPending||voiceCaptureCancelPending)return false;'));
+  assert.ok(html.includes('if(voiceSession.snapshot().state!==voiceSession.STATE.RECORDING)return false;'));
   assert.ok(html.includes('waiters.push({resolve,reject})'));
   assert.ok(html.includes('pending.forEach(waiter=>waiter.resolve(data))'));
 });
