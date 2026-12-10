@@ -605,3 +605,15 @@ test('clears prior minimap observation and manual movement reference when a new 
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
  assert.ok(html.includes('window.openGenshinCalibration=()=>{confirmedCurrentGenshinMapIdentity=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.latestGenshinMinimapObservation=null;window.latestGenshinManualMovementReference=null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection();return genshinCalibrationUi.open();};'));
 });
+
+
+test('removes invalid saved world anchors when transform reconstruction fails',()=>{
+ const fs=require('node:fs');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const start=html.indexOf('const saved=JSON.parse(localStorage.getItem(\'game-mind-genshin-world-anchors-v1\')');
+ const end=html.indexOf("if(!observation)return",start);
+ const restore=html.slice(start,end);
+ assert.ok(restore.includes("catch(error){\n            try{localStorage.removeItem('game-mind-genshin-world-anchors-v1');}catch(_){}"));
+ assert.ok(restore.includes('window.latestGenshinWorldTransform=null;'));
+ assert.ok(restore.includes('window.latestGenshinWorldAnchors=null;'));
+});
