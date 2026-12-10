@@ -19,6 +19,14 @@ if (!runtime.includes(".filter(Boolean).join('\\n')")) {
   throw new Error('Final OCR text must join detected lines with real newline separators');
 }
 
+const resumeSection = runtime.slice(runtime.indexOf('resume: () => {'));
+if (!resumeSection.includes('provider.getMonotonicTimeMs?.()') ||
+    !resumeSection.includes('frameAgeMs=nowMonotonicMs-capturedAt') ||
+    !resumeSection.includes('capturedAt<=pausedAtMonotonicMs') ||
+    resumeSection.includes('Date.now()-capturedAt')) {
+  throw new Error('Resume must compare frame and pause timestamps using Android monotonic time');
+}
+
 for (const required of [
   'combat_controls_sequence_stable_unverified',
   'match.control===action.button',
