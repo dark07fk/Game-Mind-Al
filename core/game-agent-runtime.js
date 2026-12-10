@@ -1520,6 +1520,11 @@
           const frameStillCurrent=sameFrameIdentity(expectedFrameIdentity,readFrameIdentity())&&
             JSON.stringify(getCalibration())===observation.calibrationSnapshot;
           const identity=getCurrentMapIdentity();
+          const normalizeMapId=value=>{
+            const raw=typeof value==='string'?value.trim():value;
+            return typeof raw==='string'&&/^\\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))
+              ?String(Number(raw)):String(raw??'');
+          };
           // Preserve camera-sector diagnostics even when world-position projection is unavailable.
           if(projected&&frameStillCurrent&&
             projected.captureGenerationAvailable===true&&
@@ -1560,11 +1565,6 @@
             };
           }
           }
-          const normalizeMapId=value=>{
-            const raw=typeof value==='string'?value.trim():value;
-            return typeof raw==='string'&&/^\\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))
-              ?String(Number(raw)):String(raw??'');
-          };
           if(projected&&projected.available===true&&frameStillCurrent&&
             projected.captureGenerationAvailable===true&&
             Number.isSafeInteger(projected.captureGeneration)&&projected.captureGeneration>=0&&
