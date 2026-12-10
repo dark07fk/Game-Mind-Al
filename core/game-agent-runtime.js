@@ -2119,6 +2119,12 @@
       if (action && action.type === 'wait') {
         return Number.isInteger(action.durationMs) && action.durationMs >= 0 && action.durationMs <= 1000;
       }
+      // Re-check the combat gate at dispatch validation, not only during planning.
+      // A stale or model-proposed action must never bypass a newly detected combat UI.
+      const combatGate=context?.perception?.combatActionGate||
+        classifyCombatActionGate(context?.perception?.combatUiState,
+          context?.perception?.sceneState||'unknown');
+      if(combatGate.allowGameInput!==true)return false;
       // Only the runtime's declared, bounded action vocabulary may reach the
       // touch adapter. Raw tap/swipe payloads bypass semantic button checks.
       if (!action || !['tap_button','move_vector','camera_drag','move_and_camera'].includes(action.type)) return false;
