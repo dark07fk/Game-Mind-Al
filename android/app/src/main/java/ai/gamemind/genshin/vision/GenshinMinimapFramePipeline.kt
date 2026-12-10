@@ -55,6 +55,7 @@ class GenshinMinimapFramePipeline(
         val captureGeneration: Long? = null,
         val mapIdentity: MapIdentity? = null,
         val candidate: GenshinMinimapFeatureMatcher.Candidate? = null,
+        val cameraOrientation: GenshinCameraOrientation.Estimate? = null,
     ) {
         fun toJson(): String = JSONObject().apply {
             put("available", available)
@@ -66,6 +67,19 @@ class GenshinMinimapFramePipeline(
                     .put("mapId", it.mapId)
                     .put("region", it.region)
                     .put("floor", it.floor))
+            }
+            cameraOrientation?.let { orientation ->
+                put("cameraOrientation", JSONObject().apply {
+                    put("available", orientation.available)
+                    orientation.angleDegrees?.let { put("angleDegrees", it.toDouble()) }
+                    put("peakScore", orientation.peakScore)
+                    put("verified", false)
+                    put("cameraRotationVerified", false)
+                    put("facingDirectionAvailable", false)
+                    put("playerIdentityVerified", false)
+                    put("canGuideMovement", false)
+                    orientation.reason?.let { put("reason", it) }
+                })
             }
             candidate?.let { item ->
                 put("candidate", JSONObject().apply {
@@ -217,6 +231,10 @@ class GenshinMinimapFramePipeline(
                     context.expectedCaptureGeneration,
                     identity,
                 ) ?: return unavailable("collecting_three_frame_position_consensus")
+                // Estimate minimap view-sector rotation independently from map matching.
+                // This remains a camera-rotation candidate only: it is not world north,
+                // player facing direction, or permission to dispatch camera/game input.
+                val cameraOrientation = GenshinCameraOrientation.estimate(it.minimapBgr)
                 return Result(
                     available = true,
                     reason = "stable_but_unverified_multi_frame_candidate",
@@ -224,6 +242,7 @@ class GenshinMinimapFramePipeline(
                     captureGeneration = context.expectedCaptureGeneration,
                     mapIdentity = identity,
                     candidate = consensus,
+                    cameraOrientation = cameraOrientation,
                 )
             }
         } catch (_: Exception) {
