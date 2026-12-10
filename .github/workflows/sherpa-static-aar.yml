@@ -1,0 +1,344 @@
+name: Sherpa static arm64 AAR experiment
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sherpa-static-aar.yml'
+      - '.github/workflows/experimental-android-voice-apk.yml'
+      - 'android/app/build.gradle.kts'
+      - 'android/app/src/main/java/ai/gamemind/MainActivity.kt'
+      - 'android/app/src/main/java/ai/gamemind/voice/ArabicPiperPhonemizer.kt'
+      - 'android/app/src/main/java/ai/gamemind/voice/ArabicTtsEngine.kt'
+      - 'android/app/src/main/java/ai/gamemind/voice/GameMindArabicTtsJsBridge.kt'
+      - 'android/app/src/sherpa/**'
+      - 'index.html'
+
+concurrency:
+  group: sherpa-static-aar-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-static-aar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out Game-Mind-Al metadata
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android NDK and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "ndk;27.0.11718014" "platforms;android-34"
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git wget unzip bzip2
+
+      - name: Build pinned Sherpa-ONNX with static ONNX Runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v2.0.3 https://github.com/k2-fsa/sherpa-onnx.git upstream/sherpa-onnx
+          cd upstream/sherpa-onnx
+          export ANDROID_NDK="$ANDROID_HOME/ndk/27.0.11718014"
+          export BUILD_SHARED_LIBS=OFF
+          export SHERPA_ONNX_ENABLE_TTS=ON
+          export SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF
+          export SHERPA_ONNX_ENABLE_BINARY=OFF
+          export SHERPA_ONNX_ENABLE_C_API=OFF
+          export SHERPA_ONNX_ENABLE_JNI=ON
+          ./build-android-arm64-v8a.sh
+          test -s build-android-arm64-v8a-static/install/lib/libsherpa-onnx-jni.so
+          mkdir -p android/SherpaOnnxAar/sherpa_onnx/src/main/jniLibs/arm64-v8a
+          cp build-android-arm64-v8a-static/install/lib/libsherpa-onnx-jni.so android/SherpaOnnxAar/sherpa_onnx/src/main/jniLibs/arm64-v8a/
+
+      - name: Assemble upstream Kotlin API AAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd upstream/sherpa-onnx/android/SherpaOnnxAar
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :sherpa_onnx:assembleRelease
+          mkdir -p ../../../../audit
+          cp sherpa_onnx/build/outputs/aar/sherpa_onnx-release.aar ../../../../audit/sherpa-onnx-v2.0.3-arm64-static.aar
+
+      - name: Verify AAR native linkage
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit/extracted
+          unzip -q audit/sherpa-onnx-v2.0.3-arm64-static.aar -d audit/extracted
+          test -s audit/extracted/classes.jar
+          test -s audit/extracted/jni/arm64-v8a/libsherpa-onnx-jni.so
+          if find audit/extracted/jni -type f -name 'libonnxruntime.so' | grep -q .; then
+            echo "Unexpected external libonnxruntime.so in static AAR" >&2
+            exit 1
+          fi
+          if readelf -d audit/extracted/jni/arm64-v8a/libsherpa-onnx-jni.so | grep -F 'libonnxruntime.so'; then
+            echo "JNI library still has a dynamic ONNX Runtime dependency" >&2
+            exit 1
+          fi
+          {
+            echo "# Sherpa-ONNX v2.0.3 static arm64 AAR experiment"
+            echo
+            echo "- Upstream tag: v2.0.3"
+            echo "- ABI: arm64-v8a only"
+            echo "- BUILD_SHARED_LIBS: OFF"
+            echo "- TTS: enabled"
+            echo "- C API: disabled"
+            echo "- Bundled libonnxruntime.so: absent"
+            echo "- JNI DT_NEEDED libonnxruntime.so: absent"
+            echo
+            echo "## Packaged native libraries"
+            find audit/extracted/jni -type f -name '*.so' -print | sort
+            echo
+            echo "## JNI ELF metadata"
+            readelf -h audit/extracted/jni/arm64-v8a/libsherpa-onnx-jni.so | grep -E 'Class:|Machine:'
+            readelf -d audit/extracted/jni/arm64-v8a/libsherpa-onnx-jni.so | grep 'NEEDED' || true
+          } > audit/report.md
+
+      - name: Upload experimental AAR and audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-onnx-v2.0.3-static-arm64-aar-experiment
+          path: |
+            audit/sherpa-onnx-v2.0.3-arm64-static.aar
+            audit/report.md
+          if-no-files-found: error
+          retention-days: 14
+
+  app-kotlin-integration-check:
+    needs: build-static-aar
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out Game-Mind-Al with llama.cpp submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Apply pinned llama.cpp mtmd integration patch
+        run: bash scripts/apply-llama-mtmd-patch.sh
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android compile platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Download the just-built static AAR
+        uses: actions/download-artifact@v4
+        with:
+          name: sherpa-onnx-v2.0.3-static-arm64-aar-experiment
+          path: /tmp/sherpa-artifact
+
+      - name: Inject temporary local AAR and API compile probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/libs android/app/src/main/java/ai/gamemind/voice
+          cp /tmp/sherpa-artifact/sherpa-onnx-v2.0.3-arm64-static.aar android/app/libs/
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle.kts")
+          content = path.read_text()
+          marker = '''    if (withSherpaRuntime) {
+                  implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))
+              }'''
+          if marker not in content:
+              raise SystemExit("Expected conditional Sherpa dependency block not found")
+          content = content.replace(marker, '    implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))', 1)
+          path.write_text(content)
+          PY
+          cat > android/app/src/main/java/ai/gamemind/voice/SherpaApiCompileProbe.kt <<'EOF'
+          package ai.gamemind.voice
+
+          import com.k2fsa.sherpa.onnx.OfflineModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineRecognizer
+          import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+          import com.k2fsa.sherpa.onnx.OfflineTts
+          import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+          import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+
+          internal class SherpaApiCompileProbe {
+              fun moonshineArabicConfig(encoder: String, mergedDecoder: String, tokens: String) =
+                  OfflineRecognizerConfig(
+                      modelConfig = OfflineModelConfig(
+                          moonshine = OfflineMoonshineModelConfig(
+                              encoder = encoder,
+                              mergedDecoder = mergedDecoder,
+                          ),
+                          tokens = tokens,
+                      )
+                  )
+
+              fun arabicKokoroTtsConfig(model: String, voices: String, tokens: String) =
+                  OfflineTtsConfig(
+                      model = OfflineTtsModelConfig(
+                          kokoro = OfflineTtsKokoroModelConfig(
+                              model = model,
+                              voices = voices,
+                              tokens = tokens,
+                              lang = "ar",
+                          ),
+                          numThreads = 2,
+                      )
+                  )
+
+              fun release(recognizer: OfflineRecognizer?, tts: OfflineTts?) {
+                  recognizer?.release()
+                  tts?.release()
+              }
+          }
+          EOF
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Compile app Kotlin against the static Sherpa AAR
+        run: gradle -p android -PwithSherpaRuntime=true :app:compileDebugKotlin --no-daemon
+
+  sherpa-api-isolated-check:
+    needs: build-static-aar
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android compile platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Download the just-built static AAR
+        uses: actions/download-artifact@v4
+        with:
+          name: sherpa-onnx-v2.0.3-static-arm64-aar-experiment
+          path: /tmp/sherpa-artifact
+
+      - name: Create isolated Android library compile project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sherpa-api-check/src/main/java/ai/gamemind/voice sherpa-api-check/libs
+          cp /tmp/sherpa-artifact/sherpa-onnx-v2.0.3-arm64-static.aar sherpa-api-check/libs/
+          cat > sherpa-api-check/gradle.properties <<'EOF'
+          android.useAndroidX=true
+          EOF
+          cat > sherpa-api-check/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "SherpaApiCheck"
+          EOF
+          cat > sherpa-api-check/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.library") version "8.13.2"
+              id("org.jetbrains.kotlin.android") version "2.3.0"
+          }
+          android {
+              namespace = "ai.gamemind.voicecheck"
+              compileSdk = 36
+              defaultConfig { minSdk = 33 }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlin { jvmToolchain(17) }
+          }
+          dependencies {
+              implementation(files("libs/sherpa-onnx-v2.0.3-arm64-static.aar"))
+              implementation("androidx.appcompat:appcompat:1.7.1")
+              implementation("com.google.android.material:material:1.13.0")
+          }
+          EOF
+          cat > sherpa-api-check/src/main/java/ai/gamemind/voice/SherpaApiCompileProbe.kt <<'EOF'
+          package ai.gamemind.voice
+          import com.k2fsa.sherpa.onnx.OfflineModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineRecognizer
+          import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+          import com.k2fsa.sherpa.onnx.OfflineTts
+          import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+          import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
+          import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+
+          internal class SherpaApiCompileProbe {
+              fun moonshineArabicConfig(encoder: String, mergedDecoder: String, tokens: String) =
+                  OfflineRecognizerConfig(
+                      modelConfig = OfflineModelConfig(
+                          moonshine = OfflineMoonshineModelConfig(
+                              encoder = encoder,
+                              mergedDecoder = mergedDecoder,
+                          ),
+                          tokens = tokens,
+                      )
+                  )
+
+              fun arabicKokoroTtsConfig(model: String, voices: String, tokens: String) =
+                  OfflineTtsConfig(
+                      model = OfflineTtsModelConfig(
+                          kokoro = OfflineTtsKokoroModelConfig(
+                              model = model,
+                              voices = voices,
+                              tokens = tokens,
+                              lang = "ar",
+                          ),
+                          numThreads = 2,
+                      )
+                  )
+
+              fun release(recognizer: OfflineRecognizer?, tts: OfflineTts?) {
+                  recognizer?.release()
+                  tts?.release()
+              }
+          }
+          EOF
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Compile Sherpa Kotlin API in isolation
+        run: gradle -p sherpa-api-check :compileDebugKotlin --no-daemon

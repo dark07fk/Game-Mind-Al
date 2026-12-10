@@ -1,0 +1,2157 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101713">
+  <title>Game-Mind-Al</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101713;--panel:#19231d;--panel2:#202d25;--line:#2c3b31;--text:#f2f5f1;--muted:#a4b1a7;--accent:#9ac7a5;--accentText:#102016}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+    .wrap{width:min(760px,100%);margin:auto;padding:22px 18px 100px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:34px}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px}
+    .mark{width:36px;height:36px;border-radius:12px;background:var(--accent);color:var(--accentText);display:grid;place-items:center;font-weight:900}
+    .icon-btn{width:40px;height:40px;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--text);font-size:18px}
+    .eyebrow{color:var(--accent);font-size:13px;font-weight:650;margin:0 0 8px}
+    h1{font-size:27px;line-height:1.3;margin:0 0 8px}
+    .sub{color:var(--muted);font-size:14px;line-height:1.8;margin:0}
+    .section-head{display:flex;align-items:center;justify-content:space-between;margin:30px 0 14px}
+    h2{font-size:17px;margin:0}
+    .count{font-size:12px;color:var(--muted)}
+    .add-card{width:100%;border:1px dashed #526c59;border-radius:18px;background:var(--panel);padding:22px 18px;text-align:center;color:var(--text);cursor:pointer}
+    .plus{width:42px;height:42px;border-radius:14px;background:var(--panel2);display:grid;place-items:center;margin:0 auto 12px;color:var(--accent);font-size:25px}
+    .add-card strong{display:block;font-size:15px;margin-bottom:5px}
+    .add-card span:last-child{color:var(--muted);font-size:12px}
+    .game-list{display:grid;gap:10px}
+    .game{display:flex;align-items:center;gap:12px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;cursor:pointer}
+    .detail-card{margin-top:16px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:18px;display:none}
+    .detail-card.open{display:block}.detail-card h3{margin:0 0 8px;font-size:16px}
+    .metric-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+    .small-btn{margin-top:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--text);padding:10px 12px;font:inherit;font-size:13px;cursor:pointer}
+    .notice{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.7}
+    .proposal{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
+    .proposal b{font-size:13px}.proposal p{font-size:12px;color:var(--muted);line-height:1.7;margin:7px 0}
+    .proposal-actions{display:flex;gap:8px}.proposal-actions button{flex:1;padding:9px;border-radius:10px;font:inherit;font-size:12px;cursor:pointer}
+    .approve{background:var(--accent);color:var(--accentText);border:0}.reject{background:transparent;color:var(--text);border:1px solid var(--line)}
+    .game-mark{width:42px;height:42px;border-radius:13px;background:var(--panel2);display:grid;place-items:center;color:var(--accent);font-size:18px}
+    .game-info{flex:1;min-width:0}.game-info strong{display:block;font-size:14px}.game-info small{color:var(--muted);font-size:12px}
+    .arrow{color:var(--muted);font-size:20px}
+    .info-card{margin-top:24px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+    .info-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}.info-top b{font-size:14px}
+    .info-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}
+    .steps{display:flex;gap:7px;margin-top:16px}.step{height:5px;flex:1;border-radius:9px;background:var(--line)}
+    .step:first-child{background:var(--accent)}
+    .bottom{position:fixed;bottom:0;left:0;right:0;background:#121a15ed;border-top:1px solid var(--line);backdrop-filter:blur(12px);display:flex;justify-content:center;gap:min(12vw,70px);padding:12px 10px calc(12px + env(safe-area-inset-bottom))}
+    .nav{border:0;background:none;color:var(--muted);font:inherit;font-size:11px;display:grid;gap:5px;justify-items:center;min-width:54px;cursor:pointer}
+    .nav .sym{font-size:19px}.nav.active{color:var(--accent)}
+    .page{display:none}.page.active{display:block}
+    .empty{padding:28px 18px;text-align:center;color:var(--muted);background:var(--panel);border-radius:16px;font-size:13px}
+    .primary{border:0;border-radius:13px;background:var(--accent);color:var(--accentText);font-weight:750;padding:12px 18px;font:inherit;cursor:pointer}
+    .modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:18px}
+    .modal.open{display:flex}.dialog{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+    .dialog h3{margin:0 0 8px}.dialog p{color:var(--muted);font-size:13px;line-height:1.7}
+    input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;margin:8px 0 14px;outline:none}
+    input:focus{border-color:var(--accent)}.actions{display:flex;gap:8px}.secondary{flex:1;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;font:inherit}
+    .gm-calibration-overlay{position:fixed;inset:0;z-index:9999;background:#000e;display:flex;align-items:center;justify-content:center;padding:10px;direction:rtl}
+    .gm-calibration-panel{width:min(900px,100%);max-height:96vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+    .gm-calibration-panel h2{margin:0 0 8px}.gm-calibration-panel p{color:var(--muted);font-size:13px;line-height:1.6}
+    .gm-calibration-panel [data-step]{display:block;margin:8px 0}.gm-calibration-panel [data-progress]{display:block;color:var(--accent);font-size:12px}
+    .gm-calibration-image-wrap{display:flex;align-items:center;justify-content:center;min-height:120px;background:#080c09;border-radius:10px;padding:4px}
+    .gm-calibration-image-wrap img{display:block;max-width:100%;max-height:52vh;width:auto;height:auto;object-fit:contain;touch-action:manipulation;cursor:crosshair}
+    .gm-calibration-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+    .gm-calibration-actions button{flex:1;min-width:78px;padding:10px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit}
+
+    .lumine-field{display:block;margin:12px 0 6px;color:var(--muted);font-size:12px}
+    .lumine-input{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;margin:5px 0 10px;direction:ltr;text-align:left}
+    .lumine-textarea{min-height:120px;resize:vertical;direction:ltr;text-align:left}
+    .lumine-status{padding:10px;border-radius:10px;background:var(--panel2);font-size:12px;line-height:1.7;overflow-wrap:anywhere;margin-top:10px}
+
+    .manager-grid{display:grid;gap:10px;margin-top:12px}
+    .manager-card{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
+    .manager-card b{display:block;font-size:13px;margin-bottom:6px}
+    .manager-card p{font-size:12px;color:var(--muted);line-height:1.7;margin:5px 0}
+    .manager-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+    .manager-actions button{flex:1;min-width:90px}
+    .manager-status{font-size:12px;color:var(--accent);margin-top:8px;overflow-wrap:anywhere}
+    .manager-field{display:block;margin:9px 0 4px;color:var(--muted);font-size:12px}
+    .manager-input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;margin:4px 0 8px}
+    .manager-list{display:grid;gap:8px;margin-top:10px}
+    .manager-item{padding:10px;border:1px solid var(--line);border-radius:11px;font-size:12px}
+    .manager-item small{display:block;color:var(--muted);margin-top:4px}
+    @media(min-width:600px){.wrap{padding-top:34px}.add-card{padding:28px}}
+
+    :root{--bg:#030907;--panel:#091713;--panel2:#10231d;--line:#075d50;--text:#f2fffb;--muted:#9ac9bd;--accent:#00e6b3;--accentText:#001b14}
+    body{background:radial-gradient(ellipse at 50% -15%,#07382e 0,#030907 58%);min-height:100vh}
+    .wrap{width:min(760px,100%);padding:16px 14px 108px}
+    header{margin-bottom:18px;padding:8px 2px}
+    .brand{font-size:clamp(21px,5vw,30px);letter-spacing:-.5px}
+    .mark{width:48px;height:48px;border-radius:16px;background:linear-gradient(145deg,#00ffd0,#087bff);box-shadow:0 0 24px #00d9b477;font-size:23px}
+    .home-tagline{display:block;color:#6cebd4;font-size:12px;font-weight:600;margin-top:2px}
+    .home-status{border:1px solid #087d52;background:#062318;color:#51ff9a;border-radius:999px;padding:7px 12px;font-size:11px;white-space:nowrap}
+    .home-hero{position:relative;overflow:hidden;border:1px solid #00bda0;border-radius:24px;padding:19px 16px;margin:12px 0 18px;background:linear-gradient(120deg,#071c21,#03130f 70%);box-shadow:inset 0 0 24px #00d8bd22,0 0 18px #00bda022}
+    .home-hero h1{font-size:21px;margin:0 0 7px;color:#d9eaff}
+    .home-hero p{font-size:13px;line-height:1.8;color:#a8d9d2;margin:0}
+    .home-hero-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .home-mic{flex:0 0 70px;height:70px;border-radius:50%;display:grid;place-items:center;border:2px solid #00e6ce;color:#00f4d2;font-size:31px;box-shadow:0 0 20px #00e6ce55;background:#04231f}
+    .home-wave{margin:13px auto 0;text-align:center;color:#00dfc3;letter-spacing:5px;font-size:18px}
+    .home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+    .home-tile{min-height:132px;border:1px solid var(--tile,#00cdb4);border-radius:21px;padding:15px 11px;background:linear-gradient(145deg,var(--tile-bg,#08251f),#050d0b 85%);color:var(--text);text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:inset 0 0 20px color-mix(in srgb,var(--tile,#00cdb4) 17%,transparent);cursor:pointer;font:inherit}
+    .home-tile:active{transform:scale(.98)}
+    .home-tile .tile-icon{font-size:34px;line-height:1.2;color:var(--tile,#00d6b5)}
+    .home-tile strong{font-size:14px}
+    .home-tile small{font-size:11px;color:#b5d8d0;line-height:1.5}
+    .home-tile.cyan{--tile:#08c9ff;--tile-bg:#06233a}.home-tile.purple{--tile:#c34bff;--tile-bg:#210b35}
+    .home-tile.gold{--tile:#ffbf26;--tile-bg:#352309}.home-tile.green{--tile:#00e99b;--tile-bg:#05291d}
+    .home-tile.pink{--tile:#f04bd9;--tile-bg:#310b2c}
+    .home-status-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+    .home-status-card{border:1px solid #087f7c;border-radius:17px;background:#061a1b;padding:13px 11px;text-align:center}
+    .home-status-card b{display:block;color:#45f4d8;font-size:13px;margin-bottom:5px}
+    .home-status-card span{font-size:11px;color:#c5e5df}
+    .bottom{justify-content:space-around;gap:3px;background:#06110fee;border-top:1px solid #087d70;padding:10px 6px calc(10px + env(safe-area-inset-bottom))}
+    .nav{min-width:55px;font-size:11px}.nav .sym{font-size:21px}
+    .nav.active{color:#00f0c4;text-shadow:0 0 12px #00e6b3}
+    @media(min-width:520px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-tile{min-height:145px}}
+    @media(max-width:360px){.wrap{padding-inline:10px}.home-tile{min-height:118px}.home-tile strong{font-size:12px}.home-status-card span{font-size:10px}}
+
+    .genshin-progress-track{height:10px;border-radius:20px;background:#16352c;overflow:hidden;margin:8px 0}.genshin-progress-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#00c99a,#00e6d0);transition:width .2s}
+    #genshinTrackerPercent{color:#00e6b3;font-size:20px}
+
+    .genshin-live-ocr-card{margin:14px 0;padding:14px;border:1px solid #286052;border-radius:16px;background:#102b24}
+    .genshin-live-ocr-panel{position:fixed;z-index:1200;inset:auto 12px 86px 12px;max-height:48vh;overflow:auto;padding:14px;border:1px solid #25b99a;border-radius:16px;background:#071b17;color:#f2fffb;box-shadow:0 12px 36px #0009}
+    .genshin-live-ocr-panel[hidden]{display:none}
+    .genshin-live-ocr-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .genshin-ocr-line{padding:9px 0;border-bottom:1px solid #285047}
+    .genshin-ocr-line p{margin:4px 0;line-height:1.6;overflow-wrap:anywhere}
+    .genshin-ocr-original{color:#b8c9c3;font-size:12px}
+    .genshin-ocr-translated{color:#64e6c0;font-weight:700}
+    .genshin-ocr-untranslated{color:#f1d18b}
+    #genshinLiveOcrStatus,#genshinLiveOcrSummary{font-size:12px;color:#b8d4ca}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="brand"><span class="mark">✦</span><span>Game-Mind-Al<span class="home-tagline">مساعدك الذكي متعدد المهام</span></span></div>
+      <span class="home-status">● محلي</span>
+      <button class="icon-btn" aria-label="الإعدادات" onclick="showPage('settings')">⚙</button>
+    </header>
+
+    <section id="homePage" class="page active">
+      <div class="home-hero">
+        <div class="home-hero-row">
+          <div><h1>مرحباً بك في Game-Mind-Al</h1><p>مساعدك الذكي جاهز لمساعدتك.<br>اختر القسم الذي تريد فتحه.</p></div>
+          <div class="home-mic" aria-hidden="true">🎙</div>
+        </div>
+        <div class="home-wave" aria-hidden="true">▂ ▄ ▆ ▇ ▆ ▄ ▂</div>
+      </div>
+      <div class="home-grid">
+        <button class="home-tile" onclick="showPage('settings');document.getElementById('agentManagerSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">▣</span><strong>التحكم بالهاتف</strong><small>إدارة الوكلاء والتحكم المصرّح</small></button>
+        <button class="home-tile cyan" onclick="showPage('settings');document.getElementById('localVisionSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">◉</span><strong>الرؤية والتحليل</strong><small>تحليل الشاشة والصور محلياً</small></button>
+        <button class="home-tile purple" onclick="showPage('games')"><span class="tile-icon">🎮</span><strong>محولات الألعاب</strong><small>مكتبة الألعاب ومحولات التشغيل</small></button>
+        <button class="home-tile gold" onclick="showPage('settings');document.getElementById('toolRegistrySettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">◇</span><strong>إدارة الأدوات</strong><small>الأدوات والصلاحيات</small></button>
+        <button class="home-tile green" onclick="showPage('settings');document.getElementById('updateLabSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">⟳</span><strong>مختبر التحديثات</strong><small>فحص التحديثات ومراجعتها</small></button>
+        <button class="home-tile pink" onclick="showPage('settings');document.getElementById('nativeRuntimeSettings').scrollIntoView({behavior:'smooth'})"><span class="tile-icon">♫</span><strong>الصوت العربي</strong><small>قسم فحص جاهزية الصوت المحلي</small></button>
+<button class="home-tile green" onclick="showPage('genshin')"><span class="tile-icon">🧭</span><strong>استكشاف Genshin</strong><small>تتبع المناطق والصناديق والمهام</small></button>
+      </div>
+      <div class="home-status-grid">
+        <div class="home-status-card"><b>حالة النظام</b><span>الواجهة جاهزة · الوظائف حسب حالة الربط</span></div>
+        <div class="home-status-card"><b>معلومات الجهاز</b><span>RAM 12 GB · Storage 256 GB</span></div>
+      </div>
+    </section>
+
+    <section id="gamesPage" class="page">
+      <p class="eyebrow">مساحتك للألعاب</p>
+      <h1>مرحباً بك</h1>
+      <p class="sub">اختر لعبة، وسيعمل الوكيل على رؤية الشاشة وفهم ما يحدث وتنفيذ الحركات نيابةً عنك.</p>
+      <div class="section-head"><h2>مكتبة الألعاب</h2><span class="count" id="gameCount">0 ألعاب</span></div>
+      <div id="gameList" class="game-list">
+        <button class="add-card" onclick="openModal()"><span class="plus">＋</span><strong>أضف لعبتك الأولى</strong><span>ابدأ بإنشاء مساحة مستقلة للعبة</span></button>
+      </div>
+      <div id="gameDetails" class="detail-card"></div>
+      <div class="info-card">
+        <div class="info-top"><span class="game-mark">✦</span><b>اللعب المستقل</b></div>
+        <p>يراقب الوكيل شاشة اللعبة، ويفهم الحالة، ويخطط لحركة قصيرة، ثم ينفذها ويعيد الملاحظة. يمكنك إيقافه واستعادة التحكم في أي وقت.</p>
+        <div class="steps"><span class="step"></span><span class="step"></span><span class="step"></span></div>
+      </div>
+    </section>
+
+    <section id="progressPage" class="page">
+      <p class="eyebrow">متابعة الأداء</p><h1>التطور</h1>
+      <p class="sub">ستظهر هنا مؤشرات كل لعبة بعد إضافتها وتسجيل نتائجها.</p>
+      <div id="progressList" class="game-list" style="margin-top:22px"><div class="empty">لم تبدأ جلسة لعب مستقلة بعد.<br>اختر لعبة لإعداد وكيل اللعب.</div></div>
+    </section>
+
+    <section id="genshinPage" class="page">
+      <div class="genshin-live-ocr-card" id="genshinLiveOcrCard">
+        <b>ترجمة حوارات اللعبة عبر OCR</b>
+        <p class="notice">اقرأ النص الظاهر في آخر إطار شاشة، واعرض الترجمة العربية عند وجود تطابق في قاموس الحوارات المستورد. هذه لوحة داخل التطبيق وليست نافذة Android عائمة فوق لعبة خارج التطبيق.</p>
+        <div class="actions">
+          <button class="primary" id="genshinLiveOcrRunButton" type="button" onclick="runGenshinLiveOcrTranslation()">قراءة الشاشة وترجمتها</button>
+          <button class="secondary" type="button" onclick="hideGenshinLiveOcrPanel()">إخفاء لوحة الترجمة</button>
+        </div>
+        <p id="genshinLiveOcrStatus" role="status" aria-live="polite">يتطلب اتصال Android وبدء التقاط الشاشة.</p>
+      </div>
+      <aside class="genshin-live-ocr-panel" id="genshinLiveOcrPanel" aria-live="polite" hidden>
+        <div class="genshin-live-ocr-panel-head">
+          <b>ترجمة حوار Genshin</b>
+          <button class="secondary" type="button" onclick="hideGenshinLiveOcrPanel()" aria-label="إغلاق لوحة الترجمة">إغلاق</button>
+        </div>
+        <p id="genshinLiveOcrSummary"></p>
+        <div id="genshinLiveOcrLines"></div>
+      </aside>
+
+      <div class="info-card" id="genshinArabicGlossaryCard">
+        <b>استيراد قاموس تعريب عربي موثوق</b>
+        <p class="notice">استورد ملف JSON تملك حق استخدامه ويحتوي على ترجمات الشخصيات والأسلحة والآثار والحوارات. يجب أن يتضمن اسم المصدر ورابط HTTPS والترخيص، وتُحفظ الترجمات محلياً مع مصدرها.</p>
+        <label class="manager-field" for="genshinGlossaryFile">ملف القاموس العربي JSON</label>
+        <input class="manager-input" id="genshinGlossaryFile" type="file" accept="application/json,.json">
+        <div class="manager-actions"><button class="primary" type="button" onclick="importGenshinArabicGlossary()">فحص واستيراد القاموس</button><button class="small-btn" type="button" onclick="exportGenshinArabicGlossaryBackup()">تصدير نسخة احتياطية</button></div>
+        <p class="manager-status" id="genshinGlossaryStatus" role="status" aria-live="polite">لم يتم استيراد قاموس خارجي بعد.</p>
+        <p class="notice" id="genshinGlossarySources">—</p>
+        <p class="notice" id="genshinGlossaryCoverage" aria-live="polite">ستظهر أعداد الترجمات بعد تحميل القاموس.</p>
+        <p class="notice">لا يستورد هذا القسم ملفات اللعبة أو الحزم المحمية. المفاتيح الأصلية تبقى ثابتة، والتعارضات تُرفض بدلاً من استبدال ترجمة سابقة.</p>
+      </div>
+      <p class="eyebrow">Genshin Impact · سجل محلي</p>
+      <h1>متابعة الاستكشاف</h1>
+      <p class="sub">سجّل ما اكتشفته بنفسك، وتابع المتبقي لكل منطقة. لا يقرأ التطبيق تقدم حسابك تلقائياً بعد؛ هذا السجل يدوي ومحفوظ على هاتفك.</p>
+      <div class="info-card"><b>خريطة Teyvat التفاعلية الرسمية</b><p class="notice">افتح خريطة HoYoverse لمراجعة مواقع الصناديق والتماثيل ونقاط الانتقال والعناصر، ثم سجّل ما أنجزته هنا.</p><a class="small-btn" href="https://genshin.hoyoverse.com/en/map" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">فتح خريطة Genshin الرسمية</a></div>
+      <div class="info-card">
+        <b>استيراد مواقع الخريطة الرسمية</b>
+        <p class="notice">حمّل ملفات المصدر من مستودع البيانات ثم اخترها هنا: points.json وlabels.json وareas.json وmaps.json وfloors.json، وmeta.json الخاص بالخريطة المختارة. يعالج التطبيق منطقة واحدة في كل مرة ويحفظها محلياً. ملف meta.json اختياري للاستيراد، ومطلوب لعرض الخريطة.</p>
+        <p class="notice"><a href="https://github.com/kxxoling/genshin-map-data/tree/main/data" target="_blank" rel="noopener noreferrer">فتح ملفات بيانات الخرائط</a></p>
+        <label class="manager-field" for="genshinSourcePoints">ملف النقاط points.json</label>
+        <input class="manager-input" id="genshinSourcePoints" type="file" accept="application/json,.json">
+        <label class="manager-field" for="genshinSourceLabels">ملف التصنيفات labels.json</label>
+        <input class="manager-input" id="genshinSourceLabels" type="file" accept="application/json,.json">
+        <label class="manager-field" for="genshinSourceAreas">ملف المناطق areas.json</label>
+        <input class="manager-input" id="genshinSourceAreas" type="file" accept="application/json,.json">
+        <label class="manager-field" for="genshinSourceMaps">ملف الخرائط maps.json</label>
+        <input class="manager-input" id="genshinSourceMaps" type="file" accept="application/json,.json">
+        <label class="manager-field" for="genshinSourceFloors">ملف الطوابق floors.json</label>
+        <input class="manager-input" id="genshinSourceFloors" type="file" accept="application/json,.json">
+        <label class="manager-field" for="genshinSourceMeta">بيانات الخريطة meta.json (من مجلد الخريطة المختارة)</label>
+        <input class="manager-input" id="genshinSourceMeta" type="file" accept="application/json,.json">
+        <button class="small-btn" type="button" onclick="loadGenshinOfficialSource()">تحميل ملفات المصدر الأساسية</button>
+        <label class="manager-field" for="genshinSourceMap">الخريطة</label>
+        <select class="manager-input" id="genshinSourceMap" onchange="populateGenshinSourceAreas()"></select>
+        <label class="manager-field" for="genshinSourceArea">المنطقة</label>
+        <select class="manager-input" id="genshinSourceArea"></select>
+        <button class="primary" id="genshinMapImportButton" type="button" onclick="importGenshinOfficialArea()">استيراد المنطقة المحددة</button>
+        <button class="small-btn" id="genshinMapImportCancel" type="button" onclick="cancelGenshinOfficialImport()" disabled style="display:none">إلغاء الاستيراد والتراجع</button>
+        <button class="small-btn" type="button" onclick="openGenshinMapViewer()">عرض الخريطة والعلامات المستوردة</button>
+        <p class="notice" id="genshinMapCatalogSummary" aria-live="polite">جارٍ تحميل فهرس المواقع…</p>
+        <p class="notice" id="genshinMapCatalogRegions">—</p>
+        <p class="manager-status" id="genshinMapCatalogStatus" role="status">الفهرس منفصل عن سجل تقدمك. لا تُستبدل المواقع السابقة.</p>
+        <p class="notice">تنبيه: ملفات البيانات نفسها غير مشمولة برخصة MIT للمستودع؛ راجع شروط المصدر قبل إعادة توزيعها.</p>
+      </div>
+      <div class="info-card" id="genshinMapViewerCard" style="display:none">
+        <div class="section-head"><h2>خريطة الاستكشاف</h2><span class="count">سحب للتحريك · قرص للتكبير</span></div>
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <button class="small-btn" type="button" onclick="window.genshinMapViewerZoomIn&&window.genshinMapViewerZoomIn()">＋ تكبير</button>
+          <button class="small-btn" type="button" onclick="window.genshinMapViewerZoomOut&&window.genshinMapViewerZoomOut()">－ تصغير</button>
+          <button class="small-btn" type="button" onclick="window.genshinMapViewerReset&&window.genshinMapViewerReset()">إعادة التوسيط</button>
+        </div>
+        <canvas id="genshinMapCanvas" aria-label="خريطة Genshin التفاعلية" style="display:block;width:100%;height:420px;border:1px solid var(--line);border-radius:14px;touch-action:none;background:#1b2720"></canvas>
+        <p class="notice" id="genshinMapSelected" aria-live="polite">اضغط على علامة لعرض معلوماتها.</p>
+        <div class="info-card" style="margin-top:10px">
+          <strong>مراجعة تطابق موضع اللاعب مع الفهرس</strong>
+          <p class="notice">الصق إسقاطاً مكانياً سابقاً بصيغة JSON لمراجعته مع العلامة المحددة. هذه مقارنة وصفية غير مؤكدة ولا تسمح بالتنقل الآلي.</p>
+          <p class="notice" id="genshinWaypointSelectedInfo" aria-live="polite">حدد علامة من الخريطة لعرض بياناتها.</p>
+          <textarea id="genshinWaypointPlayerProjection" class="manager-input" rows="4" spellcheck="false" placeholder="ألصق كائن JSON الناتج من projectPlayerPosition، مع بيانات available وsource وmapId وregion وfloor وx وy وcapturedAtMs."></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="small-btn" type="button" onclick="window.loadLatestGenshinWaypointProjection&&window.loadLatestGenshinWaypointProjection()">جلب أحدث إسقاط ومراجعته</button>
+            <button class="small-btn" type="button" onclick="window.reviewSelectedGenshinWaypointProjection&&window.reviewSelectedGenshinWaypointProjection()">مراجعة البيانات الملصقة</button>
+          </div>
+          <p class="notice" id="genshinWaypointProjectionResult" role="status" aria-live="polite">لم تُجرَ مقارنة بعد.</p>
+          <div class="info-card" style="margin-top:8px">
+            <strong>أقرب العلامات المرشحة</strong>
+            <p class="notice" id="genshinWaypointCandidatesSummary" aria-live="polite">اجلب أحدث إسقاط لعرض أقرب العلامات المتوافقة.</p>
+            <ol id="genshinWaypointCandidates"></ol>
+            <p class="notice">المسافة وΔX وΔY والزاوية تصف الفرق في إحداثيات الفهرس فقط. اتجاه مواجهة اللاعب (الكاميرا/الشخصية) غير متاح حالياً من رصد الخريطة المصغّرة، لذلك لا نستنتج أنه يواجه العلامة ولا ننفذ حركة تلقائية.</p>
+          </div>
+        </div>
+        <div id="genshinMarkerStatusControls" style="display:none;gap:8px;flex-wrap:wrap;margin:8px 0">
+          <button class="small-btn" id="genshinMarkerStatusDone" type="button" onclick="window.setSelectedGenshinMarkerStatus&&window.setSelectedGenshinMarkerStatus('done')">تسجيل: تم العثور عليه</button>
+          <button class="small-btn" id="genshinMarkerStatusPending" type="button" onclick="window.setSelectedGenshinMarkerStatus&&window.setSelectedGenshinMarkerStatus('pending')">إعادة إلى غير مكتمل</button>
+          <button class="small-btn" id="genshinMarkerStatusSkipped" type="button" onclick="window.setSelectedGenshinMarkerStatus&&window.setSelectedGenshinMarkerStatus('skipped')">تخطي هذا الموقع</button>
+        </div>
+        <p class="notice">تعتمد صورة الخريطة على مربعات HoYoverse عبر الإنترنت؛ أما العلامات المستوردة فمحفوظة محلياً. لا تُحمّل صورة الخريطة دون اتصال.</p>
+      </div>
+      <div class="info-card">
+        <div class="section-head"><h2>التقدم المسجل</h2><strong id="genshinTrackerPercent">0%</strong></div>
+        <div class="genshin-progress-track"><span id="genshinTrackerProgress"></span></div>
+        <p class="notice" id="genshinTrackerSummary">لم تُضف عناصر بعد.</p>
+        <div id="genshinTypeSummary" class="notice" aria-live="polite">سيظهر تفصيل التصنيفات بعد تسجيل العناصر.</div>
+      </div>
+      <div class="info-card">
+        <b>إضافة عنصر استكشاف</b>
+        <label class="manager-field" for="genshinRegionInput">اسم المنطقة</label>
+        <input class="manager-input" id="genshinRegionInput" list="genshinRegions" maxlength="100" placeholder="اختر منطقة أو اكتب اسماً مخصصاً"><datalist id="genshinRegions"></datalist>
+        <label class="manager-field" for="genshinTitleInput">العنصر أو المهمة</label>
+        <input class="manager-input" id="genshinTitleInput" maxlength="160" placeholder="مثال: نقطة انتقال قرب المدينة">
+        <label class="manager-field" for="genshinTypeInput">التصنيف</label>
+        <select class="manager-input" id="genshinTypeInput">
+          <option value="waypoint">نقطة انتقال</option><option value="statue">تمثال السبعة</option>
+          <option value="chest">صندوق</option><option value="oculus">Oculus</option>
+          <option value="puzzle">لغز</option><option value="hidden_area">منطقة مخفية</option>
+          <option value="world_quest">مهمة عالمية</option><option value="archon_quest">مهمة رئيسية</option>
+          <option value="other">أخرى</option>
+        </select>
+        <label class="manager-field" for="genshinNoteInput">ملاحظة اختيارية</label>
+        <input class="manager-input" id="genshinNoteInput" maxlength="1000" placeholder="وصف أو موقع تقريبي">
+        <button class="primary" type="button" onclick="addGenshinTrackerEntry()">إضافة إلى السجل</button>
+      </div>
+      <div class="section-head"><h2>العناصر المسجلة</h2><select class="manager-input" id="genshinRegionFilter" style="width:auto;max-width:55%;margin:0"><option value="">كل المناطق</option></select></div>
+      <div class="manager-list" id="genshinTrackerList"><div class="empty">جارٍ تحميل السجل المحلي…</div></div>
+      <div class="section-head"><h2>فهرس المهام</h2></div>
+      <div class="info-card">
+        <b>المهام الرئيسية والعالمية والقصصية</b>
+        <p class="notice">أضف المهام مع مصدر موثوق، واربط المتطلبات بمعرّفات مهام موجودة. الفهرس يبدأ فارغاً ولا يفترض بيانات غير مؤكدة.</p>
+        <label class="manager-field" for="genshinQuestType">نوع المهمة</label>
+        <select class="manager-input" id="genshinQuestType"><option value="archon">مهمة رئيسية</option><option value="world">مهمة عالمية</option><option value="story">قصص الشخصيات</option><option value="hangout">لقاءات (Hangout)</option><option value="commission">تكليف يومي</option></select>
+        <label class="manager-field" for="genshinQuestTitle">عنوان المهمة</label><input class="manager-input" id="genshinQuestTitle" maxlength="180" placeholder="اسم المهمة كما في المصدر">
+        <label class="manager-field" for="genshinQuestChapter">الفصل</label><input class="manager-input" id="genshinQuestChapter" maxlength="180" placeholder="الفصل أو الحلقة إن وُجدت">
+        <label class="manager-field" for="genshinQuestSeries">السلسلة</label><input class="manager-input" id="genshinQuestSeries" maxlength="180" placeholder="اسم سلسلة المهام">
+        <label class="manager-field" for="genshinQuestRegion">المنطقة</label><input class="manager-input" id="genshinQuestRegion" maxlength="100" placeholder="المنطقة إن كانت معروفة">
+        <label class="manager-field" for="genshinQuestPrereqs">معرّفات المتطلبات (افصل بينها بفواصل)</label><input class="manager-input" id="genshinQuestPrereqs" maxlength="500" placeholder="اتركه فارغاً إن لم توجد متطلبات موثقة">
+        <label class="manager-field" for="genshinQuestSource">مرجع المصدر</label><input class="manager-input" id="genshinQuestSource" maxlength="240" placeholder="اسم الموقع أو المرجع">
+        <label class="manager-field" for="genshinQuestSourceUrl">رابط المصدر HTTPS (اختياري)</label><input class="manager-input" id="genshinQuestSourceUrl" maxlength="500" placeholder="https://...">
+        <button class="primary" type="button" onclick="addGenshinQuest()">إضافة إلى فهرس المهام</button>
+        <p class="manager-status" id="genshinQuestStatus" role="status">الفهرس محلي على هذا الجهاز.</p>
+      </div>
+      <div class="info-card">
+      <div class="info-card">
+        <b>استيراد فهرس عناوين المهام</b>
+        <p class="notice">يمكن استيراد ملف JSON من مصدر البيانات الخارجي. سيُحفظ المعرّف والعنوان فقط؛ لا تُنسخ الحوارات، ولا يُخمن نوع المهمة أو فصلها أو متطلباتها. ستظهر المهام الجديدة كـ«غير مصنفة» حتى تراجعها.</p>
+        <a class="small-btn" href="https://raw.githubusercontent.com/hbprotoss/genshin-story-data/master/export/mission_filtered.json" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">فتح ملف عناوين المصدر JSON</a>
+        <label class="manager-field" for="genshinQuestDatasetFile">اختيار ملف JSON بعد تنزيله</label>
+        <input class="manager-input" id="genshinQuestDatasetFile" type="file" accept="application/json,.json" onchange="importGenshinQuestDataset(this)">
+      </div>
+        <div class="section-head"><h2>المهام المسجلة</h2><select class="manager-input" id="genshinQuestTypeFilter" style="width:auto;max-width:55%;margin:0"><option value="">كل الأنواع</option><option value="archon">رئيسية</option><option value="world">عالمية</option><option value="story">قصص</option><option value="hangout">لقاءات</option><option value="commission">تكليف يومي</option><option value="unclassified">غير مصنفة</option></select></div>
+        <p class="notice" id="genshinQuestSummary">لا توجد مهام مسجلة بعد.</p>
+        <div class="manager-list" id="genshinQuestList"><div class="empty">جارٍ تحميل فهرس المهام…</div></div>
+      </div>
+      <div class="info-card">
+        <b>نسخ بياناتك واستعادتها</b>
+        <p class="notice">يمكنك تصدير السجل أو استيراد نسخة سابقة. الاستيراد يستبدل السجل الحالي بعد التحقق من الملف.</p>
+        <div class="manager-actions"><button class="small-btn" type="button" onclick="exportGenshinProgress()">تصدير السجل</button><label class="small-btn" for="genshinImportFile" style="text-align:center">اختيار ملف للاستيراد</label><input id="genshinImportFile" type="file" accept="application/json,.json" style="display:none" onchange="importGenshinProgress()"></div>
+        <p class="manager-status" id="genshinTrackerStatus" role="status">البيانات محفوظة محلياً على هذا الجهاز.</p>
+      </div>
+    </section>
+
+    <section id="settingsPage" class="page">
+      <p class="eyebrow">تفضيلات التطبيق</p><h1>الإعدادات</h1>
+      <div class="info-card"><b>الموافقة قبل التغيير</b><p style="margin-top:7px">سيطلب المساعد موافقتك قبل اعتماد أي تحديث أو تعديل مؤثر.</p></div>
+      <div class="info-card"><b>خصوصية بيانات اللعب</b><p style="margin-top:7px">تبقى بيانات اللعب محلية افتراضياً. لا تُرسل لقطة شاشة إلى خادم Lumine 2 إلا عند إعداد الاتصال والضغط يدوياً على زر التحليل.</p></div>
+      <div class="info-card"><b>معايرة أزرار Genshin Impact</b><p style="margin-top:7px">حدد مراكز الأزرار ومناطق الحركة والكاميرا من صورة لعبتك الفعلية. لا تُنفذ أي حركة أثناء المعايرة.</p><button class="small-btn" type="button" onclick="openGenshinCalibration()">بدء معايرة الشاشة</button><button class="small-btn" type="button" onclick="clearGenshinCalibration()">مسح المعايرة</button><p class="notice" id="genshinCalibrationStatus">لم تُسجل معايرة بعد.</p></div>
+      <div class="info-card" id="lumineSettings">
+        <b>اتصال نموذج Lumine 2 للرؤية</b>
+        <p style="margin-top:7px">أدخل بيانات خادمك الآمن. لا تُحفظ هذه البيانات في التخزين المحلي، ورمز الوصول يبقى في ذاكرة الجلسة فقط. لا تستخدم عنواناً إلا إذا كان خادمك موثوقاً ويدعم HTTPS.</p>
+        <label class="lumine-field" for="lumineBaseUrl">عنوان الخادم الأساسي (HTTPS)</label>
+        <input class="lumine-input" id="lumineBaseUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://your-private-server.example">
+        <label class="lumine-field" for="lumineToken">رمز الوصول (اختياري إذا كان الخادم لا يتطلبه)</label>
+        <input class="lumine-input" id="lumineToken" type="password" autocomplete="off" placeholder="Bearer token">
+        <label class="lumine-field" for="lumineModel">اسم النموذج كما يتوقعه الخادم</label>
+        <input class="lumine-input" id="lumineModel" type="text" autocomplete="off" placeholder="model-name">
+        <label class="lumine-field" for="luminePrompt">System prompt الخاص بتثبيت Lumine 2</label>
+        <textarea class="lumine-input lumine-textarea" id="luminePrompt" autocomplete="off" placeholder="ألصق default_prompt.txt من تثبيت Lumine 2، مع placeholders كما هي"></textarea>
+        <label class="lumine-field" for="lumineInstruction">تعليمات جلسة اللعبة</label>
+        <input class="lumine-input" id="lumineInstruction" type="text" value="Analyze the current Genshin Impact mobile screen. Do not invent controls." autocomplete="off">
+        <div class="actions"><button class="primary" type="button" onclick="connectLumine2()">حفظ الاتصال في الذاكرة</button><button class="secondary" type="button" onclick="disconnectLumine2()">قطع الاتصال</button></div>
+        <button class="small-btn" type="button" onclick="analyzeLumine2Frame()">تحليل صورة الشاشة الآن</button>
+        <div class="lumine-status" id="lumineStatus" role="status">غير متصل. لا يوجد خادم Lumine 2 مضبوط.</div>
+        <p class="notice">هذه الخطوة ترسل لقطة الشاشة إلى خادمك عند الضغط على التحليل. يحوّل التطبيق الأفعال المعروفة إلى معاينة تحكم لمس وفق معايرة هاتفك، لكنه لا ينفذها تلقائياً. لا تشغّل التحكم الآلي قبل اختبار الخادم والمعايرة على جهازك.</p>
+      </div>
+      <div class="info-card" id="nativeRuntimeSettings">
+        <b>فحص توافق الهاتف للصوت</b>
+        <p style="margin-top:7px">يعرض معمارية الجهاز ومعمارية عملية التطبيق وإصدار Android. لا ينزّل مكتبات ولا يطلب إذن الميكروفون.</p>
+        <div class="actions"><button class="small-btn" type="button" onclick="inspectGameMindDeviceRuntime()">فحص معمارية الهاتف</button></div>
+        <p class="notice" id="nativeRuntimeStatus" role="status">لم يُجرَ الفحص بعد.</p>
+      </div>
+      <div class="info-card" id="arabicVoiceModelSettings">
+        <b>حزم الصوت العربي الفصيح (مرحلة تجهيز الملفات)</b>
+        <p style="margin-top:7px">نزّل ملفات التعرف على الكلام Moonshine Arabic أو ملفات تحويل النص إلى كلام Nabra MSA. يبدأ التنزيل فقط عند ضغط الزر، وتُفحص بصمات SHA-256 قبل تثبيت الملفات في مساحة التطبيق الخاصة.</p>
+        <div class="actions">
+          <button class="small-btn" id="voiceAsrInstallButton" type="button" onclick="installGameMindVoiceModel('moonshine-ar-v2','voiceAsrInstallStatus','voiceAsrInstallButton')">تنزيل نموذج التعرف العربي (Moonshine)</button>
+          <button class="small-btn" id="voiceTtsInstallButton" type="button" onclick="installGameMindVoiceModel('nabra-82m-msa-int8','voiceTtsInstallStatus','voiceTtsInstallButton')">تنزيل صوت الفصحى (Nabra)</button>
+        </div>
+        <p class="notice" id="voiceAsrInstallStatus" role="status">Moonshine: لم يتم تثبيت الملفات.</p>
+        <p class="notice" id="voiceTtsInstallStatus" role="status">Nabra: لم يتم تثبيت الملفات.</p>
+        <div class="button-row"><button class="small-btn" type="button" onclick="speakArabicTtsSample()">جرّب النطق العربي</button><button class="small-btn" type="button" onclick="stopArabicTts()">إيقاف النطق</button></div>
+        <p class="notice" id="voiceTtsPlaybackStatus" role="status">النطق المحلي غير مشغّل بعد.</p>
+        <div class="button-row" id="arabicVoiceCaptureControls">
+          <button class="small-btn" id="voiceCaptureStart" type="button" onclick="startArabicVoiceCapture()">بدء التسجيل بالضغط</button>
+          <button class="small-btn" id="voiceCaptureStop" type="button" onclick="stopArabicVoiceCapture()" disabled>إيقاف واستخراج النص</button>
+          <button class="small-btn" id="voiceCaptureCancel" type="button" onclick="cancelArabicVoiceCapture()" disabled>إلغاء التسجيل</button>
+        </div>
+        <p class="notice" id="voiceCaptureStatus" role="status">التسجيل غير نشط. اضغط بدء التسجيل لمنح إذن الميكروفون عند الحاجة.</p>
+        <label for="voiceTranscriptReview">النص المستخرج — راجعه وعدّله قبل الإرسال</label>
+        <textarea id="voiceTranscriptReview" rows="4" maxlength="1200" style="width:100%;box-sizing:border-box;margin-top:8px;background:#101713;color:#fff;border:1px solid #53685c;border-radius:8px;padding:10px" placeholder="سيظهر النص العربي هنا بعد إيقاف التسجيل..."></textarea>
+        <div class="button-row">
+          <button class="small-btn" id="voiceTranscriptConfirm" type="button" onclick="confirmArabicVoiceTranscript()" disabled>تأكيد النص وإرساله إلى الذكاء المحلي</button>
+          <button class="small-btn" id="voiceTranscriptClear" type="button" onclick="clearArabicVoiceTranscript()">مسح النص</button>
+        </div>
+        <p class="notice" id="voiceAiResponse" role="status">لن يُرسل النص إلى النموذج المحلي قبل ضغط زر التأكيد.</p>
+        <p class="notice">هذه الملفات للفصحى فقط. Moonshine يخضع لترخيص Moonshine Community License للنماذج غير الإنجليزية، وتُراجع شروطه قبل الاستخدام؛ بينما Nabra بترخيص Apache-2.0. التسجيل الآن عبر زر صريح، ويُطلب إذن الميكروفون عند أول استخدام فقط. الحد الأقصى 20 ثانية، والصوت يبقى في الذاكرة المؤقتة على الجهاز ولا يُحفظ أو يُرسل إلى الشبكة. أوقف التسجيل لمراجعة النص وتعديله؛ ولا يُرسل إلى النموذج المحلي إلا بعد ضغط زر التأكيد. يتطلب التعرف تضمين بناء Sherpa الاختياري وتثبيت ملفات Moonshine.</p>
+      </div>
+      <div class="info-card" id="localVisionSettings">
+        <b>الرؤية المحلية متعددة الوسائط (تجريبية)</b>
+        <p style="margin-top:7px">حمّل نموذج GGUF النصي ثم اختر ملف mmproj المتوافق معه من الشريط العلوي في Android. بعد بدء مراقبة الشاشة، يمكنك طلب وصف الإطار الحالي محلياً. لا تُرسل الصورة إلى خادم ولا تنفّذ هذه الميزة أي ضغطات أو حركات.</p>
+        <label class="notice" style="display:flex;align-items:center;gap:9px"><input id="agentVisionEnabled" type="checkbox" style="width:auto;margin:0" onchange="setGameMindAgentVisionEnabled(this.checked)">استخدم الرؤية متعددة الوسائط أثناء دورة الوكيل (اختياري ويتطلب mmproj متوافقاً)</label>
+        <div class="actions">
+          <button class="small-btn" id="localVisionAnalyzeButton" type="button" onclick="analyzeGameMindVisionFrame()">تحليل صورة الشاشة محلياً</button>
+        </div>
+        <p class="notice" id="localVisionStatus" role="status">يتطلب نموذج GGUF وملف mmproj ومراقبة شاشة نشطة.</p>
+      </div>
+      <div class="info-card" id="arabicOcrSettings">
+        <b>ملفات OCR العربي (تجريبي)</b>
+        <p style="margin-top:7px">بعد تحميل النموذج المحلي وربط Android، ينزّل هذا الزر نماذج الكشف والتعرّف وملف قاموس العربية الرسمي إلى مساحة التطبيق الخاصة، ويتحقق من SHA-256 وتوافق موترات ONNX، ثم يسجّل محرك PaddleOCR. اضغط زر التفعيل لاختياره؛ تبقى نماذج OCR محمّلة عند أول تحليل فقط.</p>
+        <div class="actions">
+          <button class="small-btn" id="arabicOcrInstallButton" type="button" onclick="installGameMindArabicOcrModels()">تنزيل ملفات OCR العربي والتحقق منها</button>
+          <button class="secondary" id="arabicOcrActivateButton" type="button" onclick="activateGameMindArabicOcr()">تفعيل محرك OCR العربي</button>
+          <button class="secondary" id="latinOcrActivateButton" type="button" onclick="activateGameMindLatinOcr()">العودة إلى OCR اللاتيني</button>
+        </div>
+        <p class="notice" id="arabicOcrInstallStatus" role="status">لم يتم تنزيل ملفات OCR العربي بعد.</p>
+      </div>
+      <div class="info-card" id="toolRegistrySettings">
+        <b>سجل الأدوات والصلاحيات</b>
+        <p style="margin-top:7px">الأداة لا تعمل قبل منحك الإذن. يمكن سحب الإذن في أي وقت؛ ويُسجل النظام عمليات المنح والسحب والاستدعاء.</p>
+        <div class="manager-list" id="toolRegistryList"><div class="empty">لم يتم تحميل سجل الأدوات بعد.</div></div>
+        <p class="notice" id="toolRegistryStatus" role="status">الأدوات المحلية المتاحة ستظهر هنا.</p>
+      </div>
+      <div class="info-card" id="updateLabSettings">
+        <b>مختبر التحديثات المعزول</b>
+        <p style="margin-top:7px">تستطيع تجهيز وصف تحديث ومحتواه للمراجعة. يتحقق التطبيق من SHA-256؛ اعتماد الملف المتحقق منه يسجل قرارك فقط؛ لا يوجد تثبيت أو تشغيل تلقائي. اعتماد الملف المنزّل منفصل عن اعتماد بيان التحديث اليدوي.</p>
+        <label class="manager-field" for="labUpdateId">معرّف التحديث</label><input class="manager-input" id="labUpdateId" maxlength="50" placeholder="voice-pack-01">
+        <label class="manager-field" for="labUpdateVersion">الإصدار</label><input class="manager-input" id="labUpdateVersion" maxlength="30" placeholder="1.0.0">
+        <label class="manager-field" for="labUpdateSource">مصدر HTTPS</label><input class="manager-input" id="labUpdateSource" type="url" placeholder="https://example.org/update">
+        <label class="manager-field" for="labUpdateHash">SHA-256 المتوقع</label><input class="manager-input" id="labUpdateHash" maxlength="64" placeholder="64 حرفاً سداسياً">
+        <label class="manager-field" for="labUpdatePayload">محتوى/بيان التحديث للمراجعة</label><textarea class="manager-input" id="labUpdatePayload" rows="3" placeholder="ألصق بيان التحديث أو النص الذي تريد التحقق منه"></textarea>
+        <div class="manager-actions"><button class="small-btn" type="button" onclick="downloadGameMindUpdate()">تنزيل الملف والتحقق منه على Android</button><button class="small-btn" id="approveDownloadedUpdate" style="display:none" type="button" onclick="approveDownloadedGameMindUpdate()">اعتماد الملف المنزّل للمراجعة</button><button class="small-btn reject" id="discardDownloadedUpdate" style="display:none" type="button" onclick="discardDownloadedGameMindUpdate()">رفض الملف وحذفه</button><button class="small-btn" type="button" onclick="stageGameMindUpdate()">تجهيز بيان يدوي</button><button class="small-btn" type="button" onclick="verifyGameMindUpdate()">التحقق من SHA-256</button><button class="small-btn" type="button" onclick="approveGameMindUpdate()">موافقة وتسجيل محلي</button></div>
+        <p class="manager-status" id="updateLabStatus" role="status">لا توجد تحديثات مجهزة.</p>
+        <div class="manager-list" id="updateLabList"></div>
+      </div>
+      <div class="info-card" id="adapterManagerSettings">
+        <b>محولات الألعاب</b>
+        <p style="margin-top:7px">واجهة موحدة لتوسعة دعم الألعاب. إضافة محول جديد لا تفعّل التحكم تلقائياً؛ يلزم اختباره ومعايرته وموافقتك.</p>
+        <div class="manager-list" id="gameAdapterList"><div class="empty">لم تسجل محولات إضافية بعد.</div></div>
+        <p class="notice">المحول الحالي لـ Genshin ما زال يستخدم مسار الوكيل والمعايرة الحاليين؛ هذه القائمة مخصصة للتوسعة دون تغيير النواة.</p>
+      </div>
+      <div class="info-card" id="agentManagerSettings">
+        <b>إدارة الوكلاء</b>
+        <p style="margin-top:7px">عرض الوكلاء المسجلين وحالتهم، مع أوامر إيقاف مؤقت واستئناف وإيقاف. التحكم يبقى مقفلاً حتى تفعيله صراحة.</p>
+        <label class="manager-field" for="genshinAgentGoal">هدف جلسة Genshin Impact</label>
+        <input class="manager-input" id="genshinAgentGoal" type="text" maxlength="240" placeholder="اكتب هدفاً واضحاً تريد من الوكيل العمل عليه">
+        <p class="notice">لن يبدأ الوكيل بهدف عام أو فارغ. سيستخدم الهدف لتوجيه التخطيط، ولا يُعدّ ذلك دليلاً تلقائياً على اكتماله.</p>
+        <div class="manager-actions"><button class="small-btn" type="button" onclick="startManagedGameMindAgent()">تشغيل بعد تفعيل التحكم والمعايرة</button><button class="small-btn" type="button" onclick="refreshGameMindAgents()">تحديث الحالة</button><button class="small-btn" type="button" onclick="pauseManagedGameMindAgent()">إيقاف مؤقت</button><button class="small-btn" type="button" onclick="resumeManagedGameMindAgent()">استئناف</button><button class="small-btn" type="button" onclick="stopManagedGameMindAgent()">إيقاف الوكيل</button></div>
+        <div class="manager-list" id="agentManagerList"><div class="empty">لم يتم ربط وكيل بعد.</div></div>
+        <p class="manager-status" id="agentManagerStatus" role="status">بانتظار ربط خدمات Android.</p>
+        <section class="info-card" id="genshinCombatHealthPanel" aria-live="polite">
+          <b>مراقبة أشرطة الصحة — Genshin</b>
+          <p class="manager-status" id="genshinCombatHealthSummary">بانتظار ملاحظة إطار اللعبة. يلزم تحديد مناطق الأشرطة في المعايرة أولاً.</p>
+          <div class="manager-card" id="genshinCombatControlPanel"><b>رصد تسميات أزرار القتال</b><p class="manager-status" id="genshinCombatControlSummary">بانتظار ملاحظة OCR ومعايرة أزرار التحكم.</p><div class="manager-list" id="genshinCombatControlList"><div class="empty">لا توجد مطابقات حالية.</div></div><p class="notice">هذه مطابقة مرئية تقريبية قرب نقاط المعايرة فقط؛ لا تثبت أن الزر قابل للتفعيل ولا تنفذ أي لمس.</p></div>
+          <div class="manager-card" id="genshinCombatOcrHealthPanel"><b>إشارات الصحة من OCR</b><p class="manager-status" id="genshinCombatOcrHealthSummary">بانتظار قراءة نصية من الشاشة.</p><div class="manager-list" id="genshinCombatOcrHealthList"><div class="empty">لا توجد إشارات نصية بعد.</div></div>
+          <div class="manager-card" id="genshinEnemyCombatPanel"><b>تقييم حالة الخصوم</b><p class="manager-status" id="genshinEnemyCombatSummary">بانتظار مؤشرات OCR ومناطق أشرطة الخصوم.</p><div class="manager-list" id="genshinEnemyCombatList"><div class="empty">لا توجد إشارات عن الخصوم بعد.</div></div><p class="notice">عدد الخصوم المقروء وأشرطة الصحة المعايرة مؤشرات غير مؤكدة، ولا توجه الهجمات أو الحركة.</p></div><p class="notice">هذه نصوص تعرّف عليها OCR وليست قياساً مؤكداً للصحة؛ قد تكون غير دقيقة أو تخص عنصراً آخر في الواجهة.</p></div>
+          <div class="manager-list" id="genshinCombatHealthList"><div class="empty">لا توجد قراءة حالية.</div></div>
+          <p class="notice">النتائج تقديرات لامتداد اللون داخل مناطق حددتها يدوياً، وليست نسبة صحة مؤكدة ولا تُستخدم لاتخاذ إجراء تحكم تلقائي.</p>
+        </section>
+        <section class="info-card" id="genshinTaskProgressPanel" aria-live="polite">
+          <b>سجل تقدم مهمة Genshin</b>
+          <p class="manager-status" id="genshinTaskProgressSummary">لا توجد ملاحظات مسجلة لهذه الجلسة بعد.</p>
+          <div class="manager-list" id="genshinTaskEvidenceList"><div class="empty">ستظهر الأدلة بعد بدء الملاحظة.</div></div>
+          <label class="manager-field" for="genshinTaskStepsInput">خطوات الهدف الفرعية (كل خطوة في سطر مستقل)</label>
+          <textarea class="manager-input" id="genshinTaskStepsInput" rows="3" maxlength="2200" placeholder="الوصول إلى المدخل&#10;إنجاز التحدي&#10;استلام المكافأة"></textarea>
+          <div class="manager-actions">
+            <button class="small-btn" type="button" onclick="suggestGenshinTaskSteps()">اقترح خطوات بالذكاء الاصطناعي</button>
+            <button class="small-btn" type="button" onclick="approveGenshinTaskStepSuggestions()">مراجعة واعتماد الاقتراح</button>
+            <button class="small-btn" type="button" onclick="setGenshinTaskSteps()">اعتماد الخطوات المكتوبة</button>
+            <button class="small-btn" type="button" onclick="confirmNextGenshinTaskStep()">تأكيد الخطوة الحالية</button>
+            <button class="small-btn" type="button" onclick="verifyNextGenshinTaskStep()">طلب تحقق مستقل</button>
+          </div>
+          <p class="notice" id="genshinTaskSuggestionSummary">اقتراحات الذكاء الاصطناعي غير معتمدة ولا تُستخدم قبل موافقتك.</p>
+          <div class="manager-list" id="genshinTaskSuggestionsList"><div class="empty">لم تُنشأ اقتراحات بعد.</div></div>
+          <p class="notice" id="genshinTaskStepsSummary">الخطوات التي تؤكدها يدوياً لا تُحسب موثقة حتى يجتاز كل منها مدققاً مستقلاً.</p>
+          <div class="manager-list" id="genshinTaskStepsList"><div class="empty">لم تُحدد خطوات بعد.</div></div>
+          <label class="manager-field" for="genshinSessionCheckpoint">نسخة جلسة احتياطية (اختيارية)</label>
+          <textarea class="manager-input" id="genshinSessionCheckpoint" rows="3" maxlength="30000" placeholder="صدّر نقطة الجلسة والصقها هنا عند الاستعادة لاحقاً"></textarea>
+          <div class="manager-actions">
+            <button class="small-btn" type="button" onclick="exportGenshinSessionCheckpoint()">تصدير نقطة الجلسة</button>
+            <button class="small-btn" type="button" onclick="restoreGenshinSessionCheckpoint()">استعادة نقطة الجلسة</button>
+          </div>
+          <p class="notice">لا تُحفظ هذه النسخة تلقائياً على الجهاز. احتفظ بها بنفسك. الأدلة المستعادة تاريخية ولا تثبت حالة اللعبة الحالية أو إكمال المهمة.</p>
+        </section>
+      </div>
+      <div class="info-card"><b>حول التطبيق</b><p style="margin-top:7px">واجهة Game-Mind-Al.</p></div>
+    </section>
+  </main>
+
+  <nav class="bottom" aria-label="التنقل الرئيسي">
+    <button class="nav active" data-page="home" onclick="showPage('home')"><span class="sym">⌂</span><span>الرئيسية</span></button>
+    <button class="nav" data-page="genshin" onclick="showPage('genshin')"><span class="sym">🧭</span><span>الاستكشاف</span></button>
+    <button class="nav" data-page="games" onclick="showPage('games')"><span class="sym">▦</span><span>الألعاب</span></button>
+    <button class="nav" data-page="progress" onclick="showPage('progress')"><span class="sym">▥</span><span>الإحصائيات</span></button>
+    <button class="nav" data-page="settings" onclick="showPage('settings')"><span class="sym">⚙</span><span>المزيد</span></button>
+  </nav>
+
+  <div class="modal" id="addModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="dialog">
+      <h3 id="modalTitle">إضافة لعبة</h3>
+      <p>اكتب اسم اللعبة لإنشاء مساحة مستقلة لها. يمكنك إضافة التفاصيل لاحقاً.</p>
+      <input id="gameName" maxlength="60" placeholder="اسم اللعبة" autocomplete="off">
+      <div class="actions"><button class="primary" onclick="addGame()">إضافة</button><button class="secondary" onclick="closeModal()">إلغاء</button></div>
+    </div>
+  </div>
+  <div class="modal" id="sessionModal" role="dialog" aria-modal="true" aria-labelledby="sessionTitle">
+    <div class="dialog">
+      <h3 id="sessionTitle">تسجيل جلسة لعب</h3>
+      <p>أدخل مقياساً رقمياً واحداً مثل النقاط أو عدد الانتصارات. تحفظ البيانات على هذا الجهاز.</p>
+      <label for="metricName">اسم المقياس</label><input id="metricName" maxlength="40" placeholder="مثال: النقاط">
+      <label for="metricValue">القيمة</label><input id="metricValue" type="number" step="any" placeholder="مثال: 1200">
+      <label for="sessionNote">ملاحظة (اختياري)</label><input id="sessionNote" maxlength="160" placeholder="ماذا حدث في هذه الجلسة؟">
+      <div class="actions"><button class="primary" onclick="saveSession()">حفظ الجلسة</button><button class="secondary" onclick="closeSessionModal()">إلغاء</button></div>
+    </div>
+  </div>
+  <script src="core/genshin-touch-actions.js"></script>
+  <script src="core/genshin-regions.js"></script>
+  <script src="core/genshin-map-identity-observer.js"></script>
+  <script src="core/genshin-calibration-ui.js"></script>
+  <script src="core/genshin-minimap-observation.js"></script>
+  <script src="core/genshin-minimap-capture.js"></script>
+  <script src="core/game-mind-core.js"></script>
+  <script src="core/game-agent-core.js"></script>
+  <script src="core/game-agent-runtime.js"></script>
+  <script src="core/lumine2-protocol.js"></script>
+  <script src="core/lumine2-http-transport.js"></script>
+  <script src="core/lumine2-client.js"></script>
+  <script src="core/native-model-provider.js"></script>
+  <script src="core/ocr-provider.js"></script>
+  <script src="core/ai-adapter.js"></script>
+  <script src="core/tool-registry.js"></script>
+  <script src="core/update-lab.js"></script>
+  <script src="core/game-adapters.js"></script>
+  <script src="core/agent-manager.js"></script>
+  <script src="core/genshin-progress.js"></script>
+  <script src="core/genshin-quests.js"></script>
+  <script src="core/genshin-localization.js"></script>
+  <script src="core/genshin-localization-import.js"></script>
+  <script src="core/genshin-localization-import-ui.js"></script>
+  <script src="core/genshin-live-ocr-translation.js"></script>
+  <script src="core/genshin-live-ocr-overlay.js"></script>
+  <script src="core/genshin-quests-ui.js"></script>
+  <script src="core/genshin-arabic-patch.js"></script>
+  <script src="core/genshin-map-catalog.js"></script>
+  <script src="core/genshin-official-map-adapter.js"></script>
+  <script src="core/genshin-map-catalog-indexeddb.js"></script>
+  <script src="core/genshin-map-viewer.js"></script>
+  <script src="core/genshin-map-catalog-ui.js"></script>
+  <script src="core/genshin-progress-ui.js"></script>
+  <script src="core/voice-session.js"></script>
+  <script>
+    let lumineTransport=null;
+    let lumineClient=null;
+    let lumineLastParsed=null;
+    function lumineStatus(message){const el=document.getElementById('lumineStatus');if(el)el.textContent=message}
+    window.connectLumine2=function(){
+      try{
+        if(!window.GameMindLumine2Transport||!window.GameMindLumine2Client)throw new Error('ملفات موصل Lumine 2 غير محملة');
+        const baseUrl=document.getElementById('lumineBaseUrl').value.trim();
+        const token=document.getElementById('lumineToken').value;
+        const model=document.getElementById('lumineModel').value.trim();
+        const systemPrompt=document.getElementById('luminePrompt').value;
+        if(!model||!systemPrompt.trim())throw new Error('أدخل اسم النموذج وSystem prompt الرسمي أولاً');
+        if(lumineClient)lumineClient.stop();
+        if(lumineTransport)lumineTransport.stop();
+        lumineTransport=GameMindLumine2Transport.createHttpTransport({baseUrl,token:token||undefined});
+        lumineClient=GameMindLumine2Client.createLumine2Client({
+          transport:lumineTransport,model,systemPrompt,
+          onStateChange:state=>lumineStatus('حالة Lumine 2: '+state.state+(state.message?' · '+state.message:''))
+        });
+        document.getElementById('lumineToken').value='';
+        lumineStatus('تم إعداد الموصل في الذاكرة فقط. لم يُختبر الاتصال بعد؛ اضغط تحليل صورة الشاشة للتحقق.');
+        return true;
+      }catch(error){lumineStatus('تعذر إعداد الاتصال: '+error.message);return false}
+    };
+    window.disconnectLumine2=function(){
+      if(lumineClient)lumineClient.stop();
+      if(lumineTransport)lumineTransport.stop();
+      lumineClient=null;lumineTransport=null;lumineLastParsed=null;
+      document.getElementById('lumineToken').value='';
+      lumineStatus('تم قطع الاتصال ومسح رمز الوصول من ذاكرة الواجهة.');
+    };
+    window.analyzeLumine2Frame=async function(){
+      if(!lumineClient){lumineStatus('اضبط اتصال Lumine 2 أولاً.');return false}
+      if(!nativeProvider){lumineStatus('اتصل بخدمات Android وابدأ التقاط الشاشة أولاً.');return false}
+      const frame=nativeProvider.getLatestFrameDataUrl();
+      if(!frame){lumineStatus('لا توجد لقطة شاشة حديثة. ابدأ مشاركة الشاشة من التطبيق.');return false}
+      const instruction=document.getElementById('lumineInstruction').value.trim();
+      const button=document.querySelector('#lumineSettings button[onclick="analyzeLumine2Frame()"]');
+      if(button)button.disabled=true;
+      lumineStatus('جارٍ إرسال لقطة الشاشة إلى خادم Lumine 2 عبر HTTPS…');
+      try{
+        const raw=await lumineClient.analyzeFrame({imageDataUrl:frame,instruction});
+        lumineLastParsed=GameMindLumine2Protocol.parseOutput(raw);
+        const mapping=GameMindLumine2Protocol.toAndroidActions(lumineLastParsed);
+        const calibration=window.getGenshinCalibration?window.getGenshinCalibration():null;
+        const touchPreview=mapping.supported&&calibration
+          ?mapping.actions.map(action=>GameMindGenshinTouch.compile(action,calibration))
+          :[];
+        const calibrated=!!calibration&&mapping.supported&&touchPreview.length===mapping.actions.length&&touchPreview.every(item=>item.accepted);
+        const actionNames={wait:'انتظار/مراقبة فقط',move_vector:'حركة',camera_drag:'تحريك الكاميرا',tap_button:'ضغط زر'};
+        const preview=mapping.actions.map(action=>action.type==='tap_button'
+          ?actionNames[action.type]+': '+action.button
+          :actionNames[action.type]).join('، ');
+        lumineStatus('نجح تحليل الإطار. الشرائح: '+lumineLastParsed.slices.length+
+          '؛ حركة المؤشر: '+lumineLastParsed.total.dx+','+lumineLastParsed.total.dy+
+          '؛ تحويل الأفعال: '+(mapping.supported?'نجح':'مرفوض: '+mapping.reason)+
+          (mapping.supported?'؛ الوضع الحالي انتظار فقط ولا يرسل لمسات؛ المعايرة: '+(calibrated?'صالحة لفحص الانتظار':'غير متوفرة')+
+          '؛ المعاينة: '+(preview||'لا توجد أفعال'):'')+
+          '. لا تُنفذ هذه المعاينة أي فعل.');
+        return true;
+      }catch(error){lumineStatus('فشل تحليل Lumine 2: '+error.message);return false}
+      finally{if(button)button.disabled=false}
+    };
+    const STORAGE_KEY='game-mind-ai-v1';
+    const engine=new GameMindCore.GameMindEngine({storage:localStorage,storageKey:STORAGE_KEY});
+    const toolRegistry=GameMindTools.createToolRegistry({onAudit:event=>{const status=document.getElementById("toolRegistryStatus");if(status)status.textContent="آخر حدث: "+event.event+" · "+event.id;}});
+    const gameAdapterRegistry=GameMindAdapters.createGameAdapterRegistry();
+    const agentManager=GameMindAgentManager.createAgentManager({onChange:()=>refreshGameMindAgents()});
+    let managedAgentId=null;
+    let stagedUpdateId=null;
+    const UPDATE_LAB_STORAGE_KEY='gamemind-update-lab-pending-v1';
+    const updateLab=GameMindUpdateLab.createUpdateLab({
+      onChange:()=>persistUpdateLabPending(),
+      verify:async({payload,expectedSha256})=>{
+        if(!crypto||!crypto.subtle)throw new Error("Web Crypto غير متاح؛ لا يمكن التحقق على هذا السياق.");
+        const bytes=new TextEncoder().encode(payload);
+        const digest=await crypto.subtle.digest("SHA-256",bytes);
+        const actual=[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");
+        return actual===expectedSha256;
+      },
+      apply:async({id,version,sha256})=>{
+        const approvals=JSON.parse(localStorage.getItem("game-mind-approved-updates-v1")||"[]");
+        approvals.push({id,version,sha256,approvedAt:new Date().toISOString(),mode:"approval-record-only"});
+        localStorage.setItem("game-mind-approved-updates-v1",JSON.stringify(approvals));
+      }
+    });
+    toolRegistry.register({id:"device.runtime.inspect",name:"فحص معمارية الهاتف",description:"قراءة معلومات Android وABI فقط",permission:GameMindTools.RISK.READ,run:()=>window.inspectGameMindDeviceRuntime()});
+    toolRegistry.register({id:"screen.accessibility.inspect",name:"قراءة عناصر الشاشة",description:"قراءة محدودة لعناصر نافذة اللعبة النشطة عبر Accessibility",permission:GameMindTools.RISK.READ,run:()=>window.inspectGameMindAccessibility()});
+    toolRegistry.register({id:"screen.accessibility.click",name:"اختيار عنصر باسم ظاهر",description:"النقر على عنصر واحد فقط عند تطابق الاسم تماماً ووجود نتيجة وحيدة",permission:GameMindTools.RISK.CONTROL,run:input=>window.clickGameMindAccessibilityElement(input&&input.label)});
+    let selectedGameId=null;
+    let nativeProvider=null;
+    let ocrProvider=null;
+    let aiAdapter=null;
+    let gameplayAgent=null;
+    let gameMindInputArmed=false;
+    let inputReadinessMonitor=null;
+    let nativeProviderGeneration=0;
+    let gameMindAgentVisionEnabled=false;
+    const stopInputReadinessMonitor=()=>{if(inputReadinessMonitor!==null){clearInterval(inputReadinessMonitor);inputReadinessMonitor=null;}};
+    const startInputReadinessMonitor=()=>{
+      stopInputReadinessMonitor();
+      const generation=nativeProviderGeneration;
+      const provider=nativeProvider;
+      let monitorId=null;
+      monitorId=setInterval(()=>{
+        if(generation!==nativeProviderGeneration||provider!==nativeProvider){
+          clearInterval(monitorId);
+          if(inputReadinessMonitor===monitorId)inputReadinessMonitor=null;
+          return;
+        }
+        if(!gameMindInputArmed)return;
+        let ready=false;
+        try{ready=window.GameMindAndroid?.isInputReady?.()===true;}catch(_){}
+        if(!ready){
+          gameMindInputArmed=false;
+          provider?.setGameInputEnabled(false);
+          try{window.GameMindAndroid?.disarmInput?.();}catch(_){}
+          if(inputReadinessMonitor===monitorId)stopInputReadinessMonitor();
+          else clearInterval(monitorId);
+          try{gameplayAgent?.stop?.();}catch(_){}
+        }
+      },250);
+      inputReadinessMonitor=monitorId;
+    };
+    window.setGameMindAgentVisionEnabled=function(enabled){
+      gameMindAgentVisionEnabled=enabled===true;
+      const status=document.getElementById('localVisionStatus');
+      if(status)status.textContent=gameMindAgentVisionEnabled
+        ?'تم تفعيل الرؤية داخل الوكيل. يتطلب ملف mmproj متوافقاً؛ سيُرفض التخطيط إذا فشل التحليل أو تغيّر إطار الشاشة.'
+        :'الرؤية داخل الوكيل متوقفة؛ يستخدم الوكيل OCR فقط.';
+      return gameMindAgentVisionEnabled;
+    };
+    window.connectGameMindModel=function(){
+      if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
+      // Fence the previous session before replacing any shared connection state.
+      gameMindInputArmed=false;
+      stopInputReadinessMonitor();
+      try{gameplayAgent?.stop?.();}catch(_){}
+      try{nativeProvider?.setGameInputEnabled(false);}catch(_){}
+      try{window.GameMindAndroid.disarmInput?.();}catch(_){}
+      const previousProvider=nativeProvider;
+      nativeProviderGeneration++;
+      if(previousProvider)previousProvider.dispose();
+      gameplayAgent=null;
+      window.GameMindNativeBridge=window.GameMindNativeBridge||{};
+      const sessionGeneration=nativeProviderGeneration;
+      const sessionBridge=window.GameMindAndroid;
+      nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:sessionBridge,callbackTarget:window.GameMindNativeBridge});
+      const sessionProvider=nativeProvider;
+      ocrProvider=GameMindOcrProvider.createOcrProvider({providers:{latin:sessionProvider,arabic:sessionProvider},preferred:'latin'});
+      const sessionOcrProvider=ocrProvider;
+      const isCurrentSession=()=>sessionGeneration===nativeProviderGeneration&&sessionProvider===nativeProvider;
+      // Gameplay perception consumes only this connection's OCR provider.
+      const recognizeGenshinScreen=()=>isCurrentSession()
+        ?sessionOcrProvider.recognizeLatestFrame()
+        :Promise.reject(new Error('جلسة Android قديمة؛ أُهمل طلب OCR'));
+      // Never reuse landscape touch coordinates while the device is in portrait.
+      const getActiveGenshinCalibration=()=>window.getActiveGenshinCalibration?window.getActiveGenshinCalibration():null;
+      aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
+      gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({
+        provider:{
+          generateText:sessionProvider.generateText,
+          recognizeLatestFrame:recognizeGenshinScreen,
+          analyzeLatestFrame:sessionProvider.analyzeLatestFrame,
+          isVisionReady:()=>isCurrentSession()&&sessionProvider.isVisionReady(),
+          getLatestFrameDataUrl:sessionProvider.getLatestFrameDataUrl,
+          getLatestFrameImageData:async ({expectedFrameCapturedAtMs,expectedFrameDataUrl,expectedCaptureGeneration}={})=>{
+            const bridge=window.GameMindAndroid;
+            const decoder=window.GameMindGenshinMinimapCapture;
+            if(!isCurrentSession()||bridge!==sessionBridge||!decoder||typeof decoder.decodeDataUrlToImageData!=='function'||
+              typeof bridge.latestFrameCapturedAtMs!=='function'||
+              typeof bridge.captureContextGeneration!=='function')return null;
+            const before=Number(bridge.latestFrameCapturedAtMs());
+            const beforeGeneration=Number(bridge.captureContextGeneration());
+            const dataUrl=sessionProvider.getLatestFrameDataUrl();
+            if(!Number.isSafeInteger(beforeGeneration)||beforeGeneration<0||
+              before!==expectedFrameCapturedAtMs||beforeGeneration!==expectedCaptureGeneration||
+              dataUrl!==expectedFrameDataUrl)return null;
+            const imageData=await decoder.decodeDataUrlToImageData(dataUrl);
+            const after=Number(bridge.latestFrameCapturedAtMs());
+            const afterGeneration=Number(bridge.captureContextGeneration());
+            if(after!==before||afterGeneration!==beforeGeneration||
+              !isCurrentSession()||sessionProvider.getLatestFrameDataUrl()!==dataUrl)return null;
+            return imageData;
+          },
+          getLatestFrameCapturedAtMs:()=>isCurrentSession()?sessionBridge.latestFrameCapturedAtMs():-1,
+          getCaptureContextGeneration:()=>isCurrentSession()?sessionBridge.captureContextGeneration():-1,
+          getMinimapPositionProjection:async ({frameCapturedAtMs,captureGeneration,mapIdentity}={})=>{
+            const bridge=window.GameMindAndroid;
+            const project=window.projectLatestGenshinPlayerPosition;
+            if(!isCurrentSession()||bridge!==sessionBridge||typeof bridge.latestFrameCapturedAtMs!=='function'||
+              typeof bridge.captureContextGeneration!=='function'||typeof project!=='function'||
+              !mapIdentity||!Number.isFinite(frameCapturedAtMs)||
+              !Number.isSafeInteger(captureGeneration)||captureGeneration<0||
+              Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+              Number(bridge.captureContextGeneration())!==captureGeneration)return null;
+            const result=await project();
+            if(!isCurrentSession()||Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+              Number(bridge.captureContextGeneration())!==captureGeneration)return null;
+            const observation=window.latestGenshinMinimapObservation;
+            const diagnostics=observation?.orientationDiagnostics;
+            const orientationDiagnostics=diagnostics&&
+              diagnostics.frameCapturedAtMs===frameCapturedAtMs&&
+              diagnostics.captureGenerationAvailable===true&&
+              Number.isSafeInteger(diagnostics.captureGeneration)&&
+              diagnostics.captureGeneration===captureGeneration&&
+              diagnostics.frameCount>=3
+              ?diagnostics:null;
+            const markerCorroboration=orientationDiagnostics?.detectorCorroboration;
+            const sameFrameCorroboration=markerCorroboration&&
+              markerCorroboration.frameCapturedAtMs===frameCapturedAtMs&&
+              markerCorroboration.captureGenerationAvailable===true&&
+              Number.isSafeInteger(markerCorroboration.captureGeneration)&&
+              markerCorroboration.captureGeneration===captureGeneration
+              ?markerCorroboration:null;
+            const attestation=observation?.playerIdentityAttestation;
+            const sameFrameAttestation=attestation&&attestation.frameCapturedAtMs===frameCapturedAtMs&&
+              attestation.captureGenerationAvailable===true&&
+              Number.isSafeInteger(attestation.captureGeneration)&&attestation.captureGeneration>=0&&
+              attestation.captureGeneration===captureGeneration&&
+              attestation.mapIdentity?.mapId===mapIdentity.mapId&&
+              attestation.mapIdentity?.region===mapIdentity.region&&
+              attestation.mapIdentity?.floor===mapIdentity.floor&&
+              attestation.status==='user_attested_candidate'
+              ?Object.freeze({...attestation,automatedVerification:false,
+                playerIdentityVerified:false,canGuideMovement:false}):null;
+            return result?{...result,captureGenerationAvailable:true,captureGeneration,
+              orientationDiagnostics,markerCorroboration:sameFrameCorroboration,
+              playerIdentityAttestation:sameFrameAttestation}:result;
+          },
+          executeGameAction:sessionProvider.executeGameAction,
+          waitForGestureCompletion:sessionProvider.waitForGestureCompletion,
+          getMonotonicTimeMs:sessionProvider.getMonotonicTimeMs,
+          getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs,captureGeneration})=>{
+            const lookup=window.findGenshinObjectiveMapCandidates;
+            const rank=window.rankGenshinObjectiveMapCandidates;
+            const bridge=window.GameMindAndroid;
+            if(!isCurrentSession()||bridge!==sessionBridge||typeof lookup!=='function'||typeof rank!=='function'||!bridge||
+              typeof bridge.latestFrameCapturedAtMs!=='function'||
+              typeof bridge.captureContextGeneration!=='function'||
+              !Number.isSafeInteger(captureGeneration)||captureGeneration<0||
+              Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+              Number(bridge.captureContextGeneration())!==captureGeneration)return [];
+            try{
+              const identity=mapIdentity||{};
+              const constraints={
+                region:typeof identity.region==='string'?identity.region:'',
+                mapId:Number.isInteger(identity.mapId)?identity.mapId:undefined,
+                floor:typeof identity.floor==='string'?identity.floor:undefined
+              };
+              const candidates=await lookup({goal,visibleText,...constraints,limit:10});
+              if(!isCurrentSession()||!Array.isArray(candidates)||
+                Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+                Number(bridge.captureContextGeneration())!==captureGeneration)return [];
+              const currentFrameCapturedAtMs=Number(bridge.latestFrameCapturedAtMs());
+              const ranked=rank(candidates,{...constraints,frameCapturedAtMs,
+                currentFrameCapturedAtMs,maxAgeMs:1500});
+              if(!isCurrentSession()||Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+                Number(bridge.captureContextGeneration())!==captureGeneration)return [];
+              let playerPosition=null;
+              if(bridge&&typeof bridge.getVerifiedPlayerMapPosition==='function'){
+                try{playerPosition=bridge.getVerifiedPlayerMapPosition();}catch(_){playerPosition=null;}
+              }
+              const assess=window.assessGenshinWaypointFromPlayerPosition;
+              return ranked.map(candidate=>({
+                ...candidate,
+                positionAssessment:typeof assess==='function'
+                  ?assess(candidate,playerPosition)
+                  :{verified:false,canGuideMovement:false,reason:'أداة تقييم موقع اللاعب غير متاحة'}
+              }));
+            }catch(_){return [];}
+          },
+          verifyGoalCompletion:async ({goal,observation})=>{
+            const bridge=window.GameMindAndroid;
+            if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function'||
+              typeof bridge.captureContextGeneration!=='function'||!observation||
+              !Number.isFinite(observation.frameCapturedAtMs)||
+              !Number.isSafeInteger(observation.captureGeneration)||observation.captureGeneration<0)return false;
+            if(!isCurrentSession())return false;
+            const frameBefore=sessionProvider.getLatestFrameDataUrl();
+            const capturedAtBefore=Number(bridge.latestFrameCapturedAtMs());
+            const generationBefore=Number(bridge.captureContextGeneration());
+            if(typeof frameBefore!=='string'||capturedAtBefore<=observation.frameCapturedAtMs||
+              generationBefore!==observation.captureGeneration)return false;
+            if(typeof bridge.getVisibleAccessibilityElements!=='function')return false;
+            let accessibilityBefore;
+            try{accessibilityBefore=bridge.getVisibleAccessibilityElements();}catch(_){return false;}
+            const visibleAccessibility=GameMindAgentRuntime.extractVisibleAccessibilityText(accessibilityBefore);
+            if(!visibleAccessibility)return false;
+            let completionOcr;
+            try{completionOcr=await recognizeGenshinScreen();}catch(_){return false;}
+            let accessibilityAfter;
+            try{accessibilityAfter=bridge.getVisibleAccessibilityElements();}catch(_){return false;}
+            const frameAfter=sessionProvider.getLatestFrameDataUrl();
+            const capturedAtAfter=Number(bridge.latestFrameCapturedAtMs());
+            const generationAfter=Number(bridge.captureContextGeneration());
+            if(!isCurrentSession()||frameBefore!==frameAfter||capturedAtBefore!==capturedAtAfter||
+              generationBefore!==generationAfter||generationAfter!==observation.captureGeneration||
+              accessibilityBefore!==accessibilityAfter)return false;
+            const combinedEvidence=(completionOcr?.text||'')+'\n'+visibleAccessibility;
+            return GameMindAgentRuntime.hasExplicitGoalCompletionEvidence(goal,combinedEvidence);
+          }
+        },
+        gameName:'Genshin Impact',
+        goal:document.getElementById('genshinAgentGoal')?.value.trim()||'',
+        touchActions:GameMindGenshinTouch,
+        getCalibration:getActiveGenshinCalibration,
+        isInputArmed:()=>isCurrentSession()&&gameMindInputArmed,
+        useVision:()=>gameMindAgentVisionEnabled,
+        onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status})),
+        onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress})),
+        onInputDisarm:()=>{
+          if(!isCurrentSession())return;
+          gameMindInputArmed=false;
+          sessionProvider.setGameInputEnabled(false);
+          try{sessionBridge.disarmInput?.();}catch(_){}
+        },
+        onPerception:perception=>{
+          const controlSummary=document.getElementById('genshinCombatControlSummary');
+          const controlList=document.getElementById('genshinCombatControlList');
+          if(controlSummary&&controlList){
+            const detection=perception.combatControlSequence||{status:'unavailable',matches:[],canDispatch:false,framesUsed:0};
+            const labels={unavailable:'المعايرة أو التقاط OCR المتتابع غير متاح.',insufficient_frames:'لم تتوفر إطارات متميزة كافية.',insufficient_distinct_frames:'لم تصل إطارات OCR جديدة خلال مهلة الالتقاط.',stale_sequence:'تغير الإطار بعد اكتمال التسلسل؛ أُهملت النتيجة.',persistent_candidates_unverified:'ظهرت تسميات مستقرة عبر عدة إطارات، لكنها غير مؤكدة.',no_persistent_candidates:'لم تثبت تسمية واحدة عبر الإطارات.',stale_or_invalid_sequence:'الإطارات قديمة أو غير متتابعة زمنياً.',invalid_frame_detection:'تعذر تحليل أحد الإطارات.'};
+            const gate=perception.combatActionGate||{status:'combat_state_unknown',reason:'حالة القتال غير واضحة.'};
+            controlSummary.textContent=(labels[detection.status]||'حالة الرصد: '+detection.status)+' عدد الإطارات: '+(detection.framesUsed||0)+'؛ بوابة القرار: '+gate.status+'؛ '+gate.reason+' لا تنفيذ تلقائي لأزرار القتال.';
+            controlList.replaceChildren();
+            (detection.matches||[]).forEach(match=>{
+              const row=document.createElement('div');row.className='notice';
+              row.textContent=match.text+' ← '+match.control+'؛ ثبات عبر '+match.framesObserved+' إطارات؛ انحراف '+match.maxCenterDrift+'؛ غير مؤكد؛ لا تنفيذ';
+              controlList.appendChild(row);
+            });
+            if(!(detection.matches||[]).length){
+              const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد تسميات ثابتة قابلة للعرض.';controlList.appendChild(empty);
+            }
+          }
+          const ocrSummary=document.getElementById('genshinCombatOcrHealthSummary');
+          const ocrList=document.getElementById('genshinCombatOcrHealthList');
+          if(ocrSummary&&ocrList){
+            const signals=perception.combatStatusSignals||{status:'unknown',hpReadings:[],levelReadings:[],verified:false};
+            ocrSummary.textContent=signals.status==='explicit_hp_text_visible'?'عُثر على نص يشبه قيمة الصحة؛ القراءة غير مؤكدة.':signals.status==='combat_level_text_visible'?'عُثر على نص مستوى فقط؛ لا توجد قراءة صحة.':'لم يُعثر على نص صريح للصحة أو المستوى.';
+            ocrList.replaceChildren();
+            (signals.hpReadings||[]).forEach(reading=>{
+              const row=document.createElement('div');row.className='notice';
+              row.textContent='نص OCR: '+reading.text+' — القيمة المرصودة '+reading.value+(reading.unit==='percent'?'%':'')+' (غير مؤكدة)';
+              ocrList.appendChild(row);
+            });
+            (signals.levelReadings||[]).forEach(reading=>{
+              const row=document.createElement('div');row.className='notice';
+              row.textContent='نص OCR للمستوى: '+reading.text+' (ليس قياساً للصحة)';
+              ocrList.appendChild(row);
+            });
+            if(!(signals.hpReadings||[]).length&&!(signals.levelReadings||[]).length){
+              const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد إشارات OCR قابلة للعرض في هذا الإطار.';ocrList.appendChild(empty);
+            }
+          }
+          const enemySummary=document.getElementById('genshinEnemyCombatSummary');
+          const enemyList=document.getElementById('genshinEnemyCombatList');
+          if(enemySummary&&enemyList){
+            const enemy=perception.enemyCombatAssessment||{status:'enemy_state_unknown',opponentCount:null,countReadings:[],enemyBarSignals:[],verified:false};
+            const enemyLabels={enemy_count_signal_visible:'ظهر نص يشير إلى عدد الخصوم، لكنه غير مؤكد.',ambiguous_enemy_count:'توجد قراءات متعارضة لعدد الخصوم.',enemy_bar_region_observed:'رُصدت منطقة شريط معايرة للخصم دون إثبات هويته.',enemy_state_unknown:'لا توجد مؤشرات كافية عن حالة الخصوم.'};
+            enemySummary.textContent=(enemyLabels[enemy.status]||'حالة الخصوم: '+enemy.status)+'؛ لا توجيه قتالي تلقائي.';
+            const minimap=perception.minimapIdentityAssessment||{status:'unavailable',reason:'لم يتوفر تقييم هوية الخريطة.'};
+            const minimapLabels={map_identity_incomplete:'هوية الخريطة غير مكتملة؛ يلزم تحديد الخريطة والمنطقة والطابق.',minimap_frame_stale_or_invalid:'إطار الخريطة قديم أو غير صالح؛ أُهمل.',calibrated_map_identity_available:'هوية المعايرة متاحة، لكنها لا تثبت موقع اللاعب ولا تسمح بالحركة.',unavailable:'تقييم هوية الخريطة غير متاح.'};
+            const minimapRow=document.createElement('div');minimapRow.className='notice';
+            minimapRow.textContent='الخريطة المصغّرة: '+(minimapLabels[minimap.status]||minimap.status)+' '+(minimap.reason||'')+' — الحركة غير مفعّلة.';
+            enemyList.appendChild(minimapRow);
+            const sequence=perception.enemyCombatSequence||{status:'unavailable',framesUsed:0,opponentCount:null,verified:false};
+            enemyList.replaceChildren();
+            const sceneState=perception.sceneState||'unknown';
+            const sceneLabels={loading:'المشهد: تحميل؛ انتظر ظهور إطار جديد.',reward:'المشهد: مكافأة محتملة؛ لا استلام تلقائي.',dialogue:'المشهد: حوار محتمل؛ لا اختيار تلقائي.',menu:'المشهد: قائمة؛ لا اختيار تلقائي.',combat:'المشهد: قتال محتمل من نص OCR فقط؛ لا تفعيل تلقائي.',exploration_signal_unverified:'المشهد: استكشاف محتمل من نص واجهة غير مؤكد.',completion_text_unverified:'نص إكمال ظاهر؛ لا يثبت إنجاز الهدف.',same_scene:'المشهد النصي لم يتغير.',text_changed:'تغير النص المرئي دون تحديد نوع المشهد.',unknown:'نوع المشهد غير معروف.'};
+            const sceneRow=document.createElement('div');sceneRow.className='notice';
+            sceneRow.textContent=(sceneLabels[sceneState]||'المشهد: '+sceneState)+' — تصنيف OCR غير مؤكد.';
+            enemyList.appendChild(sceneRow);
+            const sequenceRow=document.createElement('div');sequenceRow.className='notice';
+            const sequenceLabels={count_signal_stable_across_frames:'إشارة العدد تكررت عبر إطارات متتابعة، لكنها غير مؤكدة.',count_signal_changed_or_conflicted:'تغير عدد OCR بين الإطارات؛ لا يمكن اعتماد قراءة مستقرة.',count_signal_temporarily_missing:'اختفى نص العدد في إطار؛ قد يكون حجباً مؤقتاً أو إخفاق OCR، وليس دليلاً على هزيمة الخصم.',count_signal_absent:'لم يظهر نص العدد في الإطارات الحالية؛ لا يمكن استنتاج حالة الخصوم.',insufficient_frames:'إطارات غير كافية لمقارنة العدد.',invalid_frame_sequence:'تسلسل الإطارات غير صالح.'};
+            sequenceRow.textContent='التتبع الزمني: '+(sequenceLabels[sequence.status]||sequence.status)+' ('+(sequence.framesUsed||0)+' إطارات)'+(sequence.zeroCountSignal?' — قراءة صفرية غير مؤكدة، وليست إثباتاً لانتهاء القتال.':'');
+            enemyList.appendChild(sequenceRow);
+            const wave=sequence.waveAssessment||{status:'wave_signal_absent',readings:[],verified:false};
+            const waveLabels={wave_progression_signal:'رُصد تغير في رقم الموجة؛ انتقال محتمل فقط وليس دليلاً على إكمال التحدي.',wave_signal_changed_or_conflicted:'إشارات أرقام الموجات متعارضة.',wave_signal_stable:'رقم الموجة الظاهر ثابت عبر الإطارات.',wave_signal_temporarily_missing:'اختفى نص الموجة مؤقتاً؛ لا يمكن استنتاج انتهاء الموجة.',wave_signal_absent:'لا توجد قراءة واضحة لرقم الموجة.'};
+            const waveRow=document.createElement('div');waveRow.className='notice';
+            waveRow.textContent='موجات القتال: '+(waveLabels[wave.status]||wave.status);
+            enemyList.appendChild(waveRow);
+            const completion=perception.combatCompletionEvidence||{status:'no_completion_evidence',evidence:{}};
+            const completionLabels={result_screen_candidate_needs_user_review:'مؤشرات شاشة نتائج محتملة؛ يلزم مراجعتك يدوياً.',result_text_only_unconfirmed:'ظهر نص نتائج دون إشارة مستقلة كافية.',result_choice_only_unconfirmed:'ظهرت خيارات نتائج فقط؛ لا تثبت اكتمال التحدي.',combat_end_indicators_unconfirmed:'ظهرت مؤشرات نهاية محتملة فقط؛ لا تثبت اكتمال التحدي.',no_completion_evidence:'لا توجد أدلة كافية على اكتمال التحدي.'};
+            const completionRow=document.createElement('div');completionRow.className='notice';
+            completionRow.textContent='تقييم نهاية التحدي: '+(completionLabels[completion.status]||completion.status)+' — غير مؤكد، ولا توجد اختيارات تلقائية.';
+            enemyList.appendChild(completionRow);
+            (enemy.countReadings||[]).forEach(reading=>{
+              const row=document.createElement('div');row.className='notice';
+              row.textContent='OCR: '+reading.text+' — العدد المقروء '+reading.count+' (غير مؤكد)';
+              enemyList.appendChild(row);
+            });
+            (enemy.enemyBarSignals||[]).forEach((bar,index)=>{
+              const row=document.createElement('div');row.className='notice';
+              const extent=Number.isFinite(bar.fillExtentEstimate)?Math.round(bar.fillExtentEstimate*100)+'%':'غير متاح';
+              row.textContent='منطقة شريط خصم معايرة '+(index+1)+' — امتداد اللون التقريبي '+extent+'؛ ليس نسبة صحة مؤكدة.';
+              enemyList.appendChild(row);
+            });
+            if(!(enemy.countReadings||[]).length&&!(enemy.enemyBarSignals||[]).length){
+              const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد إشارات قابلة للعرض في الإطار الحالي.';enemyList.appendChild(empty);
+            }
+          }
+          const summary=document.getElementById('genshinCombatHealthSummary');
+          const list=document.getElementById('genshinCombatHealthList');
+          if(!summary||!list)return;
+          const analysis=perception.healthBarAnalysis||{status:'unavailable',bars:[]};
+          const labels={not_calibrated:'لم تُعاير مناطق أشرطة الصحة بعد.',stale_frame_or_calibration:'تغير الإطار أو المعايرة؛ أُهملت القراءة.',image_decode_unavailable:'تعذر فك صورة الإطار.',unavailable:'بيانات الصورة غير متاحة.',no_valid_calibrated_regions:'مناطق المعايرة غير صالحة.',calibrated_color_regions_analyzed:'اكتمل تحليل اللون التقريبي للإطار الحالي.'};
+          summary.textContent=labels[analysis.status]||'حالة التحليل: '+analysis.status;
+          list.replaceChildren();
+          (analysis.bars||[]).forEach(bar=>{
+            const row=document.createElement('div');row.className='notice';
+            const role=bar.role==='player'?'اللاعب':'الخصم';
+            const extent=Number.isFinite(bar.fillExtentEstimate)?Math.round(bar.fillExtentEstimate*100)+'%':'غير قابل للتقدير';
+            const coverage=Number.isFinite(bar.colorCoverage)?Math.round(bar.colorCoverage*100)+'%':'—';
+            row.textContent=role+' — امتداد اللون: '+extent+'؛ تغطية اللون: '+coverage+'؛ غير مؤكد';
+            list.appendChild(row);
+          });
+          if(!analysis.bars||!analysis.bars.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد نتائج قابلة للعرض لهذا الإطار.';list.appendChild(empty);}
+        }
+      });
+      const genshinAdapter=gameplayAgent.getAdapter();
+      if(!gameAdapterRegistry.has("genshin.ocr"))gameAdapterRegistry.register({
+        id:"genshin.gameplay",name:"Genshin Impact · Gameplay Agent",
+        version:"2",capabilities:["screen-observation","local-vision","calibrated-movement","camera-control","calibrated-interact"],
+        requiresCalibration:true,...genshinAdapter
+      });
+      renderGameAdapters();
+      managedAgentId="genshin-main";
+      if(!agentManager.get(managedAgentId))agentManager.add({id:managedAgentId,name:"وكيل Genshin",gameId:"genshin-impact",instance:gameplayAgent});
+      refreshGameMindAgents();
+      window.getGameMindScreenFrame=()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null;
+      window.getGenshinTaskProgress=()=>gameplayAgent?gameplayAgent.getTaskProgress():null;
+      window.suggestGenshinTaskSteps=async()=>{
+        if(!gameplayAgent)return false;
+        const status=document.getElementById('genshinTaskSuggestionSummary');
+        if(status)status.textContent='جارٍ إعداد اقتراحات للهدف الحالي؛ لم يتم اعتماد أي خطوة.';
+        const result=await gameplayAgent.suggestTaskSteps();
+        if(status)status.textContent=result.available
+          ?(result.visionUsed
+            ?'هذه اقتراحات أولية مبنية على OCR ووصف الرؤية للإطار الحالي؛ قد يخطئ كلاهما. راجعها ثم اضغط «مراجعة واعتماد الاقتراح» إذا وافقت.'
+            :'هذه اقتراحات أولية مبنية على OCR للإطار الحالي فقط؛ الرؤية متعددة الوسائط غير مفعلة. قد يخطئ OCR. راجعها ثم اضغط «مراجعة واعتماد الاقتراح» إذا وافقت.')
+          :'تعذر إنشاء الاقتراح: '+result.reason;
+        const list=document.getElementById('genshinTaskSuggestionsList');
+        if(list){
+          list.innerHTML='';
+          (result.steps||[]).forEach((step,index)=>{
+            const row=document.createElement('div');row.className='notice';
+            const label=document.createElement('b');label.textContent=(index+1)+'. '+step;
+            row.append(label);list.append(row);
+          });
+          if(!result.steps?.length)list.innerHTML='<div class="empty">لا توجد اقتراحات صالحة.</div>';
+        }
+        return result.available;
+      };
+      window.approveGenshinTaskStepSuggestions=()=>{
+        if(!gameplayAgent)return false;
+        const result=gameplayAgent.approveSuggestedTaskSteps({userConfirmed:true});
+        const status=document.getElementById('genshinTaskSuggestionSummary');
+        if(status)status.textContent=result.available
+          ?'وافقت على الاقتراح؛ أُضيفت الخطوات إلى قائمة المهمة، وما زالت جميعها غير منجزة.'
+          :'لم يتم اعتماد الاقتراح: '+result.reason;
+        if(result.available){
+          const list=document.getElementById('genshinTaskSuggestionsList');
+          if(list)list.innerHTML='<div class="empty">تم اعتماد الاقتراح. راجع الخطوات في قائمة تقدم المهمة.</div>';
+          window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:gameplayAgent.getTaskProgress()}));
+        }
+        return result.available;
+      };
+      window.setGenshinTaskSteps=()=>{
+        if(!gameplayAgent)return false;
+        const field=document.getElementById('genshinTaskStepsInput');
+        const steps=(field?.value||'').split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+        const result=gameplayAgent.setTaskSteps(steps);
+        const status=document.getElementById('genshinTaskStepsSummary');
+        if(status)status.textContent=result.available
+          ?'تم اعتماد '+result.total+' خطوات. كل خطوة تحتاج تأكيداً ثم تحققاً مستقلاً.'
+          :'تعذر اعتماد الخطوات: '+result.reason;
+        if(result.available)window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:gameplayAgent.getTaskProgress()}));
+        return result.available;
+      };
+      window.confirmNextGenshinTaskStep=()=>{
+        if(!gameplayAgent)return false;
+        const progress=gameplayAgent.getTaskProgress();
+        const step=progress.steps.find(item=>item.status!=='verified');
+        if(!step)return false;
+        const result=gameplayAgent.confirmTaskStep(step.id,{userConfirmed:true});
+        const status=document.getElementById('genshinTaskStepsSummary');
+        if(status)status.textContent=result.available
+          ?'تم تسجيل تأكيدك للخطوة: '+step.label+'؛ لم تصبح موثقة بعد.'
+          :'تعذر التأكيد: '+result.reason;
+        return result.available;
+      };
+      window.verifyNextGenshinTaskStep=async()=>{
+        if(!gameplayAgent)return false;
+        const progress=gameplayAgent.getTaskProgress();
+        const step=progress.steps.find(item=>item.status==='user_confirmed');
+        if(!step)return false;
+        const result=await gameplayAgent.verifyTaskStep(step.id,{userConfirmed:true});
+        const status=document.getElementById('genshinTaskStepsSummary');
+        if(status)status.textContent=result.available
+          ?'تم التحقق المستقل من الخطوة: '+step.label
+          :'لم يثبت إكمال الخطوة: '+result.reason;
+        return result.available;
+      };
+      window.exportGenshinSessionCheckpoint=()=>{
+        const field=document.getElementById('genshinSessionCheckpoint');
+        if(!gameplayAgent||!field)return false;
+        field.value=gameplayAgent.exportSessionCheckpoint();
+        const status=document.getElementById('agentManagerStatus');
+        if(status)status.textContent='تم إنشاء نقطة جلسة احتياطية؛ انسخها واحتفظ بها خارج التطبيق.';
+        return true;
+      };
+      window.restoreGenshinSessionCheckpoint=()=>{
+        const field=document.getElementById('genshinSessionCheckpoint');
+        if(!gameplayAgent||!field)return false;
+        const result=gameplayAgent.restoreSessionCheckpoint(field.value);
+        const status=document.getElementById('agentManagerStatus');
+        if(status)status.textContent=result.available
+          ?'استُعيدت '+result.restoredVisitedCount+' زيارة مؤكدة و'+result.historicalEvidenceCount+' أدلة تاريخية. يلزم فحص الشاشة الحالية من جديد.'
+          :'تعذرت الاستعادة: '+result.reason;
+        return result.available;
+      };
+      window.inspectGameMindAccessibility=()=>{
+        if(!window.GameMindAndroid||typeof window.GameMindAndroid.getVisibleAccessibilityElements!=='function')
+          throw new Error('جسر Accessibility غير متصل');
+        const snapshot=JSON.parse(window.GameMindAndroid.getVisibleAccessibilityElements());
+        if(!snapshot.available)throw new Error('نافذة اللعبة غير متاحة أو التحكم غير مسلح');
+        return snapshot;
+      };
+      window.clickGameMindAccessibilityElement=label=>{
+        if(!gameMindInputArmed||window.GameMindAndroid?.isInputReady?.()!==true)throw new Error('خدمة التحكم غير متصلة أو تحتاج إلى تفعيل يدوي جديد');
+        if(typeof label!=='string'||!label.trim()||label.length>160)throw new Error('اسم العنصر غير صالح');
+        if(!window.GameMindAndroid||typeof window.GameMindAndroid.clickUniqueAccessibilityLabel!=='function')
+          throw new Error('جسر Accessibility غير متصل');
+        const result=JSON.parse(window.GameMindAndroid.clickUniqueAccessibilityLabel(label));
+        if(!result.success)throw new Error('لم يتم النقر: '+result.reason);
+        return result;
+      };
+      window.recognizeGameMindScreen=()=>ocrProvider?recognizeGenshinScreen():Promise.reject(new Error('موفر OCR غير متصل'));
+      window.setGameMindOcrProvider=name=>ocrProvider?ocrProvider.setPreferred(name):false;
+      window.getGameMindOcrProviders=()=>ocrProvider?ocrProvider.listProviders():[];
+      window.getGameMindNativeOcrBackends=()=>nativeProvider?nativeProvider.listOcrBackends():[];
+      window.selectGameMindNativeOcrBackend=name=>nativeProvider?nativeProvider.selectOcrBackend(name):false;
+      window.armGameMindInput=(requestGeneration)=>{
+        if(requestGeneration!==undefined&&window.GameMindAndroid?.isAgentStartRequestCurrent?.(requestGeneration)!==true)throw new Error('طلب تشغيل قديم؛ أُهمل');
+        if(window.GameMindAndroid?.isInputReady?.()!==true)throw new Error('خدمة Accessibility ليست متصلة باللعبة المحددة؛ أعد اختيار اللعبة وتفعيل التحكم');
+        if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
+        if(!nativeProvider||!nativeProvider.setGameInputEnabled(true))throw new Error('موصل التحكم غير جاهز؛ أعد الاتصال بالنموذج');
+        gameMindInputArmed=true;
+        startInputReadinessMonitor();
+        return true;
+      };
+      window.disarmGameMindInput=()=>{
+        gameMindInputArmed=false;
+        stopInputReadinessMonitor();
+        nativeProvider?.setGameInputEnabled(false);
+        try{window.GameMindAndroid?.disarmInput?.();}catch(_){}
+        return true;
+      };
+      window.startGameMindAgent=(requestGeneration)=>{
+        if(requestGeneration!==undefined&&window.GameMindAndroid?.isAgentStartRequestCurrent?.(requestGeneration)!==true)throw new Error('طلب تشغيل قديم؛ أُهمل');
+        if(!gameplayAgent)throw new Error('حمّل النموذج المحلي أولاً');
+        const goal=document.getElementById('genshinAgentGoal')?.value.trim()||'';
+        if(!goal)throw new Error('اكتب هدف جلسة Genshin Impact أولاً');
+        gameplayAgent.setGoal?.(goal);
+        if(!gameMindInputArmed||window.GameMindAndroid?.isInputReady?.()!==true)throw new Error('خدمة التحكم غير جاهزة؛ أعد تفعيلها يدوياً');
+        if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
+        return gameplayAgent.start();
+      };
+      window.pauseGameMindAgent=()=>gameplayAgent?gameplayAgent.pause():false;
+      window.resumeGameMindAgent=()=>gameplayAgent?gameplayAgent.resume():false;
+      window.stopGameMindAgent=()=>{window.disarmGameMindInput?.();const voiceStop=voiceSession?voiceSession.cancel():Promise.resolve();const agentStop=gameplayAgent?gameplayAgent.stop():Promise.resolve({state:'stopped',reason:'not_connected'});return Promise.all([Promise.resolve(agentStop),Promise.resolve(voiceStop)]).then(([result])=>result);};
+      return true;
+    };
+    const nativeArabicTtsRequests=new Map();
+    window._resolveGameMindArabicTts=function(payload){
+      let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
+      const pending=nativeArabicTtsRequests.get(data.requestId);if(!pending)return;
+      nativeArabicTtsRequests.delete(data.requestId);pending.resolve(data);
+    };
+    window._rejectGameMindArabicTts=function(payload){
+      let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
+      const pending=nativeArabicTtsRequests.get(data.requestId);if(!pending)return;
+      nativeArabicTtsRequests.delete(data.requestId);pending.reject(new Error(data.error||"تعذر تشغيل النطق"));
+    };
+    window.speakArabicTtsSample=async function(){
+      const status=document.getElementById("voiceTtsPlaybackStatus");
+      if(!voiceSession){status.textContent="مدير جلسة الصوت غير متاح.";return;}
+      status.textContent="جارٍ تجهيز محرك النطق المحلي...";
+      try{
+        if(voiceSession.snapshot().state===voiceSession.STATE.ERROR)await voiceSession.stop();
+        await voiceSession.speak("مرحباً، هذا اختبار للنطق باللغة العربية الفصحى.");
+        status.textContent="اكتمل اختبار النطق المحلي.";
+      }
+      catch(error){status.textContent="تعذر النطق: "+error.message;}
+    };
+    window.stopArabicTts=async function(){
+      if(voiceSession&&voiceSession.snapshot().state===voiceSession.STATE.SPEAKING)await voiceSession.stop();
+      else if(window.GameMindArabicTts&&typeof window.GameMindArabicTts.stop==="function")window.GameMindArabicTts.stop();
+      document.getElementById("voiceTtsPlaybackStatus").textContent="تم طلب إيقاف النطق.";
+    };
+    const nativeVoiceCaptureRequests=new Map();
+    let activeNativeVoiceCaptureId=null;
+    let pendingNativeVoiceCaptureId=null;
+    let voiceCaptureStartPending=false;
+    let voiceCaptureStopPending=false;
+    let voiceCaptureCancelPending=false;
+    let voiceCaptureProcessing=false;
+    let activeVoiceSessionRequestId=null;
+    const voiceSession=window.GameMindVoiceSession&&window.GameMindVoiceSession.createVoiceSession({
+      onEvent:event=>{
+        const status=document.getElementById("voiceCaptureStatus");
+        if(event.event==="capture-starting"&&status)status.textContent="جارٍ بدء التسجيل...";
+        if(event.event==="capture-stopping"&&status)status.textContent="جارٍ إيقاف التسجيل والتعرف على الكلام...";
+        if(event.event==="transcript-ready"&&status)status.textContent="اكتمل التعرف المحلي. راجع النص قبل إرساله.";
+        if(event.event==="capture-error"&&status)status.textContent=event.message||"تعذر التسجيل.";
+      },
+      captureStart:async()=>{
+        const requestId="vrec_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+        activeVoiceSessionRequestId=requestId;
+        pendingNativeVoiceCaptureId=requestId;
+        const pending=createNativeVoiceCaptureRequest(requestId);
+        window.GameMindVoiceCapture.start(requestId);
+        const result=await pending;
+        if(!result||result.event!=="started")throw new Error(result&&result.error||"لم يبدأ التسجيل.");
+        await voiceSession.grantPermission(true);
+      },
+      captureStop:async()=>{
+        const requestId=activeVoiceSessionRequestId||activeNativeVoiceCaptureId;
+        if(!requestId)throw new Error("لا يوجد تسجيل نشط.");
+        const pending=createNativeVoiceCaptureRequest(requestId);
+        window.GameMindVoiceCapture.stop(requestId);
+        const result=await pending;
+        if(!result||result.event!=="transcript")throw new Error(result&&result.error||"لم يكتمل استخراج النص.");
+      },
+      captureCancel:async()=>{
+        const requestId=activeVoiceSessionRequestId||activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId;
+        if(!requestId)return;
+        const pending=createNativeVoiceCaptureRequest(requestId);
+        window.GameMindVoiceCapture.cancel(requestId);
+        await pending;
+      },
+      submitConfirmedText:async text=>{
+        if(!nativeProvider)throw new Error("حمّل نموذج GGUF المحلي أولاً؛ النص لم يُرسل.");
+        const response=await nativeProvider.generateText(text);
+        document.getElementById("voiceAiResponse").textContent=response||"لم يُرجع النموذج نصاً.";
+      },
+      speakExplicitly:async text=>{
+        if(!window.GameMindArabicTts||typeof window.GameMindArabicTts.speak!=="function")throw new Error("محرك النطق المحلي غير متاح.");
+        const requestId="tts_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+        const pending=new Promise((resolve,reject)=>nativeArabicTtsRequests.set(requestId,{resolve,reject}));
+        window.GameMindArabicTts.speak(requestId,text);
+        await pending;
+      },
+      stopSpeech:async()=>{if(window.GameMindArabicTts&&typeof window.GameMindArabicTts.stop==="function")window.GameMindArabicTts.stop();}
+    });
+    window._onGameMindVoiceCaptureEvent=function(payload){
+      let data;try{data=typeof payload==="string"?JSON.parse(payload):payload;}catch(_){return;}
+      const pending=nativeVoiceCaptureRequests.get(data.requestId);
+      const status=document.getElementById("voiceCaptureStatus");
+      if(data.event==="processing"){
+        voiceCaptureProcessing=true;
+        if(voiceSession)voiceSession.markTranscriptPending();
+        if(status)status.textContent="جارٍ التعرف على الكلام محلياً...";
+        return;
+      }
+      if(data.event==="limit"){if(status)status.textContent="وصل التسجيل إلى الحد الأقصى (20 ثانية)؛ جارٍ استخراج النص.";return;}
+      if(data.event==="started"){
+        voiceCaptureStartPending=false;
+        pendingNativeVoiceCaptureId=null;
+        activeNativeVoiceCaptureId=data.requestId;
+        if(status)status.textContent="التسجيل نشط — تحدث الآن، ثم اضغط إيقاف واستخراج النص.";
+        document.getElementById("voiceCaptureStart").disabled=true;
+        document.getElementById("voiceCaptureStop").disabled=false;
+        document.getElementById("voiceCaptureCancel").disabled=false;
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));}
+        return;
+      }
+      if(data.event==="transcript"){
+        if(voiceSession&&activeVoiceSessionRequestId===data.requestId){
+          try{voiceSession.receiveTranscript(data.transcript||"");}
+          catch(error){if(status)status.textContent=error.message;}
+        }
+        voiceCaptureStopPending=false;
+        voiceCaptureCancelPending=false;
+        voiceCaptureProcessing=false;
+        if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
+        if(pendingNativeVoiceCaptureId===data.requestId)pendingNativeVoiceCaptureId=null;
+        if(status)status.textContent="اكتمل التعرف المحلي. راجع النص قبل إرساله.";
+        document.getElementById("voiceTranscriptReview").value=data.transcript||"";
+        document.getElementById("voiceTranscriptConfirm").disabled=!(data.transcript||"").trim();
+        document.getElementById("voiceCaptureStart").disabled=false;
+        document.getElementById("voiceCaptureStop").disabled=true;
+        document.getElementById("voiceCaptureCancel").disabled=true;
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));}
+        return;
+      }
+      if(data.event==="cancelled"){
+        if(activeVoiceSessionRequestId===data.requestId)activeVoiceSessionRequestId=null;
+        voiceCaptureStartPending=false;
+        voiceCaptureStopPending=false;
+        voiceCaptureCancelPending=false;
+        voiceCaptureProcessing=false;
+        if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
+        if(pendingNativeVoiceCaptureId===data.requestId)pendingNativeVoiceCaptureId=null;
+        if(status)status.textContent="تم إلغاء التسجيل ومسح الصوت المؤقت.";
+        document.getElementById("voiceCaptureStart").disabled=false;
+        document.getElementById("voiceCaptureStop").disabled=true;
+        document.getElementById("voiceCaptureCancel").disabled=true;
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));}
+        return;
+      }
+      if(data.event==="error"){
+        if(activeVoiceSessionRequestId===data.requestId)activeVoiceSessionRequestId=null;
+        if((data.error||"").includes("إذن الميكروفون")&&voiceSession)voiceSession.grantPermission(false).catch(()=>{});
+        voiceCaptureStartPending=false;
+        voiceCaptureStopPending=false;
+        voiceCaptureCancelPending=false;
+        voiceCaptureProcessing=false;
+        if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;
+        if(pendingNativeVoiceCaptureId===data.requestId)pendingNativeVoiceCaptureId=null;
+        if(status)status.textContent=data.error||"تعذر تنفيذ عملية الصوت.";
+        document.getElementById("voiceCaptureStart").disabled=false;
+        document.getElementById("voiceCaptureStop").disabled=true;
+        document.getElementById("voiceCaptureCancel").disabled=true;
+        if(pending){nativeVoiceCaptureRequests.delete(data.requestId);pending.forEach(waiter=>waiter.reject(new Error(data.error||"تعذر تنفيذ عملية الصوت")));}
+      }
+    };
+    function createNativeVoiceCaptureRequest(requestId){
+      return new Promise((resolve,reject)=>{
+        const waiters=nativeVoiceCaptureRequests.get(requestId)||[];
+        waiters.push({resolve,reject});
+        nativeVoiceCaptureRequests.set(requestId,waiters);
+      });
+    }
+    window.startArabicVoiceCapture=async function(){
+      const status=document.getElementById("voiceCaptureStatus");
+      const startButton=document.getElementById("voiceCaptureStart");
+      const cancelButton=document.getElementById("voiceCaptureCancel");
+      if(!voiceSession){status.textContent="مدير جلسة الصوت غير متاح.";return false;}
+      if(voiceCaptureStartPending||activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId)return false;
+      if(!window.GameMindVoiceCapture||typeof window.GameMindVoiceCapture.start!=="function"){
+        status.textContent="ميزة التسجيل تتطلب تطبيق Android.";return false;
+      }
+      voiceCaptureStartPending=true;startButton.disabled=true;cancelButton.disabled=false;
+      try{
+        if(voiceSession.snapshot().state===voiceSession.STATE.ERROR)await voiceSession.stop();
+        await voiceSession.pressToTalk();
+        return voiceSession.snapshot().state===voiceSession.STATE.RECORDING;
+      }catch(error){status.textContent=error.message;return false;}
+      finally{
+        voiceCaptureStartPending=false;
+        if(!activeNativeVoiceCaptureId&&!pendingNativeVoiceCaptureId){startButton.disabled=false;cancelButton.disabled=true;}
+      }
+    };
+    window.stopArabicVoiceCapture=async function(){
+      if(!voiceSession||voiceCaptureStopPending||voiceCaptureCancelPending)return false;
+      if(voiceSession.snapshot().state!==voiceSession.STATE.RECORDING)return false;
+      voiceCaptureStopPending=true;
+      document.getElementById("voiceCaptureStop").disabled=true;
+      try{await voiceSession.release();return voiceSession.snapshot().state===voiceSession.STATE.READY;}
+      catch(error){document.getElementById("voiceCaptureStatus").textContent=error.message;return false;}
+      finally{voiceCaptureStopPending=false;}
+    };
+    window.cancelArabicVoiceCapture=async function(){
+      if(!voiceSession||voiceCaptureCancelPending)return false;
+      const state=voiceSession.snapshot().state;
+      if(state!==voiceSession.STATE.STARTING&&state!==voiceSession.STATE.RECORDING&&state!==voiceSession.STATE.TRANSCRIPT_PENDING)return false;
+      voiceCaptureCancelPending=true;document.getElementById("voiceCaptureCancel").disabled=true;
+      try{await voiceSession.cancel();activeVoiceSessionRequestId=null;return true;}
+      catch(error){document.getElementById("voiceCaptureStatus").textContent=error.message;return false;}
+      finally{voiceCaptureCancelPending=false;}
+    };
+    window.clearArabicVoiceTranscript=function(){
+      document.getElementById("voiceTranscriptReview").value="";
+      document.getElementById("voiceTranscriptConfirm").disabled=true;
+      document.getElementById("voiceAiResponse").textContent="تم مسح النص؛ لم يتم إرساله.";
+    };
+    window.confirmArabicVoiceTranscript=async function(){
+      const text=document.getElementById("voiceTranscriptReview").value.trim();
+      const status=document.getElementById("voiceAiResponse");
+      if(!voiceSession||!text||text.length>1200){status.textContent="أدخل نصاً صالحاً للمراجعة أولاً.";return false;}
+      const button=document.getElementById("voiceTranscriptConfirm");
+      button.disabled=true;status.textContent="تم التأكيد؛ جارٍ إرسال النص إلى النموذج المحلي...";
+      try{
+        voiceSession.setReviewedTranscript(text);
+        await voiceSession.confirmTranscript(true);
+        document.getElementById("voiceTranscriptReview").value="";
+        button.disabled=true;
+        return true;
+      }catch(error){status.textContent="تعذر التأكيد: "+error.message;return false;}
+      finally{button.disabled=false;}
+    };
+    document.getElementById("voiceTranscriptReview").addEventListener("input",function(){
+      document.getElementById("voiceTranscriptConfirm").disabled=!this.value.trim();
+    });
+    const nativeVoiceInstalls=new Map();
+    window._resolveGameMindVoiceInstall=function(payload){
+      const data=typeof payload==="string"?JSON.parse(payload):payload;
+      const pending=nativeVoiceInstalls.get(data.requestId);if(!pending)return;
+      nativeVoiceInstalls.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));
+    };
+    window._rejectGameMindVoiceInstall=function(payload){
+      const data=typeof payload==="string"?JSON.parse(payload):payload;
+      const pending=nativeVoiceInstalls.get(data.requestId);if(!pending)return;
+      nativeVoiceInstalls.delete(data.requestId);pending.reject(new Error(data.error||"فشل تثبيت ملفات الصوت"));
+    };
+    window.installGameMindVoiceModel=async function(packageId,statusId,buttonId){
+      const status=document.getElementById(statusId);
+      const button=document.getElementById(buttonId);
+      if(!window.GameMindVoiceModels||typeof window.GameMindVoiceModels.install!=="function"){
+        status.textContent="جسر تثبيت نماذج الصوت غير متصل؛ افتح التطبيق على Android.";
+        return false;
+      }
+      if(button)button.disabled=true;
+      status.textContent="جارٍ التنزيل والتحقق من جميع الملفات؛ لا تغلق التطبيق أثناء العملية…";
+      const requestId="voice_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      try{
+        const promise=new Promise((resolve,reject)=>nativeVoiceInstalls.set(requestId,{resolve,reject}));
+        window.GameMindVoiceModels.install(requestId,packageId);
+        const result=await promise;
+        status.textContent="اكتمل تثبيت الملفات والتحقق منها بنجاح ("+result.files.length+" عناصر مثبتة). لم يتم تحميل محرك الصوت أو تشغيل الميكروفون.";
+        return true;
+      }catch(error){
+        status.textContent="تعذر تثبيت ملفات الصوت: "+error.message;
+        return false;
+      }finally{if(button)button.disabled=false;}
+    };
+    window.inspectGameMindDeviceRuntime=function(){
+      const status=document.getElementById('nativeRuntimeStatus');
+      try{
+        const runtimeBridge=window.GameMindRuntime||window.GameMindAndroid;
+        if(!runtimeBridge||typeof runtimeBridge.getDeviceRuntimeInfo!=='function')
+          throw new Error('تعذر الوصول إلى جسر معلومات Android.');
+        const info=JSON.parse(runtimeBridge.getDeviceRuntimeInfo());
+        if(!info.available)throw new Error('معلومات الجهاز غير متاحة حالياً.');
+        const abis=(info.supportedAbis||[]).join('، ')||'غير معروفة';
+        const abis64=(info.supported64BitAbis||[]).join('، ')||'غير متاحة';
+        const abis32=(info.supported32BitAbis||[]).join('، ')||'غير متاحة';
+        const bitness=info.appProcess64Bit?'64-bit':'32-bit';
+        status.textContent='Android '+info.androidRelease+' (API '+info.sdkInt+') — ABI المدعومة: '+abis+' — 64-bit: '+abis64+' — 32-bit: '+abis32+' — عملية التطبيق: '+bitness+'.';
+        return info;
+      }catch(error){status.textContent='تعذر الفحص: '+error.message;return false;}
+    };
+    window.analyzeGameMindVisionFrame=async function(){
+      const status=document.getElementById('localVisionStatus');
+      const button=document.getElementById('localVisionAnalyzeButton');
+      if(!nativeProvider){
+        status.textContent='حمّل النموذج المحلي واربط Android أولاً.';
+        return false;
+      }
+      if(!nativeProvider.getLatestFrameDataUrl()){
+        status.textContent='ابدأ مراقبة الشاشة وانتظر ظهور إطار حديث.';
+        return false;
+      }
+      if(button)button.disabled=true;
+      status.textContent='جارٍ تحليل صورة الشاشة على الجهاز باستخدام النموذج المحلي…';
+      try{
+        const result=await nativeProvider.analyzeLatestFrame(
+          'صف ما يظهر في لقطة شاشة اللعبة بدقة وحياد. اذكر النصوص والعناصر المرئية ومواقعها النسبية، وميّز بوضوح بين ما تراه وما لا تستطيع التأكد منه. لا تقترح تنفيذ أي إجراء تحكم.'
+        );
+        status.textContent='نتيجة التحليل المحلي: '+result;
+        return true;
+      }catch(error){
+        status.textContent='تعذر تحليل الصورة: '+(error.message||'خطأ غير معروف')+'. تأكد من تحميل ملف mmproj المتوافق مع النموذج.';
+        return false;
+      }finally{
+        if(button)button.disabled=false;
+      }
+    };
+    window.installGameMindArabicOcrModels=async function(){
+      const status=document.getElementById('arabicOcrInstallStatus');
+      const button=document.getElementById('arabicOcrInstallButton');
+      if(!nativeProvider){
+        status.textContent='اتصل بجسر Android أولاً قبل تنزيل ملفات النموذج.';
+        return false;
+      }
+      if(button)button.disabled=true;
+      status.textContent='جارٍ تنزيل ملفات OCR العربي والتحقق من بصماتها. قد يستغرق ذلك بعض الوقت…';
+      try{
+        const result=await nativeProvider.installArabicOcrModels();
+        const totalMb=((result.detectorBytes+result.recognizerBytes+result.configurationBytes)/(1024*1024)).toFixed(1);
+        status.textContent='اكتمل التنزيل والتحقق من الملفات وفحص توافق موترات ONNX ('+totalMb+' MB). خرج CTC: '+result.recognizerOutputShape.join(' × ')+'. سُجّل محرك PaddleOCR العربي؛ اضغط تفعيل المحرك لاختياره.';
+        return true;
+      }catch(error){
+        status.textContent='تعذر تنزيل ملفات OCR العربي: '+error.message;
+        return false;
+      }finally{
+        if(button)button.disabled=false;
+      }
+    };
+    window.activateGameMindArabicOcr=function(){
+      const status=document.getElementById('arabicOcrInstallStatus');
+      if(!nativeProvider){status.textContent='اتصل بجسر Android أولاً.';return false;}
+      const available=nativeProvider.listOcrBackends();
+      if(!available.includes('paddle-arabic-ppocrv5')){
+        status.textContent='نزّل ملفات OCR العربي وتحقق منها أولاً.';return false;
+      }
+      if(!nativeProvider.selectOcrBackend('paddle-arabic-ppocrv5')){
+        status.textContent='تعذر تفعيل محرك OCR العربي.';return false;
+      }
+      if(ocrProvider)ocrProvider.setPreferred('arabic');
+      status.textContent='محرك PaddleOCR العربي مفعّل. سيُحمّل النموذجان عند أول تحليل للشاشة.';
+      return true;
+    };
+    window.activateGameMindLatinOcr=function(){
+      const status=document.getElementById('arabicOcrInstallStatus');
+      if(!nativeProvider){status.textContent='اتصل بجسر Android أولاً.';return false;}
+      if(!nativeProvider.selectOcrBackend('mlkit-latin')){
+        status.textContent='محرك OCR اللاتيني غير متاح حالياً.';return false;
+      }
+      if(ocrProvider)ocrProvider.setPreferred('latin');
+      status.textContent='تمت العودة إلى محرك OCR اللاتيني ML Kit.';
+      return true;
+    };
+    function renderToolRegistry(){
+      const box=document.getElementById("toolRegistryList");if(!box)return;box.innerHTML="";
+      toolRegistry.list().forEach(tool=>{const row=document.createElement("div");row.className="manager-item";const title=document.createElement("b");title.textContent=tool.name;const note=document.createElement("small");note.textContent=tool.id+" · "+tool.permission+" · "+(tool.granted?"مسموح":"موقوف");const actions=document.createElement("div");actions.className="manager-actions";
+        const action=document.createElement("button");action.className="small-btn";action.textContent=tool.granted?"سحب الإذن":"منح الإذن";action.onclick=()=>{if(tool.granted)toolRegistry.revoke(tool.id);else if(confirm("هل تمنح هذه الأداة إذن القراءة فقط؟"))toolRegistry.grant(tool.id,true);renderToolRegistry();};
+        actions.append(action);
+        if(tool.granted){const run=document.createElement("button");run.className="small-btn";run.textContent="تنفيذ فحص القراءة";run.onclick=async()=>{run.disabled=true;try{const result=await toolRegistry.invoke(tool.id);document.getElementById("toolRegistryStatus").textContent="نتيجة الفحص: "+JSON.stringify(result);}catch(error){document.getElementById("toolRegistryStatus").textContent="تعذر تنفيذ الأداة: "+error.message;}finally{run.disabled=false;}};actions.append(run);}
+        row.append(title,note,actions);box.append(row);});
+    }
+    function persistUpdateLabPending(){
+      try{localStorage.setItem(UPDATE_LAB_STORAGE_KEY,JSON.stringify(updateLab.exportPending()));return true;}
+      catch(error){const status=document.getElementById("updateLabStatus");if(status)status.textContent="تعذر حفظ قائمة المختبر محلياً؛ العناصر الحالية تبقى في الذاكرة حتى إغلاق التطبيق.";return false;}
+    }
+    function restoreUpdateLabPending(){
+      try{const raw=localStorage.getItem(UPDATE_LAB_STORAGE_KEY);if(!raw)return;const records=JSON.parse(raw);const count=updateLab.restorePending(records);stagedUpdateId=updateLab.list().find(e=>e.state==="staged")?.id||null;const status=document.getElementById("updateLabStatus");if(status&&count)status.textContent="استُعيدت "+count+" تحديثات معلّقة؛ أُعيدت جميعها إلى انتظار التحقق ولم يُنفذ أي ملف.";}
+      catch(error){const status=document.getElementById("updateLabStatus");if(status)status.textContent="تعذرت استعادة عناصر المختبر: "+error.message+"؛ لم يتم تشغيل أو تثبيت شيء.";}
+    }
+
+    let activeNativeUpdateRequest=null;
+    let lastNativeVerifiedArtifact=null;
+    const nativeUpdateDownloads=new Map();
+    window._resolveGameMindUpdateDownload=function(payload){
+      const data=typeof payload==="string"?JSON.parse(payload):payload;
+      const pending=nativeUpdateDownloads.get(data.requestId);if(!pending)return;
+      nativeUpdateDownloads.delete(data.requestId);
+      if(activeNativeUpdateRequest===data.requestId)activeNativeUpdateRequest=null;
+      pending.forEach(waiter=>waiter.resolve(data));
+    };
+    window._rejectGameMindUpdateDownload=function(payload){
+      const data=typeof payload==="string"?JSON.parse(payload):payload;
+      const pending=nativeUpdateDownloads.get(data.requestId);if(!pending)return;
+      nativeUpdateDownloads.delete(data.requestId);
+      if(activeNativeUpdateRequest===data.requestId)activeNativeUpdateRequest=null;
+      pending.reject(new Error(data.error||"فشل تنزيل التحديث"));
+    };
+    window.downloadGameMindUpdate=function(){
+      const status=document.getElementById("updateLabStatus");
+      if(!window.GameMindUpdates||typeof window.GameMindUpdates.download!=="function"){
+        status.textContent="خدمة التنزيل الأصلية غير متصلة؛ افتح التطبيق على Android.";
+        return false;
+      }
+      if(activeNativeUpdateRequest){status.textContent="يوجد تنزيل جارٍ بالفعل.";return false;}
+      const id=document.getElementById("labUpdateId").value.trim();
+      const source=document.getElementById("labUpdateSource").value.trim();
+      const sha256=document.getElementById("labUpdateHash").value.trim();
+      const requestId="upd_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+      activeNativeUpdateRequest=requestId;
+      lastNativeVerifiedArtifact=null;
+      const approvalButton=document.getElementById("approveDownloadedUpdate");if(approvalButton)approvalButton.style.display="none";const discardButton=document.getElementById("discardDownloadedUpdate");if(discardButton)discardButton.style.display="none";
+      status.textContent="جارٍ التنزيل إلى مساحة التطبيق الخاصة والتحقق من SHA-256…";
+      const promise=new Promise((resolve,reject)=>nativeUpdateDownloads.set(requestId,{resolve,reject}));
+      window.GameMindUpdates.download(requestId,id,source,sha256);
+      promise.then(data=>{
+        lastNativeVerifiedArtifact={id:data.id,sha256:data.sha256,fileName:data.fileName,sizeBytes:data.sizeBytes};
+        const approvalButton=document.getElementById("approveDownloadedUpdate");if(approvalButton)approvalButton.style.display="inline-block";const discardButton=document.getElementById("discardDownloadedUpdate");if(discardButton)discardButton.style.display="inline-block";
+        status.textContent="تم التنزيل والتحقق: "+data.fileName+" · "+data.sizeBytes+" بايت. الملف لم يُثبّت أو يُشغّل. يمكنك الآن اعتماد الملف للمراجعة بخطوة منفصلة.";
+      }).catch(error=>{status.textContent="فشل التنزيل/التحقق: "+error.message;});
+      return true;
+    };
+
+    window.approveDownloadedGameMindUpdate=function(){
+      const status=document.getElementById("updateLabStatus");
+      try{
+        if(!lastNativeVerifiedArtifact)throw new Error("نزّل ملفاً وتحقق منه أولاً.");
+        if(!window.GameMindUpdates||typeof window.GameMindUpdates.approveVerifiedArtifact!=="function")throw new Error("جسر اعتماد الملفات غير متصل.");
+        if(!confirm("هل توافق على اعتماد هذا الملف للمراجعة فقط؟ لن يتم تثبيته أو تشغيله."))return false;
+        const result=JSON.parse(window.GameMindUpdates.approveVerifiedArtifact(lastNativeVerifiedArtifact.id,lastNativeVerifiedArtifact.sha256,true));
+        if(!result.ok)throw new Error(result.error||"تعذر تسجيل الموافقة.");
+        status.textContent="تم تسجيل اعتماد "+result.id+" للمراجعة فقط. أعيد فحص SHA-256 داخل Android؛ لم يتم التثبيت أو التشغيل.";
+        return true;
+      }catch(error){status.textContent="تعذر اعتماد الملف: "+error.message;return false;}
+    };
+
+    window.discardDownloadedGameMindUpdate=function(){
+      const status=document.getElementById("updateLabStatus");
+      try{
+        if(!lastNativeVerifiedArtifact)throw new Error("لا يوجد ملف متحقق منه لرفضه.");
+        if(!window.GameMindUpdates||typeof window.GameMindUpdates.discardVerifiedArtifact!=="function")throw new Error("ميزة حذف الملف غير متاحة في جسر Android.");
+        if(!confirm("هل تريد رفض الملف وحذف النسخة المنزّلة وسجل اعتمادها؟"))return false;
+        const result=JSON.parse(window.GameMindUpdates.discardVerifiedArtifact(lastNativeVerifiedArtifact.id,true));
+        if(!result.ok)throw new Error(result.error||"تعذر حذف الملف.");
+        const discardedId=lastNativeVerifiedArtifact.id;
+        lastNativeVerifiedArtifact=null;
+        const approveButton=document.getElementById("approveDownloadedUpdate");if(approveButton)approveButton.style.display="none";
+        const discardButton=document.getElementById("discardDownloadedUpdate");if(discardButton)discardButton.style.display="none";
+        status.textContent="تم رفض الملف "+discardedId+" وحذف النسخة المنزّلة وسجل اعتمادها؛ لم يتم تثبيت أو تشغيل شيء.";
+        return true;
+      }catch(error){status.textContent="تعذر رفض الملف: "+error.message;return false;}
+    };
+
+    window.stageGameMindUpdate=function(){
+      const status=document.getElementById("updateLabStatus");try{
+        const entry=updateLab.stage({id:document.getElementById("labUpdateId").value.trim(),version:document.getElementById("labUpdateVersion").value.trim(),source:document.getElementById("labUpdateSource").value.trim(),sha256:document.getElementById("labUpdateHash").value.trim(),payload:document.getElementById("labUpdatePayload").value});
+        stagedUpdateId=entry.id;status.textContent="تم تجهيز "+entry.id+" في المختبر؛ لم يتم تثبيت شيء.";renderUpdateLab();return true;
+      }catch(error){status.textContent="تعذر التجهيز: "+error.message;return false;}
+    };
+    window.verifyGameMindUpdate=async function(){const status=document.getElementById("updateLabStatus");try{if(!stagedUpdateId)throw new Error("جهّز تحديثاً أولاً.");const e=await updateLab.verify(stagedUpdateId);status.textContent="تم التحقق من SHA-256 للتحديث "+e.id+"؛ بانتظار موافقتك.";renderUpdateLab();return true;}catch(error){status.textContent="فشل التحقق: "+error.message;return false;}};
+    window.approveGameMindUpdate=async function(){const status=document.getElementById("updateLabStatus");try{if(!stagedUpdateId)throw new Error("لا يوجد تحديث محدد.");if(!confirm("تسجيل الموافقة محلياً فقط؟ لن يتم تثبيت أو تشغيل أي ملف."))return false;const e=updateLab.approveForReview(stagedUpdateId,true);status.textContent="سُجل اعتماد البيان "+e.id+" للمراجعة فقط؛ لم يتم تطبيق أي تحديث.";renderUpdateLab();return true;}catch(error){status.textContent="تعذر تسجيل الموافقة: "+error.message;return false;}};
+    function renderUpdateLab(){
+      const box=document.getElementById("updateLabList");if(!box)return;box.innerHTML="";
+      updateLab.list().forEach(e=>{
+        const row=document.createElement("div");row.className="manager-item";
+        const label=document.createElement("span");label.textContent=e.id+" · "+e.version+" · "+e.state+" · SHA-256: "+e.sha256.slice(0,12)+"…";row.append(label);
+        if(["staged","verified"].includes(e.state)){
+          const reject=document.createElement("button");reject.className="small-btn reject";reject.type="button";reject.textContent="رفض البيان";
+          reject.onclick=()=>{
+            if(!confirm("هل تريد رفض البيان "+e.id+"؟"))return;
+            if(updateLab.reject(e.id,true)){if(stagedUpdateId===e.id)stagedUpdateId=null;document.getElementById("updateLabStatus").textContent="تم رفض البيان "+e.id+"؛ لم يُطبق أي تحديث.";renderUpdateLab();}
+          };
+          row.append(reject);
+        }
+        box.append(row);
+      });
+    }
+    function renderGameAdapters(){const box=document.getElementById("gameAdapterList");if(!box)return;box.innerHTML="";const items=gameAdapterRegistry.list();if(!items.length){box.innerHTML='<div class="empty">سجل المحولات جاهز؛ لم يُضف محول مستقل بعد.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.id+" · "+a.capabilities.join("، ");box.append(row);});}
+    window.registerGameMindAdapter=adapter=>{const id=gameAdapterRegistry.register(adapter);renderGameAdapters();return id;};
+    window.addEventListener("gamemind-agent-state",event=>{const s=document.getElementById("agentManagerStatus");if(s)s.textContent="حالة الوكيل: "+(event.detail?.state||"غير معروفة")+" · "+(event.detail?.reason||"");window.refreshGameMindAgents();});
+    window.addEventListener("genshin-task-progress",event=>{
+      const progress=event.detail;if(!progress)return;
+      const summary=document.getElementById("genshinTaskProgressSummary");
+      const list=document.getElementById("genshinTaskEvidenceList");
+      const signalLabels={unknown:"لا توجد إشارة بعد",initial_observation:"خط أساس أولي",same_scene:"المشهد النصي ثابت",text_changed_unconfirmed:"تغير نص OCR — غير مؤكد",objective_text_signal_unverified:"ظهرت كلمات من الهدف — غير متحقق"};
+      const signal=progress.progressSignal||{status:"unknown"};
+      const activeStep=(progress.steps||[]).find(step=>step.status!=="verified");
+      const latestStepCandidates=[...(progress.evidence||[])].reverse().find(item=>item.type==="step_map_candidates");
+      const stepMapSummary=latestStepCandidates?" · مرشحات مرتبطة بالخطوة "+(latestStepCandidates.stepLabel||"النشطة")+": "+(latestStepCandidates.markerIds||[]).length:" · لا توجد مرشحات مرتبطة بخطوة مؤكدة نصياً";
+      if(summary)summary.textContent="الهدف: "+(progress.goal||"غير محدد")+" · الحالة: "+(progress.completionVerified?"اكتمل بتحقق مستقل":"قيد التنفيذ / غير مؤكد")+" · الخطوة النشطة: "+(activeStep?.label||"لا توجد")+" "+stepMapSummary+" · تغير المشهد: "+(signalLabels[signal.status]||"غير معروف")+" · ملاحظات: "+progress.observationCount+" · زيارات أكدها المستخدم: "+progress.confirmedVisitedCount+" · اقتراحات فهرس: "+progress.candidateSuggestionCount;
+      const suggestionsList=document.getElementById("genshinTaskSuggestionsList");
+      if(suggestionsList){
+        suggestionsList.innerHTML="";
+        (progress.suggestedSteps||[]).forEach((step,index)=>{
+          const row=document.createElement("div");row.className="notice";
+          const label=document.createElement("b");label.textContent=(index+1)+". "+step;
+          const state=document.createElement("p");state.textContent="اقتراح غير معتمد — يحتاج مراجعتك.";
+          row.append(label,state);suggestionsList.append(row);
+        });
+        if(!suggestionsList.children.length)suggestionsList.innerHTML='<div class="empty">لا توجد اقتراحات تنتظر المراجعة.</div>';
+      }
+      const stepsList=document.getElementById("genshinTaskStepsList");
+      const stepsSummary=document.getElementById("genshinTaskStepsSummary");
+      if(stepsSummary)stepsSummary.textContent="الخطوات: "+(progress.stepCounts?.verified||0)+" موثقة مستقلاً من "+(progress.stepCounts?.total||0)+" · "+(progress.stepCounts?.userConfirmed||0)+" مؤكدة من المستخدم فقط.";
+      if(stepsList){
+        stepsList.innerHTML="";
+        (progress.steps||[]).forEach(step=>{
+          const row=document.createElement("div");row.className="notice";
+          const label=document.createElement("b");label.textContent=step.label;
+          const state=document.createElement("p");
+          state.textContent=(step.historicalStatus?"حالة تاريخية سابقة: "+step.historicalStatus+" · ":"")+({pending:"بانتظار التنفيذ",user_confirmed:"أكدها المستخدم؛ لم تُوثق",verified:"موثقة مستقلاً"})[step.status]||"غير معروفة";
+          row.append(label,state);stepsList.append(row);
+        });
+        if(!stepsList.children.length)stepsList.innerHTML='<div class="empty">لم تُحدد خطوات بعد.</div>';
+      }
+      if(list){
+        list.innerHTML="";
+        (progress.evidence||[]).slice(-8).reverse().forEach(item=>{
+          const row=document.createElement("div");row.className="notice";
+          const label=document.createElement("b");
+          label.textContent=({observation:"ملاحظة OCR",map_candidates:"مرشحات خريطة غير مؤكدة",confirmed_visit:"زيارة أكدها المستخدم",completion_verified:"إكمال تحقق منه مستقلاً",task_steps_suggested:"اقتراح خطوات من OCR/الرؤية — غير معتمد",task_steps_approved:"اعتماد المستخدم للخطوات",task_step_user_confirmed:"تأكيد المستخدم لخطوة",task_step_verified:"تحقق مستقل من خطوة",step_map_candidates:"مرشحات خريطة مرتبطة بعنوان خطوة — غير مؤكدة"})[item.type]||"دليل";
+          const detail=document.createElement("p");
+          const rankingText=(item.candidateRankings||[]).map(candidate=>
+            candidate.markerId+" · أولوية "+candidate.score+" · "+candidate.status+
+            (candidate.reasons?.length?" · "+candidate.reasons.join("؛ "):"")
+          ).join(" | ");
+          detail.textContent=(item.summary||"")+(rankingText?" · "+rankingText:"")+(item.capturedAtMs?" · إطار "+item.capturedAtMs:"");
+          row.append(label,detail);list.append(row);
+        });
+        if(!list.children.length)list.innerHTML='<div class="empty">لا توجد أدلة بعد.</div>';
+      }
+    });
+    window.refreshGameMindAgents=function(){const box=document.getElementById("agentManagerList");if(!box)return;box.innerHTML="";const items=agentManager.list();if(!items.length){box.innerHTML='<div class="empty">لا يوجد وكيل مسجل حالياً.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.gameId+" · "+a.status.state+" · "+a.status.reason+(a.busy?" · جارٍ تنفيذ أمر…":"");box.append(row);});};
+    window.startManagedGameMindAgent=()=>{try{if(!managedAgentId)throw new Error("حمّل النموذج المحلي أولاً.");return window.startGameMindAgent();}catch(error){const s=document.getElementById("agentManagerStatus");if(s)s.textContent=error.message;return false;}};
+    window.pauseManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"pause"):false;
+    window.resumeManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"resume"):false;
+    window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);try{window.GameMindAndroid?.disarmInput?.();}catch(_){}return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
+    let confirmedCurrentGenshinMapIdentity=null;
+     const genshinCalibrationUi=GameMindGenshinCalibration.createCalibrationUi({
+      getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
+      getFrameSnapshot:()=>{const bridge=window.GameMindAndroid;if(!nativeProvider||!bridge||typeof bridge.latestFrameCapturedAtMs!=='function'||typeof bridge.captureContextGeneration!=='function')return null;const generationBefore=Number(bridge.captureContextGeneration());const before=Number(bridge.latestFrameCapturedAtMs());const dataUrl=nativeProvider.getLatestFrameDataUrl();const after=Number(bridge.latestFrameCapturedAtMs());const generationAfter=Number(bridge.captureContextGeneration());return dataUrl&&Number.isSafeInteger(generationBefore)&&generationBefore>=0&&generationBefore===generationAfter&&Number.isFinite(before)&&before===after?{dataUrl,capturedAtMs:after,captureGeneration:generationAfter}:null;},
+      validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
+      onSaved:()=>{
+        const accepted=window.syncGenshinCalibrationToAndroid
+          ?window.syncGenshinCalibrationToAndroid():false;
+        document.getElementById('genshinCalibrationStatus').textContent=accepted
+          ?'حُفظت المعايرة ومُزامنت مع Android؛ اتجاه الشمال وموقع اللاعب غير مثبتين.'
+          :'حُفظت المعايرة محلياً؛ ستتم مزامنتها بعد تأكيد هوية الخريطة وجاهزية Android.';
+      },
+      onObservation:observation=>{window.latestGenshinMinimapObservation=observation&&typeof observation==='object'?Object.freeze({...observation,receivedAtWallClockMs:Date.now()}):null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
+      onMovementReference:reference=>{window.latestGenshinManualMovementReference=reference&&typeof reference==='object'?Object.freeze({...reference}):null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
+      onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform||null;window.latestGenshinWorldAnchors=anchors||null;if(transform&&anchors){localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}))}else{localStorage.removeItem('game-mind-genshin-world-anchors-v1')}window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
+       onMapIdentityConfirmed:identity=>{confirmedCurrentGenshinMapIdentity=identity&&typeof identity==='object'?{mapId:String(identity.mapId||'').trim(),region:String(identity.region||'').trim(),floor:String(identity.floor||'').trim()}:null;window.latestGenshinManualMovementReference=null;window.latestGenshinMinimapObservation=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.syncGenshinCalibrationToAndroid&&window.syncGenshinCalibrationToAndroid();window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}
+    });
+    window.openGenshinCalibration=()=>{confirmedCurrentGenshinMapIdentity=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.latestGenshinMinimapObservation=null;window.latestGenshinManualMovementReference=null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection();return genshinCalibrationUi.open();};
+    window.clearGenshinCalibration=()=>{
+      if(!confirm('هل تريد مسح معايرة Genshin المحفوظة؟'))return;
+      genshinCalibrationUi.clear();
+      try{window.GameMindAndroid?.clearGenshinMinimapCalibration?.()}catch(_){}
+      localStorage.removeItem('game-mind-genshin-world-anchors-v1');
+      window.latestGenshinWorldTransform=null;
+      window.latestGenshinWorldAnchors=null;
+      window.latestGenshinMinimapObservation=null;
+      document.getElementById('genshinCalibrationStatus').textContent='تم مسح المعايرة ونقاط العالم والرصد.';
+    };
+    window.getActiveGenshinCalibration=()=>{const currentRatio=window.innerWidth/window.innerHeight;const viewport={width:window.innerWidth,height:window.innerHeight,orientationType:window.screen?.orientation?.type||'',orientationAngle:Number.isFinite(window.screen?.orientation?.angle)?window.screen.orientation.angle:(Number.isFinite(window.orientation)?window.orientation:null)};const calibration=confirmedCurrentGenshinMapIdentity?genshinCalibrationUi.load({mapIdentity:confirmedCurrentGenshinMapIdentity,viewport}):null;return window.innerWidth>window.innerHeight&&calibration&&calibration.orientation==='landscape'&&Number.isFinite(calibration.viewportAspectRatio)&&calibration.viewportAspectRatio>1&&Math.abs(calibration.viewportAspectRatio-currentRatio)<=0.015?calibration:null;};
+    window.syncGenshinCalibrationToAndroid=()=>{
+      const calibration=window.getActiveGenshinCalibration();
+      const bridge=window.GameMindAndroid;
+      if(!bridge)return false;
+      if(!calibration||typeof bridge.setGenshinMinimapCalibration!=='function'){
+        try{bridge.clearGenshinMinimapCalibration&&bridge.clearGenshinMinimapCalibration()}catch(_){}
+        return false;
+      }
+      try{const accepted=bridge.setGenshinMinimapCalibration(JSON.stringify(calibration))===true;if(!accepted)bridge.clearGenshinMinimapCalibration&&bridge.clearGenshinMinimapCalibration();return accepted}catch(_){try{bridge.clearGenshinMinimapCalibration&&bridge.clearGenshinMinimapCalibration()}catch(__){}return false}
+    };
+    window.getActiveGenshinMinimapNativeFrameContext=()=>{
+      const calibration=window.getActiveGenshinCalibration();
+      const bridge=window.GameMindAndroid;
+      if(!calibration||!bridge||
+        typeof bridge.latestFrameCapturedAtMs!=='function'||
+        typeof bridge.captureContextGeneration!=='function'||
+        typeof bridge.monotonicTimeMs!=='function')return null;
+      try{
+        const generationBefore=Number(bridge.captureContextGeneration());
+        const capturedAtBefore=Number(bridge.latestFrameCapturedAtMs());
+        const generationAfter=Number(bridge.captureContextGeneration());
+        const capturedAtAfter=Number(bridge.latestFrameCapturedAtMs());
+        const now=Number(bridge.monotonicTimeMs());
+        const rect=calibration.zones&&calibration.zones.minimap;
+        const identity=calibration.mapIdentity;
+        if(!Number.isSafeInteger(generationBefore)||generationBefore<0||
+          generationBefore!==generationAfter||!Number.isFinite(capturedAtBefore)||
+          capturedAtBefore<=0||capturedAtBefore!==capturedAtAfter||
+          !Number.isFinite(now)||now<capturedAtAfter||now-capturedAtAfter>1500||
+          !identity||!['mapId','region','floor'].every(key=>typeof identity[key]==='string'&&identity[key].trim())||
+          !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+          rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
+          rect.right<=rect.left||rect.bottom<=rect.top||
+          !Number.isFinite(calibration.centerExclusionRadiusFraction)||
+          calibration.centerExclusionRadiusFraction<0.05||calibration.centerExclusionRadiusFraction>0.24)
+          return null;
+        return Object.freeze({
+          mapIdentity:Object.freeze({...identity}),
+          frameCapturedAtMs:capturedAtAfter,
+          captureGeneration:generationAfter
+        });
+      }catch(_){return null}
+    };
+    const pendingGenshinMinimapRequests=new Map();
+    let genshinMinimapRequestSequence=0;
+    window.onGenshinMinimapCandidateResult=(requestId,resultJson)=>{
+      const resolve=pendingGenshinMinimapRequests.get(requestId);
+      if(!resolve)return;
+      pendingGenshinMinimapRequests.delete(requestId);
+      try{resolve(JSON.parse(resultJson))}catch(_){resolve({available:false,reason:'invalid_native_candidate_response'})}
+    };
+    window.requestGenshinMinimapCandidate=()=>{
+      const context=window.getActiveGenshinMinimapNativeFrameContext();
+      const bridge=window.GameMindAndroid;
+      if(!context||!bridge||typeof bridge.requestGenshinMinimapCandidate!=='function')
+        return Promise.resolve({available:false,reason:'fresh_calibrated_frame_unavailable'});
+      const requestId='gm-minimap-'+Date.now().toString(36)+'-'+(++genshinMinimapRequestSequence).toString(36);
+      return new Promise(resolve=>{
+        pendingGenshinMinimapRequests.set(requestId,resolve);
+        let accepted=false;
+        try{
+          accepted=bridge.requestGenshinMinimapCandidate(
+            requestId,JSON.stringify(context.mapIdentity),
+            context.frameCapturedAtMs,context.captureGeneration)===true;
+        }catch(_){}
+        if(!accepted){
+          pendingGenshinMinimapRequests.delete(requestId);
+          resolve({available:false,reason:'native_minimap_request_rejected'});
+          return;
+        }
+        setTimeout(()=>{
+          const pending=pendingGenshinMinimapRequests.get(requestId);
+          if(pending){pendingGenshinMinimapRequests.delete(requestId);pending({available:false,reason:'native_minimap_request_timeout'})}
+        },12000);
+      });
+    };
+    window.getActiveGenshinMinimapFrameContext=()=>{
+      const calibration=window.getActiveGenshinCalibration();
+      const bridge=window.GameMindAndroid;
+      if(!calibration||!nativeProvider||!bridge||
+        typeof bridge.latestFrameCapturedAtMs!=='function'||
+        typeof bridge.captureContextGeneration!=='function'||
+        typeof bridge.monotonicTimeMs!=='function')return null;
+      try{
+        const generationBefore=Number(bridge.captureContextGeneration());
+        const capturedAtBefore=Number(bridge.latestFrameCapturedAtMs());
+        const frameDataUrl=nativeProvider.getLatestFrameDataUrl();
+        const capturedAtAfter=Number(bridge.latestFrameCapturedAtMs());
+        const generationAfter=Number(bridge.captureContextGeneration());
+        const now=Number(bridge.monotonicTimeMs());
+        if(!frameDataUrl||!Number.isSafeInteger(generationBefore)||generationBefore<0||
+          generationBefore!==generationAfter||!Number.isFinite(capturedAtBefore)||
+          capturedAtBefore<=0||capturedAtBefore!==capturedAtAfter||
+          !Number.isFinite(now)||now<capturedAtAfter||now-capturedAtAfter>1500)return null;
+        const rect=calibration.zones&&calibration.zones.minimap;
+        if(!rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+          rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
+          rect.right<=rect.left||rect.bottom<=rect.top)return null;
+        return Object.freeze({
+          mapIdentity:Object.freeze({...calibration.mapIdentity}),
+          minimapRect:Object.freeze({...rect}),
+          viewport:Object.freeze({...calibration.viewport}),
+          frameCapturedAtMs:capturedAtAfter,
+          captureGeneration:generationAfter,
+          frameDataUrl
+        });
+      }catch(_){return null}
+    };
+
+    const invalidateMinimapObservationForViewportChange=()=>{
+      if(window.getActiveGenshinCalibration())return;
+      window.latestGenshinMinimapObservation=null;
+      window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection();
+    };
+    window.addEventListener('resize',invalidateMinimapObservationForViewportChange);
+    window.addEventListener('orientationchange',invalidateMinimapObservationForViewportChange);
+    window.getGenshinCalibration=()=>window.getActiveGenshinCalibration();
+    window.projectLatestGenshinPlayerPosition=async(transform)=>{
+      const observation=window.latestGenshinMinimapObservation;
+      const calibration=window.getActiveGenshinCalibration();
+      const bridge=window.GameMindAndroid;
+      const api=window.GameMindGenshinMinimapObservation;
+      if(!transform){
+        transform=window.latestGenshinWorldTransform;
+        if(!transform){
+          try{
+            const saved=JSON.parse(localStorage.getItem('game-mind-genshin-world-anchors-v1')||'null');
+            if(saved&&saved.mapId&&saved.region&&saved.floor&&Array.isArray(saved.anchors)&&saved.anchors.length>=4){
+              if(!calibration||!calibration.mapIdentity||
+                saved.mapId!==calibration.mapIdentity.mapId||
+                saved.region!==calibration.mapIdentity.region||
+                saved.floor!==calibration.mapIdentity.floor){
+                localStorage.removeItem('game-mind-genshin-world-anchors-v1');
+                window.latestGenshinWorldTransform=null;
+                window.latestGenshinWorldAnchors=null;
+                return {available:false,reason:'معايرة العالم المحفوظة تخص خريطة أو منطقة أو طابقاً مختلفاً؛ حُذفت ولن تُستخدم.'};
+              }
+              if(!api||typeof api.calibrateWorldTransform!=='function')
+                return {available:false,reason:'محرك إعادة التحقق من معايرة العالم غير متاح.'};
+              transform=api.calibrateWorldTransform({mapId:saved.mapId,region:saved.region,floor:saved.floor,anchors:saved.anchors});
+              if(transform.mapId!==calibration.mapIdentity.mapId||
+                transform.region!==calibration.mapIdentity.region||
+                transform.floor!==calibration.mapIdentity.floor)
+                throw new Error('هوية التحويل المعاد بناؤه لا تطابق معايرة الشاشة الحالية.');
+              window.latestGenshinWorldTransform=transform;
+              window.latestGenshinWorldAnchors=saved.anchors;
+            }else if(saved!==null){
+              localStorage.removeItem('game-mind-genshin-world-anchors-v1');
+              window.latestGenshinWorldTransform=null;
+              window.latestGenshinWorldAnchors=null;
+              return {available:false,reason:'بيانات معايرة العالم المحفوظة ناقصة أو غير صالحة؛ حُذفت.'};
+            }
+          }catch(error){
+            try{localStorage.removeItem('game-mind-genshin-world-anchors-v1');}catch(_){}
+            window.latestGenshinWorldTransform=null;
+            window.latestGenshinWorldAnchors=null;
+            return {available:false,reason:'تعذر إعادة التحقق من نقاط معايرة العالم المحفوظة؛ أُزيلت البيانات غير الصالحة: '+error.message};
+          }
+        }
+      }
+      if(!observation)return {available:false,reason:'لا يوجد رصد حديث لمؤشر اللاعب.'};
+       if(!Number.isFinite(observation.receivedAtWallClockMs)||Date.now()<observation.receivedAtWallClockMs||Date.now()-observation.receivedAtWallClockMs>1500){if(window.latestGenshinMinimapObservation===observation)window.latestGenshinMinimapObservation=null;return {available:false,reason:'انقطع تدفق الإطارات أو توقف تحديثه؛ أُبطل الرصد القديم. أعد التقاط المؤشر.'};}
+      if(!calibration||!calibration.mapIdentity)return {available:false,reason:'معايرة الشاشة لا تحتوي على هوية خريطة مكتملة.'};
+      if(!transform||transform.mapId!==calibration.mapIdentity.mapId||
+        transform.region!==calibration.mapIdentity.region||transform.floor!==calibration.mapIdentity.floor)
+        return {available:false,reason:'هوية التحويل العالمي لا تطابق هوية المعايرة الحالية.'};
+      if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
+        return {available:false,reason:'مصدر توقيت إطارات Android غير متاح.'};
+      const nowMs=Number(bridge.latestFrameCapturedAtMs());
+      if(!Number.isFinite(nowMs)||observation.frameCapturedAtMs!==nowMs)
+        return {available:false,reason:'الرصد لا يطابق إطار الشاشة الحالي.'};
+      if(typeof bridge.captureContextGeneration!=='function')
+        return {available:false,reason:'معرّف جلسة التقاط الشاشة غير متاح.'};
+      const observationDiagnostics=observation.orientationDiagnostics;
+      const observationGeneration=observationDiagnostics?.captureGeneration;
+      if(!observationDiagnostics||observationDiagnostics.frameCapturedAtMs!==nowMs||
+        observationDiagnostics.captureGenerationAvailable!==true||
+        !Number.isSafeInteger(observationGeneration)||observationGeneration<0||
+        Number(bridge.captureContextGeneration())!==observationGeneration)
+        return {available:false,reason:'رصد المعايرة لا ينتمي إلى جلسة الالتقاط الحالية.'};
+      if(!api||typeof api.projectPlayerPosition!=='function')
+        return {available:false,reason:'محرك إسقاط موضع اللاعب غير متاح.'};
+      if(typeof window.getGenshinMapCatalogSnapshot!=='function')
+        return {available:false,reason:'مصدر فهرس الخرائط الحالي غير متاح؛ لن تُستخدم معايرة العالم المحفوظة.'};
+      const catalogSnapshot=await window.getGenshinMapCatalogSnapshot();
+      if(window.latestGenshinMinimapObservation!==observation||
+        Number(bridge.latestFrameCapturedAtMs())!==nowMs||
+        Number(bridge.captureContextGeneration())!==observationGeneration)
+        return {available:false,reason:'تغيّر إطار الشاشة أو جلسة الالتقاط أثناء تحميل فهرس الخرائط؛ أُهمل الإسقاط القديم.'};
+      if(!catalogSnapshot||catalogSnapshot.available!==true||!Array.isArray(catalogSnapshot.markers))
+        return {available:false,reason:catalogSnapshot?.reason||'تعذرت قراءة فهرس الخرائط الحالي.'};
+      const projected=api.projectPlayerPosition(observation,transform,{
+        nowMs,maxAgeMs:1500,catalogMarkers:catalogSnapshot.markers
+      });
+      if(!projected||projected.available!==true)return projected;
+      const diagnostics=observationDiagnostics;
+      let worldHeadingCandidate=null;
+      if(diagnostics&&diagnostics.frameCapturedAtMs===observation.frameCapturedAtMs&&
+        diagnostics.captureGenerationAvailable===true&&
+        Number.isSafeInteger(diagnostics.captureGeneration)&&diagnostics.captureGeneration>=0&&
+        diagnostics.captureGeneration===observation.captureGeneration&&
+        diagnostics.frameCount>=3&&typeof api.assessWorldHeadingCandidate==='function'){
+        const sequence=diagnostics.brightOrientationSequence;
+        const assessedHeading=api.assessWorldHeadingCandidate({
+          orientationSequence:sequence?{...sequence,frameCapturedAtMs:diagnostics.frameCapturedAtMs}:null,
+          transform,
+          mapIdentity:calibration.mapIdentity,
+          frameCapturedAtMs:observation.frameCapturedAtMs
+        });
+        worldHeadingCandidate=assessedHeading?{...assessedHeading,
+          captureGenerationAvailable:true,captureGeneration:diagnostics.captureGeneration}:assessedHeading;
+      }
+      const movementReference=window.latestGenshinManualMovementReference;
+      const manualMovementHeadingAssessment=movementReference&&
+        typeof api.assessUserGuidedHeadingReference==='function'
+        ?api.assessUserGuidedHeadingReference({
+          worldHeadingCandidate,movementReference,mapIdentity:calibration.mapIdentity
+        }):null;
+      return {...projected,worldHeadingCandidate,manualMovementHeadingAssessment};
+    };
+    window.compareLatestMinimapCatalogMarkers=({visualCandidates,temporalTracks,markers,confirmedType,maxDistance}={})=>{
+       const observation=window.latestGenshinMinimapObservation;
+       const transform=window.latestGenshinWorldTransform;
+       const calibration=window.getActiveGenshinCalibration();
+       const bridge=window.GameMindAndroid;
+       const api=window.GameMindGenshinMinimapObservation;
+       if(!observation||!transform||!calibration?.mapIdentity)
+         return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
+           reason:'يلزم رصد خريطة مصغرة ومعايرة وهوية خريطة مكتملة.'};
+        if(!Number.isFinite(observation.receivedAtWallClockMs)||Date.now()<observation.receivedAtWallClockMs||Date.now()-observation.receivedAtWallClockMs>1500){if(window.latestGenshinMinimapObservation===observation)window.latestGenshinMinimapObservation=null;return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,reason:'انقطع تدفق الإطارات أو توقف تحديثه؛ أُبطلت مقارنة الرصد القديم.'};}
+       if(transform.mapId!==calibration.mapIdentity.mapId||
+         transform.region!==calibration.mapIdentity.region||transform.floor!==calibration.mapIdentity.floor)
+         return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
+           reason:'هوية التحويل لا تطابق هوية المعايرة الحالية.'};
+       if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
+         return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
+           reason:'مصدر توقيت إطار Android غير متاح.'};
+       const currentFrameCapturedAtMs=Number(bridge.latestFrameCapturedAtMs());
+       if(temporalTracks){
+         if(typeof api?.associateChromaticTracksWithCatalogAcrossFrames!=='function')
+           return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
+             reason:'التحقق الزمني من مطابقة الفهرس غير متاح.'};
+         return api.associateChromaticTracksWithCatalogAcrossFrames({
+           tracks:temporalTracks,markers,minimapRect:observation.minimapRect,transform,confirmedType,
+           maxDistance,nowMs:currentFrameCapturedAtMs,maxAgeMs:1500,minFrames:3
+         });
+       }
+       if(!api||typeof api.associateMinimapBlobsWithCatalog!=='function')
+         return {available:false,ambiguous:true,matches:[],worldPositionVerified:false,canGuideMovement:false,
+           reason:'مقارنة العلامات البصرية غير متاحة.'};
+       return api.associateMinimapBlobsWithCatalog({
+         visualCandidates,markers,minimapRect:observation.minimapRect,transform,confirmedType,
+         frameCapturedAtMs:observation.frameCapturedAtMs,currentFrameCapturedAtMs,
+         maxDistance,nowMs:currentFrameCapturedAtMs,maxAgeMs:1500
+       });
+     };
+     window.assessLatestGenshinManualMovementReference=()=>{
+      const observation=window.latestGenshinMinimapObservation;
+      const transform=window.latestGenshinWorldTransform;
+      const calibration=window.getActiveGenshinCalibration();
+      const api=window.GameMindGenshinMinimapObservation;
+      const reference=window.latestGenshinManualMovementReference;
+      if(!observation||!transform||!calibration?.mapIdentity||!reference||
+        !api||typeof api.assessWorldHeadingCandidate!=='function'||
+        typeof api.assessUserGuidedHeadingReference!=='function')
+        return {available:false,verified:false,canGuideMovement:false,
+          reason:'يلزم رصد اتجاه حديث ومعايرة عالمية ومرجع حركة مكتمل.'};
+      const diagnostics=observation.orientationDiagnostics;
+      if(!diagnostics||diagnostics.frameCapturedAtMs!==observation.frameCapturedAtMs||
+        diagnostics.captureGenerationAvailable!==true||
+        !Number.isSafeInteger(diagnostics.captureGeneration)||diagnostics.captureGeneration<0||
+        diagnostics.captureGeneration!==observation.captureGeneration||diagnostics.frameCount<3)
+        return {available:false,verified:false,canGuideMovement:false,
+          reason:'لا توجد سلسلة اتجاه متزامنة من ثلاثة إطارات.'};
+      const assessedCandidate=api.assessWorldHeadingCandidate({
+        orientationSequence:diagnostics.brightOrientationSequence
+          ?{...diagnostics.brightOrientationSequence,frameCapturedAtMs:diagnostics.frameCapturedAtMs}:null,
+        transform,mapIdentity:calibration.mapIdentity,
+        frameCapturedAtMs:observation.frameCapturedAtMs
+      });
+      const candidate=assessedCandidate?{...assessedCandidate,
+        captureGenerationAvailable:true,captureGeneration:diagnostics.captureGeneration}:assessedCandidate;
+      return api.assessUserGuidedHeadingReference({
+        worldHeadingCandidate:candidate,movementReference:reference,
+        mapIdentity:calibration.mapIdentity
+      });
+    };
+    window.renderGenshinPositionProjection=async()=>{
+      const status=document.getElementById('genshinCalibrationStatus');
+      if(!status)return {available:false,reason:'عنصر حالة المعايرة غير متاح.'};
+      const result=await window.projectLatestGenshinPlayerPosition();
+      if(!result.available){
+        const movementDiagnostic=window.assessLatestGenshinManualMovementReference
+          ?window.assessLatestGenshinManualMovementReference():null;
+        const movementText=movementDiagnostic
+          ?' · مقارنة الحركة اليدوية: '+(movementDiagnostic.available
+            ?movementDiagnostic.alignment+' ('+movementDiagnostic.angleDifferenceDegrees+'°)'
+            :'غير متاحة: '+movementDiagnostic.reason)
+          :'';
+        status.textContent='موقع اللاعب غير متاح: '+(result.reason||'يلزم رصد ومعايرة صالحان.')+
+          movementText+' · لا يثبت التشخيص اتجاه المواجهة ولا يسمح بالحركة.';
+        return {...result,manualMovementHeadingAssessment:movementDiagnostic};
+      }
+      const headingDiagnostic=result.manualMovementHeadingAssessment;
+      const headingText=headingDiagnostic
+        ?' · مقارنة الحركة اليدوية: '+(headingDiagnostic.available
+          ?headingDiagnostic.alignment+' ('+headingDiagnostic.angleDifferenceDegrees+'°)'
+          :'غير متاحة: '+headingDiagnostic.reason)
+        :' · لا يوجد مرجع حركة يدوي للمقارنة.';
+      status.textContent='إسقاط هندسي غير مؤكّد لموضع المؤشر: X='+result.x.toFixed(2)+
+        '، Y='+result.y.toFixed(2)+' · المصدر: معايرة نقاط المستخدم'+headingText+
+        ' · المقارنة تشخيصية فقط ولا تثبت اتجاه المواجهة أو تسمح بالحركة.';
+      return result;
+    };
+
+    window.executeCalibratedGenshinAction=action=>{
+      const calibration=window.getActiveGenshinCalibration();
+      if(!calibration)return {accepted:false,reason:'calibration_missing_or_invalid',gestures:[]};
+      if(!nativeProvider)return {accepted:false,reason:'native_input_provider_unavailable',gestures:[]};
+      return GameMindGenshinTouch.dispatch(action,calibration,nativeProvider);
+    };
+
+    const hasSavedGenshinCalibration=(()=>{try{return Boolean(localStorage.getItem('game-mind-genshin-calibration-v1'))}catch(_){return false}})();
+    if(hasSavedGenshinCalibration)document.getElementById('genshinCalibrationStatus').textContent='توجد معايرة محفوظة على هذا الجهاز؛ يلزم تأكيد هوية الخريطة الحالية قبل استخدامها.';
+    function persist(){
+      try{engine.save();return true}
+      catch(error){alert('تعذر الحفظ على هذا الجهاز. تحقق من مساحة التخزين أو إعدادات المتصفح.');return false}
+    }
+    function restore(){
+      const status=engine.getPersistenceStatus();
+      if(status.status==='load-error'){
+        console.error('تعذر استعادة الذاكرة المحلية',status.error);
+        alert('تعذر قراءة الذاكرة المحفوظة؛ لم يتم استبدال البيانات الأصلية تلقائياً.');
+      }
+    }
+    function showPage(name){
+      document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+      document.getElementById(name+'Page').classList.add('active');
+      document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+      if(name==='progress')renderProgress();
+    }
+    function openModal(){document.getElementById('addModal').classList.add('open');document.getElementById('gameName').focus()}
+    function closeModal(){document.getElementById('addModal').classList.remove('open')}
+    function addGame(){
+      const input=document.getElementById('gameName'),name=input.value.trim();
+      if(!name){input.focus();return}
+      const id='game-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
+      try{engine.addGame({id,name});if(!persist())return;input.value='';closeModal();renderGames();selectGame(id)}
+      catch(error){alert(error.message)}
+    }
+    function renderGames(){
+      const list=document.getElementById('gameList'),games=engine.listGames();
+      document.getElementById('gameCount').textContent=games.length+' ألعاب';
+      list.innerHTML='';
+      games.forEach(game=>{
+        const card=document.createElement('div');card.className='game';card.onclick=()=>selectGame(game.id);
+        const mark=document.createElement('span');mark.className='game-mark';mark.textContent='🎮';
+        const info=document.createElement('div');info.className='game-info';
+        const title=document.createElement('strong');title.textContent=game.name;
+        const note=document.createElement('small');note.textContent=game.sessionCount+' جلسات مسجلة';
+        info.append(title,note);const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='‹';
+        card.append(mark,info,arrow);list.append(card);
+      });
+      const add=document.createElement('button');add.className='add-card';add.onclick=openModal;
+      add.innerHTML='<span class="plus">＋</span><strong>'+(games.length?'إضافة لعبة أخرى':'أضف لعبتك الأولى')+'</strong><span>أنشئ مساحة مستقلة للعبة جديدة</span>';list.append(add);
+    }
+    function selectGame(id){
+      selectedGameId=id;const game=engine.getGame(id),box=document.getElementById('gameDetails');
+      if(!game)return;
+      box.classList.add('open');box.innerHTML='';
+      const title=document.createElement('h3');title.textContent=game.name;box.append(title);
+      const intro=document.createElement('p');intro.className='sub';intro.textContent='ملف اللعبة مستقل عن بقية الألعاب.';box.append(intro);
+      if(/genshin/i.test(game.name)&&window.GenshinArabicPatch){
+        const patch=window.GenshinArabicPatch.getPatch();
+        const card=document.createElement('section');card.className='info-card';
+        const top=document.createElement('div');top.className='info-top';
+        const heading=document.createElement('b');heading.textContent='تعريب عربي موجود للعبة';
+        top.append(heading);card.append(top);
+        const details=document.createElement('p');
+        details.textContent=patch.team+' · '+patch.language+' · أندرويد · '+patch.version+' · آخر تحديث '+patch.updatedAt;
+        card.append(details);
+        const scope=document.createElement('p');scope.style.marginTop='6px';
+        scope.textContent='النطاق المعلن: '+patch.catalogReportedScope.join('، ')+' · أكثر من '+patch.catalogReportedTextCount.toLocaleString('en-US')+' نص بحسب دليل معرّب (رقم معلن، غير مدقق داخل الحزمة).';
+        card.append(scope);
+        const scopeDetails=document.createElement('p');scopeDetails.style.marginTop='6px';
+        scopeDetails.textContent='يشمل وصف الفريق للشخصيات المواهب والكوكبات والقصص والسطور الصوتية، إضافة إلى الأسلحة والآثار والأطقم والقوائم.';
+        card.append(scopeDetails);
+        const note=document.createElement('p');note.style.marginTop='8px';
+        note.textContent='هذا تعريب خارجي مستقل، وليس مدمجاً في Game-Mind-Al. لا تتوفر ملفات الترجمة الخام أو صلاحية إعادة توزيعها ضمن المشروع؛ لذلك نعرض صفحة المصدر فقط ولا ننسخ الحزمة أو نثبتها تلقائياً.';
+        card.append(note);
+        const link=document.createElement('a');link.href=patch.pageUrl;link.target='_blank';link.rel='noopener noreferrer';
+        link.textContent='عرض صفحة التعريب لدى فريق أسمر';
+        link.style.display='inline-block';link.style.marginTop='12px';link.style.color='var(--accent)';
+        card.append(link);
+        const caution=document.createElement('p');caution.className='notice';
+        caution.textContent='التعريب غير رسمي؛ أي تعديل لملفات اللعبة يظل خاضعاً لسياسات HoYoverse وتحديثاتها، ولا يوجد ضمان مطلق لعدم التعارض أو الحظر.';
+        card.append(caution);box.append(card);
+      }
+      const metrics={};game.sessions.forEach(s=>Object.keys(s.metrics).forEach(k=>metrics[k]=true));
+      const keys=Object.keys(metrics);
+      if(!keys.length){const empty=document.createElement('p');empty.className='notice';empty.textContent='لا توجد جلسات بعد. سجل أول جلسة لبدء قياس الأداء.';box.append(empty)}
+      keys.forEach(key=>{
+        const result=engine.evaluate(id,key),row=document.createElement('div');row.className='metric-row';
+        const left=document.createElement('span');left.textContent=key+' · '+result.sampleCount+' عينات';
+        const right=document.createElement('b');right.textContent='الأحدث '+result.latest+' | المتوسط '+result.average.toFixed(2);
+        row.append(left,right);box.append(row);
+      });
+      const add=document.createElement('button');add.className='small-btn';add.textContent='＋ تسجيل جلسة';add.onclick=openSessionModal;box.append(add);
+      const suggest=document.createElement('button');suggest.className='small-btn';suggest.textContent='✦ إنشاء اقتراح تحسين';suggest.onclick=()=>createSuggestion(id);box.append(suggest);
+      const aiSuggest=document.createElement('button');aiSuggest.className='small-btn';aiSuggest.textContent='✧ اقتراح بالذكاء الاصطناعي المحلي';aiSuggest.onclick=()=>createAiSuggestion(id,aiSuggest);box.append(aiSuggest);
+      const proposalsTitle=document.createElement('h3');proposalsTitle.style.marginTop='22px';proposalsTitle.textContent='اقتراحات التحسين';box.append(proposalsTitle);
+      if(!game.proposals.length){const noProposal=document.createElement('p');noProposal.className='notice';noProposal.textContent='لا توجد اقتراحات بعد. يمكنك إنشاء اقتراح يدوي للمراجعة.';box.append(noProposal)}
+      game.proposals.slice().reverse().forEach(proposal=>renderProposal(box,id,proposal));
+      const remove=document.createElement('p');remove.className='notice';remove.textContent='الاقتراحات لا تغير إعدادات اللعبة تلقائياً. الموافقة تسجل قرارك فقط؛ تنفيذ التغيير يحتاج خطوة منفصلة.';box.append(remove);
+    }
+    function openSessionModal(){document.getElementById('sessionModal').classList.add('open');document.getElementById('metricName').focus()}
+    function closeSessionModal(){document.getElementById('sessionModal').classList.remove('open')}
+    function saveSession(){
+      const key=document.getElementById('metricName').value.trim(),value=Number(document.getElementById('metricValue').value),note=document.getElementById('sessionNote').value.trim();
+      if(!key||document.getElementById('metricValue').value.trim()===''||!Number.isFinite(value)){alert('أدخل اسم المقياس وقيمة رقمية صحيحة.');return}
+      try{engine.recordSession(selectedGameId,{date:new Date().toISOString(),metrics:{[key]:value},note});if(!persist())return;closeSessionModal();document.getElementById('metricName').value='';document.getElementById('metricValue').value='';document.getElementById('sessionNote').value='';renderGames();selectGame(selectedGameId);renderProgress()}
+      catch(error){alert(error.message)}
+    }
+
+    function createSuggestion(gameId){
+      const game=engine.getGame(gameId);if(!game)return;
+      const metricNames=[...new Set(game.sessions.flatMap(s=>Object.keys(s.metrics)))];
+      if(!metricNames.length){alert('سجل جلسة واحدة على الأقل قبل إنشاء اقتراح مبني على النتائج.');return}
+      const metric=metricNames[0],result=engine.evaluate(gameId,metric);
+      const isDown=result.trend==='decreasing';
+      const title=isDown?'مراجعة طريقة اللعب':'تجربة هدف أداء جديد';
+      const reason=isDown
+        ? 'المقياس «'+metric+'» انخفض في آخر جلسة مقارنة بالجلسة السابقة. راجع ما تغير قبل اعتماد أي تعديل.'
+        : 'تم تسجيل '+result.sampleCount+' نتائج للمقياس «'+metric+'». يمكن تجربة هدف صغير ومقارنة نتيجته لاحقاً.';
+      const change={type:'review-only',metric,trend:result.trend,suggestedAction:isDown?'راجع ظروف الجلسة والاستراتيجية المستخدمة':'حدد هدفاً قابلاً للقياس للجلسة القادمة'};
+      try{engine.proposeImprovement(gameId,{title,reason,change});if(!persist())return;selectGame(gameId);renderProgress()}
+      catch(error){alert(error.message)}
+    }
+    async function createAiSuggestion(gameId,button){
+      if(!aiAdapter){alert('اختر نموذج GGUF من الشريط العلوي أولاً.');return}
+      const game=engine.getGame(gameId);if(!game)return;
+      if(!game.sessions.length){alert('سجل جلسة لعب واحدة على الأقل حتى يكون الاقتراح مبنياً على بياناتك.');return}
+      button.disabled=true;const previous=button.textContent;button.textContent='جارٍ تحليل بيانات اللعب...';
+      try{
+        const context={sessions:game.sessions.slice(-8).map(session=>({date:session.date,metrics:session.metrics,note:session.note}))};
+        await aiAdapter.createProposal({gameId,gameName:game.name,context});
+        if(!persist())return;
+        selectGame(gameId);renderProgress();
+      }catch(error){alert('تعذر إنشاء الاقتراح: '+(error.message||'خطأ غير معروف'))}
+      finally{button.disabled=false;button.textContent=previous}
+    }
+    function renderProposal(container,gameId,proposal){
+      const card=document.createElement('div');card.className='proposal';
+      const title=document.createElement('b');title.textContent=proposal.title+' · '+proposal.status;
+      const reason=document.createElement('p');reason.textContent=proposal.reason;
+      card.append(title,reason);
+      if(proposal.status==='pending'){
+        const actions=document.createElement('div');actions.className='proposal-actions';
+        const approve=document.createElement('button');approve.className='approve';approve.textContent='موافقة';
+        approve.onclick=()=>decideProposal(gameId,proposal.id,'approve');
+        const reject=document.createElement('button');reject.className='reject';reject.textContent='رفض';
+        reject.onclick=()=>decideProposal(gameId,proposal.id,'reject');
+        actions.append(approve,reject);card.append(actions);
+      }
+      container.append(card);
+    }
+    function decideProposal(gameId,proposalId,decision){
+      try{engine.decideProposal(gameId,proposalId,decision);if(!persist())return;selectGame(gameId);renderGames();renderProgress()}
+      catch(error){alert(error.message)}
+    }
+
+    function renderProgress(){
+      const box=document.getElementById('progressList'),games=engine.listGames();box.innerHTML='';
+      if(!games.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد بيانات بعد. أضف لعبة وسجل جلساتك.';box.append(empty);return}
+      games.forEach(game=>{
+        const card=document.createElement('div');card.className='game';
+        const info=document.createElement('div');info.className='game-info';
+        const title=document.createElement('strong');title.textContent=game.name;
+        const note=document.createElement('small');note.textContent=game.sessionCount+' جلسات · '+game.pendingProposalCount+' اقتراحات معلقة';
+        info.append(title,note);card.append(info);box.append(card);
+      });
+    }
+    document.getElementById('addModal').addEventListener('click',e=>{if(e.target.id==='addModal')closeModal()});
+    document.getElementById('sessionModal').addEventListener('click',e=>{if(e.target.id==='sessionModal')closeSessionModal()});
+    document.getElementById('gameName').addEventListener('keydown',e=>{if(e.key==='Enter')addGame();if(e.key==='Escape')closeModal()});
+    restore();restoreUpdateLabPending();renderGames();renderProgress();renderToolRegistry();renderUpdateLab();renderGameAdapters();refreshGameMindAgents();
+  </script>
+</body>
+</html>
