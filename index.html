@@ -1669,8 +1669,78 @@
     window.syncGenshinCalibrationToAndroid=()=>{
       const calibration=window.getActiveGenshinCalibration();
       const bridge=window.GameMindAndroid;
-      if(!calibration||!bridge||typeof bridge.setGenshinMinimapCalibration!=='function')return false;
+      if(!bridge)return false;
+      if(!calibration||typeof bridge.setGenshinMinimapCalibration!=='function'){
+        try{bridge.clearGenshinMinimapCalibration&&bridge.clearGenshinMinimapCalibration()}catch(_){}
+        return false;
+      }
       try{return bridge.setGenshinMinimapCalibration(JSON.stringify(calibration))===true}catch(_){return false}
+    };
+    window.getActiveGenshinMinimapNativeFrameContext=()=>{
+      const calibration=window.getActiveGenshinCalibration();
+      const bridge=window.GameMindAndroid;
+      if(!calibration||!bridge||
+        typeof bridge.latestFrameCapturedAtMs!=='function'||
+        typeof bridge.captureContextGeneration!=='function'||
+        typeof bridge.monotonicTimeMs!=='function')return null;
+      try{
+        const generationBefore=Number(bridge.captureContextGeneration());
+        const capturedAtBefore=Number(bridge.latestFrameCapturedAtMs());
+        const generationAfter=Number(bridge.captureContextGeneration());
+        const capturedAtAfter=Number(bridge.latestFrameCapturedAtMs());
+        const now=Number(bridge.monotonicTimeMs());
+        const rect=calibration.zones&&calibration.zones.minimap;
+        const identity=calibration.mapIdentity;
+        if(!Number.isSafeInteger(generationBefore)||generationBefore<0||
+          generationBefore!==generationAfter||!Number.isFinite(capturedAtBefore)||
+          capturedAtBefore<=0||capturedAtBefore!==capturedAtAfter||
+          !Number.isFinite(now)||now<capturedAtAfter||now-capturedAtAfter>1500||
+          !identity||!['mapId','region','floor'].every(key=>typeof identity[key]==='string'&&identity[key].trim())||
+          !rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+          rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
+          rect.right<=rect.left||rect.bottom<=rect.top||
+          !Number.isFinite(calibration.centerExclusionRadiusFraction)||
+          calibration.centerExclusionRadiusFraction<0.05||calibration.centerExclusionRadiusFraction>0.24)
+          return null;
+        return Object.freeze({
+          mapIdentity:Object.freeze({...identity}),
+          frameCapturedAtMs:capturedAtAfter,
+          captureGeneration:generationAfter
+        });
+      }catch(_){return null}
+    };
+    const pendingGenshinMinimapRequests=new Map();
+    let genshinMinimapRequestSequence=0;
+    window.onGenshinMinimapCandidateResult=(requestId,resultJson)=>{
+      const resolve=pendingGenshinMinimapRequests.get(requestId);
+      if(!resolve)return;
+      pendingGenshinMinimapRequests.delete(requestId);
+      try{resolve(JSON.parse(resultJson))}catch(_){resolve({available:false,reason:'invalid_native_candidate_response'})}
+    };
+    window.requestGenshinMinimapCandidate=()=>{
+      const context=window.getActiveGenshinMinimapNativeFrameContext();
+      const bridge=window.GameMindAndroid;
+      if(!context||!bridge||typeof bridge.requestGenshinMinimapCandidate!=='function')
+        return Promise.resolve({available:false,reason:'fresh_calibrated_frame_unavailable'});
+      const requestId='gm-minimap-'+Date.now().toString(36)+'-'+(++genshinMinimapRequestSequence).toString(36);
+      return new Promise(resolve=>{
+        pendingGenshinMinimapRequests.set(requestId,resolve);
+        let accepted=false;
+        try{
+          accepted=bridge.requestGenshinMinimapCandidate(
+            requestId,JSON.stringify(context.mapIdentity),
+            context.frameCapturedAtMs,context.captureGeneration)===true;
+        }catch(_){}
+        if(!accepted){
+          pendingGenshinMinimapRequests.delete(requestId);
+          resolve({available:false,reason:'native_minimap_request_rejected'});
+          return;
+        }
+        setTimeout(()=>{
+          const pending=pendingGenshinMinimapRequests.get(requestId);
+          if(pending){pendingGenshinMinimapRequests.delete(requestId);pending({available:false,reason:'native_minimap_request_timeout'})}
+        },12000);
+      });
     };
     window.getActiveGenshinMinimapFrameContext=()=>{
       const calibration=window.getActiveGenshinCalibration();
