@@ -1890,9 +1890,11 @@
         return {available:false,reason:'هوية التحويل العالمي لا تطابق هوية المعايرة الحالية.'};
       if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
         return {available:false,reason:'مصدر توقيت إطارات Android غير متاح.'};
-      const nowMs=Number(bridge.latestFrameCapturedAtMs());
-      if(!Number.isFinite(nowMs)||observation.frameCapturedAtMs!==nowMs)
-        return {available:false,reason:'الرصد لا يطابق إطار الشاشة الحالي.'};
+      const currentFrameCapturedAtMs=Number(bridge.latestFrameCapturedAtMs());
+      const nowMs=Number(bridge.monotonicTimeMs());
+      if(!Number.isFinite(currentFrameCapturedAtMs)||observation.frameCapturedAtMs!==currentFrameCapturedAtMs||
+        !Number.isFinite(nowMs)||nowMs<observation.frameCapturedAtMs||nowMs-observation.frameCapturedAtMs>1500)
+        return {available:false,reason:'الرصد لا يطابق إطار الشاشة الحالي أو أصبح قديماً وفق الساعة الرتيبة.'};
       if(typeof bridge.captureContextGeneration!=='function')
         return {available:false,reason:'معرّف جلسة التقاط الشاشة غير متاح.'};
       const observationDiagnostics=observation.orientationDiagnostics;
@@ -1907,14 +1909,18 @@
       if(typeof window.getGenshinMapCatalogSnapshot!=='function')
         return {available:false,reason:'مصدر فهرس الخرائط الحالي غير متاح؛ لن تُستخدم معايرة العالم المحفوظة.'};
       const catalogSnapshot=await window.getGenshinMapCatalogSnapshot();
+      const projectionFrameCapturedAtMs=Number(bridge.latestFrameCapturedAtMs());
+      const projectionNowMs=Number(bridge.monotonicTimeMs());
       if(window.latestGenshinMinimapObservation!==observation||
-        Number(bridge.latestFrameCapturedAtMs())!==nowMs||
-        Number(bridge.captureContextGeneration())!==observationGeneration)
-        return {available:false,reason:'تغيّر إطار الشاشة أو جلسة الالتقاط أثناء تحميل فهرس الخرائط؛ أُهمل الإسقاط القديم.'};
+        projectionFrameCapturedAtMs!==observation.frameCapturedAtMs||
+        Number(bridge.captureContextGeneration())!==observationGeneration||
+        !Number.isFinite(projectionNowMs)||projectionNowMs<observation.frameCapturedAtMs||
+        projectionNowMs-observation.frameCapturedAtMs>1500)
+        return {available:false,reason:'تغيّر إطار الشاشة أو جلسة الالتقاط أو أصبح الإطار قديماً أثناء تحميل فهرس الخرائط؛ أُهمل الإسقاط القديم.'};
       if(!catalogSnapshot||catalogSnapshot.available!==true||!Array.isArray(catalogSnapshot.markers))
         return {available:false,reason:catalogSnapshot?.reason||'تعذرت قراءة فهرس الخرائط الحالي.'};
       const projected=api.projectPlayerPosition(observation,transform,{
-        nowMs,maxAgeMs:1500,catalogMarkers:catalogSnapshot.markers
+        nowMs:projectionNowMs,maxAgeMs:1500,catalogMarkers:catalogSnapshot.markers
       });
       if(!projected||projected.available!==true)return projected;
       const diagnostics=observationDiagnostics;
