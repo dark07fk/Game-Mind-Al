@@ -436,6 +436,7 @@
       let latestTrackingResult = null;
       let markerReferenceFrames = null;
       let markerReferenceIdentity = null;
+      let markerReferenceMinimapRect = null;
       let minimapRect = null;
       let trackingIdentitySnapshot = null;
       let mapIdentityGeneration = 0;
@@ -465,6 +466,7 @@
         latestTrackingResult=null;
         markerReferenceFrames=null;
         markerReferenceIdentity=null;
+        markerReferenceMinimapRect=null;
         trackingIdentitySnapshot=null;
         movementReferenceStart=null;
         movementEndButton.disabled=true;
@@ -595,6 +597,7 @@
             colorDescriptor:Object.freeze({...item.colorDescriptor,
               chromaticity:Object.freeze({...item.colorDescriptor.chromaticity})})})));
           markerReferenceIdentity=Object.freeze({...trackingIdentitySnapshot});
+          markerReferenceMinimapRect=minimapRect?Object.freeze({...minimapRect}):null;
           overlay.querySelector('[data-compare-marker-reference]').disabled=true;
           status.textContent='حُفظت عينة شكلية ولونية من '+markerReferenceFrames.length+' إطارات في الذاكرة المؤقتة لهذه الجلسة فقط. أجرِ تحليلاً جديداً للمقارنة؛ هذا لا يثبت هوية اللاعب.';
         }catch(error){status.textContent=error.message;}
@@ -602,8 +605,12 @@
       overlay.querySelector('[data-compare-marker-reference]').onclick=()=>{
         const status=overlay.querySelector('[data-marker-reference-status]');
         try{
-          if(!markerReferenceFrames||!sameTrackingIdentity(markerReferenceIdentity,readTrackingIdentity()))
+          if(!markerReferenceFrames||!markerReferenceMinimapRect||
+            !sameTrackingIdentity(markerReferenceIdentity,readTrackingIdentity()))
             throw new Error('لا توجد عينة مرجعية صالحة لهوية الخريطة الحالية.');
+          if(!minimapRect||['left','top','right','bottom'].some(key=>
+            !Number.isFinite(minimapRect[key])||minimapRect[key]!==markerReferenceMinimapRect[key]))
+            throw new Error('تغيّر إطار قص الخريطة المصغّرة منذ حفظ العينة؛ أعد حفظ المرجع قبل المقارنة.');
           if(!latestTrackingResult||!trackingIdentitySnapshot||
             !sameTrackingIdentity(trackingIdentitySnapshot,markerReferenceIdentity))
             throw new Error('أجرِ تحليلاً جديداً ضمن هوية الخريطة نفسها قبل المقارنة.');
@@ -881,8 +888,9 @@
           const markerReferenceStatus=overlay.querySelector('[data-marker-reference-status]');
           const hasReferenceFrames=Array.isArray(result.markerReferenceFrames)&&result.markerReferenceFrames.length>=3;
           saveMarkerReferenceButton.disabled=!hasReferenceFrames;
-          compareMarkerReferenceButton.disabled=!markerReferenceFrames||!hasReferenceFrames||
+          compareMarkerReferenceButton.disabled=!markerReferenceFrames||!markerReferenceMinimapRect||!hasReferenceFrames||
             !sameTrackingIdentity(markerReferenceIdentity,identityAtAnalysisStart)||
+            !minimapRect||['left','top','right','bottom'].some(key=>minimapRect[key]!==markerReferenceMinimapRect[key])||
             markerReferenceFrames.some(reference=>result.markerReferenceFrames.some(current=>
               current.frameCapturedAtMs===reference.frameCapturedAtMs));
           if(markerReferenceStatus&&!markerReferenceFrames)
