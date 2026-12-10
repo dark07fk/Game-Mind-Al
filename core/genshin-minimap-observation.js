@@ -1336,6 +1336,35 @@
       reason:'اتفق كاشف السطوع وكاشف اللون على الموقع نفسه في الإطار ذاته؛ هذا يعزز وجود مرشح بصري مشترك لكنه لا يثبت أنه مؤشر اللاعب.'});
   }
 
+  function compareMarkerShapeDescriptor(candidate,reference,{
+    maxCompactnessDelta=0.12,maxNormalizedDimensionDelta=0.15
+  }={}){
+    const reject=reason=>Object.freeze({available:false,shapeSimilar:false,
+      playerIdentityVerified:false,canGuideMovement:false,reason});
+    const valid=shape=>shape&&shape.version===1&&
+      Number.isFinite(shape.compactness)&&shape.compactness>0&&shape.compactness<=1&&
+      Number.isFinite(shape.normalizedWidth)&&shape.normalizedWidth>0&&shape.normalizedWidth<=1&&
+      Number.isFinite(shape.normalizedHeight)&&shape.normalizedHeight>0&&shape.normalizedHeight<=1;
+    if(!valid(candidate)||!valid(reference))return reject('وصف الشكل المرشح أو المرجعي غير صالح أو غير مدعوم.');
+    if(!Number.isFinite(maxCompactnessDelta)||maxCompactnessDelta<0||maxCompactnessDelta>1||
+      !Number.isFinite(maxNormalizedDimensionDelta)||maxNormalizedDimensionDelta<0||maxNormalizedDimensionDelta>1)
+      return reject('حدود مقارنة الشكل غير صالحة.');
+    const compactnessDelta=Math.abs(candidate.compactness-reference.compactness);
+    const widthDelta=Math.abs(candidate.normalizedWidth-reference.normalizedWidth);
+    const heightDelta=Math.abs(candidate.normalizedHeight-reference.normalizedHeight);
+    const shapeSimilar=compactnessDelta<=maxCompactnessDelta&&
+      widthDelta<=maxNormalizedDimensionDelta&&heightDelta<=maxNormalizedDimensionDelta;
+    return Object.freeze({available:true,shapeSimilar,
+      compactnessDelta:Number(compactnessDelta.toFixed(4)),
+      normalizedWidthDelta:Number(widthDelta.toFixed(4)),
+      normalizedHeightDelta:Number(heightDelta.toFixed(4)),
+      playerIdentityVerified:false,canGuideMovement:false,
+      evidence:'shape_descriptor_similarity_only',
+      reason:shapeSimilar
+        ?'الشكل قريب من الوصف المرجعي ضمن الحدود المحددة؛ التشابه الهندسي لا يحدد نوع الأيقونة أو هوية اللاعب.'
+        :'الشكل خارج حدود الوصف المرجعي؛ رُفض التشابه الهندسي دون استنتاج هوية بديلة.'});
+  }
+
   function confirmTrackedPlayerMarker(tracking,{userConfirmed=false}={}){
     if(!tracking?.available||!tracking.stable||tracking.ambiguous||userConfirmed!==true){
       return {available:false,playerIdentityVerified:false,canGuideMovement:false,
@@ -1938,5 +1967,5 @@
       reason:'تطابق مسار المرشح المختار مع اتفاق الكاشفين في جميع الإطارات؛ يثبت اتساق المسار فقط ولا يثبت هوية اللاعب.'});
   }
 
-  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,corroborateMinimapMarkerDetectors,assessTrackedMarkerDetectorContinuity,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,corroborateMinimapMarkerDetectors,assessTrackedMarkerDetectorContinuity,compareMarkerShapeDescriptor,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
