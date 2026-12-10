@@ -303,6 +303,11 @@ class MainActivity : ComponentActivity() {
         mapPackControls.addView(chooseMapPackButton)
         root.addView(mapPackControls)
         root.addView(captureButton)
+        val diagnosticsButton = Button(this).apply {
+            text = "فحص حالة التطبيق"
+            setOnClickListener { openDiagnostics() }
+        }
+        root.addView(diagnosticsButton)
 
         val gameControls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -553,6 +558,26 @@ class MainActivity : ComponentActivity() {
         ))
         setContentView(root)
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+
+    private fun openDiagnostics() {
+        val activeEngine = modelManager.currentEngine()
+        val modelReady = activeEngine != null &&
+            activeEngine.state.value is InferenceEngine.State.ModelReady
+        val capture = captureService
+        val captureConnected = captureBound && capture != null
+        val freshFrame = capture?.latestFrameCapturedAtMs() != null
+        val diagnosticsIntent = Intent(this, CrashReportActivity::class.java).apply {
+            putExtra("runtime_snapshot", true)
+            putExtra("model_ready", modelReady)
+            putExtra("web_page_ready", pageReady)
+            putExtra("native_bridge_attached", pageReady && jsBridge != null)
+            putExtra("capture_service_connected", captureConnected)
+            putExtra("capture_frame_fresh", freshFrame)
+            putExtra("vision_projector_ready", modelReady && modelManager.currentVisionProjector() != null)
+            putExtra("game_selected", !selectedGamePackage.isNullOrBlank())
+        }
+        startActivity(diagnosticsIntent)
     }
 
     private fun requestVoiceCapture(requestId: String) {
