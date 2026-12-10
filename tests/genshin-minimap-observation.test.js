@@ -2306,6 +2306,38 @@ test('compares marker shape descriptors as diagnostics without verifying player 
  assert.equal(invalidThreshold.available,false);
 });
 
+ 
+test('selects only a unique geometric marker reference candidate and rejects ambiguous matches',()=>{
+ const {assessUniqueMarkerReferenceMatch}=require('../core/genshin-minimap-observation');
+ const shape={version:1,compactness:0.72,normalizedWidth:0.8,normalizedHeight:1};
+ const referenceFrames=[1000,1100,1200].map(frameCapturedAtMs=>({frameCapturedAtMs,shapeDescriptor:{...shape}}));
+ const frames=offset=>[100,200,300].map((frameCapturedAtMs,index)=>({
+  frameCapturedAtMs,shapeDescriptor:{...shape,compactness:shape.compactness+offset+index*0.001}
+ }));
+ const unique=assessUniqueMarkerReferenceMatch({candidateSequences:[
+  {id:'candidate-a',frames:frames(0)},
+  {id:'candidate-b',frames:frames(0.3)}
+ ],referenceFrames});
+ assert.equal(unique.available,true);
+ assert.equal(unique.ambiguous,false);
+ assert.equal(unique.matchedCandidateId,'candidate-a');
+ assert.equal(unique.playerIdentityVerified,false);
+ assert.equal(unique.canGuideMovement,false);
+ const ambiguous=assessUniqueMarkerReferenceMatch({candidateSequences:[
+  {id:'candidate-a',frames:frames(0)},
+  {id:'candidate-b',frames(0.01)}
+ ],referenceFrames});
+ assert.equal(ambiguous.available,true);
+ assert.equal(ambiguous.ambiguous,true);
+ assert.equal(ambiguous.matchedCandidateId,null);
+ assert.equal(ambiguous.playerIdentityVerified,false);
+ assert.equal(ambiguous.canGuideMovement,false);
+ const duplicate=assessUniqueMarkerReferenceMatch({candidateSequences:[
+  {id:'same',frames:frames(0)},{id:'same',frames:frames(0.3)}
+ ],referenceFrames});
+ assert.equal(duplicate.available,false);
+});
+
 
 test('compares marker shape reference samples across multiple timestamped frames without identity verification',()=>{
  const {assessMarkerReferenceSequence}=require('../core/genshin-minimap-observation');
