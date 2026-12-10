@@ -1513,8 +1513,18 @@
         };
         throw new Error(lastActionFeedback.detail);
       }
-      // The native callback confirms gesture completion; require a frame captured after this point.
-      lastGestureCompletedAtMs = Date.now();
+      // Frame timestamps use Android elapsedRealtime; compare against the same
+      // monotonic clock, never JavaScript Date.now() (wall-clock epoch).
+      const gestureCompletedAtMs = Number(provider.getMonotonicTimeMs?.());
+      if (!Number.isFinite(gestureCompletedAtMs) || gestureCompletedAtMs < 0) {
+        try { onInputDisarm(); } catch (_) {}
+        lastActionFeedback = {
+          status: 'monotonic_clock_unavailable',
+          detail: 'تعذر مطابقة وقت اكتمال الإيماءة مع ساعة التقاط الشاشة؛ أُوقف التحكم.'
+        };
+        throw new Error(lastActionFeedback.detail);
+      }
+      lastGestureCompletedAtMs = gestureCompletedAtMs;
     };
     const verifyAction = async (action, { signal, observation } = {}) => {
       // Verification must use a frame captured strictly after the observation that produced the action.
