@@ -597,6 +597,20 @@ test('preserves explicit user marker attestation without upgrading it to verifie
  assert.ok(ui.includes("onObservation({...observation,playerIdentityAttestation,orientationDiagnostics})"));
 });
 
+test('binds orientation diagnostics to the exact capture generation before forwarding',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ assert.ok(ui.includes('captureGenerationAvailable:latestTrackingResult.captureGenerationAvailable===true'));
+ assert.ok(ui.includes('captureGeneration:latestTrackingResult.captureGenerationAvailable===true'));
+ const start=html.indexOf('getMinimapPositionProjection:async');
+ const end=html.indexOf('executeGameAction:sessionProvider.executeGameAction',start);
+ const handoff=html.slice(start,end);
+ assert.ok(handoff.includes('diagnostics.captureGenerationAvailable===true'));
+ assert.ok(handoff.includes('Number.isSafeInteger(diagnostics.captureGeneration)'));
+ assert.ok(handoff.includes('diagnostics.captureGeneration===captureGeneration'));
+});
+
 test('forwards user marker attestation only for the same frame and confirmed map identity',()=>{
  const fs=require('node:fs');
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
