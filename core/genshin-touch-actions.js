@@ -88,6 +88,10 @@
 
     if (action.type === 'move_vector') {
       const vector = normalizeVector(action.x, action.y);
+      const durationMs = action.durationMs === undefined ? 450 : action.durationMs;
+      if (!Number.isInteger(durationMs) || durationMs < 200 || durationMs > 900) {
+        return { accepted: false, reason: 'invalid_movement_duration', gestures: [] };
+      }
       const rect = calibration.zones.movement;
       const center = { x: Number(((rect.left + rect.right) / 2).toFixed(12)), y: Number(((rect.top + rect.bottom) / 2).toFixed(12)) };
       const radius = Math.min(rect.right - rect.left, rect.bottom - rect.top) * 0.42;
@@ -100,7 +104,7 @@
             x: clamp(center.x + vector.x * radius, rect.left, rect.right),
             y: clamp(center.y + vector.y * radius, rect.top, rect.bottom)
           },
-          durationMs: 180,
+          durationMs,
           control: 'movement'
         }]
       };
