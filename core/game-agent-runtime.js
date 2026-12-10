@@ -1210,12 +1210,16 @@
             const attestation=projected.playerIdentityAttestation;
             if(attestation&&attestation.status==='user_attested_candidate'&&
               attestation.frameCapturedAtMs===observation.frameCapturedAtMs&&
+              attestation.captureGenerationAvailable===true&&
+              Number.isSafeInteger(attestation.captureGeneration)&&attestation.captureGeneration>=0&&
+              attestation.captureGeneration===observation.captureGeneration&&
               attestation.mapIdentity?.mapId===projected.mapId&&
               attestation.mapIdentity?.region===projected.region&&
               attestation.mapIdentity?.floor===projected.floor){
               playerIdentityAttestation={status:'user_attested_candidate',
                 confirmedBy:attestation.confirmedBy,evidence:attestation.evidence,
                 frameCapturedAtMs:attestation.frameCapturedAtMs,
+                captureGenerationAvailable:true,captureGeneration:attestation.captureGeneration,
                 mapIdentity:{mapId:projected.mapId,region:projected.region,floor:projected.floor},
                 automatedVerification:false,playerIdentityVerified:false,canGuideMovement:false};
             }
