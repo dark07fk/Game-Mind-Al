@@ -137,3 +137,18 @@ test('keeps the abort listener active until the IndexedDB transaction commits',(
   assert.ok(waitForCommit>=0&&removeAbortListener>waitForCommit,
     'cancellation must remain available between the final request and transaction completion');
 });
+
+
+test('processes catalog records in bounded concurrent batches inside the same transaction',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  const start=source.indexOf('async function importData');
+  const end=source.indexOf('async function findObjectiveCandidates',start);
+  const importer=source.slice(start,end);
+  assert.match(importer,/const step=Number\.isInteger\(batchSize\)&&batchSize>0\?Math\.min\(batchSize,500\):50/);
+  assert.match(importer,/const batch=doc\.markers\.slice\(index,index\+step\)/);
+  assert.match(importer,/for\(const marker of batch\)/);
+  assert.match(importer,/if\(completed===batch\.length\)[\s\S]*?processBatch\(\)/);
+  assert.match(importer,/db\.transaction\(\[MARKERS,SOURCES\],'readwrite'\)/);
+  assert.match(importer,/tx\.abort\(\)/);
+});
