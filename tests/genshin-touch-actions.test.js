@@ -179,3 +179,27 @@ test('validates optional map identity metadata when present', () => {
     mapId: 'teyvat-main', region: 'Mondstadt'
   }}), false);
 });
+
+test('compiles movement and camera as one simultaneous two-pointer Android gesture', () => {
+  const api = require('../core/genshin-touch-actions');
+  const action = { type: 'move_and_camera', x: 0.5, y: -0.25, dx: -0.4, dy: 0.3, durationMs: 500 };
+  const compiled = api.compile(action, calibration);
+  assert.equal(compiled.accepted, true);
+  assert.equal(compiled.gestures.length, 1);
+  assert.equal(compiled.gestures[0].type, 'multi_swipe');
+
+  const calls = [];
+  const dispatched = api.dispatch(action, calibration, {
+    executeGameAction(nativeAction) { calls.push(nativeAction); return true; }
+  });
+  assert.equal(dispatched.accepted, true);
+  assert.equal(dispatched.dispatched, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].type, 'multi_swipe');
+  for (const key of ['moveStartX','moveStartY','moveEndX','moveEndY',
+    'cameraStartX','cameraStartY','cameraEndX','cameraEndY']) {
+    assert.ok(Number.isFinite(calls[0][key]), 'missing normalized pointer coordinate: ' + key);
+    assert.ok(calls[0][key] >= 0 && calls[0][key] <= 1, 'pointer coordinate out of bounds: ' + key);
+  }
+  assert.equal(calls[0].durationMs, 500);
+});
