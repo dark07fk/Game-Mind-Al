@@ -36,7 +36,7 @@ test('voice capture prevents overlapping start/stop/cancel and allows cancellati
   assert.ok(html.includes('let voiceCaptureStopPending=false;'));
   assert.ok(html.includes('let voiceCaptureCancelPending=false;'));
   assert.ok(html.includes('let voiceCaptureProcessing=false;'));
-  assert.ok(html.includes('if(voiceCaptureStartPending||activeNativeVoiceCaptureId)return false;'));
+  assert.ok(html.includes('if(voiceCaptureStartPending||activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId)return false;'));
   assert.ok(html.includes('if(voiceCaptureStopPending||voiceCaptureCancelPending)return false;'));
   assert.ok(html.includes('voiceCaptureStopPending&&!voiceCaptureProcessing'));
   assert.ok(html.includes('waiters.push({resolve,reject})'));
