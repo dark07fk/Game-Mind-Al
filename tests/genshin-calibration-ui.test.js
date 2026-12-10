@@ -604,6 +604,9 @@ test('forwards user marker attestation only for the same frame and confirmed map
  const end=html.indexOf('executeGameAction:sessionProvider.executeGameAction',start);
  const handoff=html.slice(start,end);
  assert.ok(handoff.includes('attestation.frameCapturedAtMs===frameCapturedAtMs'));
+ assert.ok(handoff.includes('attestation.captureGenerationAvailable===true'));
+ assert.ok(handoff.includes('Number.isSafeInteger(attestation.captureGeneration)'));
+ assert.ok(handoff.includes('attestation.captureGeneration===captureGeneration'));
  assert.ok(handoff.includes('attestation.mapIdentity?.mapId===mapIdentity.mapId'));
  assert.ok(handoff.includes('attestation.mapIdentity?.region===mapIdentity.region'));
  assert.ok(handoff.includes('attestation.mapIdentity?.floor===mapIdentity.floor'));
