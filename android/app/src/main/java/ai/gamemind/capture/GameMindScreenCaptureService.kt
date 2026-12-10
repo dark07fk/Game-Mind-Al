@@ -319,7 +319,7 @@ class GameMindScreenCaptureService : Service() {
     fun latestNativeJpegFrameSnapshot(): NativeJpegFrameSnapshot? {
         val frame = latestFrame ?: return null
         if (SystemClock.elapsedRealtime() - frame.capturedAtMs > MAX_FRAME_AGE_MS) {
-            if (latestFrame === frame) latestFrame = null
+            invalidateStaleFrame(frame)
             return null
         }
         return NativeJpegFrameSnapshot(frame.jpeg, frame.capturedAtMs)
