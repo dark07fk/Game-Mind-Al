@@ -367,3 +367,24 @@ test('rejects exact nearest-neighbor ties even when ambiguity margin is zero',()
  assert.deepEqual(result.sequences,[]);
  assert.match(result.reason,/أقرب وحيد/);
 });
+
+
+test('rejects truncated bright-candidate scans before exporting reference tracks',async()=>{
+ const stamps=[100,200,300,300];
+ const api=observationApi();
+ api.findBrightMarkerCandidates=()=>({
+  available:true,ambiguous:true,candidates:[{
+   center:{x:0.82,y:0.17},
+   shapeDescriptor:{version:1,compactness:0.7,normalizedWidth:0.8,normalizedHeight:0.9},
+   colorDescriptor:{version:1,chromaticity:{r:0.58,g:0.25,b:0.17},meanLuminance:0.45}
+  }],
+  diagnostics:{truncated:true}
+ });
+ const result=await analyzeRecentFrames({
+  getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+  decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+  rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
+ });
+ assert.deepEqual(result.markerReferenceCandidateSequences,[]);
+ assert.equal(result.canGuideMovement,false);
+});
