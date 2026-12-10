@@ -25,7 +25,7 @@ test('JavaScript revokes its input gate after Accessibility readiness disappears
   assert.match(page, /nativeProviderGeneration\+\+/);
   assert.match(page, /generation!==nativeProviderGeneration\|\|provider!==nativeProvider/);
   assert.match(page, /clearInterval\(monitorId\)[\s\S]*?inputReadinessMonitor===monitorId/);
-  assert.match(page, /window\.armGameMindInput=\(\)=>\{[\s\S]*?isInputReady\?\.\(\)!==true[\s\S]*?getActiveGenshinCalibration\(\)[\s\S]*?setGameInputEnabled\(true\)[\s\S]*?startInputReadinessMonitor\(\)/);
+  assert.match(page, /window\\.armGameMindInput=\\(requestGeneration\\)=>\\{[\\s\\S]*?isAgentStartRequestCurrent\\?\\.\\(requestGeneration\\)[\\s\\S]*?isInputReady\\?\\.\\(\\)!==true[\\s\\S]*?getActiveGenshinCalibration\\(\\)[\\s\\S]*?setGameInputEnabled\\(true\\)[\\s\\S]*?startInputReadinessMonitor\\(\\)/);
   assert.match(page, /window\.disarmGameMindInput=\(\)=>\{[\s\S]*?stopInputReadinessMonitor\(\)[\s\S]*?setGameInputEnabled\(false\)/);
 });
 
