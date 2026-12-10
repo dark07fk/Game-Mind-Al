@@ -41,6 +41,10 @@ class PaddleArabicOcrBackend(
     private val pendingRecognitions = java.util.concurrent.atomic.AtomicInteger(0)
     private var engine: PaddleOCR? = null
 
+    init {
+        ArabicOcrModelInstaller.retain(models)
+    }
+
     override fun recognize(
         bitmap: Bitmap,
         onSuccess: (GameMindOcrResult) -> Unit,
@@ -153,11 +157,17 @@ class PaddleArabicOcrBackend(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         scope.launch {
-            mutex.withLock {
-                engine?.release()
-                engine = null
+            try {
+                mutex.withLock {
+                    engine?.release()
+                    engine = null
+                }
+            } finally {
+                // Release the model-directory lease only after the native
+                // engine has released its file-backed sessions.
+                ArabicOcrModelInstaller.release(models)
+                scope.cancel()
             }
-            scope.cancel()
         }
     }
 }
