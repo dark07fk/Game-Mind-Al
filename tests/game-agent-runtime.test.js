@@ -679,6 +679,17 @@ test('allows interaction only for a standalone visible choice, not incidental te
   }),true);
 });
 
+test('rejects raw tap and swipe actions that bypass semantic button validation', async () => {
+  const runtime = createGameMindAgentRuntime({
+    goal:'استكشف المنطقة', provider:makeProvider(), touchActions,
+    getCalibration:()=>calibration, isInputArmed:()=>true
+  });
+  const validate = runtime.getAdapter().validateAction;
+  const context = {perception:{sceneState:'exploration_signal_unverified',lines:[]}};
+  assert.equal(await validate({type:'tap',x:0.5,y:0.5},context),false);
+  assert.equal(await validate({type:'swipe',startX:0.2,startY:0.5,endX:0.3,endY:0.5,durationMs:200},context),false);
+});
+
 test('blocks combat buttons when OCR-only perception cannot verify the scene', async () => {
   const provider = makeProvider({ plan: '{"type":"tap_button","button":"attack"}' });
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
