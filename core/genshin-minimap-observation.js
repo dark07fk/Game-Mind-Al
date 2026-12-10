@@ -2131,6 +2131,7 @@
         return reject('توقيت أو مركز أحد إطارات مسار المرشح غير صالح.');
       previous=tracked.frameCapturedAtMs;
       if(!detected||detected.available!==true||detected.corroborated!==true||
+        detected.ambiguous===true||detected.truncated===true||detected.diagnostics?.truncated===true||
         detected.frameCapturedAtMs!==tracked.frameCapturedAtMs||!detected.center||
         !Number.isFinite(detected.center.x)||!Number.isFinite(detected.center.y)||
         detected.center.x<0||detected.center.x>1||detected.center.y<0||detected.center.y>1)
