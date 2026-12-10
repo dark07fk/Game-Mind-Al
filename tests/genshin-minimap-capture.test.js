@@ -475,3 +475,34 @@ test('does not track chromatic candidates from truncated scans',async()=>{
  assert.equal(result.multiCandidateTracking.available,false);
  assert.equal(result.canGuideMovement,false);
 });
+
+test('reuses decoded pixel buffers across minimap detectors without copying them',async()=>{
+  const stamps=[100,200,300,300],decodedBuffers=[],brightBuffers=[],chromaticBuffers=[];
+  let currentBuffer=null;
+  const api=observationApi();
+  api.findBrightMarkerCandidates=imageData=>{
+    currentBuffer=imageData.data;
+    brightBuffers.push(imageData.data);
+    return {available:false,ambiguous:true,candidates:[],reason:'test'};
+  };
+  api.findChromaticMarkerCandidates=imageData=>{
+    assert.strictEqual(imageData.data,currentBuffer);
+    chromaticBuffers.push(imageData.data);
+    return {available:false,ambiguous:true,candidates:[],reason:'test'};
+  };
+  await analyzeRecentFrames({
+    getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+    decodeImageData:async()=>{
+      const data=new Uint8ClampedArray(4);
+      decodedBuffers.push(data);
+      return {width:1,height:1,data};
+    },
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:api
+  });
+  assert.equal(brightBuffers.length,3);
+  assert.equal(chromaticBuffers.length,3);
+  assert.deepEqual(brightBuffers,decodedBuffers);
+  assert.deepEqual(chromaticBuffers,decodedBuffers);
+  for(let index=0;index<3;index++)assert.strictEqual(brightBuffers[index],chromaticBuffers[index]);
+});
