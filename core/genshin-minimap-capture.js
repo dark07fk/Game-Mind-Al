@@ -40,6 +40,21 @@
       (Math.abs(o3)<=epsilon&&on(c,d,a))||(Math.abs(o4)<=epsilon&&on(c,d,b));
   }
 
+  function isValidBrightCandidateDescriptor(candidate){
+    const shape=candidate?.shapeDescriptor,color=candidate?.colorDescriptor;
+    const chromaticity=color?.chromaticity;
+    return candidate?.center&&Number.isFinite(candidate.center.x)&&Number.isFinite(candidate.center.y)&&
+      candidate.center.x>=0&&candidate.center.x<=1&&candidate.center.y>=0&&candidate.center.y<=1&&
+      shape?.version===1&&Number.isFinite(shape.compactness)&&shape.compactness>0&&shape.compactness<=1&&
+      Number.isFinite(shape.normalizedWidth)&&shape.normalizedWidth>0&&shape.normalizedWidth<=1&&
+      Number.isFinite(shape.normalizedHeight)&&shape.normalizedHeight>0&&shape.normalizedHeight<=1&&
+      color?.version===1&&chromaticity&&
+      Number.isFinite(chromaticity.r)&&Number.isFinite(chromaticity.g)&&Number.isFinite(chromaticity.b)&&
+      chromaticity.r>=0&&chromaticity.r<=1&&chromaticity.g>=0&&chromaticity.g<=1&&
+      chromaticity.b>=0&&chromaticity.b<=1&&
+      Number.isFinite(color.meanLuminance)&&color.meanLuminance>=0&&color.meanLuminance<=1;
+  }
+
   function buildBrightCandidateReferenceSequences(frames,{maxDrift=0.025,maxFrameGapMs=750,ambiguityMargin=0.0005}={}){
     const reject=reason=>Object.freeze({available:false,ambiguous:true,sequences:Object.freeze([]),reason});
     if(!Array.isArray(frames)||frames.length<3||!Number.isFinite(maxDrift)||maxDrift<=0||
@@ -48,9 +63,7 @@
       return reject('يلزم ثلاثة إطارات وحدود زمنية ومكانية صالحة لبناء مسارات المرشحين.');
     const first=frames[0]?.candidates;
     if(!Array.isArray(first)||first.length===0||first.some(candidate=>
-      !candidate?.center||!Number.isFinite(candidate.center.x)||!Number.isFinite(candidate.center.y)||
-      candidate.center.x<0||candidate.center.x>1||candidate.center.y<0||candidate.center.y>1||
-      candidate.shapeDescriptor?.version!==1||candidate.colorDescriptor?.version!==1))
+      !isValidBrightCandidateDescriptor(candidate)))
       return reject('المرشحون الأوائل يفتقدون أوصاف الشكل أو اللون أو إحداثيات صالحة.');
     let previousTimestamp=-Infinity;
     for(const frame of frames){
@@ -63,10 +76,7 @@
     for(let fi=1;fi<frames.length;fi++){
       const candidates=frames[fi]?.candidates;
       if(!Array.isArray(candidates)||candidates.length!==tracks.length||
-        candidates.some(candidate=>!candidate?.center||!Number.isFinite(candidate.center.x)||
-          !Number.isFinite(candidate.center.y)||candidate.center.x<0||candidate.center.x>1||
-          candidate.center.y<0||candidate.center.y>1||candidate.shapeDescriptor?.version!==1||
-          candidate.colorDescriptor?.version!==1))
+        candidates.some(candidate=>!isValidBrightCandidateDescriptor(candidate)))
         return reject('تغير عدد المرشحين أو نقصت أوصافهم أو إحداثياتهم بين الإطارات؛ رُفض بناء المسارات.');
       const spatialDistances=tracks.map(track=>{
         const prior=track.items[track.items.length-1];
