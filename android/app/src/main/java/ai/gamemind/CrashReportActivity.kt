@@ -159,10 +159,43 @@ class CrashReportActivity : Activity() {
         add("سجل الأعطال", if (crashReport.isFile) "تحذير" else "سليم",
             if (crashReport.isFile) "يوجد تقرير عطل محفوظ محلياً" else "لا يوجد تقرير عطل محفوظ")
 
+        if (intent.getBooleanExtra("runtime_snapshot", false)) {
+            val modelReady = intent.getBooleanExtra("model_ready", false)
+            val pageReady = intent.getBooleanExtra("web_page_ready", false)
+            val bridgeAttached = intent.getBooleanExtra("native_bridge_attached", false)
+            val captureConnected = intent.getBooleanExtra("capture_service_connected", false)
+            val frameFresh = intent.getBooleanExtra("capture_frame_fresh", false)
+            val projectorReady = intent.getBooleanExtra("vision_projector_ready", false)
+            val gameSelected = intent.getBooleanExtra("game_selected", false)
+
+            add("نموذج GGUF", if (modelReady) "سليم" else "تحذير",
+                if (modelReady) "محرك النموذج يعلن ModelReady" else "لا يوجد نموذج جاهز حالياً")
+            add("صفحة التطبيق", if (pageReady) "سليم" else "تحذير",
+                if (pageReady) "صفحة التطبيق المحلية اكتمل تحميلها" else "صفحة WebView لم تكتمل")
+            add("JavaScript Bridge", if (bridgeAttached) "سليم" else "تحذير",
+                if (bridgeAttached) "كائن الجسر الأصلي مسجل؛ لم يُنفذ اختبار اتصال ذهاب وإياب"
+                else "الجسر غير مسجل أو الصفحة غير جاهزة")
+            add("خدمة التقاط الشاشة", if (captureConnected) "سليم" else "تحذير",
+                if (captureConnected) "ارتباط الخدمة نشط" else "لا يوجد ارتباط نشط بالخدمة")
+            add("حداثة إطار الشاشة", if (frameFresh) "سليم" else "تحذير",
+                if (frameFresh) "يوجد إطار حديث وفق مهلة الخدمة" else "لا يوجد إطار حديث")
+            add("عارض الرؤية mmproj", if (projectorReady) "سليم" else "تحذير",
+                if (projectorReady) "ملف العارض موجود وحالة النموذج جاهزة"
+                else "ملف الرؤية غير جاهز؛ لا يمكن تأكيد تحليل الصور")
+            add("اللعبة المختارة", if (gameSelected) "سليم" else "تحذير",
+                if (gameSelected) "تم اختيار حزمة لعبة" else "لم يتم اختيار لعبة")
+        } else {
+            add("حالة التشغيل المباشر", "تحذير",
+                "افتح الفاحص من زر «فحص حالة التطبيق» داخل MainActivity للحصول على الحالة الحية")
+        }
+
+        add("اختبار OCR الفعلي", "تحذير",
+            "لم يُشغّل تحليل OCR أثناء هذا الفحص؛ لم يتم التقاط صورة أو قراءة نص اللعبة")
+
         lines += ""
-        lines += "فحوص تتطلب تشغيل التطبيق الرئيسي:"
-        lines += "• اتصال JavaScript Bridge وخدمة التقاط الشاشة لا يمكن تأكيدهما من شاشة التشخيص وحدها."
-        lines += "• جاهزية النموذج المحلي وOCR ومعايرة اللمس تحتاج فحصاً أثناء تشغيل ميزاتها."
+        lines += "حدود هذا الفحص:"
+        lines += "• تسجيل JavaScript Bridge لا يثبت نجاح استدعاء JavaScript ذهاباً وإياباً."
+        lines += "• فحص OCR الفعلي ومعايرة اللمس يحتاجان اختباراً منفصلاً بموافقة المستخدم."
         lines += "• لا ينفذ هذا الفاحص أي إيماءات أو أوامر داخل اللعبة."
         lines += "• لا يسجل صور الشاشة أو نص OCR أو إحداثيات اللمس."
         lines += "• لا يرسل أي بيانات تلقائياً؛ المشاركة تتم فقط عند ضغطك على الزر."
