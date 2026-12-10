@@ -42,6 +42,18 @@ test('rejects stale or invalid frame timestamps',()=>{
   }
 });
 
+
+test('requires an explicit shared monotonic clock for minimap observations',()=>{
+  const rect=rectangle({x:0,y:0},{x:1,y:1});
+  const missingClock=buildObservation({
+    rect,playerMarker:{x:0.5,y:0.5},frameCapturedAtMs:9000,
+    mapId:'teyvat-main',region:'Mondstadt',floor:'Ground'
+  });
+  assert.equal(missingClock.available,false);
+  assert.equal(missingClock.canGuideMovement,false);
+  assert.match(missingClock.reason,/قديم|توقيته غير صالح/);
+});
+
 test('requires current catalog markers to match every imported world-calibration anchor',()=>{
   const {calibrateWorldTransform,validateTransformCatalogSnapshot,projectPlayerPosition}=require('../core/genshin-minimap-observation');
   const markers=[
