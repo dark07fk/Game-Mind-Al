@@ -157,15 +157,17 @@ class PaddleArabicOcrBackend(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         scope.launch {
+            var engineReleased = false
             try {
                 mutex.withLock {
                     engine?.release()
                     engine = null
+                    engineReleased = true
                 }
             } finally {
-                // Release the model-directory lease only after the native
-                // engine has released its file-backed sessions.
-                ArabicOcrModelInstaller.release(models)
+                // If native release fails, keep the lease rather than risk
+                // deleting model files that an engine may still be using.
+                if (engineReleased) ArabicOcrModelInstaller.release(models)
                 scope.cancel()
             }
         }
