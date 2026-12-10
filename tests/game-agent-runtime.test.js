@@ -88,7 +88,8 @@ test('surfaces a same-frame world heading candidate as diagnostic-only evidence'
   let captureGeneration=4;
   provider.getCaptureContextGeneration=()=>captureGeneration;
   provider.getMinimapPositionProjection=async()=>({
-    available:true,source:'manually_selected_marker_with_calibrated_transform',
+    available:true,captureGenerationAvailable:true,captureGeneration:4,
+    source:'manually_selected_marker_with_calibrated_transform',
     mapId:2,region:'Mondstadt',floor:'surface',x:12,y:34,capturedAtMs:100,
     worldHeadingCandidate:{
       available:true,verified:false,worldHeadingCandidateAvailable:true,
@@ -119,7 +120,8 @@ test('surfaces a same-frame world heading candidate as diagnostic-only evidence'
 test('surfaces only a same-frame manual minimap projection as unverified position evidence', async () => {
   const provider=makeProvider();
   provider.getMinimapPositionProjection=async()=>({
-    available:true,source:'manually_selected_marker_with_calibrated_transform',
+    available:true,captureGenerationAvailable:true,captureGeneration:4,
+    source:'manually_selected_marker_with_calibrated_transform',
     mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
     playerIdentityAttestation:{status:'user_attested_candidate',confirmedBy:'explicit_user_confirmation',
       evidence:'user_attested_visual_candidate',frameCapturedAtMs:100,
