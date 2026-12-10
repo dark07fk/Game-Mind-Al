@@ -53,6 +53,7 @@ class GameMindJsBridge(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ocrInstallMutex = Mutex()
     private val activeJobs = mutableSetOf<Job>()
+    private val activeGenerationJobs = mutableMapOf<String, Job>()
     private val closed = AtomicBoolean(false)
     private val ocrLifecycleLock = Any()
     private val activeOcrCalls = mutableMapOf<GameMindOcrBackend, Int>()
@@ -455,19 +456,36 @@ class GameMindJsBridge(
                 val output = StringBuilder()
                 inferenceMutex.withLock {
                     engine.sendUserPrompt(prompt).collect { token ->
+                        ensureActive()
                         if (output.length + token.length > MAX_TEXT_OUTPUT_CHARS) {
                             throw IllegalStateException("Text output exceeded its limit")
                         }
                         output.append(token)
                     }
                 }
+                ensureActive()
                 resolve(requestId, output.toString())
+            } catch (_: CancellationException) {
+                // A caller cancelled this request; do not deliver a late failure callback.
             } catch (_: Exception) {
                 reject(requestId, "تعذر إكمال التوليد المحلي")
             }
         }
         synchronized(activeJobs) { activeJobs.add(job) }
-        job.invokeOnCompletion { synchronized(activeJobs) { activeJobs.remove(job) } }
+        synchronized(activeGenerationJobs) { activeGenerationJobs[requestId] = job }
+        job.invokeOnCompletion {
+            synchronized(activeJobs) { activeJobs.remove(job) }
+            synchronized(activeGenerationJobs) {
+                if (activeGenerationJobs[requestId] === job) activeGenerationJobs.remove(requestId)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun cancelGeneration(requestId: String): Boolean {
+        if (!REQUEST_ID.matches(requestId)) return false
+        val job = synchronized(activeGenerationJobs) { activeGenerationJobs[requestId] } ?: return false
+        return job.cancel(CancellationException("Generation request cancelled by caller"))
     }
 
     /**
@@ -678,6 +696,7 @@ class GameMindJsBridge(
         }
         // In-flight OCR leases close their backend after their completion callback.
         backendsToClose.forEach { it.close() }
+        synchronized(activeGenerationJobs) { activeGenerationJobs.clear() }
         synchronized(activeJobs) { activeJobs.toList().forEach { it.cancel() } }
         scope.cancel()
     }
