@@ -1371,7 +1371,7 @@
           'كانت الاستجابة السابقة غير قابلة للتحليل كـ JSON. أعد المحاولة مرة واحدة فقط.',
           'أخرج كائن JSON واحداً صالحاً وفق مخطط الأفعال المحدد، دون Markdown أو شرح أو نص إضافي.',
           'إذا لم تتوفر أدلة مرئية كافية، أخرج {"type":"wait","durationMs":500}.'
-        ].join('\\n');
+        ].join('\n');
         const raw = await provider.generateText(retryPrompt, { signal });
         try {
           return parsePlan(raw);
