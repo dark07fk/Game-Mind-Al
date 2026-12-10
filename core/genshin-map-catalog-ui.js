@@ -122,7 +122,7 @@
     }catch(error){status.textContent='تعذر فتح الخريطة: '+error.message;}
   };
   window.importGenshinOfficialArea=async function(){
-    if(activeCatalogImportController)throw new Error('هناك عملية استيراد جارية بالفعل');
+    if(activeCatalogImportController){status.textContent='هناك عملية استيراد جارية بالفعل؛ يمكنك إلغاؤها من زر الإلغاء.';return;}
     const controller=new AbortController();
     activeCatalogImportController=controller;
     const importButton=$('genshinMapImportButton'),cancelButton=$('genshinMapImportCancel');
