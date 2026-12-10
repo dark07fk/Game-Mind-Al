@@ -2305,3 +2305,22 @@ test('compares marker shape descriptors as diagnostics without verifying player 
  const invalidThreshold=compareMarkerShapeDescriptor(reference,reference,{maxCompactnessDelta:2});
  assert.equal(invalidThreshold.available,false);
 });
+
+
+test('compares marker shape reference samples across multiple timestamped frames without identity verification',()=>{
+ const {assessMarkerReferenceSequence}=require('../core/genshin-minimap-observation');
+ const shape={version:1,compactness:0.72,normalizedWidth:0.8,normalizedHeight:1};
+ const frames=[100,200,300].map(frameCapturedAtMs=>({frameCapturedAtMs,shapeDescriptor:{...shape}}));
+ const referenceFrames=[1000,1100,1200].map(frameCapturedAtMs=>({frameCapturedAtMs,shapeDescriptor:{...shape}}));
+ const matched=assessMarkerReferenceSequence({frames,referenceFrames});
+ assert.equal(matched.available,true);
+ assert.equal(matched.shapeSimilar,true);
+ assert.equal(matched.matchedFrameCount,3);
+ assert.equal(matched.playerIdentityVerified,false);
+ assert.equal(matched.canGuideMovement,false);
+ const mismatch=referenceFrames.map((item,index)=>index===1?{...item,shapeDescriptor:{...shape,compactness:0.1}}:item);
+ assert.equal(assessMarkerReferenceSequence({frames,referenceFrames:mismatch}).shapeSimilar,false);
+ const unordered=referenceFrames.map((item,index)=>index===2?{...item,frameCapturedAtMs:1000}:item);
+ assert.equal(assessMarkerReferenceSequence({frames,referenceFrames:unordered}).available,false);
+ assert.equal(assessMarkerReferenceSequence({frames:frames.slice(1),referenceFrames}).available,false);
+});
