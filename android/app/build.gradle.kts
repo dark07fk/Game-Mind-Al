@@ -95,8 +95,11 @@ val applyLlamaContextAccountingFix by tasks.registering {
         val oldDeclaration = "const int user_prompt_size = (int) user_tokens.size();"
         val oldResize = "user_tokens.resize(max_batch_size);"
         val oldStop = "stop_generation_position = current_position + user_prompt_size + n_predict;"
-        check(original.count { false } == 0) // Keep source validation below explicit and fail-closed.
-        check(oldDeclaration in original && oldResize in original && oldStop in original) {
+        check(
+            original.windowed(oldDeclaration.length).count { it == oldDeclaration } == 1 &&
+            original.windowed(oldResize.length).count { it == oldResize } == 1 &&
+            original.windowed(oldStop.length).count { it == oldStop } == 1
+        ) {
             "llama.cpp source differs from the pinned revision; refusing to apply an unsafe patch."
         }
 
