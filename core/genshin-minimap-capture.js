@@ -277,12 +277,19 @@
         colorDescriptor:Object.freeze({...frame.candidates[0].colorDescriptor,
           chromaticity:Object.freeze({...frame.candidates[0].colorDescriptor.chromaticity})})})):[];
     const latestChromaticFrame=frames[frames.length-1];
-    const latestChromaticCandidates=Array.isArray(latestChromaticFrame?.chromaticDetection?.candidates)
+    const latestChromaticScanComplete=latestChromaticFrame?.chromaticDetection?.available===true&&
+      latestChromaticFrame.chromaticDetection.ambiguous!==true&&
+      latestChromaticFrame.chromaticDetection.truncated!==true&&
+      latestChromaticFrame.chromaticDetection.diagnostics?.truncated!==true;
+    const latestBrightScanComplete=latestChromaticFrame?.available===true&&
+      latestChromaticFrame.ambiguous!==true&&latestChromaticFrame.truncated!==true&&
+      latestChromaticFrame.diagnostics?.truncated!==true;
+    const latestChromaticCandidates=latestChromaticScanComplete&&Array.isArray(latestChromaticFrame.chromaticDetection.candidates)
       ?latestChromaticFrame.chromaticDetection.candidates.map((candidate,index)=>Object.freeze({
         index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
         aspectRatio:candidate.aspectRatio,meanColor:Object.freeze({...candidate.meanColor})
       })): [];
-    const latestBrightCandidates=Array.isArray(latestChromaticFrame?.candidates)
+    const latestBrightCandidates=latestBrightScanComplete&&Array.isArray(latestChromaticFrame.candidates)
       ?latestChromaticFrame.candidates.map((candidate,index)=>Object.freeze({
         index:index+1,center:Object.freeze({...candidate.center}),pixelArea:candidate.pixelArea,
         aspectRatio:candidate.aspectRatio,orientationAxisDegrees:candidate.orientationAxisDegrees,
