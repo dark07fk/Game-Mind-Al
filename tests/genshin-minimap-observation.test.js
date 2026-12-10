@@ -357,7 +357,7 @@ test('asymmetric bright marker shapes produce opposite polarity hints without cl
 test('summarizes stable marker shape polarity across frames without inferring player heading',()=>{
   const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
   const frames=[0,1,2,3].map(offset=>({candidates:[{
-    orientationAxisDegrees:42+offset*1.5,
+    orientationAxisDegrees:42+offset*1.5,orientationAxisConfidence:0.8,
     orientationPolarityHint:'positive_axis',
     orientationPolarityConfidence:0.72+offset*0.03
   }]}));
@@ -374,9 +374,9 @@ test('summarizes stable marker shape polarity across frames without inferring pl
 test('rejects unstable marker polarity and ambiguous multi-candidate frames',()=>{
   const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
   const unstable=[
-    {candidates:[{orientationAxisDegrees:20,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]},
-    {candidates:[{orientationAxisDegrees:22,orientationPolarityHint:'negative_axis',orientationPolarityConfidence:0.8}]},
-    {candidates:[{orientationAxisDegrees:21,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]}
+    {candidates:[{orientationAxisDegrees:20,orientationAxisConfidence:0.8,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]},
+    {candidates:[{orientationAxisDegrees:22,orientationAxisConfidence:0.8,orientationPolarityHint:'negative_axis',orientationPolarityConfidence:0.8}]},
+    {candidates:[{orientationAxisDegrees:21,orientationAxisConfidence:0.8,orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.8}]}
   ];
   const result=summarizeBrightMarkerOrientationAcrossFrames(unstable);
   assert.equal(result.stable,false);
@@ -2453,4 +2453,21 @@ test('uses a 200ms default observation span without promoting identity or moveme
  assert.equal(sufficient.observationSpanMs,200);
  assert.equal(sufficient.playerIdentityVerified,false);
  assert.equal(sufficient.canGuideMovement,false);
+});
+
+
+test('rejects shape-direction candidates when axis confidence is missing or invalid',()=>{
+ const {summarizeBrightMarkerOrientationAcrossFrames}=require('../core/genshin-minimap-observation');
+ const make=confidence=>[0,1,2].map(()=>({candidates:[{
+  orientationAxisDegrees:35,
+  ...(confidence===undefined?{}:{orientationAxisConfidence:confidence}),
+  orientationPolarityHint:'positive_axis',orientationPolarityConfidence:0.9
+ }]}));
+ for(const confidence of [undefined,-0.01,1.01,NaN]){
+  const result=summarizeBrightMarkerOrientationAcrossFrames(make(confidence));
+  assert.equal(result.available,false);
+  assert.equal(result.shapeDirectionCandidateAvailable,undefined);
+  assert.equal(result.facingDirectionAvailable,false);
+  assert.equal(result.canGuideMovement,false);
+ }
 });
