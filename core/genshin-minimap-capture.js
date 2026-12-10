@@ -229,16 +229,21 @@
         worldMotionVerified:false,canGuideMovement:false,
         reason:'تحليل حركة المؤشر نسبةً إلى الخلفية غير متاح.'};
     const tracking=observationApi.analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:latest.capturedAtMs,minFrames,maxFrameGapMs});
+    const chromaticScansComplete=frames.every(frame=>
+      frame.chromaticDetection?.available===true&&frame.chromaticDetection?.ambiguous!==true&&
+      frame.chromaticDetection?.truncated!==true&&frame.chromaticDetection?.diagnostics?.truncated!==true);
     const chromaticFrames=frames.map(frame=>({
       candidates:Array.isArray(frame.chromaticDetection?.candidates)?frame.chromaticDetection.candidates:[],
       capturedAtMs:frame.capturedAtMs,imageWidth:frame.imageWidth,imageHeight:frame.imageHeight
     }));
-    const chromaticTracking=typeof observationApi.analyzeChromaticCandidateSequence==='function'
+    const chromaticTracking=chromaticScansComplete&&typeof observationApi.analyzeChromaticCandidateSequence==='function'
       ?observationApi.analyzeChromaticCandidateSequence(chromaticFrames,{nowCapturedAtMs:latest.capturedAtMs,minFrames})
-      :{available:false,ambiguous:true,stable:false,canGuideMovement:false,reason:'تحليل استمرارية المرشحات الملونة غير متاح.'};
-    const multiCandidateTracking=typeof observationApi.analyzeChromaticCandidateSetAcrossFrames==='function'
+      :{available:false,ambiguous:true,stable:false,canGuideMovement:false,
+        reason:'المسح الملون غير مكتمل أو ملتبس أو غير متاح؛ رُفض تتبع قائمته.'};
+    const multiCandidateTracking=chromaticScansComplete&&typeof observationApi.analyzeChromaticCandidateSetAcrossFrames==='function'
       ?observationApi.analyzeChromaticCandidateSetAcrossFrames(chromaticFrames,{minFrames})
-      :{available:false,ambiguous:true,tracks:[],canGuideMovement:false,reason:'تتبع مجموعات المرشحات غير متاح.'};
+      :{available:false,ambiguous:true,tracks:[],canGuideMovement:false,
+        reason:'المسح الملون غير مكتمل أو ملتبس أو غير متاح؛ رُفض تتبع مجموعاته.'};
     const detectorCorroboration=frames.map(frame=>observationApi.corroborateMinimapMarkerDetectors
       ?observationApi.corroborateMinimapMarkerDetectors({
         brightResult:frame,chromaticResult:frame.chromaticDetection,
@@ -360,7 +365,7 @@
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
     return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,detectorCorroboration:Object.freeze(detectorCorroboration),backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
-      candidateScansComplete,
+      candidateScansComplete,chromaticCandidateScansComplete:chromaticScansComplete,
       markerReferenceFrames:Object.freeze(markerReferenceFrames),
       markerReferenceCandidateSequences:buildBrightCandidateReferenceSequences(frames).sequences,
       brightFrameCandidates:Object.freeze(latestBrightCandidates),
