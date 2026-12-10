@@ -432,3 +432,15 @@ test('minimap capture composes marker-axis, background-rotation, and relative-mo
   assert.match(observation, /playerIdentityVerified:false/);
   assert.match(observation, /canGuideMovement:false/);
 });
+
+
+test('runtime keeps frame-bound minimap diagnostics when world-position projection is unavailable', () => {
+  const runtime = fs.readFileSync(
+    path.join(__dirname, '..', 'core/game-agent-runtime.js'),
+    'utf8'
+  );
+  assert.match(runtime, /if\(projected&&frameStillCurrent&&[\s\S]*?projected\.floor===identity\?\.floor\)\{/);
+  assert.match(runtime, /if\(projected\.available===true&&Number\.isFinite\(projected\.x\)&&Number\.isFinite\(projected\.y\)\)\{/);
+  assert.match(runtime, /const orientation=projected\.orientationDiagnostics/);
+  assert.match(runtime, /facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,[\s\S]*?canGuideMovement:false/);
+});
