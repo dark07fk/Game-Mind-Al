@@ -36,6 +36,22 @@ test('accepts visual candidates only when their evidence fields are non-empty', 
   assert.equal(parsedTraversal.status,'visual_traversal_candidate_unverified');
   assert.equal(parsedTraversal.verified,false);
   assert.equal(parsedTraversal.canGuideMovement,false);
+  assert.deepEqual(parsedTraversal.characterFacingCandidate,{
+    status:'unavailable',screenDirection:'unclear',confidence:0,evidence:'',
+    frameCapturedAtMs:1000,captureGeneration:4,coordinateSpace:'screen_image',
+    verified:false,worldHeadingAvailable:false,playerIdentityVerified:false,canGuideMovement:false
+  });
+
+  const facingTraversal = parseTraversalVisionAssessment(JSON.stringify({
+    ...traversal,
+    characterFacing:{status:'visible',screenDirection:'up_left',confidence:0.82,evidence:'Visible torso and face orientation'}
+  }),1100,4);
+  assert.equal(facingTraversal.characterFacingCandidate.status,'visible');
+  assert.equal(facingTraversal.characterFacingCandidate.screenDirection,'up_left');
+  assert.equal(facingTraversal.characterFacingCandidate.coordinateSpace,'screen_image');
+  assert.equal(facingTraversal.characterFacingCandidate.verified,false);
+  assert.equal(facingTraversal.characterFacingCandidate.worldHeadingAvailable,false);
+  assert.equal(facingTraversal.characterFacingCandidate.canGuideMovement,false);
 
   const combat = {
     schemaVersion:1, enemyTargets:[{
