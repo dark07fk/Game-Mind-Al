@@ -27,7 +27,7 @@ object ArabicOcrModelCompatibility {
 
         // Inspect one ONNX model at a time. Keeping both native sessions open
         // together needlessly raises peak memory during installation.
-        fun inspectModel(file: java.io.File): Pair<List<Long>, List<Long>> {
+        fun inspectModel(file: java.io.File): Triple<List<Long>, List<Long>, String> {
             val environment = OrtEnvironment.getEnvironment()
             val options = OrtSession.SessionOptions()
             options.setIntraOpNumThreads(1)
@@ -38,7 +38,7 @@ object ArabicOcrModelCompatibility {
                 val outputEntry = session.outputInfo.entries.firstOrNull()
                     ?: error("نموذج OCR لا يحتوي على مخرج")
                 val output = tensorShape(outputEntry.value.info, "مخرج النموذج")
-                return input to output
+                return Triple(input, output, outputEntry.key)
             } finally {
                 try {
                     session?.close()
@@ -48,7 +48,7 @@ object ArabicOcrModelCompatibility {
             }
         }
 
-        val (detInput, detOutput) = inspectModel(models.detector)
+        val (detInput, detOutput, _) = inspectModel(models.detector)
         require(detInput.size == 4 && detInput[0].isBatchDim() &&
             detInput[1] == 3L && detInput[2].isSpatialDim() && detInput[3].isSpatialDim()
         ) {
@@ -60,7 +60,7 @@ object ArabicOcrModelCompatibility {
             "مخرج كاشف النص لا يطابق خريطة DB بالشكل [N,1,H,W]"
         }
 
-        val (recInput, recOutput) = inspectModel(models.recognizer)
+        val (recInput, recOutput, recOutputName) = inspectModel(models.recognizer)
         require(recInput.size == 4 && recInput[0].isBatchDim() &&
             recInput[1] == 3L && recInput[2] == 48L && recInput[3].isSpatialDim()
         ) {
@@ -82,7 +82,7 @@ object ArabicOcrModelCompatibility {
             detectorOutput = detOutput,
             recognizerInput = recInput,
             recognizerOutput = recOutput,
-            recognizerOutputName = "out",
+            recognizerOutputName = recOutputName,
             characterCount = characters.size
         )
     }
