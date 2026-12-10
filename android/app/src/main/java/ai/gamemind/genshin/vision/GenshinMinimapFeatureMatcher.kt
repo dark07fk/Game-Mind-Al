@@ -27,8 +27,8 @@ import kotlin.math.hypot
  * Rotation-tolerant minimap localization using SIFT feature correspondences.
  *
  * Unlike the template matcher, this method estimates the 2D rotation and scale
- * between a minimap crop and a north-up reference layer from matched features.
- * It therefore does not require the caller to guess a north-alignment angle.
+ * between a minimap crop and the supplied reference layer from matched features.
+ * The result is relative to that layer; it does not independently establish geographic north.
  *
  * The minimap crop and mask must come from the current calibrated screen frame.
  * The mask should exclude the fixed player icon and HUD overlays. Reference map
