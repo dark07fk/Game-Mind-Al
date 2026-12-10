@@ -275,6 +275,9 @@
         detector:detection?.diagnostics||null
       });
     });
+    const candidateScansComplete=frames.every(frame=>
+      frame.available===true&&frame.ambiguous!==true&&frame.truncated!==true&&
+      frame.diagnostics?.truncated!==true);
     const markerReferenceFrames=candidateScansComplete&&tracking?.available===true&&tracking.stable===true&&
       frames.every(frame=>Array.isArray(frame.candidates)&&frame.candidates.length===1&&
         frame.candidates[0]?.shapeDescriptor?.version===1&&
@@ -283,9 +286,6 @@
         shapeDescriptor:Object.freeze({...frame.candidates[0].shapeDescriptor}),
         colorDescriptor:Object.freeze({...frame.candidates[0].colorDescriptor,
           chromaticity:Object.freeze({...frame.candidates[0].colorDescriptor.chromaticity})})})):[];
-    const candidateScansComplete=frames.every(frame=>
-      frame.available===true&&frame.ambiguous!==true&&frame.truncated!==true&&
-      frame.diagnostics?.truncated!==true);
     const latestChromaticFrame=frames[frames.length-1];
     const latestChromaticScanComplete=latestChromaticFrame?.chromaticDetection?.available===true&&
       latestChromaticFrame.chromaticDetection.ambiguous!==true&&
