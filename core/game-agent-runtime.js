@@ -683,6 +683,22 @@
       progressSignal:{...lastTaskProgressSignal},
       evidence: taskEvidence.map(item=>({...item,markerIds:item.markerIds?[...item.markerIds]:undefined}))
     });
+    const readFrameIdentity=()=>{
+      if(typeof provider.getLatestFrameDataUrl!=='function'||
+         typeof provider.getLatestFrameCapturedAtMs!=='function')return null;
+      const dataUrl=provider.getLatestFrameDataUrl();
+      const capturedAtMs=Number(provider.getLatestFrameCapturedAtMs());
+      if(!dataUrl||!Number.isFinite(capturedAtMs)||capturedAtMs<=0)return null;
+      let captureGeneration=null;
+      if(typeof provider.getCaptureContextGeneration==='function'){
+        captureGeneration=provider.getCaptureContextGeneration();
+        if(!Number.isSafeInteger(captureGeneration)||captureGeneration<0)return null;
+      }
+      return {dataUrl,capturedAtMs,captureGeneration};
+    };
+    const sameFrameIdentity=(left,right)=>!!left&&!!right&&
+      left.dataUrl===right.dataUrl&&left.capturedAtMs===right.capturedAtMs&&
+      left.captureGeneration===right.captureGeneration;
     const suggestTaskSteps = async ({signal}={}) => {
       if(agent.getStatus().state!==agentCore.STATES.STOPPED)
         return {available:false,reason:'أوقف الوكيل قبل إنشاء اقتراح جديد.'};
@@ -696,15 +712,14 @@
            typeof provider.getLatestFrameCapturedAtMs!=='function'||
            typeof provider.recognizeLatestFrame!=='function')
           throw new Error('لا يمكن اقتراح خطوات مرتبطة بالشاشة دون مزود إطار وOCR متاح.');
-        const frameBefore=provider.getLatestFrameDataUrl();
-        const capturedAtBefore=Number(provider.getLatestFrameCapturedAtMs());
-        if(!frameBefore||!Number.isFinite(capturedAtBefore)||capturedAtBefore<=0)
-          throw new Error('لا توجد لقطة شاشة حديثة ذات توقيت موثوق؛ افتح مراقبة الشاشة أولاً.');
+        const frameBefore=readFrameIdentity();
+        if(!frameBefore)throw new Error('لا توجد لقطة شاشة حديثة ذات توقيت وجلسة التقاط موثوقين؛ افتح مراقبة الشاشة أولاً.');
         const ocr=await provider.recognizeLatestFrame({signal});
-        const frameAfter=provider.getLatestFrameDataUrl();
-        const capturedAtAfter=Number(provider.getLatestFrameCapturedAtMs());
-        if(frameBefore!==frameAfter||capturedAtBefore!==capturedAtAfter)
-          throw new Error('تغيرت الشاشة أثناء قراءة السياق؛ أعد طلب الاقتراح بعد استقرار الإطار.');
+        const frameAfter=readFrameIdentity();
+        if(!sameFrameIdentity(frameBefore,frameAfter))
+          throw new Error('تغيرت صورة الشاشة أو جلسة التقاطها أثناء قراءة السياق؛ أعد طلب الاقتراح بعد استقرار الإطار.');
+        const frameAfterUrl=frameAfter.dataUrl;
+        const capturedAtAfter=frameAfter.capturedAtMs;
         const visibleText=typeof ocr?.text==='string'?ocr.text.trim().slice(0,6000):'';
         if(!visibleText)throw new Error('لم يُستخرج نص واضح من الشاشة الحالية؛ لن أخمّن سياق المهمة.');
         const sceneState=classifyOcrSceneState('',visibleText);
@@ -724,10 +739,9 @@
             throw new Error('وصف الرؤية غير صالح أو فارغ؛ لم تُنشأ اقتراحات.');
           if(provider.isVisionReady()!==true)
             throw new Error('فُقدت جاهزية نموذج الرؤية أثناء تحليل لقطة المهمة.');
-          const frameAfterVision=provider.getLatestFrameDataUrl();
-          const capturedAtAfterVision=Number(provider.getLatestFrameCapturedAtMs());
-          if(frameAfterVision!==frameAfter||capturedAtAfterVision!==capturedAtAfter)
-            throw new Error('تغيرت الشاشة أثناء تحليل الرؤية؛ أعد طلب الاقتراح بعد استقرار الإطار.');
+          const frameAfterVision=readFrameIdentity();
+          if(!sameFrameIdentity(frameAfter,frameAfterVision))
+            throw new Error('تغيرت صورة الشاشة أو جلسة التقاطها أثناء تحليل الرؤية؛ أعد طلب الاقتراح بعد استقرار الإطار.');
           visionUsed=true;
         }
         const prompt=[
@@ -938,18 +952,18 @@
       // Native bridge calls capture the latest frame independently, so check
       // after each asynchronous stage and retry the whole observation once.
       for (let attempt = 0; attempt < 2; attempt += 1) {
-        const frameBefore = provider.getLatestFrameDataUrl();
-        const capturedAtBefore = Number(provider.getLatestFrameCapturedAtMs?.());
-        if (!frameBefore || !Number.isFinite(capturedAtBefore) || capturedAtBefore <= 0) {
-          throw new Error('لا توجد صورة شاشة حديثة ذات توقيت التقاط موثوق؛ ابدأ مراقبة الشاشة أولاً');
+        const frameIdentityBefore=readFrameIdentity();
+        if(!frameIdentityBefore){
+          throw new Error('لا توجد صورة شاشة حديثة ذات توقيت وجلسة التقاط موثوقين؛ ابدأ مراقبة الشاشة أولاً');
         }
         // Bind this observation to the exact calibration active when perception begins.
         const calibrationSnapshot = JSON.stringify(getCalibration());
         const ocr = await provider.recognizeLatestFrame({ signal });
-        const frameAfterOcr = provider.getLatestFrameDataUrl();
-        const capturedAtAfterOcr = Number(provider.getLatestFrameCapturedAtMs?.());
-        if (!frameAfterOcr || !Number.isFinite(capturedAtAfterOcr)) throw new Error('اختفت صورة الشاشة أثناء تحليل OCR؛ أعد المحاولة');
-        if (frameBefore !== frameAfterOcr || capturedAtBefore !== capturedAtAfterOcr) continue;
+        const frameIdentityAfterOcr=readFrameIdentity();
+        if(!frameIdentityAfterOcr)throw new Error('اختفت صورة الشاشة أو جلسة التقاطها أثناء تحليل OCR؛ أعد المحاولة');
+        if(!sameFrameIdentity(frameIdentityBefore,frameIdentityAfterOcr))continue;
+        const frameAfterOcr=frameIdentityAfterOcr.dataUrl;
+        const capturedAtAfterOcr=frameIdentityAfterOcr.capturedAtMs;
 
         let vision = '';
         let visionReady = false;
@@ -972,10 +986,9 @@
           if (provider.isVisionReady() !== true) {
             throw new Error('فُقدت جاهزية نموذج الرؤية أثناء التحليل؛ أوقف الوكيل وأعد تحميل mmproj');
           }
-          const frameAfterVision = provider.getLatestFrameDataUrl();
-          if (!frameAfterVision) throw new Error('اختفت صورة الشاشة أثناء تحليل الرؤية؛ أعد المحاولة');
-          const capturedAtAfterVision = Number(provider.getLatestFrameCapturedAtMs?.());
-          if (frameAfterOcr !== frameAfterVision || capturedAtAfterOcr !== capturedAtAfterVision) continue;
+          const frameIdentityAfterVision=readFrameIdentity();
+          if(!frameIdentityAfterVision)throw new Error('اختفت صورة الشاشة أو جلسة التقاطها أثناء تحليل الرؤية؛ أعد المحاولة');
+          if(!sameFrameIdentity(frameIdentityAfterOcr,frameIdentityAfterVision))continue;
         }
         if (JSON.stringify(getCalibration()) !== calibrationSnapshot) {
           throw new Error('تغيرت معايرة الشاشة أثناء الملاحظة؛ أعد قراءة المشهد قبل التخطيط');
