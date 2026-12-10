@@ -1331,6 +1331,9 @@
     const valid=c=>c?.center&&Number.isFinite(c.center.x)&&Number.isFinite(c.center.y)&&
       c.center.x>=0&&c.center.x<=1&&c.center.y>=0&&c.center.y<=1;
     if(brightResult?.available!==true||chromaticResult?.available!==true||
+      brightResult?.ambiguous===true||chromaticResult?.ambiguous===true||
+      brightResult?.truncated===true||chromaticResult?.truncated===true||
+      brightResult?.diagnostics?.truncated===true||chromaticResult?.diagnostics?.truncated===true||
       !Array.isArray(bright)||!bright.length||!Array.isArray(chromatic)||!chromatic.length||
       bright.some(c=>!valid(c))||chromatic.some(c=>!valid(c)))
       return reject('يلزم وجود مرشحات صالحة من كاشفي السطوع واللون في الإطار نفسه.');
