@@ -746,6 +746,28 @@
     };
   }
 
+  function classifyTraversalMovementState(temporal) {
+    const base = {state:'unknown',stable:false,transitionCandidate:false,verified:false,canGuideMovement:false,
+      reason:'لا توجد ثلاثة إطارات متوافقة لتصنيف وضع الحركة.'};
+    if (!temporal || temporal.framesUsed !== 3) return base;
+    if (temporal.status === 'conflicting_mode_observations')
+      return {...base,state:'transition_or_visual_conflict',transitionCandidate:true,
+        reason:'تغير وضع الحركة أو تعارضت ملاحظات الرؤية؛ يلزم رصد جديد.'};
+    if (temporal.status === 'repeated_climbing_visual_candidate' && temporal.movementMode === 'climbing')
+      return {...base,state:'climbing_candidate',stable:true,
+        reason:'تسلق مرصود بصرياً عبر ثلاثة إطارات؛ لا يثبت هوية اللاعب أو أمان المسار.'};
+    if (temporal.status === 'repeated_grounded_visual_candidate' && temporal.movementMode === 'grounded')
+      return {...base,state:'grounded_candidate',stable:true,
+        reason:'حركة أرضية مرصودة بصرياً؛ لا تمنح تصريحاً للحركة.'};
+    if (temporal.status === 'repeated_mode_candidate' && temporal.movementMode === 'airborne')
+      return {...base,state:'airborne_candidate',stable:true,
+        reason:'حالة هوائية مرصودة بصرياً؛ لا تستنتج الهبوط أو نجاح القفز دون دليل إضافي.'};
+    if (temporal.status === 'repeated_mode_candidate' && temporal.movementMode === 'swimming')
+      return {...base,state:'swimming_candidate',stable:true,
+        reason:'حالة سباحة مرصودة بصرياً؛ لا تستنتج عمق الماء أو سلامة المسار.'};
+    return base;
+  }
+
   function assessTraversalSafetyPolicy(temporal) {
     if (!temporal || temporal.verified === true || temporal.canGuideMovement === true) {
       return {decision:'observe_only',forceWait:false,reason:'لا توجد مصادقة مستقلة تسمح بسياسة حركة.'};
@@ -1478,6 +1500,7 @@
         traversalHistory = [];
       }
       const traversalTemporalAssessment = assessTraversalTemporalConsensus(traversalHistory);
+      const traversalMovementState = classifyTraversalMovementState(traversalTemporalAssessment);
       const combatControlSequence = await captureCombatControlSequence(provider, getCalibration());
       const perceptionResult = {
         sessionMemory:getSessionMemory(),
@@ -1488,6 +1511,7 @@
         visionReady: observation.visionReady === true,
         traversalAssessment,
         traversalTemporalAssessment,
+        traversalMovementState,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
         // Frame timestamps come from Android elapsedRealtime, not the JS wall clock used by the helper default.
         // The native capture provider already rejects frames older than its freshness window.
@@ -1556,6 +1580,7 @@
         visionReady: perception.visionReady === true,
         traversalAssessment: perception.traversalAssessment || null,
         traversalTemporalAssessment: perception.traversalTemporalAssessment || null,
+        traversalMovementState: perception.traversalMovementState || null,
         sceneState: perception.sceneState || 'unknown',
         frameCapturedAtMs: perception.frameCapturedAtMs ?? null,
         captureGeneration: perception.captureGeneration ?? null,
@@ -1587,7 +1612,7 @@
         'استخدم وصف الرؤية متعدد الوسائط إن توفر لفهم الأيقونات وتخطيط المشهد، واستخدم OCR للنصوص ومربعاتها. لا تفترض عناصر غير ظاهرة ولا تتعامل مع وصف الرؤية كدليل على إحداثيات الضغط.',
         'أعد كائن JSON واحداً فقط دون Markdown.',
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة؛ camera_drag للكاميرا؛ move_and_camera للحركة والكاميرا بالتزامن؛ wait من 100 إلى 1000ms؛ أو done:true.',
-        'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط لخفض التذبذب، لكنه يظل غير موثق ولا يثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. عند ظهور تسلق متكرر مع تحمل حرج، ستفرض المنظومة انتظاراً قصيراً تلقائياً. وعند انخفاض التحمل أو تناقصه، ترفض الحركة ذات الدفعات الطويلة أو المتجهات الكبيرة، حتى لو اجتازت بقية بوابات التحقق. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
+        'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط، ويصنف traversalMovementState حالات الأرض والتسلق والهواء والسباحة أو تعارض الإطارات. هذه الحالات تشخيصية ولا تثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. عند ظهور تسلق متكرر مع تحمل حرج، ستفرض المنظومة انتظاراً قصيراً تلقائياً. وعند انخفاض التحمل أو تناقصه، ترفض الحركة ذات الدفعات الطويلة أو المتجهات الكبيرة، حتى لو اجتازت بقية بوابات التحقق. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
         'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
@@ -1955,5 +1980,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parseTraversalVisionAssessment, assessTraversalTemporalConsensus, assessTraversalSafetyPolicy, assessMinimapIdentity, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parseTraversalVisionAssessment, assessTraversalTemporalConsensus, assessTraversalSafetyPolicy, classifyTraversalMovementState, assessMinimapIdentity, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
