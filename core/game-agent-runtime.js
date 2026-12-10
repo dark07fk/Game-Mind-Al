@@ -1361,7 +1361,25 @@
         'إذا كانت sceneState تساوي loading أو menu أو dialogue فلا تنفذ أي إدخال يغيّر اللعبة؛ أعد wait قصيراً ثم أعد الملاحظة. لا تفترض أن ظهور قائمة أو حوار يعني أن اختياراً مناسباً للهدف ظاهر.', 
         'حالة OCR والرؤية: ' + JSON.stringify(perception)
       ].join('\n');
-      return parsePlan(await provider.generateText(prompt, { signal }));
+      // A malformed model response is a planning failure, not an action.
+      // Retry generation once with stricter JSON guidance; execution remains downstream
+      // of parsing and the normal action validators, so this cannot dispatch twice.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (signal && signal.aborted) throw new Error('تم إيقاف التخطيط قبل طلب استجابة جديدة');
+        const retryPrompt = attempt === 0 ? prompt : [
+          prompt,
+          'كانت الاستجابة السابقة غير قابلة للتحليل كـ JSON. أعد المحاولة مرة واحدة فقط.',
+          'أخرج كائن JSON واحداً صالحاً وفق مخطط الأفعال المحدد، دون Markdown أو شرح أو نص إضافي.',
+          'إذا لم تتوفر أدلة مرئية كافية، أخرج {"type":"wait","durationMs":500}.'
+        ].join('\\n');
+        const raw = await provider.generateText(retryPrompt, { signal });
+        try {
+          return parsePlan(raw);
+        } catch (error) {
+          if (attempt === 1 || (signal && signal.aborted)) throw error;
+        }
+      }
+      throw new Error('تعذر إنشاء خطة JSON صالحة');
     };
     const execute = async (action, { observation, signal } = {}) => {
       if (action.type === 'wait') return;
