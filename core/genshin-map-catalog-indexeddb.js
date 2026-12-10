@@ -105,7 +105,7 @@
       await new Promise(resolve=>{
         resolveWork=resolve;
         const fail=error=>{abort(error);resolve();};
-        const processNext=()=>{
+        const processBatch=()=>{
           if(signal&&signal.aborted){fail(new Error('أُلغي الاستيراد؛ تراجعت قاعدة البيانات عن كل تغييرات هذه العملية'));return;}
           if(index>=doc.markers.length){
             const sourceKey=doc.source.name+'|'+doc.source.url;
@@ -119,28 +119,36 @@
             };
             return;
           }
-          const marker=doc.markers[index++];
-          const getRequest=markerStore.get(marker.id);
-          getRequest.onerror=()=>fail(getRequest.error||new Error('تعذر فحص الموقع الموجود'));
-          getRequest.onsuccess=()=>{
-            const existingMarker=getRequest.result;
-            if(existingMarker&&existingMarker.region!==marker.region){
-              fail(new Error('تعارض معرّف الموقع بين منطقتين؛ أُوقف الاستيراد لحماية بيانات المنطقة الموجودة'));
-              return;
-            }
-            if(existingMarker)updated++;else added++;
-            const putRequest=markerStore.put({...marker});
-            putRequest.onerror=()=>fail(putRequest.error||new Error('تعذر حفظ الموقع'));
-            putRequest.onsuccess=()=>{
-              if(index%step===0||index===doc.markers.length){
-                try{if(typeof onProgress==='function')onProgress({processed:index,total:doc.markers.length,added,updated});}
-                catch(error){fail(error);return;}
+          const batch=doc.markers.slice(index,index+step);
+          index+=batch.length;
+          let completed=0,failed=false;
+          for(const marker of batch){
+            const getRequest=markerStore.get(marker.id);
+            getRequest.onerror=()=>{if(!failed){failed=true;fail(getRequest.error||new Error('تعذر فحص الموقع الموجود'));}};
+            getRequest.onsuccess=()=>{
+              if(failed)return;
+              const existingMarker=getRequest.result;
+              if(existingMarker&&existingMarker.region!==marker.region){
+                failed=true;
+                fail(new Error('تعارض معرّف الموقع بين منطقتين؛ أُوقف الاستيراد لحماية بيانات المنطقة الموجودة'));
+                return;
               }
-              processNext();
+              const putRequest=markerStore.put({...marker});
+              putRequest.onerror=()=>{if(!failed){failed=true;fail(putRequest.error||new Error('تعذر حفظ الموقع'));}};
+              putRequest.onsuccess=()=>{
+                if(failed)return;
+                if(existingMarker)updated++;else added++;
+                completed++;
+                if(completed===batch.length){
+                  try{if(typeof onProgress==='function')onProgress({processed:index,total:doc.markers.length,added,updated});}
+                  catch(error){fail(error);return;}
+                  processBatch();
+                }
+              };
             };
-          };
+          }
         };
-        processNext();
+        processBatch();
       });
       try{await done;}catch(error){if(!importError)importError=error;}
       finally{if(signal)signal.removeEventListener('abort',onAbort);}
