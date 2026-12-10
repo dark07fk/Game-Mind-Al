@@ -283,8 +283,9 @@
       })): [];
     const brightOrientationSequence=typeof observationApi.summarizeBrightMarkerOrientationAcrossFrames==='function'
       ?observationApi.summarizeBrightMarkerOrientationAcrossFrames(frames.map(frame=>({
+        capturedAtMs:frame.capturedAtMs,
         candidates:Array.isArray(frame.candidates)?frame.candidates:[]
-      })),{minFrames:Math.min(3,frames.length)}):{
+      })),{minFrames:Math.min(3,frames.length),maxFrameGapMs}):{
         available:false,ambiguous:true,stable:false,facingDirectionAvailable:false,
         playerIdentityVerified:false,canGuideMovement:false,
         reason:'تحليل ثبات قطبية المؤشر عبر الإطارات غير متاح.'
