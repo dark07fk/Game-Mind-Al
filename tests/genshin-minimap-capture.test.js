@@ -48,6 +48,11 @@ test('captures three strictly newer frames and returns a preview without enablin
   });
   assert.equal(result.tracking.available,true);
   assert.equal(result.frameCount,3);
+  assert.equal(result.markerReferenceFrames.length,3);
+  assert.equal(result.markerReferenceFrames[0].shapeDescriptor.version,1);
+  assert.equal(result.markerReferenceFrames[0].colorDescriptor.version,1);
+  assert.equal(result.markerReferenceFrames[0].colorDescriptor.chromaticity.r,0.58);
+  assert.equal(result.canGuideMovement,false);
   assert.equal(result.diagnostics.length,3);
   assert.equal(result.diagnostics[0].candidateCount,1);
   assert.equal(result.diagnostics[0].detector.rejected.tooSmall,1);
