@@ -37,7 +37,8 @@ class PaddleArabicOcrBackend(
     private val mutex = Mutex()
     private val closed = AtomicBoolean(false)
     private val maxImagePixels = 16_000_000L
-    private val maxPendingRecognitions = 2
+    // OCR is serialized by mutex; keep no extra full-resolution bitmap queued.
+    private val maxPendingRecognitions = 1
     private val pendingRecognitions = java.util.concurrent.atomic.AtomicInteger(0)
     private var engine: PaddleOCR? = null
 
