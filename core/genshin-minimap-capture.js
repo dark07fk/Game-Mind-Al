@@ -176,7 +176,7 @@
         decodedImageData.data.length!==decodedImageData.width*decodedImageData.height*4)
         throw new Error('أبعاد صورة أحد الإطارات غير صالحة.');
       const imageData={width:decodedImageData.width,height:decodedImageData.height,
-        data:new Uint8ClampedArray(decodedImageData.data)};
+        data:decodedImageData.data};
       const detection=observationApi.findBrightMarkerCandidates(imageData,{rect});
       const chromaticDetection=typeof observationApi.findChromaticMarkerCandidates==='function'
         ?observationApi.findChromaticMarkerCandidates(imageData,{rect}):null;
