@@ -177,12 +177,14 @@ function createGameAgent({
         if(pauseVersion!==iterationPauseVersion)continue;
 
         await execute(action, { observation, perception, signal, actionCount });
+        // Count an action as soon as the adapter confirms execution. A pause
+        // during the in-flight action must not erase an already-dispatched action.
+        actionCount += 1;
         if(pauseVersion!==iterationPauseVersion){
           await waitWhilePaused(signal);
           if(signal.aborted||state===STATES.STOPPED)break;
           continue;
         }
-        actionCount += 1;
         if (signal.aborted) break;
         if (action.type === 'wait' && action.durationMs > 0) {
           await delay(action.durationMs, signal);
