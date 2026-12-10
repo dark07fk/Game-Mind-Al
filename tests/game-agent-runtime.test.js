@@ -1835,7 +1835,8 @@ test('combat UI states gate automatic input conservatively', () => {
 
   const objective = classifyCombatActionGate({status:'combat_objective_visible'});
   assert.equal(objective.status,'objective_visible_unverified');
-  assert.equal(objective.allowGameInput,true);
+  assert.equal(objective.allowGameInput,false);
+  assert.equal(objective.requiresUserReview,true);
 
   const unknown = classifyCombatActionGate({status:'unknown'});
   assert.equal(unknown.allowGameInput,false);
