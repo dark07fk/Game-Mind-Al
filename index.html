@@ -1626,7 +1626,7 @@
       onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform||null;window.latestGenshinWorldAnchors=anchors||null;if(transform&&anchors){localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}))}else{localStorage.removeItem('game-mind-genshin-world-anchors-v1')}window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
        onMapIdentityConfirmed:identity=>{confirmedCurrentGenshinMapIdentity=identity&&typeof identity==='object'?{mapId:String(identity.mapId||'').trim(),region:String(identity.region||'').trim(),floor:String(identity.floor||'').trim()}:null;window.latestGenshinManualMovementReference=null;window.latestGenshinMinimapObservation=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}
     });
-    window.openGenshinCalibration=()=>{confirmedCurrentGenshinMapIdentity=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;return genshinCalibrationUi.open();};
+    window.openGenshinCalibration=()=>{confirmedCurrentGenshinMapIdentity=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.latestGenshinMinimapObservation=null;window.latestGenshinManualMovementReference=null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection();return genshinCalibrationUi.open();};
     window.clearGenshinCalibration=()=>{
       if(!confirm('هل تريد مسح معايرة Genshin المحفوظة؟'))return;
       genshinCalibrationUi.clear();
