@@ -47,3 +47,13 @@ test('updates imported marker records while keeping progress statuses in a separ
   assert.match(source,/const db=await open\(\),tx=db\.transaction\(\[MARKERS,SOURCES\],'readwrite'\)/);
   assert.match(source,/tx\.objectStore\(MARKER_STATUS\)\.put\(\{markerId,status,updatedAt:Date\.now\(\)\}\)/);
 });
+
+
+test('rejects cross-region marker ID collisions before changing any imported records',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  assert.match(source,/const existingMarkers=await requestResult\(markerStore\.getAll\(\)\);/);
+  assert.match(source,/existingMarker&&existingMarker\.region!==marker\.region/);
+  assert.match(source,/tx\.abort\(\);[\s\S]*?تعارض معرّف الموقع بين منطقتين/);
+  assert.match(source,/const known=new Set\(existingById\.keys\(\)\);/);
+});
