@@ -1082,7 +1082,8 @@ class MainActivity : ComponentActivity() {
                     true
                 }
             },
-            genshinCalibrationSource = { genshinMinimapCalibrationJson }
+            genshinCalibrationSource = { genshinMinimapCalibrationJson },
+            genshinCalibrationClearer = { genshinMinimapCalibrationJson = null }
         )
         webView.addJavascriptInterface(jsBridge!!, "GameMindAndroid")
         webView.evaluateJavascript(
