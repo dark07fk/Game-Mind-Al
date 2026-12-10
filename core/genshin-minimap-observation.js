@@ -651,6 +651,8 @@
     const candidates=frames.map(frame=>frame.candidates[0]);
     if(candidates.some(candidate=>!Number.isFinite(candidate.orientationAxisDegrees)||
       candidate.orientationAxisDegrees<0||candidate.orientationAxisDegrees>=180||
+      !Number.isFinite(candidate.orientationAxisConfidence)||candidate.orientationAxisConfidence<0||
+      candidate.orientationAxisConfidence>1||
       !['positive_axis','negative_axis','indeterminate'].includes(candidate.orientationPolarityHint)||
       !Number.isFinite(candidate.orientationPolarityConfidence)||candidate.orientationPolarityConfidence<0||
       candidate.orientationPolarityConfidence>1))
@@ -672,14 +674,11 @@
     const polarityStable=dominantPolarity!=='indeterminate'&&polarityAgreement>=minPolarityAgreement&&
       votes.length>=Math.ceil(minFrames*minPolarityAgreement);
     const axisStable=axisDeviationDegrees<=maxAxisDeviationDegrees;
-    const axisConfidenceValues=candidates.map(candidate=>candidate.orientationAxisConfidence)
-      .filter(Number.isFinite);
-    const axisConfidenceMean=axisConfidenceValues.length===candidates.length
-      ?axisConfidenceValues.reduce((sum,value)=>sum+value,0)/axisConfidenceValues.length:null;
-    const axisConfidenceSpread=axisConfidenceValues.length===candidates.length
-      ?Math.max(...axisConfidenceValues)-Math.min(...axisConfidenceValues):null;
-    const axisShapeReliable=axisConfidenceMean===null||axisConfidenceMean>=0.12;
-    const axisConfidenceConsistent=axisConfidenceSpread===null||axisConfidenceSpread<=0.35;
+    const axisConfidenceValues=candidates.map(candidate=>candidate.orientationAxisConfidence);
+    const axisConfidenceMean=axisConfidenceValues.reduce((sum,value)=>sum+value,0)/axisConfidenceValues.length;
+    const axisConfidenceSpread=Math.max(...axisConfidenceValues)-Math.min(...axisConfidenceValues);
+    const axisShapeReliable=axisConfidenceMean>=0.12;
+    const axisConfidenceConsistent=axisConfidenceSpread<=0.35;
     const polarityConfidenceValues=votes.map(candidate=>candidate.orientationPolarityConfidence);
     const polarityConfidenceMean=polarityConfidenceValues.length
       ?polarityConfidenceValues.reduce((sum,value)=>sum+value,0)/polarityConfidenceValues.length:0;
@@ -687,8 +686,8 @@
     const stable=axisStable&&polarityStable&&axisShapeReliable&&axisConfidenceConsistent&&polarityEvidenceStrong;
     return Object.freeze({available:true,ambiguous:false,stable,framesObserved:minFrames,
       axisMeanDegrees:Number(axisMeanDegrees.toFixed(2)),axisDeviationDegrees:Number(axisDeviationDegrees.toFixed(2)),
-      axisStable,axisConfidenceMean:axisConfidenceMean===null?null:Number(axisConfidenceMean.toFixed(3)),
-      axisConfidenceSpread:axisConfidenceSpread===null?null:Number(axisConfidenceSpread.toFixed(3)),
+      axisStable,axisConfidenceMean:Number(axisConfidenceMean.toFixed(3)),
+      axisConfidenceSpread:Number(axisConfidenceSpread.toFixed(3)),
       axisShapeReliable,axisConfidenceConsistent,dominantPolarity,polarityVotes:votes.length,
       polarityAgreement:Number(polarityAgreement.toFixed(3)),polarityStable,
       meanPolarityConfidence:Number(polarityConfidenceMean.toFixed(3)),polarityEvidenceStrong,
