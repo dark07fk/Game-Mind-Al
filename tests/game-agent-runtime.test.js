@@ -2384,7 +2384,7 @@ test('classifies ledge approach and clearance as traversal transitions requiring
   ).forceWait,true);
 });
 
-test('climbing safety policy pauses across transitions and critical stamina, and limits low-stamina movement', () => {
+test('climbing safety policy pauses across transitions, critical stamina, and low or falling stamina', () => {
   const climbing = {
     status:'repeated_climbing_visual_candidate',
     framesUsed:3,
@@ -2414,8 +2414,9 @@ test('climbing safety policy pauses across transitions and critical stamina, and
     {...climbing, staminaStatus:'low', staminaFraction:0.25, staminaTrend:'decreasing'},
     {transitionCandidate:false}
   );
-  assert.equal(low.decision,'short_cautious_movement_only');
-  assert.equal(low.cautiousMovement,true);
+  assert.equal(low.decision,'stop_movement_and_reobserve');
+  assert.equal(low.forceWait,true);
+  assert.equal(low.cautiousMovement,false);
 
   const stable = assessTraversalSafetyPolicy(climbing,{transitionCandidate:false});
   assert.equal(stable.decision,'continue_observation_only');
@@ -2464,6 +2465,13 @@ test('runtime validation blocks all game input during traversal transitions and 
     traversalMovementState:{transitionCandidate:false}
   }});
   assert.equal(criticalAllowed,false);
+
+  const lowStaminaAllowed = await validate(action,{perception:{
+    ...basePerception,
+    traversalTemporalAssessment:{...climbing,staminaStatus:'low',staminaFraction:0.25,staminaTrend:'decreasing'},
+    traversalMovementState:{transitionCandidate:false}
+  }});
+  assert.equal(lowStaminaAllowed,false);
 
   const stableAllowed = await validate(action,{perception:{
     ...basePerception,
