@@ -645,3 +645,15 @@ test('removes invalid saved world anchors when transform reconstruction fails',(
  assert.ok(restore.includes('window.latestGenshinWorldTransform=null;'));
  assert.ok(restore.includes('window.latestGenshinWorldAnchors=null;'));
 });
+
+test('rejects marker confirmation when capture generation differs from the analyzed frame group',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ const capture=fs.readFileSync(require.resolve('../core/genshin-minimap-capture'),'utf8');
+ assert.ok(capture.includes('captureGenerationAvailable:captureGenerationMode===true'));
+ assert.ok(capture.includes('captureGeneration:captureGenerationMode===true?captureGeneration:null'));
+ assert.ok(ui.includes('analyzedGenerationAvailable=latestTrackingResult.captureGenerationAvailable===true'));
+ assert.ok(ui.includes('currentGenerationAvailable=currentSnapshot.captureGeneration!==undefined'));
+ assert.ok(ui.includes('latestTrackingResult.captureGeneration!==currentSnapshot.captureGeneration'));
+ assert.ok(ui.includes('تغيّرت جلسة التقاط الشاشة منذ تحليل المؤشر'));
+});
