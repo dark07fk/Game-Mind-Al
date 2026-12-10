@@ -647,14 +647,14 @@
           const brightText = (result.diagnostics || []).map(item => {
             const counts = item.detector && item.detector.rejected ? item.detector.rejected : {};
             return 'الإطار ' + item.frame + ' · الساطع: ' + item.candidateCount + ' مرشح · ' +
-              (item.ambiguous ? 'ملتبس' : item.available ? 'متاح' : 'لا يوجد') + '\n' +
+              (item.scanComplete === true ? 'المسح مكتمل' : item.ambiguous ? 'المسح ملتبس/غير مكتمل' : 'المسح غير مكتمل أو غير متاح') + '\n' +
               'مرفوض: صغير ' + (counts.tooSmall || 0) + '، كبير ' + (counts.tooLarge || 0) +
               '، شكل ' + (counts.shape || 0) + '، كثافة ' + (counts.density || 0) + '\n' +
               'السبب: ' + item.reason;
           });
           const chromaticText = (result.chromaticDiagnostics || []).map(item =>
             'الإطار ' + item.frame + ' · الملون: ' + item.candidateCount + ' مرشح · ' +
-            (item.ambiguous ? 'ملتبس' : item.available ? 'متاح' : 'لا يوجد') +
+            (item.scanComplete === true ? 'المسح مكتمل' : item.ambiguous ? 'المسح ملتبس/غير مكتمل' : 'المسح غير مكتمل أو غير متاح') +
             '\nالسبب: ' + item.reason
           );
           const rawCandidates = Array.isArray(result.chromaticFrameCandidates)
@@ -664,7 +664,9 @@
               rawCandidates.map(item => '#' + item.index + ' عند (' +
                 Number(item.center.x).toFixed(3) + ', ' +
                 Number(item.center.y).toFixed(3) + ')').join(' · ')
-            : 'لا توجد مرشحات ملونة في آخر إطار محلل.';
+            : result.chromaticCandidateScansComplete === true
+              ? 'لا توجد مرشحات ملونة في آخر إطار محلل.'
+              : 'قائمة المرشحات الملونة مخفية لأن مسح الإطار الأخير غير مكتمل أو ملتبس.';
           const brightCandidates = Array.isArray(result.brightFrameCandidates)
             ? result.brightFrameCandidates : [];
           const brightAxisSummary = brightCandidates.length
@@ -676,7 +678,9 @@
                 (item.orientationPolarityHint === 'positive_axis' ? 'موجبة المحور' :
                  item.orientationPolarityHint === 'negative_axis' ? 'سالبة المحور' : 'غير محسومة') +
                 ' (' + Number(item.orientationPolarityConfidence).toFixed(2) + ')').join(' | ')
-            : 'لا تتوفر محاور شكلية لمرشحات ساطعة في الإطار الأخير.';
+            : result.candidateScansComplete === true
+              ? 'لا تتوفر محاور شكلية لمرشحات ساطعة في الإطار الأخير.'
+              : 'محاور المرشحات الساطعة مخفية لأن المسح غير مكتمل أو ملتبس.';
           const brightAxisCaveat = 'قطبية الشكل مجرد قرينة هندسية؛ لا تحدد مقدمة اللاعب أو اتجاه مواجهته.';
           const brightSequence = result.brightOrientationSequence;
           const brightSequenceSummary = brightSequence?.available
