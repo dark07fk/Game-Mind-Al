@@ -40,16 +40,16 @@ test('voice capture is push-to-talk and transcript is not submitted before confi
 });
 
 test('revoking microphone permission cancels capture and discards pending transcript', async () => {
-  let stops = 0;
+  let cancels = 0;
   const session = createVoiceSession({
     captureStart: async () => {},
-    captureStop: async () => { stops += 1; }
+    captureCancel: async () => { cancels += 1; }
   });
 
   await session.grantPermission(true);
   await session.pressToTalk();
   await session.grantPermission(false);
-  assert.equal(stops, 1);
+  assert.equal(cancels, 1);
   assert.equal(session.snapshot().state, STATE.IDLE);
   assert.equal(session.snapshot().permissionGranted, false);
 
