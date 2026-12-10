@@ -2014,6 +2014,10 @@
       orientationSequence.shapeDirectionCandidateAvailable!==true||
       !Number.isFinite(orientationSequence.axisMeanDegrees)||
       orientationSequence.axisMeanDegrees<0||orientationSequence.axisMeanDegrees>=180||
+      !Number.isFinite(orientationSequence.axisConfidenceMean)||
+      orientationSequence.axisConfidenceMean<0.12||orientationSequence.axisConfidenceMean>1||
+      !Number.isFinite(orientationSequence.axisConfidenceSpread)||
+      orientationSequence.axisConfidenceSpread<0||orientationSequence.axisConfidenceSpread>0.35||
       !['positive_axis','negative_axis'].includes(orientationSequence.dominantPolarity))
       return reject('محور المؤشر وقطبيته غير مستقرين أو لا يطابقان إطار الملاحظة.');
     if(!transform?.coefficients||transform.provenanceComplete!==true||
