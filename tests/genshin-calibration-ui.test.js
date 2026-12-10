@@ -72,6 +72,15 @@ test('cancels stale asynchronous capture work after calibration state invalidati
 });
 
 
+test('binds projected heading and detector diagnostics to the current capture generation',()=>{
+ const html=require('node:fs').readFileSync(require.resolve('../index.html'),'utf8');
+ assert.ok(html.includes('markerCorroboration.captureGenerationAvailable===true'));
+ assert.ok(html.includes('markerCorroboration.captureGeneration===captureGeneration'));
+ assert.ok(html.includes('diagnostics.captureGeneration===observation.captureGeneration'));
+ assert.ok(html.includes('captureGenerationAvailable:true,captureGeneration:diagnostics.captureGeneration'));
+ assert.ok(html.includes('diagnostics.captureGeneration!==observation.captureGeneration'));
+});
+
 test('startup reports saved calibration as requiring fresh map identity confirmation',()=>{
  const fs=require('node:fs');
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
