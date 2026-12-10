@@ -1925,6 +1925,21 @@ test('combat UI states gate automatic input conservatively', () => {
 
   const unknown = classifyCombatActionGate({status:'unknown'});
   assert.equal(unknown.allowGameInput,false);
+
+  const explicitExploration = classifyCombatActionGate(
+    {status:'unknown'}, 'exploration_signal_unverified'
+  );
+  assert.equal(explicitExploration.status,'exploration_input_allowed_with_action_validation');
+  assert.equal(explicitExploration.allowGameInput,true);
+
+  const ambiguousScene = classifyCombatActionGate({status:'unknown'}, 'unknown');
+  assert.equal(ambiguousScene.allowGameInput,false);
+  const menuScene = classifyCombatActionGate({status:'unknown'}, 'menu');
+  assert.equal(menuScene.allowGameInput,false);
+  const combatInExplorationText = classifyCombatActionGate(
+    {status:'combat_controls_visible'}, 'exploration_signal_unverified'
+  );
+  assert.equal(combatInExplorationText.allowGameInput,false);
 });
 
 
