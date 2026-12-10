@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package ai.gamemind.genshin.vision
+
+import ai.gamemind.capture.GameMindScreenCaptureService
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import org.json.JSONObject
+import org.opencv.android.Utils
+import org.opencv.core.Mat
+import org.opencv.imgproc.Imgproc
+import java.io.Closeable
+
+/**
+ * Native, in-memory bridge from a fresh Android screen-capture JPEG to an
+ * unverified minimap localization candidate.
+ *
+ * The input frame must be the same snapshot whose timestamp and capture-binding
+ * generation were observed immediately before and after the caller obtained it.
+ * The minimap rectangle is normalized against the captured frame, not CSS pixels.
+ *
+ * SIFT + affine RANSAC estimates rotation against the north-up map layer, so this
+ * pipeline deliberately does not claim that a zero-degree crop is north-aligned.
+ * The center exclusion radius must be supplied by a calibrated caller.
+ *
+ * This class never authorizes game input. Candidate.verified and
+ * Candidate.canGuideMovement remain false by construction.
+ */
+class GenshinMinimapFramePipeline(
+    private val featureMatcher: GenshinMinimapFeatureMatcher = GenshinMinimapFeatureMatcher(),
+) : Closeable {
+    data class MapIdentity(
+        val mapId: String,
+        val region: String,
+        val floor: String,
+    )
+
+    data class FrameContext(
+        val expectedCaptureGeneration: Long,
+        val generationBefore: Long,
+        val generationAfter: Long,
+        val timestampBeforeMs: Long,
+        val timestampAfterMs: Long,
+        val nowMs: Long,
+        val viewportWidth: Int,
+        val viewportHeight: Int,
+        val minimapRect: GenshinMinimapFramePreprocessor.RectF,
+        val centerExclusionRadiusFraction: Double,
+    )
+
+    data class Result(
+        val available: Boolean,
+        val reason: String,
+        val frameCapturedAtMs: Long? = null,
+        val captureGeneration: Long? = null,
+        val mapIdentity: MapIdentity? = null,
+        val candidate: GenshinMinimapFeatureMatcher.Candidate? = null,
+    ) {
+        fun toJson(): String = JSONObject().apply {
+            put("available", available)
+            put("reason", reason)
+            frameCapturedAtMs?.let { put("frameCapturedAtMs", it) }
+            captureGeneration?.let { put("captureGeneration", it) }
+            mapIdentity?.let {
+                put("mapIdentity", JSONObject()
+                    .put("mapId", it.mapId)
+                    .put("region", it.region)
+                    .put("floor", it.floor))
+            }
+            candidate?.let { item ->
+                put("candidate", JSONObject().apply {
+                    put("available", item.available)
+                    put("verified", false)
+                    put("canGuideMovement", false)
+                    put("mapId", item.mapId)
+                    put("region", item.region)
+                    put("floor", item.floor)
+                    put("layerId", item.layerId)
+                    item.x?.let { put("x", it.toDouble()) }
+                    item.y?.let { put("y", it.toDouble()) }
+                    item.rotationDegrees?.let { put("rotationDegrees", it.toDouble()) }
+                    item.scale?.let { put("scale", it.toDouble()) }
+                    put("confidence", item.confidence)
+                    put("matches", item.matches)
+                    put("inliers", item.inliers)
+                    put("reason", item.reason)
+                })
+            }
+        }.toString()
+    }
+
+    @Volatile
+    private var closed = false
+
+    @Synchronized
+    fun analyze(
+        snapshot: GameMindScreenCaptureService.NativeJpegFrameSnapshot,
+        context: FrameContext,
+        identity: MapIdentity,
+        assets: GenshinMinimapTemplateMatcher.LoadedMapAssets,
+    ): Result {
+        fun unavailable(reason: String) = Result(
+            available = false,
+            reason = reason,
+            frameCapturedAtMs = snapshot.capturedAtMs,
+            captureGeneration = context.expectedCaptureGeneration,
+            mapIdentity = identity,
+        )
+
+        if (closed) return unavailable("pipeline_closed")
+        if (snapshot.jpeg.isEmpty() || snapshot.jpeg.size > MAX_JPEG_BYTES) {
+            return unavailable("invalid_frame_bytes")
+        }
+        if (context.expectedCaptureGeneration < 0L ||
+            context.generationBefore != context.expectedCaptureGeneration ||
+            context.generationAfter != context.expectedCaptureGeneration ||
+            context.timestampBeforeMs <= 0L ||
+            context.timestampBeforeMs != snapshot.capturedAtMs ||
+            context.timestampAfterMs != snapshot.capturedAtMs ||
+            context.nowMs < snapshot.capturedAtMs ||
+            context.nowMs - snapshot.capturedAtMs > MAX_FRAME_AGE_MS
+        ) return unavailable("stale_or_changed_capture_context")
+
+        if (identity.mapId.isBlank() || identity.mapId.length > 80 ||
+            identity.region.isBlank() || identity.region.length > 80 ||
+            identity.floor.isBlank() || identity.floor.length > 40 ||
+            assets.mapId != identity.mapId
+        ) return unavailable("map_identity_mismatch")
+        if (context.viewportWidth <= context.viewportHeight || context.viewportHeight <= 0) {
+            return unavailable("invalid_landscape_viewport")
+        }
+        if (!context.centerExclusionRadiusFraction.isFinite() ||
+            context.centerExclusionRadiusFraction !in 0.05..0.24
+        ) return unavailable("center_exclusion_radius_not_calibrated")
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(snapshot.jpeg, 0, snapshot.jpeg.size, bounds)
+        val width = bounds.outWidth
+        val height = bounds.outHeight
+        if (width < MIN_FRAME_EDGE || height < MIN_FRAME_EDGE ||
+            width > MAX_FRAME_EDGE || height > MAX_FRAME_EDGE ||
+            width.toLong() * height.toLong() > MAX_FRAME_PIXELS
+        ) return unavailable("unsupported_frame_dimensions")
+
+        val frameAspect = width.toDouble() / height.toDouble()
+        val viewportAspect = context.viewportWidth.toDouble() / context.viewportHeight.toDouble()
+        if (!frameAspect.isFinite() || !viewportAspect.isFinite() ||
+            kotlin.math.abs(frameAspect - viewportAspect) > MAX_ASPECT_DELTA
+        ) return unavailable("frame_viewport_aspect_mismatch")
+
+        val bitmap = BitmapFactory.decodeByteArray(
+            snapshot.jpeg,
+            0,
+            snapshot.jpeg.size,
+            BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inMutable = false
+            },
+        ) ?: return unavailable("frame_decode_failed")
+
+        val rgba = Mat()
+        val bgr = Mat()
+        try {
+            if (bitmap.width != width || bitmap.height != height) {
+                return unavailable("frame_dimensions_changed_during_decode")
+            }
+            Utils.bitmapToMat(bitmap, rgba)
+            if (rgba.empty() || rgba.channels() != 4) {
+                return unavailable("frame_color_decode_failed")
+            }
+            Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
+
+            val prepared = GenshinMinimapFramePreprocessor.prepare(
+                fullFrameBgr = bgr,
+                normalizedRect = context.minimapRect,
+                // Rotation is estimated by SIFT/RANSAC against the reference layer.
+                rotationDegrees = 0.0,
+                centerExclusionRadiusFraction = context.centerExclusionRadiusFraction,
+            )
+            prepared.use {
+                val candidate = featureMatcher.match(
+                    minimapBgr = it.minimapBgr,
+                    minimapMask = it.minimapMask,
+                    layers = assets.layers,
+                    expectedMapId = identity.mapId,
+                    expectedRegion = identity.region,
+                    expectedFloor = identity.floor,
+                )
+                return if (candidate.available) {
+                    Result(
+                        available = true,
+                        reason = "unverified_map_position_candidate",
+                        frameCapturedAtMs = snapshot.capturedAtMs,
+                        captureGeneration = context.expectedCaptureGeneration,
+                        mapIdentity = identity,
+                        candidate = candidate,
+                    )
+                } else unavailable(candidate.reason)
+            }
+        } catch (_: Exception) {
+            return unavailable("minimap_frame_analysis_failed")
+        } finally {
+            rgba.release()
+            bgr.release()
+            bitmap.recycle()
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        if (closed) return
+        closed = true
+        featureMatcher.close()
+    }
+
+    private companion object {
+        const val MAX_JPEG_BYTES = 16 * 1024 * 1024
+        const val MIN_FRAME_EDGE = 240
+        const val MAX_FRAME_EDGE = 8192
+        const val MAX_FRAME_PIXELS = 20_000_000L
+        const val MAX_FRAME_AGE_MS = 1_500L
+        const val MAX_ASPECT_DELTA = 0.03
+    }
+}
