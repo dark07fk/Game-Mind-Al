@@ -454,6 +454,7 @@
       let markerReferenceFrames = null;
       let markerReferenceIdentity = null;
       let markerReferenceMinimapRect = null;
+      let markerReferenceCaptureGeneration = null;
       let minimapRect = null;
       let trackingIdentitySnapshot = null;
       let mapIdentityGeneration = 0;
@@ -484,6 +485,7 @@
         markerReferenceFrames=null;
         markerReferenceIdentity=null;
         markerReferenceMinimapRect=null;
+        markerReferenceCaptureGeneration=null;
         trackingIdentitySnapshot=null;
         movementReferenceStart=null;
         movementEndButton.disabled=true;
@@ -603,6 +605,10 @@
           if(!latestTrackingResult||!trackingIdentitySnapshot||
             !sameTrackingIdentity(trackingIdentitySnapshot,readTrackingIdentity()))
             throw new Error('لا يوجد تحليل حديث مطابق لهوية الخريطة الحالية.');
+          if(latestTrackingResult.captureGenerationAvailable!==true||
+            !Number.isSafeInteger(latestTrackingResult.captureGeneration)||
+            latestTrackingResult.captureGeneration<0)
+            throw new Error('جيل جلسة التقاط الشاشة غير متاح؛ لا يمكن حفظ مرجع بصري مرتبط بجلسة موثوقة.');
           const samples=latestTrackingResult.markerReferenceFrames;
           if(!Array.isArray(samples)||samples.length<3||samples.some(item=>
             !Number.isFinite(item.frameCapturedAtMs)||item.shapeDescriptor?.version!==1||
@@ -615,6 +621,7 @@
               chromaticity:Object.freeze({...item.colorDescriptor.chromaticity})})})));
           markerReferenceIdentity=Object.freeze({...trackingIdentitySnapshot});
           markerReferenceMinimapRect=minimapRect?Object.freeze({...minimapRect}):null;
+          markerReferenceCaptureGeneration=latestTrackingResult.captureGeneration;
           overlay.querySelector('[data-compare-marker-reference]').disabled=true;
           status.textContent='حُفظت عينة شكلية ولونية من '+markerReferenceFrames.length+' إطارات في الذاكرة المؤقتة لهذه الجلسة فقط. أجرِ تحليلاً جديداً للمقارنة؛ هذا لا يثبت هوية اللاعب.';
         }catch(error){status.textContent=error.message;}
@@ -631,6 +638,10 @@
           if(!latestTrackingResult||!trackingIdentitySnapshot||
             !sameTrackingIdentity(trackingIdentitySnapshot,markerReferenceIdentity))
             throw new Error('أجرِ تحليلاً جديداً ضمن هوية الخريطة نفسها قبل المقارنة.');
+          if(!Number.isSafeInteger(markerReferenceCaptureGeneration)||
+            latestTrackingResult.captureGenerationAvailable!==true||
+            latestTrackingResult.captureGeneration!==markerReferenceCaptureGeneration)
+            throw new Error('تغيّرت جلسة التقاط الشاشة منذ حفظ العينة المرجعية؛ أعد حفظ المرجع ضمن الجلسة الحالية.');
           if(latestTrackingResult.candidateScansComplete!==true)
             throw new Error('اكتُشف اقتطاع أو نقص في مسح المرشحين؛ رُفضت المقارنة المرجعية لهذه الجلسة.');
           const current=latestTrackingResult.markerReferenceFrames;
@@ -904,8 +915,10 @@
           const compareMarkerReferenceButton=overlay.querySelector('[data-compare-marker-reference]');
           const markerReferenceStatus=overlay.querySelector('[data-marker-reference-status]');
           const hasReferenceFrames=Array.isArray(result.markerReferenceFrames)&&result.markerReferenceFrames.length>=3;
-          saveMarkerReferenceButton.disabled=!hasReferenceFrames;
+          const hasCaptureGeneration=result.captureGenerationAvailable===true&&Number.isSafeInteger(result.captureGeneration)&&result.captureGeneration>=0;
+          saveMarkerReferenceButton.disabled=!hasReferenceFrames||!hasCaptureGeneration;
           compareMarkerReferenceButton.disabled=!markerReferenceFrames||!markerReferenceMinimapRect||!hasReferenceFrames||
+            !hasCaptureGeneration||result.captureGeneration!==markerReferenceCaptureGeneration||
             !sameTrackingIdentity(markerReferenceIdentity,identityAtAnalysisStart)||
             !minimapRect||['left','top','right','bottom'].some(key=>minimapRect[key]!==markerReferenceMinimapRect[key])||
             markerReferenceFrames.some(reference=>result.markerReferenceFrames.some(current=>
