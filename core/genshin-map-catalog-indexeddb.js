@@ -54,12 +54,12 @@
     async function load(){
       const db=await open(),tx=db.transaction([MARKERS,SOURCES],'readonly');
       const done=transactionDone(tx);
-      const [markers,sources]=await Promise.all([
-        requestResult(tx.objectStore(MARKERS).getAll()),
+      const [total,sources]=await Promise.all([
+        requestResult(tx.objectStore(MARKERS).count()),
         requestResult(tx.objectStore(SOURCES).getAll())
       ]);
       await done;
-      return {total:markers.length,sources:sources.map(s=>s.source)};
+      return {total,sources:sources.map(s=>s.source)};
     }
     async function list(filters={}){
       const db=await open(),tx=db.transaction(MARKERS,'readonly'),done=transactionDone(tx);
