@@ -721,6 +721,9 @@
       stableAngleToleranceDegrees>15)
       return reject('الإطارات أو تقديرات دوران الخلفية غير كافية أو إعداداتها غير صالحة.');
     const frames=frameResults.slice(-minFrames);
+    if(frames.some(frame=>!frame||frame.available===false||frame.scanComplete===false||
+      frame.ambiguous===true||frame.truncated===true||frame.diagnostics?.truncated===true))
+      return reject('أحد إطارات المحور غير متاح أو ملتبس أو مقتطع؛ رُفضت المقارنة.');
     for(let i=0;i<frames.length;i++){
       const frame=frames[i],candidate=frame?.candidates?.length===1?frame.candidates[0]:null;
       if(!Number.isFinite(frame?.capturedAtMs)||!candidate||
