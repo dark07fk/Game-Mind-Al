@@ -5,6 +5,32 @@ const assert = require('node:assert/strict');
 const { createGameMindAgentRuntime, parseTraversalVisionAssessment, parseCombatVisionAssessment, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, assessTraversalSafetyPolicy } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
 
+test('summarizes character-facing candidates across three frames without authorizing movement', () => {
+  const { createGameMindAgentRuntime } = require('../core/game-agent-runtime');
+  const frame = (at,direction='up_left',confidence=0.8) => ({
+    status:'visual_traversal_candidate_unverified',frameCapturedAtMs:at,captureGeneration:7,
+    characterFacingCandidate:{
+      status:'visible',screenDirection:direction,confidence,evidence:'Visible torso direction',
+      frameCapturedAtMs:at,captureGeneration:7,coordinateSpace:'screen_image',
+      verified:false,worldHeadingAvailable:false,playerIdentityVerified:false,canGuideMovement:false
+    }
+  });
+  const runtime = createGameMindAgentRuntime();
+  assert.equal(typeof runtime.assessCharacterFacingTemporalConsensus,'function');
+  const stable=runtime.assessCharacterFacingTemporalConsensus([frame(1000),frame(1200),frame(1400)]);
+  assert.equal(stable.status,'repeated_screen_facing_candidate');
+  assert.equal(stable.screenDirection,'up_left');
+  assert.equal(stable.framesUsed,3);
+  assert.equal(stable.verified,false);
+  assert.equal(stable.worldHeadingAvailable,false);
+  assert.equal(stable.canGuideMovement,false);
+  const conflicting=runtime.assessCharacterFacingTemporalConsensus([
+    frame(1000,'up_left'),frame(1200,'right'),frame(1400,'up_left')
+  ]);
+  assert.equal(conflicting.status,'conflicting_screen_facing_candidates');
+  assert.equal(conflicting.canGuideMovement,false);
+});
+
 test('rejects empty visual evidence for traversal and enemy candidates', () => {
   const traversal = {
     schemaVersion:1, sceneSummary:'Climbing scene', movementMode:'climbing',
