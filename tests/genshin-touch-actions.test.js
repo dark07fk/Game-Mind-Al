@@ -234,3 +234,17 @@ test('blocks traversal movement when visual evidence is stale or stamina reserve
 test('keeps ordinary calibrated movement unchanged when no traversal state is reported', () => {
   assert.equal(compile({ type: 'move_vector', x: 1, y: 0 }, calibration).accepted, true);
 });
+
+test('accepts runtime traversal consensus schema only with fresh three-frame climbing evidence and safe stamina', () => {
+  const api = require('../core/genshin-touch-actions');
+  const safe = {
+    state: 'climbing', consensusReady: true, frameAgeMs: 240,
+    captureGeneration: 8, staminaRatio: 0.72, staminaStatus: 'high',
+    staminaTrend: 'approximately_stable'
+  };
+  assert.equal(api.assessTraversalSafety(safe).accepted, true);
+  assert.equal(api.assessTraversalSafety({ ...safe, consensusReady: false }).accepted, false);
+  assert.equal(api.assessTraversalSafety({ ...safe, staminaStatus: 'low' }).accepted, false);
+  assert.equal(api.assessTraversalSafety({ ...safe, staminaTrend: 'decreasing' }).accepted, false);
+  assert.equal(api.assessTraversalSafety({ ...safe, frameAgeMs: 1501 }).accepted, false);
+});
