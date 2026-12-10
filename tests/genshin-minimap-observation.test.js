@@ -2434,3 +2434,23 @@ test('rejects detector agreement observed over an insufficient time span',()=>{
  assert.equal(accepted.playerIdentityVerified,false);
  assert.equal(accepted.canGuideMovement,false);
 });
+
+
+test('uses a 200ms default observation span without promoting identity or movement',()=>{
+ const {analyzeMarkerFrameSequence,assessTrackedMarkerDetectorContinuity}=require('../core/genshin-minimap-observation');
+ const make=(times)=> {
+  const tracking=analyzeMarkerFrameSequence(times.map((capturedAtMs,i)=>({capturedAtMs,
+   candidates:[{center:{x:0.3+i*0.001,y:0.55}}]})),{nowCapturedAtMs:times[times.length-1]+50});
+  const detectorCorroboration=tracking.trackedFrames.map(item=>({available:true,corroborated:true,
+   frameCapturedAtMs:item.frameCapturedAtMs,center:{...item.center}}));
+  return assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration});
+ };
+ const short=make([1000,1090,1180]);
+ assert.equal(short.available,false);
+ assert.match(short.reason,/أقصر من الحد الأدنى/);
+ const sufficient=make([1000,1100,1200]);
+ assert.equal(sufficient.available,true);
+ assert.equal(sufficient.observationSpanMs,200);
+ assert.equal(sufficient.playerIdentityVerified,false);
+ assert.equal(sufficient.canGuideMovement,false);
+});
