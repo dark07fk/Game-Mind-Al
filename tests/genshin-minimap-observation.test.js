@@ -1072,6 +1072,9 @@ test('rejects invalid ambiguity margins and stale catalog comparisons',()=>{
   transform:{mapId:'4',region:'Mondstadt',floor:'Surface',coefficients:{x:[100,0,0],y:[0,100,0]}},
   frameCapturedAtMs:1000,currentFrameCapturedAtMs:1000,maxDistance:2,nowMs:1000,confirmedType:'chest'
  };
+ const missingClock=associateMinimapBlobsWithCatalog({...args,nowMs:undefined});
+ assert.equal(missingClock.available,false);
+ assert.equal(missingClock.canGuideMovement,false);
  assert.equal(associateMinimapBlobsWithCatalog({...args,ambiguityMargin:3}).available,false);
  assert.equal(associateMinimapBlobsWithCatalog({...args,nowMs:3000}).available,false);
 });
