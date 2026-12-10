@@ -1450,6 +1450,8 @@
           const detectorCorroboration=Object.freeze({
             ...detectorContinuity,
             frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
+            captureGenerationAvailable:latestTrackingResult.captureGenerationAvailable===true,
+            captureGeneration:latestTrackingResult.captureGenerationAvailable===true?latestTrackingResult.captureGeneration:null,
             selectedMarkerMatch:detectorContinuity.available===true&&
               detectorContinuity.selectedMarkerMatch===true&&
               detectorContinuity.frameCapturedAtMs===markerFrameTime&&
