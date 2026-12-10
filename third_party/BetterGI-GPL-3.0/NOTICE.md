@@ -1,17 +1,36 @@
-# BetterGI-derived minimap orientation algorithm
+# BetterGI-derived minimap algorithms
 
-This directory records third-party provenance for the experimental minimap camera-rotation estimator in:
+This directory records third-party provenance for two independently written Kotlin adaptations in:
 
 - `android/app/src/main/java/ai/gamemind/genshin/vision/GenshinCameraOrientation.kt`
+- `android/app/src/main/java/ai/gamemind/genshin/vision/GenshinMinimapTemplateMatcher.kt`
 
-The estimator is an independently written Kotlin adaptation of the radial-polar edge-pairing approach documented and implemented by the BetterGI project. It is not copied from the BetterGI Pocket repository. The upstream algorithm reference is:
+## Camera orientation estimator
 
-- Project: BetterGI
+The estimator adapts the radial-polar edge-pairing approach documented and implemented by BetterGI.
+
 - Source: `BetterGenshinImpact/GameTask/Common/Map/Camera/CameraOrientationFromGia.cs`
 - Repository: https://github.com/babalae/better-genshin-impact
-- License: GNU General Public License, version 3 (GNU GPL version 3)
-- License text: see `LICENSE` in this directory.
+- Upstream revision: see the source revision recorded in the corresponding Kotlin file.
+- License: GNU General Public License version 3; see this directory's `LICENSE`.
 
-The implementation in Game-Mind-Al is distributed under GNU GPL version 3 as a derivative adaptation of the referenced algorithm. Changes and adaptations are maintained in this repository.
+Limitation: this estimates minimap camera view-sector rotation only. It does not verify player identity, world position, or character facing direction.
 
-Important limitation: this estimates the minimap camera view-sector rotation only. It does not verify player identity, world position, or the character's facing direction, and must not be used as proof that autonomous movement is safe.
+## Minimap template matcher
+
+The matcher adapts BetterGI's coarse color matching, fine grayscale matching, masked squared-difference scoring, and map-coordinate conversion.
+
+- Sources:
+  - `BetterGenshinImpact/Core/Recognition/OpenCv/TemplateMatch/MiniMapMatchConfig.cs`
+  - `BetterGenshinImpact/Core/Recognition/OpenCv/TemplateMatch/MatchContext.cs`
+  - `BetterGenshinImpact/Core/Recognition/OpenCv/TemplateMatch/FastSqDiffMatcher.cs`
+  - `BetterGenshinImpact/Core/Recognition/OpenCv/TemplateMatch/TemplateMatchNormalizer.cs`
+  - `BetterGenshinImpact/GameTask/Common/Map/Maps/Base/BaseMapLayerByTemplateMatch.cs`
+  - `BetterGenshinImpact/GameTask/Common/Map/Maps/Base/SceneBaseMapByTemplateMatch.cs`
+- Repository: https://github.com/babalae/better-genshin-impact
+- Upstream revision: `5d99958ea5c985605798c173b10802345aa5ee12`
+- License: GNU General Public License version 3; see this directory's `LICENSE`.
+
+The Kotlin implementation is an adaptation, not a verbatim copy. It returns an unverified map-position candidate only. It does not establish that the matched feature is the player marker and must not authorize autonomous movement.
+
+These adaptations are distributed under GNU GPL version 3. Changes and adaptations are maintained in this repository.
