@@ -71,8 +71,17 @@
       const doc=root.GenshinMapCatalog.normalizeDocument(raw);
       const db=await open(),tx=db.transaction([MARKERS,SOURCES],'readwrite');
       const done=transactionDone(tx),markerStore=tx.objectStore(MARKERS),sourceStore=tx.objectStore(SOURCES);
-      const existing=await requestResult(markerStore.getAllKeys());
-      const known=new Set(existing);
+      const existingMarkers=await requestResult(markerStore.getAll());
+      const existingById=new Map(existingMarkers.map(marker=>[marker.id,marker]));
+      for(const marker of doc.markers){
+        const existingMarker=existingById.get(marker.id);
+        if(existingMarker&&existingMarker.region!==marker.region){
+          tx.abort();
+          try{await done;}catch(_){}
+          throw new Error('تعارض معرّف الموقع بين منطقتين؛ أُوقف الاستيراد لحماية بيانات المنطقة الموجودة');
+        }
+      }
+      const known=new Set(existingById.keys());
       let added=0,updated=0;
       for(const marker of doc.markers){
         if(known.has(marker.id))updated++;
