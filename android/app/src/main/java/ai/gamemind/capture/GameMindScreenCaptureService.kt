@@ -323,6 +323,10 @@ class GameMindScreenCaptureService : Service() {
         return NativeJpegFrameSnapshot(frame.jpeg, frame.capturedAtMs)
     }
 
+    /** Fresh native-frame timestamp without encoding a Base64 copy for WebView. */
+    fun latestNativeFrameCapturedAtMs(): Long? =
+        latestNativeJpegFrameSnapshot()?.capturedAtMs
+
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
     fun latestFrameBase64(): String? = latestFrameSnapshot()?.first
 
