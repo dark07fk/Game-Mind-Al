@@ -1416,7 +1416,7 @@
         }else continue;
         const finalOcrLines=sequenceBoundToLatest&&Array.isArray(combatControlSequence.lines)
           ?combatControlSequence.lines:ocr.lines;
-        const finalOcrText=finalOcrLines.map(line=>typeof line?.text==='string'?line.text:'').filter(Boolean).join('\\n');
+        const finalOcrText=finalOcrLines.map(line=>typeof line?.text==='string'?line.text:'').filter(Boolean).join('\n');
         const finalOcr={...ocr,lines:finalOcrLines,text:sequenceBoundToLatest?finalOcrText:ocr.text};
         const boundFrameIdentity=sequenceBoundToLatest?finalFrameIdentity:frameIdentityAfterOcr;
         const frameChangedForSequence=boundFrameIdentity.dataUrl!==frameAfterOcr||
