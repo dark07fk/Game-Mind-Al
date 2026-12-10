@@ -256,6 +256,8 @@
         combatControlSequence.status==='persistent_candidates_unverified'&&
         combatControlSequence.framesUsed>=3&&
         Number.isFinite(combatControlSequence.capturedAtMs)&&
+        Date.now()-combatControlSequence.capturedAtMs>=0&&
+        Date.now()-combatControlSequence.capturedAtMs<=1500&&
         Array.isArray(combatControlSequence.matches)&&
         combatControlSequence.matches.some(match=>
           ['attack','skill','burst','jump','dash'].includes(match?.control)&&
@@ -2188,8 +2190,11 @@
       if (action.type === 'tap_button') {
         if (['attack','skill','burst','jump','dash'].includes(action.button)) {
           const sequence=context.perception.combatControlSequence;
+          const sequenceAgeMs=sequence&&Number.isFinite(sequence.capturedAtMs)
+            ?Date.now()-sequence.capturedAtMs:Infinity;
           const candidate=sequence&&sequence.status==='persistent_candidates_unverified'&&
-            sequence.framesUsed>=3&&Number.isFinite(sequence.capturedAtMs)&&
+            sequence.framesUsed>=3&&sequenceAgeMs>=0&&sequenceAgeMs<=1500&&
+            Number.isFinite(sequence.capturedAtMs)&&
             Array.isArray(sequence.matches)&&sequence.matches.some(match=>
               match&&match.control===action.button&&match.status==='persistent_unverified'&&
               match.framesObserved>=3&&Number.isFinite(match.maxCenterDrift)&&
