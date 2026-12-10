@@ -289,8 +289,8 @@
         '<button type="button" data-apply-map-floor disabled>تأكيد الاقتراح وتعبئة الطابق</button>' +
         '<p data-map-floor-status aria-live="polite">لم يتم تحليل الطابق.</p></fieldset>' +
         '<fieldset data-minimap-vision><legend>قناع تحليل الخريطة المصغّرة</legend>' +
-        '<label>نصف قطر الاستبعاد المركزي (كنسبة من نصف قطر الخريطة) <input data-center-exclusion-radius type="number" min="0.05" max="0.24" step="0.005" value="0.12"></label>' +
-        '<p>قِس نصف قطر المنطقة التي يغطيها مؤشر اللاعب في المركز نسبةً إلى نصف قطر الخريطة. اترك هامشاً صغيراً حوله؛ هذا الإعداد يحدد المنطقة المستبعدة من المطابقة ولا يثبت هوية اللاعب.</p></fieldset>' +
+        '<label>نصف قطر الاستبعاد المركزي (كنسبة من طول ضلع مربع الخريطة) <input data-center-exclusion-radius type="number" min="0.05" max="0.24" step="0.005" value="0.12"></label>' +
+        '<p>قِس نصف قطر المنطقة التي يغطيها مؤشر اللاعب في المركز نسبةً إلى طول ضلع مربع الخريطة المصغّرة. اترك هامشاً صغيراً حوله؛ هذا الإعداد يحدد المنطقة المستبعدة من المطابقة ولا يثبت هوية اللاعب.</p></fieldset>' +
         '<fieldset data-health-bars><legend>معايرة أشرطة الصحة (اختيارية)</legend>' +
         '<p>أدخل حدود كل شريط من صورة اللعبة بإحداثيات نسبية من 0 إلى 1. لا تستخدم تخمينات؛ حدّد مستطيلاً ضيقاً حول الجزء الملون من شريط اللاعب أو الخصم. هذا تحليل لون تقريبي وليس قراءة مؤكدة للصحة.</p>' +
         '<textarea data-health-bars-json rows="4" spellcheck="false" placeholder=\'[{"role":"player","left":0.1,"top":0.1,"right":0.4,"bottom":0.12},{"role":"enemy","left":0.3,"top":0.2,"right":0.7,"bottom":0.22}]\'></textarea>' +
