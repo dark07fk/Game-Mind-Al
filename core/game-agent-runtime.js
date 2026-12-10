@@ -1244,6 +1244,9 @@
             }
             const orientation=projected.orientationDiagnostics;
             if(orientation&&orientation.frameCapturedAtMs===observation.frameCapturedAtMs&&
+              orientation.captureGenerationAvailable===true&&
+              Number.isSafeInteger(orientation.captureGeneration)&&orientation.captureGeneration>=0&&
+              orientation.captureGeneration===observation.captureGeneration&&
               orientation.frameCount>=3){
               const shape=orientation.brightOrientationSequence||{};
               const axisCamera=orientation.markerAxisRotationRelation||{};
@@ -1272,6 +1275,9 @@
             const candidate=projected.worldHeadingCandidate;
             if(candidate&&candidate.available===true&&
               candidate.frameCapturedAtMs===observation.frameCapturedAtMs&&
+              candidate.captureGenerationAvailable===true&&
+              Number.isSafeInteger(candidate.captureGeneration)&&candidate.captureGeneration>=0&&
+              candidate.captureGeneration===observation.captureGeneration&&
               normalizeMapId(candidate.mapId)===normalizeMapId(identity?.mapId)&&
               candidate.region===identity?.region&&candidate.floor===identity?.floor){
               headingAssessment={
