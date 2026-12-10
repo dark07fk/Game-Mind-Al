@@ -96,6 +96,28 @@ test('tracks every bright candidate across frames and exports descriptors for un
  assert.equal(result.canGuideMovement,false);
 });
 
+test('rejects non-mutual nearest-neighbor candidate assignments',async()=>{
+ const stamps=[100,200,300,300],shape={version:1,compactness:0.7,normalizedWidth:0.8,normalizedHeight:0.9},
+  color={version:1,chromaticity:{r:0.2,g:0.3,b:0.5},meanLuminance:0.4};
+ let frame=0;
+ const api=observationApi();
+ api.findBrightMarkerCandidates=()=>{
+  frame++;
+  const xs=frame===1?[0.2,0.24]:[0.21,0.25];
+  return {available:true,ambiguous:false,candidates:xs.map((x,index)=>({
+   center:{x,y:0.2},shapeDescriptor:{...shape},colorDescriptor:{...color,chromaticity:{...color.chromaticity}}
+  }))};
+ };
+ api.corroborateMinimapMarkerDetectors=()=>({available:false,corroborated:false,playerIdentityVerified:false,canGuideMovement:false});
+ const result=await analyzeRecentFrames({
+  getFrameSnapshot:async()=>({dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:stamps.shift()}),
+  decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+  rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
+ });
+ assert.deepEqual(result.markerReferenceCandidateSequences,[]);
+ assert.equal(result.canGuideMovement,false);
+});
+
 test('rejects duplicate timestamps instead of reusing a captured frame',async()=>{
   const stamps=[100,100,100,100,100];
   await assert.rejects(()=>analyzeRecentFrames({
