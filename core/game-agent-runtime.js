@@ -1345,11 +1345,15 @@
       // changed after the OCR/vision observation used to produce that plan.
       const currentFrame = provider.getLatestFrameDataUrl();
       if (typeof currentFrame !== 'string' || currentFrame !== observation.frame) {
-        throw new Error('تغيرت الشاشة بعد التخطيط؛ أُلغي الإجراء لإعادة الملاحظة');
+        try{onInputDisarm();}catch(_){}
+        lastActionFeedback={status:'screen_changed',detail:'تغير المشهد بعد التخطيط؛ أُوقف التحكم ويلزم تفعيله يدوياً بعد ملاحظة جديدة.'};
+        throw new Error(lastActionFeedback.detail);
       }
       if (typeof observation.calibrationSnapshot !== 'string' ||
           JSON.stringify(getCalibration()) !== observation.calibrationSnapshot) {
-        throw new Error('تغيرت معايرة الشاشة بعد الملاحظة؛ أُلغي الإجراء لإعادة المعايرة');
+        try{onInputDisarm();}catch(_){}
+        lastActionFeedback={status:'calibration_changed',detail:'تغيرت معايرة الشاشة؛ أُوقف التحكم ويلزم تفعيله يدوياً بعد مراجعة المعايرة.'};
+        throw new Error(lastActionFeedback.detail);
       }
       if (!isInputArmed()) throw new Error('التحكم غير مسلح بموافقة المستخدم');
       if (signal && signal.aborted) throw new Error('تم إيقاف الوكيل قبل تنفيذ الإجراء');
