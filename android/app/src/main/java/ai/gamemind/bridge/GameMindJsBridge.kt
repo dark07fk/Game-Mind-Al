@@ -43,6 +43,8 @@ class GameMindJsBridge(
     private val tapDispatcher: (Float, Float) -> Boolean = { _, _ -> false },
     private val swipeDispatcher: (Float, Float, Float, Float, Long) -> Boolean =
         { _, _, _, _, _ -> false },
+    private val multiSwipeDispatcher: (Float, Float, Float, Float, Float, Float, Float, Float, Long) -> Boolean =
+        { _, _, _, _, _, _, _, _, _ -> false },
     private val gestureOutcomeProvider: () -> String = { "service_unavailable" },
     private val inputReadyProvider: () -> Boolean = { false },
     private val agentStartGenerationProvider: () -> Long = { -1L },
@@ -99,6 +101,31 @@ class GameMindJsBridge(
         // Fail closed while capture is stopped, stale, or being resized.
         if (frameProvider().isNullOrBlank()) return false
         return swipeDispatcher(startX, startY, endX, endY, durationMs)
+    }
+
+    /** Dispatches a bounded two-pointer movement-and-camera gesture. */
+    @JavascriptInterface
+    fun multiSwipe(
+        moveStartX: Float, moveStartY: Float, moveEndX: Float, moveEndY: Float,
+        cameraStartX: Float, cameraStartY: Float, cameraEndX: Float, cameraEndY: Float,
+        durationMs: Long
+    ): Boolean {
+        if (closed.get()) return false
+        val values = listOf(
+            moveStartX, moveStartY, moveEndX, moveEndY,
+            cameraStartX, cameraStartY, cameraEndX, cameraEndY
+        )
+        if (values.any { !it.isFinite() || it !in 0f..1f }) return false
+        if (durationMs !in 100L..1000L) return false
+        if (!isInputReady()) {
+            try { inputDisarmProvider() } catch (_: Exception) { /* remain fail-closed */ }
+            return false
+        }
+        if (frameProvider().isNullOrBlank()) return false
+        return multiSwipeDispatcher(
+            moveStartX, moveStartY, moveEndX, moveEndY,
+            cameraStartX, cameraStartY, cameraEndX, cameraEndY, durationMs
+        )
     }
 
     /** Latest Android accessibility gesture lifecycle outcome. */
