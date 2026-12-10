@@ -1470,7 +1470,7 @@
       reason:'وُجد مرشح هندسي وحيد مطابق للعينة؛ هذا لا يثبت أن الأيقونة هي مؤشر اللاعب ولا يسمح بتوجيه الحركة.'});
   }
 
-  function assessCombinedMarkerReferenceMatch({candidateSequences,referenceFrames,minFrames=3,
+  function assessCombinedMarkerReferenceMatch({candidateSequences,referenceFrames,minFrames=3,maxFrameGapMs=750,
     maxCompactnessDelta=0.12,maxNormalizedDimensionDelta=0.15,
     maxChromaticityDistance=0.08,maxLuminanceDelta=0.25}={}){
     const reject=reason=>Object.freeze({available:false,ambiguous:true,matchedCandidateId:null,
@@ -1478,6 +1478,8 @@
     if(!Array.isArray(candidateSequences)||candidateSequences.length===0||
       !Array.isArray(referenceFrames)||!Number.isInteger(minFrames)||minFrames<3||referenceFrames.length<minFrames)
       return reject('قوائم المرشحين أو العينة المرجعية غير مكتملة.');
+    if(!Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||maxFrameGapMs>5000)
+      return reject('الحد الأقصى للفاصل الزمني بين الإطارات غير صالح.');
     const ids=new Set(),matches=[];
     for(const entry of candidateSequences){
       if(!entry||typeof entry.id!=='string'||!entry.id.trim()||ids.has(entry.id)||!Array.isArray(entry.frames))
@@ -1489,7 +1491,9 @@
       for(let i=0;i<minFrames;i++){
         const frame=frames[i],sample=samples[i];
         if(!frame||!sample||!Number.isFinite(frame.frameCapturedAtMs)||!Number.isFinite(sample.frameCapturedAtMs)||
-          frame.frameCapturedAtMs<=previous||sample.frameCapturedAtMs<=previousSample){matched=false;break;}
+          frame.frameCapturedAtMs<=previous||sample.frameCapturedAtMs<=previousSample||
+          (i>0&&(frame.frameCapturedAtMs-previous>maxFrameGapMs||
+            sample.frameCapturedAtMs-previousSample>maxFrameGapMs))){matched=false;break;}
         previous=frame.frameCapturedAtMs;previousSample=sample.frameCapturedAtMs;
         const shape=compareMarkerShapeDescriptor(frame.shapeDescriptor,sample.shapeDescriptor,
           {maxCompactnessDelta,maxNormalizedDimensionDelta});
