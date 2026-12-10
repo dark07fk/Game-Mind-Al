@@ -18,8 +18,8 @@ import java.io.Closeable
  * generation were observed immediately before and after the caller obtained it.
  * The minimap rectangle is normalized against the captured frame, not CSS pixels.
  *
- * SIFT + affine RANSAC estimates rotation against the north-up map layer, so this
- * pipeline deliberately does not claim that a zero-degree crop is north-aligned.
+ * SIFT + affine RANSAC estimates rotation relative to the supplied reference layer.
+ * It does not establish geographic north unless that layer's metadata is independently verified.
  * The center exclusion radius must be supplied by a calibrated caller.
  *
  * This class never authorizes game input. Candidate.verified and
@@ -218,6 +218,6 @@ class GenshinMinimapFramePipeline(
         const val MAX_FRAME_EDGE = 8192
         const val MAX_FRAME_PIXELS = 12_000_000L
         const val MAX_FRAME_AGE_MS = 1_500L
-        const val MAX_ASPECT_DELTA = 0.03
+        const val MAX_ASPECT_DELTA = 0.12
     }
 }
