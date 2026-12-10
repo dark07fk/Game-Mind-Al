@@ -1035,7 +1035,7 @@
         };
         lastTaskProgressText = currentProgressText;
         lastObservedOcrText = currentProgressText;
-        return { frame: frameAfterOcr, frameCapturedAtMs: capturedAtAfterOcr, observedAtWallClockMs: Date.now(), ocr, vision, visionReady, calibrationSnapshot,
+        return { frame: frameAfterOcr, frameCapturedAtMs: capturedAtAfterOcr, captureGeneration:frameIdentityAfterOcr.captureGeneration, observedAtWallClockMs: Date.now(), ocr, vision, visionReady, calibrationSnapshot,
           taskProgressSignal:{...lastTaskProgressSignal} };
       }
       throw new Error('تغيرت الشاشة أثناء تحليل OCR أو الرؤية؛ أعد المحاولة للحصول على قراءة متطابقة');
@@ -1148,10 +1148,13 @@
         try{
           const imageData=await provider.getLatestFrameImageData({
             expectedFrameCapturedAtMs:observation.frameCapturedAtMs,
-            expectedFrameDataUrl:observation.frame
+            expectedFrameDataUrl:observation.frame,
+            expectedCaptureGeneration:observation.captureGeneration
           });
-          const frameStillCurrent=Number(provider.getLatestFrameCapturedAtMs?.())===observation.frameCapturedAtMs&&
-            provider.getLatestFrameDataUrl()===observation.frame&&
+          const currentFrameIdentity=readFrameIdentity();
+          const expectedFrameIdentity={dataUrl:observation.frame,capturedAtMs:observation.frameCapturedAtMs,
+            captureGeneration:observation.captureGeneration};
+          const frameStillCurrent=sameFrameIdentity(expectedFrameIdentity,currentFrameIdentity)&&
             JSON.stringify(getCalibration())===observation.calibrationSnapshot;
           if(imageData&&frameStillCurrent){
             healthBarAnalysis=analyzeCalibratedHealthBars(imageData,activeCalibration.healthBars);
