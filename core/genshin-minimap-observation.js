@@ -1471,6 +1471,45 @@
       reason:'وُجد مرشح هندسي وحيد مطابق للعينة؛ هذا لا يثبت أن الأيقونة هي مؤشر اللاعب ولا يسمح بتوجيه الحركة.'});
   }
 
+  function assessCombinedMarkerReferenceMatch({candidateSequences,referenceFrames,minFrames=3,
+    maxCompactnessDelta=0.12,maxNormalizedDimensionDelta=0.15,
+    maxChromaticityDistance=0.08,maxLuminanceDelta=0.25}={}){
+    const reject=reason=>Object.freeze({available:false,ambiguous:true,matchedCandidateId:null,
+      matchCount:0,playerIdentityVerified:false,canGuideMovement:false,reason});
+    if(!Array.isArray(candidateSequences)||candidateSequences.length===0||
+      !Array.isArray(referenceFrames)||!Number.isInteger(minFrames)||minFrames<3||referenceFrames.length<minFrames)
+      return reject('قوائم المرشحين أو العينة المرجعية غير مكتملة.');
+    const ids=new Set(),matches=[];
+    for(const entry of candidateSequences){
+      if(!entry||typeof entry.id!=='string'||!entry.id.trim()||ids.has(entry.id)||!Array.isArray(entry.frames))
+        return reject('معرّفات المرشحين مفقودة أو مكررة أو تسلسل الإطارات غير صالح.');
+      ids.add(entry.id);
+      const frames=entry.frames.slice(-minFrames),samples=referenceFrames.slice(-minFrames);
+      if(frames.length!==minFrames)continue;
+      let previous=-Infinity,previousSample=-Infinity,matched=true;
+      for(let i=0;i<minFrames;i++){
+        const frame=frames[i],sample=samples[i];
+        if(!frame||!sample||!Number.isFinite(frame.frameCapturedAtMs)||!Number.isFinite(sample.frameCapturedAtMs)||
+          frame.frameCapturedAtMs<=previous||sample.frameCapturedAtMs<=previousSample){matched=false;break;}
+        previous=frame.frameCapturedAtMs;previousSample=sample.frameCapturedAtMs;
+        const shape=compareMarkerShapeDescriptor(frame.shapeDescriptor,sample.shapeDescriptor,
+          {maxCompactnessDelta,maxNormalizedDimensionDelta});
+        const color=compareMarkerColorDescriptor(frame.colorDescriptor,sample.colorDescriptor,
+          {maxChromaticityDistance,maxLuminanceDelta});
+        if(!shape.available||!color.available||!shape.shapeSimilar||!color.colorSimilar){matched=false;break;}
+      }
+      if(matched)matches.push(entry.id);
+    }
+    if(matches.length!==1)return Object.freeze({available:true,ambiguous:matches.length>1,
+      matchedCandidateId:null,matchCount:matches.length,playerIdentityVerified:false,canGuideMovement:false,
+      evidence:'combined_shape_color_similarity_only',
+      reason:matches.length>1?'تطابق أكثر من مرشح هندسياً ولونياً؛ رُفض الاختيار بسبب الالتباس.':
+        'لم يوجد مرشح وحيد يطابق الخصائص الهندسية واللونية عبر جميع الإطارات.'});
+    return Object.freeze({available:true,ambiguous:false,matchedCandidateId:matches[0],matchCount:1,
+      playerIdentityVerified:false,canGuideMovement:false,evidence:'unique_combined_shape_color_similarity_only',
+      reason:'وُجد مرشح وحيد مطابق للشكل واللون عبر الإطارات؛ هذا تشابه وصفي لا يثبت هوية اللاعب ولا يسمح بتوجيه الحركة.'});
+  }
+
   function confirmTrackedPlayerMarker(tracking,{userConfirmed=false}={}){
     if(!tracking?.available||!tracking.stable||tracking.ambiguous||userConfirmed!==true){
       return {available:false,playerIdentityVerified:false,canGuideMovement:false,
@@ -2073,5 +2112,5 @@
       reason:'تطابق مسار المرشح المختار مع اتفاق الكاشفين في جميع الإطارات؛ يثبت اتساق المسار فقط ولا يثبت هوية اللاعب.'});
   }
 
-  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,corroborateMinimapMarkerDetectors,assessTrackedMarkerDetectorContinuity,compareMarkerShapeDescriptor,compareMarkerColorDescriptor,assessMarkerReferenceSequence,assessUniqueMarkerReferenceMatch,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,corroborateMinimapMarkerDetectors,assessTrackedMarkerDetectorContinuity,compareMarkerShapeDescriptor,compareMarkerColorDescriptor,assessCombinedMarkerReferenceMatch,assessMarkerReferenceSequence,assessUniqueMarkerReferenceMatch,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
