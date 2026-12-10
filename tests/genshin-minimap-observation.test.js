@@ -2262,3 +2262,28 @@ test('requires the selected bright-marker track to match cross-detector agreemen
  const missing=detectorCorroboration.slice(1);
  assert.equal(assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration:missing}).available,false);
 });
+
+
+test('extracts resolution-normalized shape descriptors without claiming marker identity',()=>{
+ const {findBrightMarkerCandidates,findChromaticMarkerCandidates}=require('../core/genshin-minimap-observation');
+ const makeImage=(width,height,points,color)=>{
+  const data=new Uint8ClampedArray(width*height*4);
+  for(const [x,y] of points){const i=(y*width+x)*4;data[i]=color[0];data[i+1]=color[1];data[i+2]=color[2];data[i+3]=255;}
+  return {width,height,data};
+ };
+ const points=[];
+ for(let y=8;y<13;y++)for(let x=8;x<13;x++)points.push([x,y]);
+ const rect={left:0,top:0,right:1,bottom:1};
+ const bright=findBrightMarkerCandidates(makeImage(24,24,points,[245,245,245]),{rect,minArea:3,maxArea:90});
+ const chromatic=findChromaticMarkerCandidates(makeImage(24,24,points,[220,40,80]),{rect,minArea:4,maxArea:120});
+ for(const result of [bright,chromatic]){
+  assert.equal(result.candidates.length,1);
+  const shape=result.candidates[0].shapeDescriptor;
+  assert.equal(shape.version,1);
+  assert.equal(shape.perimeter,20);
+  assert.ok(shape.compactness>0&&shape.compactness<=1);
+  assert.equal(result.playerIdentityVerified,false);
+  assert.equal(result.canGuideMovement,false);
+ }
+ assert.equal(bright.candidates[0].shapeDescriptor.compactness,chromatic.candidates[0].shapeDescriptor.compactness);
+});
