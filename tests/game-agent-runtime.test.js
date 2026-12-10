@@ -1647,9 +1647,11 @@ test('disarms input and rejects dispatch when the observation frame becomes stal
  }finally{Date.now=originalNow;}
 });
 
-test('cancels a planned input when screen calibration changes before dispatch', async () => {
+test('disarms input when screen calibration changes before dispatch', async () => {
   const provider = makeProvider();
   let activeCalibration = calibration;
+  let armed = true;
+  let disarmed = 0;
   const originalGenerate = provider.generateText;
   provider.generateText = async (...args) => {
     const plan = await originalGenerate(...args);
@@ -1661,12 +1663,44 @@ test('cancels a planned input when screen calibration changes before dispatch', 
     provider,
     touchActions,
     getCalibration: () => activeCalibration,
-    isInputArmed: () => true,
+    isInputArmed: () => armed,
+    onInputDisarm: () => { armed = false; disarmed++; },
     maxActionsPerSession: 1
   });
   const result = await runtime.start();
   assert.equal(result.state, 'error');
-  assert.match(result.reason, /تغيرت معايرة الشاشة بعد الملاحظة/);
+  assert.match(result.reason, /أُوقف التحكم/);
+  assert.equal(armed, false);
+  assert.equal(disarmed, 1);
+  assert.equal(provider.actions.length, 0);
+});
+
+test('disarms input when the live screen changes after planning', async () => {
+  const provider = makeProvider();
+  let frame = 'data:image/jpeg;base64,ZmFrZQ==';
+  provider.getLatestFrameDataUrl = () => frame;
+  let armed = true;
+  let disarmed = 0;
+  const originalGenerate = provider.generateText;
+  provider.generateText = async (...args) => {
+    const plan = await originalGenerate(...args);
+    frame = 'data:image/jpeg;base64,bmV3ZnJhbWU=';
+    return plan;
+  };
+  const runtime = createGameMindAgentRuntime({
+    goal: 'test objective',
+    provider,
+    touchActions,
+    getCalibration: () => calibration,
+    isInputArmed: () => armed,
+    onInputDisarm: () => { armed = false; disarmed++; },
+    maxActionsPerSession: 1
+  });
+  const result = await runtime.start();
+  assert.equal(result.state, 'error');
+  assert.match(result.reason, /تغير المشهد بعد التخطيط/);
+  assert.equal(armed, false);
+  assert.equal(disarmed, 1);
   assert.equal(provider.actions.length, 0);
 });
 
