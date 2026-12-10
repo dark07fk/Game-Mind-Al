@@ -1614,6 +1614,16 @@
                   available:nativeCamera.available===true,
                   angleDegrees:Number.isFinite(nativeCamera.angleDegrees)?nativeCamera.angleDegrees:null,
                   peakScore:Number.isFinite(nativeCamera.peakScore)?Math.max(0,Math.min(1000000,nativeCamera.peakScore)):0,
+                  temporalAvailable:nativeCamera.temporalAvailable===true&&nativeCamera.temporalFrameCount===3&&
+                    Number.isFinite(nativeCamera.temporalNetRotationDegrees),
+                  temporalFrameCount:Number.isSafeInteger(nativeCamera.temporalFrameCount)
+                    ?Math.max(0,Math.min(3,nativeCamera.temporalFrameCount)):0,
+                  temporalNetRotationDegrees:Number.isFinite(nativeCamera.temporalNetRotationDegrees)
+                    ?Math.max(-180,Math.min(180,nativeCamera.temporalNetRotationDegrees)):null,
+                  temporalMedianPeakScore:Number.isFinite(nativeCamera.temporalMedianPeakScore)
+                    ?Math.max(0,Math.min(1000000,nativeCamera.temporalMedianPeakScore)):0,
+                  temporalReason:typeof nativeCamera.temporalReason==='string'
+                    ?nativeCamera.temporalReason.slice(0,120):'temporal_sequence_unavailable',
                   reason:typeof nativeCamera.reason==='string'?nativeCamera.reason.slice(0,120):'',
                   verified:false,cameraRotationVerified:false,facingDirectionAvailable:false,
                   playerIdentityVerified:false,canGuideMovement:false
