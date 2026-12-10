@@ -124,3 +124,16 @@ test('exposes a user cancel control and progress feedback for official map impor
   assert.match(ui,/onProgress:\(\{processed,total\}\)=>/);
   assert.match(html,/id="genshinMapImportCancel"[^>]*onclick="cancelGenshinOfficialImport\(\)"/);
 });
+
+
+test('keeps the abort listener active until the IndexedDB transaction commits',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  const start=source.indexOf('async function importData');
+  const end=source.indexOf('async function findObjectiveCandidates',start);
+  const importer=source.slice(start,end);
+  const waitForCommit=importer.indexOf('try{await done;}');
+  const removeAbortListener=importer.indexOf('signal.removeEventListener(\'abort\',onAbort)');
+  assert.ok(waitForCommit>=0&&removeAbortListener>waitForCommit,
+    'cancellation must remain available between the final request and transaction completion');
+});
