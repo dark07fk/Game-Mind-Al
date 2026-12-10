@@ -1420,7 +1420,7 @@
         'أعد كائن JSON واحداً فقط دون Markdown.',
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة القصيرة؛ camera_drag لتحريك الكاميرا بخطوة قصيرة؛ wait من 100 إلى 1000ms؛ أو done:true.',
         'لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
-        'الحركة: move_vector بقيم x و y بين -0.5 و0.5 وبمحصلة لا تتجاوز 0.5، مع durationMs بين 300 و800ms. تحريك الكاميرا: camera_drag بقيم dx و dy بين -0.5 و0.5 ومدة بين 100 و350ms. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
+        'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
         'الهدف: ' + currentGoal,
@@ -1586,7 +1586,7 @@
       }
       // Only the runtime's declared, bounded action vocabulary may reach the
       // touch adapter. Raw tap/swipe payloads bypass semantic button checks.
-      if (!action || !['tap_button','move_vector','camera_drag'].includes(action.type)) return false;
+      if (!action || !['tap_button','move_vector','camera_drag','move_and_camera'].includes(action.type)) return false;
       if (!isInputArmed()) return false;
       // Menus and dialogue require a fresh explicit user-directed decision;
       // do not continue movement/camera exploration under a changed interface.
@@ -1627,6 +1627,33 @@
             Math.hypot(action.x, action.y) > 0.5 ||
             (action.durationMs !== undefined &&
              (!Number.isInteger(action.durationMs) || action.durationMs < 300 || action.durationMs > 800))) return false;
+      }
+      if (action.type === 'move_and_camera') {
+        const corroboration=context.perception.markerCorroboration;
+        const position=context.perception.positionAssessment;
+        const heading=context.perception.headingAssessment;
+        if (!corroboration || corroboration.available !== true || corroboration.corroborated !== true ||
+            corroboration.selectedMarkerMatch !== true || corroboration.playerIdentityVerified !== false ||
+            corroboration.frameCapturedAtMs !== context.perception.frameCapturedAtMs) return false;
+        if (!position || position.verified !== true || position.canGuideMovement !== true ||
+            !Number.isFinite(position.confidence) || position.confidence < 0.9 ||
+            position.frameCapturedAtMs !== context.perception.frameCapturedAtMs ||
+            position.mapId !== context.perception.minimapIdentityAssessment?.mapId ||
+            position.region !== context.perception.minimapIdentityAssessment?.region ||
+            position.floor !== context.perception.minimapIdentityAssessment?.floor) return false;
+        if (!heading || heading.verified !== true || heading.canGuideMovement !== true ||
+            heading.facingDirectionAvailable !== true || heading.cameraRotationVerified !== true ||
+            heading.playerIdentityVerified !== true ||
+            heading.frameCapturedAtMs !== context.perception.frameCapturedAtMs ||
+            heading.mapId !== context.perception.minimapIdentityAssessment?.mapId ||
+            heading.region !== context.perception.minimapIdentityAssessment?.region ||
+            heading.floor !== context.perception.minimapIdentityAssessment?.floor) return false;
+        if (context.perception.visionReady !== true || typeof context.perception.visual !== 'string' ||
+            !context.perception.visual.trim()) return false;
+        const vectors = [action.x, action.y, action.dx, action.dy];
+        if (!vectors.every(Number.isFinite) || vectors.some(value => Math.abs(value) > 0.5) ||
+            Math.hypot(action.x, action.y) > 0.5 || Math.hypot(action.dx, action.dy) > 0.5 ||
+            !Number.isInteger(action.durationMs) || action.durationMs < 300 || action.durationMs > 800) return false;
       }
       if (action.type === 'camera_drag') {
         if (context.perception.visionReady !== true || typeof context.perception.visual !== 'string' || !context.perception.visual.trim()) return false;
