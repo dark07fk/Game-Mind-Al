@@ -1612,6 +1612,35 @@
         healthBarAnalysis: perception.healthBarAnalysis || null,
         enemyCombatAssessment: perception.enemyCombatAssessment || null,
         calibratedCombatControls: perception.calibratedCombatControls || null,
+        combatControlSequence: perception.combatControlSequence && typeof perception.combatControlSequence === 'object'
+          ? {
+            status: String(perception.combatControlSequence.status || 'unknown'),
+            framesUsed: Number.isInteger(perception.combatControlSequence.framesUsed)
+              ? perception.combatControlSequence.framesUsed : 0,
+            matches: Array.isArray(perception.combatControlSequence.matches)
+              ? perception.combatControlSequence.matches.slice(0, 8).map(match => ({
+                control: String(match?.control || '').slice(0, 24),
+                text: String(match?.text || '').slice(0, 80),
+                status: String(match?.status || 'unknown'),
+                framesObserved: Number.isInteger(match?.framesObserved) ? match.framesObserved : 0
+              })) : [],
+            verified: perception.combatControlSequence.verified === true,
+            canDispatch: perception.combatControlSequence.canDispatch === true
+          } : null,
+        enemyCombatSequence: perception.enemyCombatSequence && typeof perception.enemyCombatSequence === 'object'
+          ? {
+            status: String(perception.enemyCombatSequence.status || 'unknown'),
+            opponentCount: Number.isInteger(perception.enemyCombatSequence.opponentCount)
+              ? perception.enemyCombatSequence.opponentCount : null,
+            frameCounts: Array.isArray(perception.enemyCombatSequence.frameCounts)
+              ? perception.enemyCombatSequence.frameCounts.slice(0, 8) : [],
+            framesUsed: Number.isInteger(perception.enemyCombatSequence.framesUsed)
+              ? perception.enemyCombatSequence.framesUsed : 0,
+            stableAcrossFrames: perception.enemyCombatSequence.stableAcrossFrames === true,
+            possibleTemporaryOcclusion: perception.enemyCombatSequence.possibleTemporaryOcclusion === true,
+            verified: perception.enemyCombatSequence.verified === true,
+            canGuideCombat: perception.enemyCombatSequence.canGuideCombat === true
+          } : null,
         combatCompletionEvidence: perception.combatCompletionEvidence || null,
         activeTaskStep: perception.activeTaskStep || null,
         mapCandidates: boundedMapCandidates,
