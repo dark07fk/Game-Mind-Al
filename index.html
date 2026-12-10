@@ -1717,19 +1717,33 @@
       if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
         return {available:false,reason:'مصدر توقيت إطارات Android غير متاح.'};
       const nowMs=Number(bridge.latestFrameCapturedAtMs());
-      if(!Number.isFinite(nowMs))return {available:false,reason:'طابع الإطار الحالي غير صالح.'};
+      if(!Number.isFinite(nowMs)||observation.frameCapturedAtMs!==nowMs)
+        return {available:false,reason:'الرصد لا يطابق إطار الشاشة الحالي.'};
+      if(typeof bridge.captureContextGeneration!=='function')
+        return {available:false,reason:'معرّف جلسة التقاط الشاشة غير متاح.'};
+      const observationDiagnostics=observation.orientationDiagnostics;
+      const observationGeneration=observationDiagnostics?.captureGeneration;
+      if(!observationDiagnostics||observationDiagnostics.frameCapturedAtMs!==nowMs||
+        observationDiagnostics.captureGenerationAvailable!==true||
+        !Number.isSafeInteger(observationGeneration)||observationGeneration<0||
+        Number(bridge.captureContextGeneration())!==observationGeneration)
+        return {available:false,reason:'رصد المعايرة لا ينتمي إلى جلسة الالتقاط الحالية.'};
       if(!api||typeof api.projectPlayerPosition!=='function')
         return {available:false,reason:'محرك إسقاط موضع اللاعب غير متاح.'};
       if(typeof window.getGenshinMapCatalogSnapshot!=='function')
         return {available:false,reason:'مصدر فهرس الخرائط الحالي غير متاح؛ لن تُستخدم معايرة العالم المحفوظة.'};
       const catalogSnapshot=await window.getGenshinMapCatalogSnapshot();
+      if(window.latestGenshinMinimapObservation!==observation||
+        Number(bridge.latestFrameCapturedAtMs())!==nowMs||
+        Number(bridge.captureContextGeneration())!==observationGeneration)
+        return {available:false,reason:'تغيّر إطار الشاشة أو جلسة الالتقاط أثناء تحميل فهرس الخرائط؛ أُهمل الإسقاط القديم.'};
       if(!catalogSnapshot||catalogSnapshot.available!==true||!Array.isArray(catalogSnapshot.markers))
         return {available:false,reason:catalogSnapshot?.reason||'تعذرت قراءة فهرس الخرائط الحالي.'};
       const projected=api.projectPlayerPosition(observation,transform,{
         nowMs,maxAgeMs:1500,catalogMarkers:catalogSnapshot.markers
       });
       if(!projected||projected.available!==true)return projected;
-      const diagnostics=observation.orientationDiagnostics;
+      const diagnostics=observationDiagnostics;
       let worldHeadingCandidate=null;
       if(diagnostics&&diagnostics.frameCapturedAtMs===observation.frameCapturedAtMs&&
         diagnostics.captureGenerationAvailable===true&&
