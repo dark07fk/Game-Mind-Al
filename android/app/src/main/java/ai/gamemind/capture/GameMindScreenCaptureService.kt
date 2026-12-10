@@ -345,6 +345,12 @@ class GameMindScreenCaptureService : Service() {
     fun latestNativeFrameCapturedAtMs(): Long? =
         latestNativeJpegFrameSnapshot()?.capturedAtMs
 
+    /** Read-only health check; unlike latestFrameSnapshot(), this never invalidates state or disarms input. */
+    fun hasFreshFrameForDiagnostics(): Boolean {
+        val frame = latestFrame ?: return false
+        return SystemClock.elapsedRealtime() - frame.capturedAtMs <= MAX_FRAME_AGE_MS
+    }
+
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
     fun latestFrameBase64(): String? = latestFrameSnapshot()?.first
 
