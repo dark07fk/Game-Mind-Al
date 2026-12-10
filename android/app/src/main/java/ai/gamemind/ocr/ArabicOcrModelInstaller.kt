@@ -68,7 +68,17 @@ object ArabicOcrModelInstaller {
             check(isCurrent()) { "OCR model installation session is no longer current" }
         }
         ensureCurrent()
-        val directory = File(context.applicationContext.filesDir, "ocr/paddle-arabic").apply {
+        // Keep each pinned model set in its own directory. Updating artifacts
+        // one-by-one in a shared directory could leave a mixed bundle after a
+        // process interruption between atomic file replacements.
+        val bundleFingerprint = MessageDigest.getInstance("SHA-256")
+            .digest(listOf(detector.sha256, arabicRecognizer.sha256, recognizerConfig.sha256)
+                .joinToString(":").toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val directory = File(
+            context.applicationContext.filesDir,
+            "ocr/paddle-arabic/bundle-$bundleFingerprint"
+        ).apply {
             if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد نماذج OCR")
         }
 
