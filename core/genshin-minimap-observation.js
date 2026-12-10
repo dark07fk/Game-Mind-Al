@@ -91,8 +91,8 @@
       const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
       return a>=minAlpha&&r>=brightness&&g>=brightness&&b>=brightness&&Math.max(r,g,b)-Math.min(r,g,b)<=maxColorSpread;
     };
-    for(let sy=0;sy<height&&candidates.length<maxCandidates;sy++){
-      for(let sx=0;sx<width&&candidates.length<maxCandidates;sx++){
+    for(let sy=0;sy<height&&candidates.length<maxCandidates+1;sy++){
+      for(let sx=0;sx<width&&candidates.length<maxCandidates+1;sx++){
         const start=sy*width+sx;
         if(seen[start]||!isBright(sx,sy))continue;
         const queue=[start];seen[start]=1;diagnostics.componentsScanned++;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,perimeter=0,sumX=0,sumY=0,sumXX=0,sumYY=0,sumXY=0,sumR=0,sumG=0,sumB=0;
@@ -164,11 +164,13 @@
         });
       }
     }
+    const truncated=candidates.length>maxCandidates;
+    if(truncated)candidates.length=maxCandidates;
     return {
       available:candidates.length>0,
-      ambiguous:candidates.length!==1,
+      ambiguous:truncated||candidates.length!==1,
       candidates,
-      diagnostics:{...diagnostics,truncated:candidates.length>=maxCandidates},
+      diagnostics:{...diagnostics,truncated},
       requiresUserConfirmation:true,
       playerIdentityVerified:false,
       canGuideMovement:false,
@@ -214,8 +216,8 @@
     const diagnostics={regionPixels:width*height,componentsScanned:0,
       rejected:{tooSmall:0,tooLarge:0,shape:0,density:0},truncated:false,
       thresholds:{minArea,maxArea,minBrightness,minColorSpread,minDensity,minAlpha,maxCandidates}};
-    for(let sy=0;sy<height&&candidates.length<maxCandidates;sy++){
-      for(let sx=0;sx<width&&candidates.length<maxCandidates;sx++){
+    for(let sy=0;sy<height&&candidates.length<maxCandidates+1;sy++){
+      for(let sx=0;sx<width&&candidates.length<maxCandidates+1;sx++){
         const start=sy*width+sx;
         if(seen[start]||!isChromatic(sx,sy))continue;
         const queue=[start];seen[start]=1;diagnostics.componentsScanned++;
@@ -259,9 +261,11 @@
         });
       }
     }
+    const truncated=candidates.length>maxCandidates;
+    if(truncated)candidates.length=maxCandidates;
     return {
-      available:candidates.length>0,ambiguous:candidates.length!==1,candidates,
-      diagnostics:{...diagnostics,truncated:candidates.length>=maxCandidates},
+      available:candidates.length>0,ambiguous:truncated||candidates.length!==1,candidates,
+      diagnostics:{...diagnostics,truncated},
       requiresUserConfirmation:true,playerIdentityVerified:false,canGuideMovement:false,
       source:'chromatic_connected_components_not_icon_recognition',
       reason:candidates.length
