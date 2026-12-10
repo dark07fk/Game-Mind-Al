@@ -726,8 +726,8 @@
         value.schemaVersion !== 1 ||
         Object.entries(enums).some(([key, allowed]) =>
           key === 'ledgeState' && value[key] === undefined ? false : !allowed.includes(value[key])) ||
-        typeof value.sceneSummary !== 'string' || value.sceneSummary.length > 400 ||
-        typeof value.evidence !== 'string' || value.evidence.length > 240 ||
+        typeof value.sceneSummary !== 'string' || !value.sceneSummary.trim() || value.sceneSummary.length > 400 ||
+        typeof value.evidence !== 'string' || !value.evidence.trim() || value.evidence.length > 240 ||
         !(value.staminaFraction === null ||
           (Number.isFinite(value.staminaFraction) && value.staminaFraction >= 0 && value.staminaFraction <= 1)) ||
         (value.staminaStatus === 'not_visible' && value.staminaFraction !== null)) {
@@ -770,7 +770,7 @@
          ![item.left,item.top,item.right,item.bottom,item.confidence].every(Number.isFinite)||
          item.left<0||item.top<0||item.right>1||item.bottom>1||
          item.right<=item.left||item.bottom<=item.top||item.confidence<0||item.confidence>1||
-         typeof item.evidence!=='string'||item.evidence.length>160)
+         typeof item.evidence!=='string'||!item.evidence.trim()||item.evidence.length>160)
         return unavailable('إحدى مناطق الخصوم المرشحة خارج الحدود أو ناقصة.');
       targets.push({region:{left:item.left,top:item.top,right:item.right,bottom:item.bottom,
         centerX:Number(((item.left+item.right)/2).toFixed(5)),
