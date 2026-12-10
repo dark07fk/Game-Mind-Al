@@ -69,7 +69,7 @@ class CrashReportActivity : Activity() {
         root.addView(heading)
         root.addView(summary)
         root.addView(results, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
         root.addView(refresh)
         root.addView(shareChecks)
