@@ -251,20 +251,30 @@
       })
       :{available:false,corroborated:false,playerIdentityVerified:false,canGuideMovement:false,
         reason:'المطابقة بين الكاشفين غير متاحة.'});
-    const diagnostics=frames.map((frame,index)=>Object.freeze({
-      frame:index+1,capturedAtMs:frame.capturedAtMs,available:frame.available===true,
-      ambiguous:frame.ambiguous===true,candidateCount:Array.isArray(frame.candidates)?frame.candidates.length:0,
-      reason:typeof frame.reason==='string'?frame.reason:'لا يوجد سبب مسجل.',
-      detector:frame.diagnostics||null
-    }));
-    const chromaticDiagnostics=frames.map((frame,index)=>Object.freeze({
-      frame:index+1,capturedAtMs:frame.capturedAtMs,
-      available:frame.chromaticDetection?.available===true,
-      ambiguous:frame.chromaticDetection?.ambiguous===true,
-      candidateCount:Array.isArray(frame.chromaticDetection?.candidates)?frame.chromaticDetection.candidates.length:0,
-      reason:frame.chromaticDetection?.reason||'كاشف الألوان غير متاح.',
-      detector:frame.chromaticDetection?.diagnostics||null
-    }));
+    const diagnostics=frames.map((frame,index)=>{
+      const scanComplete=frame.available===true&&frame.ambiguous!==true&&
+        frame.truncated!==true&&frame.diagnostics?.truncated!==true;
+      return Object.freeze({
+        frame:index+1,capturedAtMs:frame.capturedAtMs,available:frame.available===true,
+        ambiguous:frame.ambiguous===true,truncated:frame.truncated===true||frame.diagnostics?.truncated===true,
+        scanComplete,candidateCount:Array.isArray(frame.candidates)?frame.candidates.length:0,
+        reason:typeof frame.reason==='string'?frame.reason:'لا يوجد سبب مسجل.',
+        detector:frame.diagnostics||null
+      });
+    });
+    const chromaticDiagnostics=frames.map((frame,index)=>{
+      const detection=frame.chromaticDetection;
+      const scanComplete=detection?.available===true&&detection.ambiguous!==true&&
+        detection.truncated!==true&&detection.diagnostics?.truncated!==true;
+      return Object.freeze({
+        frame:index+1,capturedAtMs:frame.capturedAtMs,available:detection?.available===true,
+        ambiguous:detection?.ambiguous===true,
+        truncated:detection?.truncated===true||detection?.diagnostics?.truncated===true,
+        scanComplete,candidateCount:Array.isArray(detection?.candidates)?detection.candidates.length:0,
+        reason:detection?.reason||'كاشف الألوان غير متاح.',
+        detector:detection?.diagnostics||null
+      });
+    });
     const candidateScansComplete=frames.every(frame=>
       frame.available===true&&frame.ambiguous!==true&&frame.truncated!==true&&
       frame.diagnostics?.truncated!==true);
