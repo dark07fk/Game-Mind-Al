@@ -109,7 +109,7 @@
       reason:'تغير نص OCR؛ لا يثبت ذلك وحده تغير الموقع أو إحراز تقدم في الهدف.'};
   }
 
-  function assessMinimapIdentity(identity, frameCapturedAtMs, nowMs=Date.now()) {
+  function assessMinimapIdentity(identity, frameCapturedAtMs, nowMs) {
     const validMapId=Number.isInteger(identity?.mapId)&&identity.mapId>=0||
       typeof identity?.mapId==='string'&&identity.mapId.trim().length>0;
     const validIdentity=!!identity&&typeof identity==='object'&&validMapId&&
@@ -1785,7 +1785,7 @@
         sceneState: classifyOcrSceneState('', observation.ocr.text),
         // Frame timestamps come from Android elapsedRealtime, not the JS wall clock used by the helper default.
         // The native capture provider already rejects frames older than its freshness window.
-        minimapIdentityAssessment: assessMinimapIdentity(getCurrentMapIdentity(), observation.frameCapturedAtMs, observation.frameCapturedAtMs),
+        minimapIdentityAssessment: assessMinimapIdentity(getCurrentMapIdentity(), observation.frameCapturedAtMs, provider.getMonotonicTimeMs?.()),
         positionAssessment,
         orientationAssessment,
         headingAssessment,
