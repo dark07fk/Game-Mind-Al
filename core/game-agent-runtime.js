@@ -730,6 +730,39 @@
     };
   }
 
+  function parseCombatVisionAssessment(raw, frameCapturedAtMs, captureGeneration) {
+    const unavailable = reason => ({
+      status:'unavailable',targets:[],frameCapturedAtMs:Number.isSafeInteger(frameCapturedAtMs)?frameCapturedAtMs:null,
+      captureGeneration:Number.isSafeInteger(captureGeneration)?captureGeneration:null,
+      verified:false,canGuideCamera:false,canGuideCombat:false,reason
+    });
+    if(typeof raw!=='string'||!raw.trim()||raw.length>20000)
+      return unavailable('لا توجد نتيجة رؤية صالحة لتحديد مناطق الخصوم.');
+    let value;
+    try{value=JSON.parse(raw.trim());}catch(_){return unavailable('نتيجة الرؤية ليست JSON صالحاً.');}
+    if(!value||typeof value!=='object'||Array.isArray(value)||value.schemaVersion!==1||
+       !Array.isArray(value.enemyTargets)||value.enemyTargets.length>4)
+      return unavailable('قائمة أهداف الرؤية غير مطابقة للمخطط.');
+    const targets=[];
+    for(const item of value.enemyTargets){
+      if(!item||typeof item!=='object'||Array.isArray(item)||
+         ![item.left,item.top,item.right,item.bottom,item.confidence].every(Number.isFinite)||
+         item.left<0||item.top<0||item.right>1||item.bottom>1||
+         item.right<=item.left||item.bottom<=item.top||item.confidence<0||item.confidence>1||
+         typeof item.evidence!=='string'||item.evidence.length>160)
+        return unavailable('إحدى مناطق الخصوم المرشحة خارج الحدود أو ناقصة.');
+      targets.push({region:{left:item.left,top:item.top,right:item.right,bottom:item.bottom,
+        centerX:Number(((item.left+item.right)/2).toFixed(5)),
+        centerY:Number(((item.top+item.bottom)/2).toFixed(5))},
+        confidence:Number(item.confidence.toFixed(3)),evidence:item.evidence.trim(),verified:false});
+    }
+    return {status:targets.length?'enemy_body_regions_visual_candidates':'no_enemy_body_visible',
+      targets,frameCapturedAtMs:Number.isSafeInteger(frameCapturedAtMs)?frameCapturedAtMs:null,
+      captureGeneration:Number.isSafeInteger(captureGeneration)?captureGeneration:null,
+      verified:false,canGuideCamera:false,canGuideCombat:false,
+      reason:'مناطق الجسم تقديرات نموذج الرؤية من إطار واحد؛ لا تثبت هوية العدو أو استمرارية الهدف ولا تسمح وحدها بتوجيه الكاميرا أو القتال.'};
+  }
+
   function assessTraversalTemporalConsensus(history) {
     const frames = Array.isArray(history) ? history.slice(-3) : [];
     const base = {
@@ -1254,7 +1287,7 @@
             throw new Error('تحليل الرؤية متعدد الوسائط غير متاح في الموفر');
           }
           vision = await provider.analyzeLatestFrame(
-            'حلّل إطار Genshin Impact وأعد JSON صالحاً فقط وفق المخطط: {\"schemaVersion\":1,\"sceneSummary\":\"وصف موجز للمشهد\",\"movementMode\":\"grounded|climbing|airborne|swimming|unknown\",\"climbableSurface\":\"yes|no|uncertain\",\"surfaceContact\":\"contact|not_contact|uncertain\",\"staminaStatus\":\"high|medium|low|critical|not_visible|uncertain\",\"staminaFraction\":null,\"evidence\":\"دليل بصري موجز\"}. لا تصف الشخصية بأنها تتسلق إلا إذا ظهرت وضعية التسلق بوضوح. لا تعتبر مجرد قرب الجدار ملامسة مؤكدة. قدّر نسبة التحمل بين 0 و1 فقط إذا كان الشريط ظاهراً بوضوح، وإلا استخدم null وnot_visible أو uncertain. لا تخمّن ولا تقترح أي إجراء أو ضغط.',
+            'حلّل إطار Genshin Impact وأعد JSON صالحاً فقط وفق المخطط: {\"schemaVersion\":1,\"sceneSummary\":\"وصف موجز للمشهد\",\"movementMode\":\"grounded|climbing|airborne|swimming|unknown\",\"climbableSurface\":\"yes|no|uncertain\",\"surfaceContact\":\"contact|not_contact|uncertain\",\"staminaStatus\":\"high|medium|low|critical|not_visible|uncertain\",\"staminaFraction\":null,\"evidence\":\"دليل بصري موجز\",\"enemyTargets\":[{\"left\":0.2,\"top\":0.2,\"right\":0.4,\"bottom\":0.6,\"confidence\":0.7,\"evidence\":\"دليل قصير على ظهور جسم الخصم\"}]}. enemyTargets لا تتجاوز أربعة صناديق نسبية 0..1 حول أجسام خصوم ظاهرة بوضوح؛ لا تدرج أشرطة الصحة أو مؤشرات التصويب أو الشخصية أو عناصر الواجهة. إذا لم يظهر خصم واضح فاستخدم مصفوفة فارغة. لا تخمّن صناديق أو مواقع. لا تصف الشخصية بأنها تتسلق إلا إذا ظهرت وضعية التسلق بوضوح. لا تعتبر مجرد قرب الجدار ملامسة مؤكدة. قدّر نسبة التحمل فقط إذا كان الشريط ظاهراً بوضوح، وإلا استخدم null وnot_visible أو uncertain. لا تقترح أي إجراء أو ضغط.',
             { signal }
           );
           if (typeof vision !== 'string' || !vision.trim() || vision.length > 20000) {
@@ -1542,6 +1575,7 @@
         }catch(_){}
       }
       const traversalAssessment = parseTraversalVisionAssessment(observation.vision, observation.frameCapturedAtMs, observation.captureGeneration);
+      const combatVisionAssessment = parseCombatVisionAssessment(observation.vision, observation.frameCapturedAtMs, observation.captureGeneration);
       if (traversalAssessment.status === 'visual_traversal_candidate_unverified') {
         const previous = traversalHistory[traversalHistory.length - 1];
         if (!previous || previous.captureGeneration !== traversalAssessment.captureGeneration ||
@@ -1567,6 +1601,7 @@
         visual: typeof observation.vision === 'string' ? observation.vision : '',
         visionReady: observation.visionReady === true,
         traversalAssessment,
+        combatVisionAssessment,
         traversalTemporalAssessment,
         traversalMovementState,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
@@ -1636,6 +1671,22 @@
         visual: String(perception.visual || '').slice(0, 3000),
         visionReady: perception.visionReady === true,
         traversalAssessment: perception.traversalAssessment || null,
+        combatVisionAssessment: perception.combatVisionAssessment && typeof perception.combatVisionAssessment === 'object'
+          ? {
+            status:String(perception.combatVisionAssessment.status || 'unknown'),
+            targets:Array.isArray(perception.combatVisionAssessment.targets)
+              ? perception.combatVisionAssessment.targets.slice(0,4).map(item=>({
+                region:item?.region&&[item.region.left,item.region.top,item.region.right,item.region.bottom,
+                  item.region.centerX,item.region.centerY].every(Number.isFinite)
+                  ?{left:item.region.left,top:item.region.top,right:item.region.right,bottom:item.region.bottom,
+                    centerX:item.region.centerX,centerY:item.region.centerY}:null,
+                confidence:Number.isFinite(item?.confidence)?item.confidence:null,
+                evidence:String(item?.evidence || '').slice(0,160),verified:false
+              })) : [],
+            frameCapturedAtMs:perception.combatVisionAssessment.frameCapturedAtMs ?? null,
+            captureGeneration:perception.combatVisionAssessment.captureGeneration ?? null,
+            verified:false,canGuideCamera:false,canGuideCombat:false
+          } : null,
         traversalTemporalAssessment: perception.traversalTemporalAssessment || null,
         traversalMovementState: perception.traversalMovementState || null,
         sceneState: perception.sceneState || 'unknown',
@@ -1729,6 +1780,7 @@
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة؛ camera_drag للكاميرا؛ move_and_camera للحركة والكاميرا بالتزامن؛ wait من 100 إلى 1000ms؛ أو done:true.',
         'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط، ويصنف traversalMovementState حالات الأرض والتسلق والهواء والسباحة أو تعارض الإطارات. هذه الحالات تشخيصية ولا تثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. عند ظهور تسلق متكرر مع تحمل حرج، ستفرض المنظومة انتظاراً قصيراً تلقائياً. وعند انخفاض التحمل أو تناقصه، ترفض الحركة ذات الدفعات الطويلة أو المتجهات الكبيرة، حتى لو اجتازت بقية بوابات التحقق. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
         'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
+        'مناطق أجسام الخصوم من combatVisionAssessment مرشحات رؤية لإطار واحد فقط؛ لا تستنتج هوية الهدف أو استمراريته ولا تستخدمها وحدها لتحريك الكاميرا أو القتال. تبقى verified:false وcanGuideCamera:false وcanGuideCombat:false.',
         'مناطق أشرطة صحة الخصوم المرصودة يدوياً هي مرشحات موضعية داخل الصورة فقط؛ لا تساوِ بينها وبين صندوق جسم الخصم أو مركزه أو اتجاه التصويب. targetAlignmentVerified وcanGuideCamera وcanGuideCombat تبقى false؛ لا تحرك الكاميرا ولا تصدر هجوماً اعتماداً عليها. استخدمها للتلخيص فقط وانتظر أدلة مستقلة مرتبطة بالإطار نفسه.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
