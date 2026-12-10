@@ -150,20 +150,28 @@
     }
     async function statsByRegionType(region){
       const db=await open(),tx=db.transaction([MARKERS,MARKER_STATUS],'readonly'),done=transactionDone(tx);
-      const [markers,statuses]=await Promise.all([
-        requestResult(tx.objectStore(MARKERS).getAll()),
-        requestResult(tx.objectStore(MARKER_STATUS).getAll())
-      ]);
+      const markerStore=tx.objectStore(MARKERS),statusStore=tx.objectStore(MARKER_STATUS),groups=new Map();
+      await new Promise((resolve,reject)=>{
+        const cursorRequest=markerStore.openCursor();
+        cursorRequest.onerror=()=>reject(cursorRequest.error||new Error('تعذر حساب إحصاءات الفهرس'));
+        cursorRequest.onsuccess=()=>{
+          const cursor=cursorRequest.result;
+          if(!cursor){resolve();return;}
+          const marker=cursor.value;
+          if(region&&marker.region!==region){cursor.continue();return;}
+          const statusRequest=statusStore.get(marker.id);
+          statusRequest.onerror=()=>reject(statusRequest.error||new Error('تعذر قراءة حالة الموقع'));
+          statusRequest.onsuccess=()=>{
+            const key=marker.region+'|'+marker.type;
+            if(!groups.has(key))groups.set(key,{region:marker.region,type:marker.type,total:0,done:0,pending:0,skipped:0});
+            const row=groups.get(key);row.total++;
+            const status=statusRequest.result?.status||'pending';
+            if(Object.prototype.hasOwnProperty.call(row,status))row[status]++;
+            cursor.continue();
+          };
+        };
+      });
       await done;
-      const statusById=new Map(statuses.map(item=>[item.markerId,item.status]));
-      const selected=markers.filter(marker=>!region||marker.region===region);
-      const groups=new Map();
-      for(const marker of selected){
-        const key=marker.region+'|'+marker.type;
-        if(!groups.has(key))groups.set(key,{region:marker.region,type:marker.type,total:0,done:0,pending:0,skipped:0});
-        const row=groups.get(key);row.total++;
-        const status=statusById.get(marker.id)||'pending';row[status]++;
-      }
       return [...groups.values()].sort((a,b)=>a.region.localeCompare(b.region)||a.type.localeCompare(b.type));
     }
     async function exportData(){
