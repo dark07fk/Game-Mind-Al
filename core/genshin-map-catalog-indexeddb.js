@@ -73,8 +73,11 @@
           const cursor=source.result;
           if(!cursor){resolve();return;}
           const marker=cursor.value;
+          const regionMatches=Array.isArray(filters.regions)
+            ?filters.regions.includes(marker.region)
+            :(!filters.region||marker.region===filters.region);
           if((filters.mapId===undefined||marker.mapId===Number(filters.mapId))&&
-            (!filters.region||marker.region===filters.region)&&(!filters.type||marker.type===filters.type))rows.push(marker);
+            regionMatches&&(!filters.type||marker.type===filters.type))rows.push(marker);
           cursor.continue();
         };
       });
