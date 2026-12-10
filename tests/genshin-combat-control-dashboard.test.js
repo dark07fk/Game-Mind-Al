@@ -10,15 +10,17 @@ for (const id of ['genshinCombatControlPanel', 'genshinCombatControlSummary', 'g
 if (!html.includes('detection.matches') || !html.includes('perception.combatControlSequence')) {
   throw new Error('Combat OCR sequence candidates are not rendered from perception');
 }
-if (!html.includes('لا تنفذ أي لمس') || !html.includes('لا تنفيذ')) {
-  throw new Error('Control candidate panel must explicitly remain non-dispatching');
+if (!html.includes('لا تُعد المطابقة تأكيداً لهوية الزر') || !html.includes('لا تنفيذ')) {
+  throw new Error('Control candidate panel must explain that OCR is unverified and non-dispatching');
 }
 
 const runtime = fs.readFileSync(path.join(__dirname, '..', 'core', 'game-agent-runtime.js'), 'utf8');
 for (const required of [
   'combat_controls_sequence_stable_unverified',
-  "match.control===action.button",
-  'match.maxCenterDrift<=0.035',\n  'sequenceAgeMs<=1500',\n  'Date.now()-combatControlSequence.capturedAtMs<=1500',
+  'match.control===action.button',
+  'match.maxCenterDrift<=0.035',
+  'sequenceAgeMs<=1500',
+  'latestCombatFrameAt-sequence.capturedAtMs',
   "['attack','skill','burst','jump','dash'].includes(action.button)"
 ]) {
   if (!runtime.includes(required)) throw new Error('Missing combat dispatch guard: ' + required);
