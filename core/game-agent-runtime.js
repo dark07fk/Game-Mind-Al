@@ -919,6 +919,14 @@
     const base = {state:'unknown',stable:false,transitionCandidate:false,verified:false,canGuideMovement:false,
       reason:'لا توجد ثلاثة إطارات متوافقة لتصنيف وضع الحركة.'};
     if (!temporal || temporal.framesUsed !== 3) return base;
+    // Ledge approach/clearance is a traversal transition even when the
+    // character's broad movement mode remains unchanged across all frames.
+    if (temporal.ledgeTransitionCandidate === true ||
+        ['approach_to_ledge_candidate','ledge_cleared_candidate'].includes(temporal.ledgeTransitionStatus)) {
+      return {...base,state:'ledge_transition_candidate',transitionCandidate:true,
+        ledgeTransitionStatus:temporal.ledgeTransitionStatus || 'unspecified',
+        reason:'رُصد انتقال محتمل عند حافة؛ أوقف الحركة مؤقتاً وأعد الرصد قبل متابعة المسار.'};
+    }
     const allowedModes = new Set(['grounded','climbing','airborne','swimming']);
     const observedModes = Array.isArray(temporal.observedMovementModes)
       ? temporal.observedMovementModes.filter(mode => allowedModes.has(mode)) : [];
@@ -945,7 +953,6 @@
         reason:'حالة سباحة مرصودة بصرياً؛ لا تستنتج عمق الماء أو سلامة المسار.'};
     return base;
   }
-
   function assessTraversalSafetyPolicy(temporal, movementState) {
     if (movementState && movementState.transitionCandidate === true) {
       return {decision:'pause_during_transition',forceWait:true,cautiousMovement:false,
