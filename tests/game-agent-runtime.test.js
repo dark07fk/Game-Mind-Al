@@ -13,6 +13,7 @@ function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', acce
     actions,
     setCapturedAtMs: value => { capturedAtMs = value; },
     getLatestFrameCapturedAtMs: () => capturedAtMs,
+    getMonotonicTimeMs: () => capturedAtMs,
     getLatestFrameDataUrl: () => 'data:image/jpeg;base64,ZmFrZQ==',
     recognizeLatestFrame: async () => ({
       text: 'PLAY',
@@ -2270,6 +2271,9 @@ test('minimap identity readiness requires calibrated map, region, floor, and a f
   const { assessMinimapIdentity } = require('../core/game-agent-runtime');
   const now = 5000;
   const missing = assessMinimapIdentity(null, 4900, now);
+  const missingClock = assessMinimapIdentity({ mapId: 2, region: 'Mondstadt', floor: 'surface' }, 4900);
+  assert.equal(missingClock.status, 'minimap_frame_stale_or_invalid');
+  assert.equal(missingClock.canGuideMovement, false);
   assert.equal(missing.status, 'map_identity_incomplete');
   assert.equal(missing.canGuideMovement, false);
 
