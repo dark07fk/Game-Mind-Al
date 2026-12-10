@@ -277,8 +277,10 @@ class GameMindScreenCaptureService : Service() {
                     // Re-check ownership before publishing; never resurrect a frame from an old reader.
                     if (source === imageReader) {
                         val capturedAtMs = SystemClock.elapsedRealtime()
-                        latestFrame = CapturedFrame(output.toByteArray(), capturedAtMs)
-                        lastFrameEncodeAtMs = capturedAtMs
+                        synchronized(this@GameMindScreenCaptureService) {
+                            latestFrame = CapturedFrame(output.toByteArray(), capturedAtMs)
+                            lastFrameEncodeAtMs = capturedAtMs
+                        }
                     }
                 } catch (_: Exception) {
                     // A malformed/transient frame is ignored; the next frame may succeed.
@@ -298,7 +300,7 @@ class GameMindScreenCaptureService : Service() {
     fun latestFrameSnapshot(): Pair<String, Long>? {
         val frame = latestFrame ?: return null
         if (SystemClock.elapsedRealtime() - frame.capturedAtMs > MAX_FRAME_AGE_MS) {
-            if (latestFrame === frame) latestFrame = null
+            invalidateStaleFrame(frame)
             return null
         }
         return Base64.encodeToString(frame.jpeg, Base64.NO_WRAP) to frame.capturedAtMs
@@ -321,6 +323,22 @@ class GameMindScreenCaptureService : Service() {
             return null
         }
         return NativeJpegFrameSnapshot(frame.jpeg, frame.capturedAtMs)
+    }
+
+    /**
+     * A stale frame is a loss of live visual supervision. Revoke gameplay input
+     * once, atomically with the frame identity check, so a delayed reader cannot
+     * disarm a newer frame that has already replaced it.
+     */
+    private fun invalidateStaleFrame(frame: CapturedFrame) {
+        synchronized(this) {
+            if (latestFrame === frame &&
+                SystemClock.elapsedRealtime() - frame.capturedAtMs > MAX_FRAME_AGE_MS
+            ) {
+                latestFrame = null
+                ai.gamemind.input.GameMindInputAccessibilityService.disarmActiveService()
+            }
+        }
     }
 
     /** Fresh native-frame timestamp without encoding a Base64 copy for WebView. */
