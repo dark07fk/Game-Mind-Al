@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {analyzeRecentFrames,waitForNewSnapshot}=require('../core/genshin-minimap-capture');
+const {analyzeRecentFrames,waitForNewSnapshot,buildBrightCandidateReferenceSequences}=require('../core/genshin-minimap-capture');
 
 function observationApi(){
   return {
