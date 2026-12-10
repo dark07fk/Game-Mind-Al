@@ -27,7 +27,7 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
  }
  async function pressToTalk(){
   requirePermission();
-  if(state!==STATE.IDLE&&state!==STATE.READY)throw new Error('جلسة الصوت مشغولة');
+  if(pendingStartToken!==null||(state!==STATE.IDLE&&state!==STATE.READY))throw new Error('جلسة الصوت مشغولة');
   const token=++generation;
   pendingStartToken=token;pendingStartDisposition=null;
   transcript='';lastError=null;state=STATE.STARTING;emit('capture-starting');
