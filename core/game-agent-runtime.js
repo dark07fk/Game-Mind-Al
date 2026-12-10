@@ -865,6 +865,55 @@
       reason:'تطابق مكاني تقريبي لصناديق جسم الخصم عبر ثلاثة إطارات فقط؛ لا يثبت هوية الهدف أو موضعه في العالم ولا يسمح بتوجيه الكاميرا أو القتال.'};
   }
 
+  function assessCharacterFacingTemporalConsensus(history) {
+    const frames = Array.isArray(history) ? history.slice(-3) : [];
+    const reject = (status, reason) => ({
+      status, framesUsed:frames.length, screenDirection:'unclear', confidence:0,
+      firstFrameCapturedAtMs:null,lastFrameCapturedAtMs:null,captureGeneration:null,
+      coordinateSpace:'screen_image',verified:false,worldHeadingAvailable:false,
+      playerIdentityVerified:false,canGuideMovement:false,reason
+    });
+    if (frames.length < 3) return reject('insufficient_distinct_frames',
+      'يلزم ثلاثة إطارات مختلفة قبل تقييم ثبات اتجاه الشخصية داخل الشاشة.');
+    const first=frames[0],last=frames[2];
+    if(!frames.every((frame,index)=>
+      frame && frame.status==='visual_traversal_candidate_unverified' &&
+      Number.isSafeInteger(frame.frameCapturedAtMs) &&
+      Number.isSafeInteger(frame.captureGeneration) &&
+      frame.captureGeneration===first.captureGeneration &&
+      (index===0 || (frame.frameCapturedAtMs>frames[index-1].frameCapturedAtMs &&
+        frame.frameCapturedAtMs-frames[index-1].frameCapturedAtMs<=1500)) &&
+      frame.characterFacingCandidate &&
+      frame.characterFacingCandidate.frameCapturedAtMs===frame.frameCapturedAtMs &&
+      frame.characterFacingCandidate.captureGeneration===frame.captureGeneration &&
+      frame.characterFacingCandidate.coordinateSpace==='screen_image' &&
+      frame.characterFacingCandidate.verified===false &&
+      frame.characterFacingCandidate.canGuideMovement===false
+    )) return reject('discontinuous_or_unbound_sequence',
+      'مرشحات الاتجاه ليست مرتبطة بإطاراتها أو بجيل الالتقاط نفسه.');
+    if(last.frameCapturedAtMs-first.frameCapturedAtMs>3000)
+      return reject('stale_sequence','تجاوزت إطارات اتجاه الشخصية نافذة الزمن المسموحة.');
+    const candidates=frames.map(frame=>frame.characterFacingCandidate);
+    if(!candidates.every(candidate=>candidate.status==='visible' &&
+      ['up','up_right','right','down_right','down','down_left','left','up_left'].includes(candidate.screenDirection) &&
+      Number.isFinite(candidate.confidence) && candidate.confidence>=0.6))
+      return reject('insufficient_visible_facing_evidence',
+        'لم يظهر اتجاه الشخصية بوضوح كافٍ في الإطارات الثلاثة.');
+    const directions=candidates.map(candidate=>candidate.screenDirection);
+    if(!directions.every(direction=>direction===directions[0]))
+      return reject('conflicting_screen_facing_candidates',
+        'اتجاه الشخصية المرصود يختلف بين الإطارات؛ لا يمكن تلخيصه بثقة.');
+    const confidence=Number((candidates.reduce((sum,candidate)=>sum+candidate.confidence,0)/3).toFixed(3));
+    return {
+      status:'repeated_screen_facing_candidate',framesUsed:3,
+      screenDirection:directions[0],confidence,
+      firstFrameCapturedAtMs:first.frameCapturedAtMs,lastFrameCapturedAtMs:last.frameCapturedAtMs,
+      captureGeneration:first.captureGeneration,coordinateSpace:'screen_image',
+      verified:false,worldHeadingAvailable:false,playerIdentityVerified:false,canGuideMovement:false,
+      reason:'ثبات اتجاه مرئي داخل صورة الشاشة عبر ثلاثة إطارات؛ لا يحدد اتجاه العالم ولا يثبت هوية اللاعب ولا يسمح بالحركة.'
+    };
+  }
+
   function assessTraversalTemporalConsensus(history) {
     const frames = Array.isArray(history) ? history.slice(-3) : [];
     const base = {
@@ -1813,6 +1862,7 @@
         traversalHistory = [];
       }
       const traversalTemporalAssessment = assessTraversalTemporalConsensus(traversalHistory);
+      const characterFacingTemporalAssessment = assessCharacterFacingTemporalConsensus(traversalHistory);
       const traversalMovementState = classifyTraversalMovementState(traversalTemporalAssessment);
       const combatControlSequence = observation.combatControlSequence||
         {status:'unavailable',matches:[],framesUsed:0,verified:false,canDispatch:false};
@@ -1831,6 +1881,7 @@
           status:'unavailable',screenDirection:'unclear',confidence:0,coordinateSpace:'screen_image',
           verified:false,worldHeadingAvailable:false,playerIdentityVerified:false,canGuideMovement:false
         },
+        characterFacingTemporalAssessment,
         combatVisionAssessment,
         enemyTargetSequence,
         traversalTemporalAssessment,
