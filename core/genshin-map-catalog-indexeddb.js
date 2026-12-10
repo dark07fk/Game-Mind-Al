@@ -97,6 +97,7 @@
       };
       const onAbort=()=>abort(new Error('أُلغي الاستيراد؛ تراجعت قاعدة البيانات عن كل تغييرات هذه العملية'));
       if(signal)signal.addEventListener('abort',onAbort,{once:true});
+      tx.addEventListener('complete',()=>{finished=true;});
       tx.addEventListener('abort',()=>{
         if(!finished&&!importError)importError=tx.error||new Error('أُلغيت معاملة استيراد الفهرس');
         if(resolveWork)resolveWork();
@@ -114,7 +115,7 @@
               if(!sourceRequest.result)sourceStore.put({key:sourceKey,source:doc.source});
               const countRequest=markerStore.count();
               countRequest.onerror=()=>fail(countRequest.error||new Error('تعذر حساب عدد المواقع'));
-              countRequest.onsuccess=()=>{total=countRequest.result;finished=true;resolve();};
+              countRequest.onsuccess=()=>{total=countRequest.result;resolve();};
             };
             return;
           }
