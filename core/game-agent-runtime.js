@@ -746,6 +746,32 @@
     };
   }
 
+  function assessTraversalSafetyPolicy(temporal) {
+    if (!temporal || temporal.verified === true || temporal.canGuideMovement === true) {
+      return {decision:'observe_only',forceWait:false,reason:'لا توجد مصادقة مستقلة تسمح بسياسة حركة.'};
+    }
+    const repeatedClimbing = temporal.status === 'repeated_climbing_visual_candidate' &&
+      temporal.framesUsed === 3 && temporal.movementMode === 'climbing';
+    if (!repeatedClimbing) {
+      return {decision:'observe_only',forceWait:false,reason:'لا يوجد رصد متكرر كافٍ لوضع التسلق.'};
+    }
+    const fraction = temporal.staminaFraction;
+    const critical = temporal.staminaStatus === 'critical' ||
+      (Number.isFinite(fraction) && fraction <= 0.12);
+    if (critical) {
+      return {
+        decision:'stop_movement_and_reobserve',
+        forceWait:true,
+        reason:'ظهر مؤشر بصري متكرر على التسلق مع تحمل حرج؛ أوقف إصدار أوامر حركة جديدة مؤقتاً وأعد الرصد.'
+      };
+    }
+    return {
+      decision:'continue_observation_only',
+      forceWait:false,
+      reason:'حالة التسلق مرصودة بصرياً، لكن التحمل أو هوية اللاعب غير موثقين؛ لا تمنح إذناً بالحركة.'
+    };
+  }
+
   function createGameMindAgentRuntime({
     provider,
     gameName = 'اللعبة المحددة',
@@ -1483,6 +1509,7 @@
     };
     const plan = async (perception, { signal } = {}) => {
       const combatGate=perception.combatActionGate||classifyCombatActionGate(perception.combatUiState);
+      const traversalSafetyPolicy=assessTraversalSafetyPolicy(perception.traversalTemporalAssessment);
       // Keep planning context bounded without dropping safety attestations or frame identity.
       // Large OCR/vision payloads are clipped at field boundaries, never mid-JSON.
       const boundedMapCandidates = (Array.isArray(perception.mapCandidates) ? perception.mapCandidates : [])
@@ -1547,12 +1574,13 @@
         throw new Error('بيانات الإدراك المنظمة تجاوزت حد التخطيط الآمن؛ أوقف التخطيط بدلاً من إسقاط أدلة التحقق.');
       }
       if(combatGate.allowGameInput!==true)return {type:'wait',durationMs:500};
+      if(traversalSafetyPolicy.forceWait===true)return {type:'wait',durationMs:700};
       const prompt = [
         'أنت وكيل يتحكم في لعبة على شاشة Android.',
         'استخدم وصف الرؤية متعدد الوسائط إن توفر لفهم الأيقونات وتخطيط المشهد، واستخدم OCR للنصوص ومربعاتها. لا تفترض عناصر غير ظاهرة ولا تتعامل مع وصف الرؤية كدليل على إحداثيات الضغط.',
         'أعد كائن JSON واحداً فقط دون Markdown.',
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة؛ camera_drag للكاميرا؛ move_and_camera للحركة والكاميرا بالتزامن؛ wait من 100 إلى 1000ms؛ أو done:true.',
-        'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط لخفض التذبذب، لكنه يظل غير موثق ولا يثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
+        'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط لخفض التذبذب، لكنه يظل غير موثق ولا يثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. عند ظهور تسلق متكرر مع تحمل حرج، ستفرض المنظومة انتظاراً قصيراً تلقائياً بدلاً من طلب حركة إضافية. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
         'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
@@ -1908,5 +1936,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parseTraversalVisionAssessment, assessTraversalTemporalConsensus, assessMinimapIdentity, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parseTraversalVisionAssessment, assessTraversalTemporalConsensus, assessTraversalSafetyPolicy, assessMinimapIdentity, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
