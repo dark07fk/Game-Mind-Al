@@ -143,9 +143,12 @@
     }));
     const markerReferenceFrames=tracking?.available===true&&tracking.stable===true&&
       frames.every(frame=>Array.isArray(frame.candidates)&&frame.candidates.length===1&&
-        frame.candidates[0]?.shapeDescriptor?.version===1)
+        frame.candidates[0]?.shapeDescriptor?.version===1&&
+        frame.candidates[0]?.colorDescriptor?.version===1)
       ?frames.map(frame=>Object.freeze({frameCapturedAtMs:frame.capturedAtMs,
-        shapeDescriptor:Object.freeze({...frame.candidates[0].shapeDescriptor})})):[];
+        shapeDescriptor:Object.freeze({...frame.candidates[0].shapeDescriptor}),
+        colorDescriptor:Object.freeze({...frame.candidates[0].colorDescriptor,
+          chromaticity:Object.freeze({...frame.candidates[0].colorDescriptor.chromaticity})})})):[];
     const latestChromaticFrame=frames[frames.length-1];
     const latestChromaticCandidates=Array.isArray(latestChromaticFrame?.chromaticDetection?.candidates)
       ?latestChromaticFrame.chromaticDetection.candidates.map((candidate,index)=>Object.freeze({
