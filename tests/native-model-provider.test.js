@@ -168,6 +168,19 @@ test('continues observing an already accepted gesture after the agent aborts',as
  provider.dispose();
 });
 
+test('continues observing an accepted Android gesture after provider disposal',async()=>{
+  let status='pending';
+  const provider=createNativeModelProvider({nativeApi:{getGestureOutcome:()=>status},callbackTarget:{}});
+  const pending=provider.waitForGestureCompletion({timeoutMs:1000,pollMs:10});
+  provider.dispose();
+  setTimeout(()=>{status='completed';},30);
+  assert.deepEqual(await pending,{completed:true,status:'completed'});
+  assert.deepEqual(
+    await provider.waitForGestureCompletion({timeoutMs:100,pollMs:10}),
+    {completed:false,status:'outcome_unavailable'}
+  );
+});
+
 test('waits until Android confirms gesture completion', async () => {
   let status = 'pending';
   const provider = createNativeModelProvider({
