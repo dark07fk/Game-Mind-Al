@@ -1340,6 +1340,33 @@
       const combatGate=perception.combatActionGate||classifyCombatActionGate(perception.combatUiState);
       // Keep planning context bounded without dropping safety attestations or frame identity.
       // Large OCR/vision payloads are clipped at field boundaries, never mid-JSON.
+      const boundedMapCandidates = (Array.isArray(perception.mapCandidates) ? perception.mapCandidates : [])
+        .slice(0, 8)
+        .filter(candidate => {
+          try { return JSON.stringify(candidate).length <= 1200; } catch (_) { return false; }
+        });
+      const rawSessionMemory = perception.sessionMemory && typeof perception.sessionMemory === 'object'
+        ? perception.sessionMemory : {};
+      const boundedSessionMemory = {
+        goal: String(rawSessionMemory.goal || '').slice(0, 500),
+        visitedMapCandidateIds: Array.isArray(rawSessionMemory.visitedMapCandidateIds)
+          ? rawSessionMemory.visitedMapCandidateIds.slice(-20).filter(id => typeof id === 'string').map(id => id.slice(0, 120)) : [],
+        visitedMapCandidateCount: Number.isSafeInteger(rawSessionMemory.visitedMapCandidateCount)
+          ? rawSessionMemory.visitedMapCandidateCount : 0,
+        recentContext: Array.isArray(rawSessionMemory.recentContext)
+          ? rawSessionMemory.recentContext.slice(-6).map(item => ({
+            capturedAtMs: Number.isFinite(item?.capturedAtMs) ? item.capturedAtMs : null,
+            sceneState: String(item?.sceneState || 'unknown').slice(0, 40),
+            textSummary: String(item?.textSummary || '').slice(0, 160),
+            visualSummary: String(item?.visualSummary || '').slice(0, 160),
+            mapCandidateIds: Array.isArray(item?.mapCandidateIds)
+              ? item.mapCandidateIds.slice(0, 8).filter(id => typeof id === 'string').map(id => id.slice(0, 120)) : []
+          })) : []
+      };
+      const boundedFeedback = {
+        status: String(lastActionFeedback?.status || 'unknown').slice(0, 60),
+        detail: String(lastActionFeedback?.detail || '').slice(0, 300)
+      };
       const planningEvidence = {
         text: String(perception.text || '').slice(0, 3000),
         lines: Array.isArray(perception.lines) ? perception.lines.slice(0, 32).map(line => ({
@@ -1365,8 +1392,8 @@
         calibratedCombatControls: perception.calibratedCombatControls || null,
         combatCompletionEvidence: perception.combatCompletionEvidence || null,
         activeTaskStep: perception.activeTaskStep || null,
-        mapCandidates: Array.isArray(perception.mapCandidates) ? perception.mapCandidates.slice(0, 8) : [],
-        sessionMemory: perception.sessionMemory || null
+        mapCandidates: boundedMapCandidates,
+        sessionMemory: boundedSessionMemory
       };
       const planningEvidenceJson = JSON.stringify(planningEvidence);
       if (planningEvidenceJson.length > 10000) {
@@ -1391,7 +1418,7 @@
         'لا تستخدم اتجاه أو مسافة مرشّح إلا إذا احتوى positionAssessment على verified:true وcanGuideMovement:true؛ هذا يتطلب إحداثيات لاعب حديثة من calibrated_minimap، وثقة كافية، وتطابق mapId والمنطقة والطابق. لا تستنتج هذه البيانات من OCR أو التخمين. إذا غاب التقييم الموثق فانتظر ولا تتحرك.',
         'لا تنفذ move_vector إلا إذا كان positionAssessment موثوقاً ومطابقاً لإطار الملاحظة وهوية الخريطة، وكان headingAssessment يحتوي verified:true وcanGuideMovement:true وfacingDirectionAvailable:true وcameraRotationVerified:true وplayerIdentityVerified:true على إطار وهوية الخريطة نفسيهما، واجتاز المدقق المستقل. محور شكل المؤشر أو توافقه مع حركة نسبية لا يثبت اتجاه مواجهة اللاعب؛ غياب أي شرط يعني الانتظار.',
         'لا تستنتج أسماء المهام أو نقاط الطريق أو عناصر العالم من المعرفة العامة وحدها؛ استخدم ما يظهر في الإطار الحالي فقط، وميّز بين النص المقروء والوصف البصري غير المؤكد.',
-        'ملاحظات ما بعد الإجراء السابق (تغير نصي لا يثبت نجاح هدف اللعبة): ' + JSON.stringify(lastActionFeedback),
+        'ملاحظات ما بعد الإجراء السابق (تغير نصي لا يثبت نجاح هدف اللعبة): ' + JSON.stringify(boundedFeedback),
         'إذا كانت sceneState تساوي loading أو menu أو dialogue فلا تنفذ أي إدخال يغيّر اللعبة؛ أعد wait قصيراً ثم أعد الملاحظة. لا تفترض أن ظهور قائمة أو حوار يعني أن اختياراً مناسباً للهدف ظاهر.', 
         'حالة OCR والرؤية المنظمة والمحدودة: ' + planningEvidenceJson
       ].join('\n');
