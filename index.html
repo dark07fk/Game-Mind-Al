@@ -1674,7 +1674,7 @@
         try{bridge.clearGenshinMinimapCalibration&&bridge.clearGenshinMinimapCalibration()}catch(_){}
         return false;
       }
-      try{return bridge.setGenshinMinimapCalibration(JSON.stringify(calibration))===true}catch(_){return false}
+      try{const accepted=bridge.setGenshinMinimapCalibration(JSON.stringify(calibration))===true;if(!accepted)bridge.clearGenshinMinimapCalibration&&bridge.clearGenshinMinimapCalibration();return accepted}catch(_){try{bridge.clearGenshinMinimapCalibration&&bridge.clearGenshinMinimapCalibration()}catch(__){}return false}
     };
     window.getActiveGenshinMinimapNativeFrameContext=()=>{
       const calibration=window.getActiveGenshinCalibration();
