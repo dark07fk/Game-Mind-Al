@@ -2082,9 +2082,21 @@
           ?headingDiagnostic.alignment+' ('+headingDiagnostic.angleDifferenceDegrees+'°)'
           :'غير متاحة: '+headingDiagnostic.reason)
         :' · لا يوجد مرجع حركة يدوي للمقارنة.';
+      const cameraDiagnostic=result.cameraOrientation;
+      const cameraText=cameraDiagnostic
+        ?' · تحليل دوران قطاع الرؤية: '+(cameraDiagnostic.available===true&&
+          Number.isFinite(cameraDiagnostic.angleDegrees)
+          ?cameraDiagnostic.angleDegrees.toFixed(1)+'°'+
+            (cameraDiagnostic.temporalAvailable===true
+              ?'، تسلسل زمني من '+cameraDiagnostic.temporalFrameCount+' إطارات، دوران نسبي '+
+                (Number.isFinite(cameraDiagnostic.temporalNetRotationDegrees)
+                  ?cameraDiagnostic.temporalNetRotationDegrees.toFixed(1)+'°':'غير محسوب')
+              :'، دون تأكيد تسلسل زمني')
+          :'غير متاح: '+(cameraDiagnostic.reason||cameraDiagnostic.temporalReason||'لا توجد نتيجة صالحة'))
+        :' · تحليل دوران قطاع الرؤية غير متاح.';
       status.textContent='إسقاط هندسي غير مؤكّد لموضع المؤشر: X='+result.x.toFixed(2)+
-        '، Y='+result.y.toFixed(2)+' · المصدر: معايرة نقاط المستخدم'+headingText+
-        ' · المقارنة تشخيصية فقط ولا تثبت اتجاه المواجهة أو تسمح بالحركة.';
+        '، Y='+result.y.toFixed(2)+' · المصدر: معايرة نقاط المستخدم'+headingText+cameraText+
+        ' · تحليل قطاع الرؤية لا يحدد اتجاه مواجهة اللاعب. جميع النتائج تشخيصية فقط ولا تسمح بالحركة.';
       return result;
     };
 
