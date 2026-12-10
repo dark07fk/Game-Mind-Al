@@ -2417,3 +2417,20 @@ test('rejects detector continuity with out-of-bounds centers or excessive frame 
  const gapCorroboration=corroboration.map((item,index)=>index===2?{...item,frameCapturedAtMs:item.frameCapturedAtMs+1000}:item);
  assert.equal(assessTrackedMarkerDetectorContinuity({tracking:gapTracking,detectorCorroboration:gapCorroboration}).available,false);
 });
+
+
+test('rejects detector agreement observed over an insufficient time span',()=>{
+ const {analyzeMarkerFrameSequence,assessTrackedMarkerDetectorContinuity}=require('../core/genshin-minimap-observation');
+ const frames=[1000,1050,1100].map((capturedAtMs,i)=>({capturedAtMs,candidates:[{center:{x:0.4+i*0.001,y:0.6}}]}));
+ const tracking=analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:1150});
+ const detectorCorroboration=tracking.trackedFrames.map(item=>({available:true,corroborated:true,
+  frameCapturedAtMs:item.frameCapturedAtMs,center:{...item.center}}));
+ const rejected=assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration,minObservationSpanMs:200});
+ assert.equal(rejected.available,false);
+ assert.match(rejected.reason,/أقصر من الحد الأدنى/);
+ const accepted=assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration,minObservationSpanMs:100});
+ assert.equal(accepted.available,true);
+ assert.equal(accepted.observationSpanMs,100);
+ assert.equal(accepted.playerIdentityVerified,false);
+ assert.equal(accepted.canGuideMovement,false);
+});
