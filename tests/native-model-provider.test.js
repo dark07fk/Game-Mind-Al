@@ -144,6 +144,7 @@ test('aborts pending native generation and ignores its late callback', async () 
 test('blocks native game input until explicitly armed and immediately after disarming',()=>{
  let taps=0,swipes=0;
  const provider=createNativeModelProvider({nativeApi:{
+  generate:()=>{},
   tap:()=>{taps++;return true;},
   swipe:()=>{swipes++;return true;}
  },callbackTarget:{}});
