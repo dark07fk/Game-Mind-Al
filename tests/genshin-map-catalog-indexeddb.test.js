@@ -99,3 +99,28 @@ test('streams catalog imports by checking and writing one marker at a time',()=>
   assert.doesNotMatch(importer,/markerStore\.getAll\(\)/);
   assert.doesNotMatch(importer,/new Map\(existingMarkers\.map/);
 });
+
+
+test('supports cancellation and progress callbacks while keeping each import atomic',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  const start=source.indexOf('async function importData');
+  const end=source.indexOf('async function findObjectiveCandidates',start);
+  const importer=source.slice(start,end);
+  assert.match(importer,/async function importData\(raw,\{signal,onProgress,batchSize=50\}=\{\}\)/);
+  assert.match(importer,/signal\.addEventListener\('abort',onAbort/);
+  assert.match(importer,/tx\.abort\(\)/);
+  assert.match(importer,/signal\.removeEventListener\('abort',onAbort\)/);
+  assert.match(importer,/onProgress\(\{processed:index,total:doc\.markers\.length,added,updated\}\)/);
+  assert.match(importer,/if\(resolveWork\)resolveWork\(\)/);
+});
+
+test('exposes a user cancel control and progress feedback for official map imports',()=>{
+  const fs=require('node:fs');
+  const ui=fs.readFileSync(require('node:path').join(__dirname,'../core/genshin-map-catalog-ui.js'),'utf8');
+  const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+  assert.match(ui,/window\.cancelGenshinOfficialImport=\(\)=>/);
+  assert.match(ui,/activeCatalogImportController\.abort\(\)/);
+  assert.match(ui,/onProgress:\(\{processed,total\}\)=>/);
+  assert.match(html,/id="genshinMapImportCancel"[^>]*onclick="cancelGenshinOfficialImport\(\)"/);
+});
