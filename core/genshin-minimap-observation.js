@@ -2000,10 +2000,11 @@
     if(!movementReference||movementReference.confirmedByUser!==true||
       movementReference.kind!=='user_guided_manual_movement'||
       movementReference.coordinateSource!=='user_entered_from_world_map'||
+      !['forward','backward','left','right','unknown'].includes(movementReference.movementIntent)||
       !Number.isFinite(movementReference.startedAtMs)||
       !Number.isFinite(movementReference.endedAtMs)||
       movementReference.startedAtMs<=0||movementReference.endedAtMs<=movementReference.startedAtMs)
-      return reject('يلزم مرجع حركة يدوية أكده المستخدم مع توقيت بداية ونهاية صالحين.');
+      return reject('يلزم مرجع حركة يدوية يتضمن نوع الحركة الذي أكده المستخدم وتوقيت البداية والنهاية.');
     if(!Number.isFinite(worldHeadingCandidate.frameCapturedAtMs)||
       worldHeadingCandidate.frameCapturedAtMs>movementReference.startedAtMs||
       movementReference.startedAtMs-worldHeadingCandidate.frameCapturedAtMs>5000)
@@ -2025,17 +2026,26 @@
     const dot=(dx*candidate.x+dy*candidate.y)/(movementMagnitude*candidateMagnitude);
     const cross=(dx*candidate.y-dy*candidate.x)/(movementMagnitude*candidateMagnitude);
     const angleDifferenceDegrees=(Math.atan2(Math.abs(cross),dot)*180/Math.PI);
-    const alignment=angleDifferenceDegrees<=20?'aligned':
+    const geometricAlignment=angleDifferenceDegrees<=20?'aligned':
       angleDifferenceDegrees>=160?'opposed':'oblique';
+    const alignmentInterpretation=movementReference.movementIntent==='forward'
+      ?geometricAlignment
+      :movementReference.movementIntent==='backward'
+        ?(geometricAlignment==='aligned'?'opposed':geometricAlignment==='opposed'?'aligned':'oblique')
+        :movementReference.movementIntent==='unknown'?'uninterpretable':'not_a_forward_reference';
     return Object.freeze({available:true,verified:false,canGuideMovement:false,
       facingDirectionAvailable:false,requiresIndependentFacingEvidence:true,
       status:'manual_movement_reference_diagnostic',
-      alignment,angleDifferenceDegrees:Number(angleDifferenceDegrees.toFixed(2)),
+      movementIntent:movementReference.movementIntent,
+      geometricAlignment,alignmentInterpretation,
+      angleDifferenceDegrees:Number(angleDifferenceDegrees.toFixed(2)),
       movementMagnitude:Number(movementMagnitude.toFixed(6)),
       mapId:worldHeadingCandidate.mapId,region:worldHeadingCandidate.region,floor:worldHeadingCandidate.floor,
       candidateFrameCapturedAtMs:worldHeadingCandidate.frameCapturedAtMs,
       referenceStartedAtMs:movementReference.startedAtMs,referenceEndedAtMs:movementReference.endedAtMs,
-      reason:'هذه مقارنة بين اتجاه مرشح وإزاحة حركة يدوية أكدها المستخدم؛ لا تثبت أن الحركة كانت إلى الأمام أو أن محور المؤشر يمثل مقدمة الشخصية.'});
+      reason:movementReference.movementIntent==='forward'
+        ?'قورنت الإزاحة بمرجع قال المستخدم إنه حركة أمامية؛ هذا تصريح يدوي وليس تحققاً مستقلاً من أن محور المؤشر يمثل مقدمة الشخصية.'
+        :'نوع الحركة المسجل لا يصلح وحده مرجعاً أمامياً؛ النتيجة تشخيص هندسي فقط ولا تثبت مقدمة الشخصية.'});
   }
 
   function assessWorldHeadingCandidate({orientationSequence,transform,mapIdentity,frameCapturedAtMs}={}){
