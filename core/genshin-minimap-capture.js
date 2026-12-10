@@ -401,7 +401,7 @@
       !Number.isFinite(finalSnapshot.capturedAtMs)||finalSnapshot.capturedAtMs!==previous||
       finalSnapshot.dataUrl!==lastCapturedDataUrl)
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
-    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,detectorCorroboration:Object.freeze(detectorCorroboration),backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
+    return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,captureGenerationAvailable:captureGenerationMode===true,captureGeneration:captureGenerationMode===true?captureGeneration:null,detectorCorroboration:Object.freeze(detectorCorroboration),backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
       candidateScansComplete,chromaticCandidateScansComplete:chromaticScansComplete,
       markerReferenceFrames:Object.freeze(markerReferenceFrames),
