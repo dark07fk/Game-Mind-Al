@@ -720,14 +720,15 @@
 
 
   function compareMarkerAxisChangesWithBackgroundRotation(frameResults,backgroundRotation,{
-    minFrames=3,maxFrameGapMs=750,stableAngleToleranceDegrees=2
-  }={}){
+    minFrames=3,maxFrameGapMs=750,maxObservationSpanMs=750,stableAngleToleranceDegrees=2
+  }={})
     const reject=reason=>Object.freeze({available:false,ambiguous:true,stable:false,
       relation:'indeterminate',transitions:0,shapeAxisFacingAvailable:false,
       cameraRotationVerified:false,canGuideMovement:false,requiresVisualReview:true,reason});
     if(!Array.isArray(frameResults)||!Array.isArray(backgroundRotation)||
       !Number.isInteger(minFrames)||minFrames<3||frameResults.length<minFrames||
       backgroundRotation.length<minFrames-1||!Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||
+      !Number.isFinite(maxObservationSpanMs)||maxObservationSpanMs<=0||
       !Number.isFinite(stableAngleToleranceDegrees)||stableAngleToleranceDegrees<=0||
       stableAngleToleranceDegrees>15)
       return reject('الإطارات أو تقديرات دوران الخلفية غير كافية أو إعداداتها غير صالحة.');
@@ -745,6 +746,8 @@
         frame.capturedAtMs-frames[i-1].capturedAtMs>maxFrameGapMs))
         return reject('توقيت الإطارات غير متصل أو الفاصل بينها كبير.');
     }
+    if(frames[frames.length-1].capturedAtMs-frames[0].capturedAtMs>maxObservationSpanMs)
+      return reject('المدة الكلية لتسلسل الإطارات تتجاوز نافذة المقارنة المسموحة.');
     const transitions=[];
     for(let i=0;i<minFrames-1;i++){
       const rotation=backgroundRotation[backgroundRotation.length-(minFrames-1)+i];
