@@ -1781,6 +1781,28 @@ test('rejects a combat OCR sequence when capture generation changes between fram
   assert.equal(result.canDispatch,false);
 });
 
+test('rejects a combat sequence when the final frame URL changes without a timestamp change',async()=>{
+  let frameIndex=0;
+  let reads=0;
+  const timestamps=[100,200,300];
+  const provider={
+    getLatestFrameCapturedAtMs:()=>timestamps[frameIndex],
+    getLatestFrameDataUrl:()=>{
+      reads+=1;
+      return reads>6?'same-timestamp-replacement':'combat-frame-'+frameIndex;
+    },
+    recognizeLatestFrame:async()=>{
+      const lines=[{text:'Normal Attack',normalizedBox:{left:0.89,top:0.69,right:0.91,bottom:0.71}}];
+      if(frameIndex<timestamps.length-1)setTimeout(()=>{frameIndex+=1;},30);
+      return {lines};
+    }
+  };
+  const result=await captureCombatControlSequence(provider,calibration,{maxAttempts:5});
+  assert.equal(result.status,'stale_sequence');
+  assert.equal(result.framesUsed,3);
+  assert.equal(result.canDispatch,false);
+});
+
 test('does not claim persistence when the OCR provider repeats the same captured frame', async () => {
   const provider = {
     getLatestFrameCapturedAtMs: () => 100,
