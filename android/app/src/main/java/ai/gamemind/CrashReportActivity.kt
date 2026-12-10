@@ -48,7 +48,7 @@ class CrashReportActivity : Activity() {
             setTextIsSelectable(true)
         }
         val refresh = Button(this).apply {
-            text = "إعادة الفحص"
+            text = "إعادة فحص المؤشرات المحلية"
             setOnClickListener { runDiagnostics() }
         }
         val shareChecks = Button(this).apply {
@@ -184,6 +184,8 @@ class CrashReportActivity : Activity() {
                 else "ملف الرؤية غير جاهز؛ لا يمكن تأكيد تحليل الصور")
             add("اللعبة المختارة", if (gameSelected) "سليم" else "تحذير",
                 if (gameSelected) "تم اختيار حزمة لعبة" else "لم يتم اختيار لعبة")
+            add("توقيت لقطة التشغيل", "تحذير",
+                "هذه القيم سُجلت عند فتح الفاحص؛ إعادة الفحص تعيد المؤشرات المحلية فقط ولا تعيد قراءة حالة MainActivity")
         } else {
             add("حالة التشغيل المباشر", "تحذير",
                 "افتح الفاحص من زر «فحص حالة التطبيق» داخل MainActivity للحصول على الحالة الحية")
