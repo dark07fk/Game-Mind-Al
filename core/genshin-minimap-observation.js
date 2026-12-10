@@ -2082,12 +2082,13 @@
 
   
 
-  function assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration,maxDistance=0.012,maxFrameGapMs=750}={}){
+  function assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration,maxDistance=0.012,maxFrameGapMs=750,minObservationSpanMs=200}={}){
     const reject=reason=>Object.freeze({available:false,corroborated:false,selectedMarkerMatch:false,
       playerIdentityVerified:false,canGuideMovement:false,frameCapturedAtMs:null,matchedFrameCount:0,reason});
     if(!tracking?.available||tracking.stable!==true||!Array.isArray(tracking.trackedFrames)||
       !Array.isArray(detectorCorroboration)||!Number.isFinite(maxDistance)||maxDistance<=0||maxDistance>0.1||
-      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||maxFrameGapMs>5000)
+      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||maxFrameGapMs>5000||
+      !Number.isFinite(minObservationSpanMs)||minObservationSpanMs<0||minObservationSpanMs>10000)
       return reject('مسار المرشح أو بيانات توافق الكاشفين غير مكتملة.');
     if(tracking.trackedFrames.length<3||detectorCorroboration.length!==tracking.trackedFrames.length)
       return reject('عدد إطارات مسار المرشح لا يطابق عدد نتائج توافق الكاشفين.');
@@ -2109,10 +2110,14 @@
       if(distance>maxDistance)
         return reject('مسار المرشح المختار لا يطابق موقع اتفاق الكاشفين في أحد الإطارات.');
     }
+    const observationSpanMs=tracking.trackedFrames[tracking.trackedFrames.length-1].frameCapturedAtMs-
+      tracking.trackedFrames[0].frameCapturedAtMs;
+    if(observationSpanMs<minObservationSpanMs)
+      return reject('الفترة المرصودة أقصر من الحد الأدنى؛ قد تكون الإطارات متقاربة زمنياً أكثر من اللازم.');
     return Object.freeze({available:true,corroborated:true,selectedMarkerMatch:true,
       playerIdentityVerified:false,canGuideMovement:false,
       frameCapturedAtMs:tracking.trackedFrames[tracking.trackedFrames.length-1].frameCapturedAtMs,
-      matchedFrameCount:tracking.trackedFrames.length,maxDistance,maxFrameGapMs,
+      matchedFrameCount:tracking.trackedFrames.length,maxDistance,maxFrameGapMs,minObservationSpanMs,observationSpanMs,
       reason:'تطابق مسار المرشح المختار مع اتفاق الكاشفين في جميع الإطارات؛ يثبت اتساق المسار فقط ولا يثبت هوية اللاعب.'});
   }
 
