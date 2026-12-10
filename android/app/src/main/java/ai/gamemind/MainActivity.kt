@@ -980,10 +980,9 @@ class MainActivity : ComponentActivity() {
                 Double.NaN,
             )
             val generationBefore = captureBindingGeneration
-            val timestampBefore = service.latestNativeFrameCapturedAtMs()
-                ?: return@synchronized unavailable("fresh_native_frame_missing")
             val snapshot = service.latestNativeJpegFrameSnapshot()
                 ?: return@synchronized unavailable("fresh_native_frame_missing")
+            val timestampBefore = snapshot.capturedAtMs
             val timestampAfter = service.latestNativeFrameCapturedAtMs()
                 ?: return@synchronized unavailable("native_frame_expired")
             val generationAfter = captureBindingGeneration
