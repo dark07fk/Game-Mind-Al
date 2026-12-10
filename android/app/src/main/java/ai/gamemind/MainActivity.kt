@@ -9,6 +9,8 @@ import ai.gamemind.voice.GameMindVoiceModelJsBridge
 import ai.gamemind.voice.GameMindArabicTtsJsBridge
 import ai.gamemind.voice.GameMindAsrProvider
 import ai.gamemind.voice.GameMindLocalPcmRecorder
+import ai.gamemind.genshin.vision.GenshinMapPackArchiveImporter
+import ai.gamemind.genshin.vision.GenshinMinimapTemplateMatcher
 import android.Manifest
 import android.content.pm.PackageManager
 import android.app.Activity
@@ -38,6 +40,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
 import com.arm.aichat.InferenceEngine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,6 +57,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var gameStatusView: TextView
     private lateinit var captureButton: Button
     private lateinit var visionStatusView: TextView
+    private lateinit var mapPackStatusView: TextView
+    private var loadedMinimapAssets: GenshinMinimapTemplateMatcher.LoadedMapAssets? = null
     private var modelEngine: InferenceEngine? = null
     private var jsBridge: GameMindJsBridge? = null
     private var updateJsBridge: GameMindUpdateJsBridge? = null
@@ -95,6 +101,12 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) loadSelectedVisionProjector(uri)
+    }
+
+    private val selectMapPack = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) importSelectedMapPack(uri)
     }
 
     private val requestVoicePermission = registerForActivityResult(
@@ -265,6 +277,24 @@ class MainActivity : ComponentActivity() {
         visionControls.addView(visionStatusView, LinearLayout.LayoutParams(0, 48, 1f))
         visionControls.addView(chooseVisionButton)
         root.addView(visionControls)
+
+        val mapPackControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(8, 2, 8, 2)
+        }
+        mapPackStatusView = TextView(this).apply {
+            text = "لم يتم استيراد حزمة خرائط محلية"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val chooseMapPackButton = Button(this).apply {
+            text = "استيراد خرائط ZIP"
+            setOnClickListener { selectMapPack.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+        }
+        mapPackControls.addView(mapPackStatusView, LinearLayout.LayoutParams(0, 48, 1f))
+        mapPackControls.addView(chooseMapPackButton)
+        root.addView(mapPackControls)
         root.addView(captureButton)
 
         val gameControls = LinearLayout(this).apply {
@@ -877,6 +907,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun importSelectedMapPack(uri: android.net.Uri) {
+        mapPackStatusView.text = "جارٍ استيراد حزمة الخرائط والتحقق منها..."
+        lifecycleScope.launch {
+            try {
+                val imported = withContext(Dispatchers.IO) {
+                    GenshinMapPackArchiveImporter.importZip(applicationContext, uri)
+                }
+                loadedMinimapAssets?.close()
+                loadedMinimapAssets = imported
+                mapPackStatusView.text = "تم تحميل ${imported.layers.size} طبقة من ${imported.mapId}؛ المطابقة لم تُربط بعد"
+            } catch (error: Exception) {
+                mapPackStatusView.text = "فشل استيراد الخرائط: ${error.message ?: "ملف غير صالح"}"
+            }
+        }
+    }
+
     private fun loadSelectedModel(uri: android.net.Uri) {
         modelContextGeneration += 1L
         statusView.text = "جارٍ إيقاف الوكيل بأمان قبل تبديل النموذج..."
@@ -1060,6 +1106,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         voiceAsrProvider = null
+        loadedMinimapAssets?.close()
+        loadedMinimapAssets = null
         webView.removeJavascriptInterface("GameMindAndroid")
         webView.removeJavascriptInterface("GameMindUpdates")
         webView.removeJavascriptInterface("GameMindVoiceModels")
