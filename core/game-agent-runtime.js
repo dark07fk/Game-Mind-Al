@@ -2063,7 +2063,7 @@
       }
       throw new Error('تعذر إنشاء خطة JSON صالحة');
     };
-    const execute = async (action, { observation, signal } = {}) => {
+    const execute = async (action, { observation, perception, signal } = {}) => {
       if (action.type === 'wait') return;
       if (signal && signal.aborted) throw new Error('تم إيقاف الوكيل قبل تنفيذ الإجراء');
       if (!observation || typeof observation.frame !== 'string' ||
@@ -2104,7 +2104,22 @@
           detail:'لا تتوفر متابعة نتيجة إيماءة Android؛ أُوقف التحكم قبل إرسال أي إدخال.'};
         throw new Error(lastActionFeedback.detail);
       }
-      const result = touchActions.dispatch(action, getCalibration(), provider);
+      const temporal = perception?.traversalTemporalAssessment;
+      const movementState = perception?.traversalMovementState;
+      const traversalContext = movementState?.state === 'climbing_candidate' ? {
+        state: 'climbing',
+        consensusReady: temporal?.status === 'repeated_climbing_visual_candidate' &&
+          temporal?.framesUsed === 3 && temporal?.movementMode === 'climbing' &&
+          temporal?.climbableSurface === 'yes' && temporal?.surfaceContact === 'contact',
+        frameAgeMs: Number(provider.getMonotonicTimeMs?.()) - Number(temporal?.lastFrameCapturedAtMs),
+        captureGeneration: temporal?.captureGeneration,
+        staminaRatio: temporal?.staminaFraction,
+        staminaStatus: temporal?.staminaStatus,
+        staminaTrend: temporal?.staminaTrend
+      } : undefined;
+      const dispatchAction = traversalContext && ['move_vector','move_and_camera'].includes(action.type)
+        ? { ...action, traversalContext } : action;
+      const result = touchActions.dispatch(dispatchAction, getCalibration(), provider);
       if (!result.accepted || result.dispatched !== true) {
         try{onInputDisarm();}catch(_){}
         lastActionFeedback={status:'gesture_dispatch_rejected',
