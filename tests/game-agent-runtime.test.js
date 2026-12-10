@@ -918,6 +918,7 @@ test('blocks player movement unless a fresh verified minimap position assessment
   const validate = runtime.getAdapter().validateAction;
   const base = {
     visual:'الشخصية أمام طريق مفتوح', visionReady:true,
+    sceneState:'exploration_signal_unverified',
     frameCapturedAtMs:100,
     minimapIdentityAssessment:{mapId:2,region:'Mondstadt',floor:'surface'}
   };
@@ -974,7 +975,7 @@ test('allows only bounded short camera drags with visual scene analysis', async 
     isInputArmed:()=>true, useVision:true
   });
   const validate = runtime.getAdapter().validateAction;
-  const context = { perception:{ visual:'المشهد يظهر ممراً أمام الشخصية', visionReady:true } };
+  const context = { perception:{ visual:'المشهد يظهر ممراً أمام الشخصية', visionReady:true, sceneState:'exploration_signal_unverified' } };
   assert.equal(await validate({type:'camera_drag',dx:0.3,dy:0.1,durationMs:250},context),true);
   assert.equal(await validate({type:'camera_drag',dx:0.8,dy:0,durationMs:250},context),false);
   assert.equal(await validate({type:'camera_drag',dx:0.2,dy:0,durationMs:700},context),false);
