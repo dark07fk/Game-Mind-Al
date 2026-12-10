@@ -1642,18 +1642,17 @@
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
       getFrameSnapshot:()=>{const bridge=window.GameMindAndroid;if(!nativeProvider||!bridge||typeof bridge.latestFrameCapturedAtMs!=='function'||typeof bridge.captureContextGeneration!=='function')return null;const generationBefore=Number(bridge.captureContextGeneration());const before=Number(bridge.latestFrameCapturedAtMs());const dataUrl=nativeProvider.getLatestFrameDataUrl();const after=Number(bridge.latestFrameCapturedAtMs());const generationAfter=Number(bridge.captureContextGeneration());return dataUrl&&Number.isSafeInteger(generationBefore)&&generationBefore>=0&&generationBefore===generationAfter&&Number.isFinite(before)&&before===after?{dataUrl,capturedAtMs:after,captureGeneration:generationAfter}:null;},
       validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
-      onSaved:calibration=>{
-        const bridge=window.GameMindAndroid;
-        const accepted=!!bridge&&typeof bridge.setGenshinMinimapCalibration==='function'&&
-          bridge.setGenshinMinimapCalibration(JSON.stringify(calibration));
+      onSaved:()=>{
+        const accepted=window.syncGenshinCalibrationToAndroid
+          ?window.syncGenshinCalibrationToAndroid():false;
         document.getElementById('genshinCalibrationStatus').textContent=accepted
-          ?'حُفظت المعايرة محلياً ووصلت بياناتها إلى Android؛ لم يتم إثبات اتجاه الشمال أو موقع اللاعب.'
-          :'حُفظت المعايرة محلياً؛ تعذر مزامنتها مع Android حالياً. أعد فتح المعايرة بعد جاهزية الجسر.';
+          ?'حُفظت المعايرة ومُزامنت مع Android؛ اتجاه الشمال وموقع اللاعب غير مثبتين.'
+          :'حُفظت المعايرة محلياً؛ ستتم مزامنتها بعد تأكيد هوية الخريطة وجاهزية Android.';
       },
       onObservation:observation=>{window.latestGenshinMinimapObservation=observation&&typeof observation==='object'?Object.freeze({...observation,receivedAtWallClockMs:Date.now()}):null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
       onMovementReference:reference=>{window.latestGenshinManualMovementReference=reference&&typeof reference==='object'?Object.freeze({...reference}):null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
       onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform||null;window.latestGenshinWorldAnchors=anchors||null;if(transform&&anchors){localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}))}else{localStorage.removeItem('game-mind-genshin-world-anchors-v1')}window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
-       onMapIdentityConfirmed:identity=>{confirmedCurrentGenshinMapIdentity=identity&&typeof identity==='object'?{mapId:String(identity.mapId||'').trim(),region:String(identity.region||'').trim(),floor:String(identity.floor||'').trim()}:null;window.latestGenshinManualMovementReference=null;window.latestGenshinMinimapObservation=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}
+       onMapIdentityConfirmed:identity=>{confirmedCurrentGenshinMapIdentity=identity&&typeof identity==='object'?{mapId:String(identity.mapId||'').trim(),region:String(identity.region||'').trim(),floor:String(identity.floor||'').trim()}:null;window.latestGenshinManualMovementReference=null;window.latestGenshinMinimapObservation=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.syncGenshinCalibrationToAndroid&&window.syncGenshinCalibrationToAndroid();window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}
     });
     window.openGenshinCalibration=()=>{confirmedCurrentGenshinMapIdentity=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.latestGenshinMinimapObservation=null;window.latestGenshinManualMovementReference=null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection();return genshinCalibrationUi.open();};
     window.clearGenshinCalibration=()=>{
@@ -1666,6 +1665,45 @@
       document.getElementById('genshinCalibrationStatus').textContent='تم مسح المعايرة ونقاط العالم والرصد.';
     };
     window.getActiveGenshinCalibration=()=>{const currentRatio=window.innerWidth/window.innerHeight;const viewport={width:window.innerWidth,height:window.innerHeight,orientationType:window.screen?.orientation?.type||'',orientationAngle:Number.isFinite(window.screen?.orientation?.angle)?window.screen.orientation.angle:(Number.isFinite(window.orientation)?window.orientation:null)};const calibration=confirmedCurrentGenshinMapIdentity?genshinCalibrationUi.load({mapIdentity:confirmedCurrentGenshinMapIdentity,viewport}):null;return window.innerWidth>window.innerHeight&&calibration&&calibration.orientation==='landscape'&&Number.isFinite(calibration.viewportAspectRatio)&&calibration.viewportAspectRatio>1&&Math.abs(calibration.viewportAspectRatio-currentRatio)<=0.015?calibration:null;};
+    window.syncGenshinCalibrationToAndroid=()=>{
+      const calibration=window.getActiveGenshinCalibration();
+      const bridge=window.GameMindAndroid;
+      if(!calibration||!bridge||typeof bridge.setGenshinMinimapCalibration!=='function')return false;
+      try{return bridge.setGenshinMinimapCalibration(JSON.stringify(calibration))===true}catch(_){return false}
+    };
+    window.getActiveGenshinMinimapFrameContext=()=>{
+      const calibration=window.getActiveGenshinCalibration();
+      const bridge=window.GameMindAndroid;
+      if(!calibration||!nativeProvider||!bridge||
+        typeof bridge.latestFrameCapturedAtMs!=='function'||
+        typeof bridge.captureContextGeneration!=='function'||
+        typeof bridge.monotonicTimeMs!=='function')return null;
+      try{
+        const generationBefore=Number(bridge.captureContextGeneration());
+        const capturedAtBefore=Number(bridge.latestFrameCapturedAtMs());
+        const frameDataUrl=nativeProvider.getLatestFrameDataUrl();
+        const capturedAtAfter=Number(bridge.latestFrameCapturedAtMs());
+        const generationAfter=Number(bridge.captureContextGeneration());
+        const now=Number(bridge.monotonicTimeMs());
+        if(!frameDataUrl||!Number.isSafeInteger(generationBefore)||generationBefore<0||
+          generationBefore!==generationAfter||!Number.isFinite(capturedAtBefore)||
+          capturedAtBefore<=0||capturedAtBefore!==capturedAtAfter||
+          !Number.isFinite(now)||now<capturedAtAfter||now-capturedAtAfter>1500)return null;
+        const rect=calibration.zones&&calibration.zones.minimap;
+        if(!rect||![rect.left,rect.top,rect.right,rect.bottom].every(Number.isFinite)||
+          rect.left<0||rect.top<0||rect.right>1||rect.bottom>1||
+          rect.right<=rect.left||rect.bottom<=rect.top)return null;
+        return Object.freeze({
+          mapIdentity:Object.freeze({...calibration.mapIdentity}),
+          minimapRect:Object.freeze({...rect}),
+          viewport:Object.freeze({...calibration.viewport}),
+          frameCapturedAtMs:capturedAtAfter,
+          captureGeneration:generationAfter,
+          frameDataUrl
+        });
+      }catch(_){return null}
+    };
+
     const invalidateMinimapObservationForViewportChange=()=>{
       if(window.getActiveGenshinCalibration())return;
       window.latestGenshinMinimapObservation=null;
