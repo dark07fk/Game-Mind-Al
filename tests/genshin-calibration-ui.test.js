@@ -592,3 +592,9 @@ test('clears stale marker diagnostics as soon as a new analysis invalidates the 
  assert.ok(ui.includes("latestTrackingResult = null;\n        trackingIdentitySnapshot = null;\n        confirmButton.disabled = true;\n        const diagnosticsAtAnalysisStart=overlay.querySelector('[data-marker-diagnostics]');"));
  assert.ok(ui.includes("diagnosticsAtAnalysisStart.textContent='بدأ تحليل جديد؛ أُبطلت نتائج التحليل السابق وتنتظر هذه اللوحة نتائج الإطارات الحالية.'"));
 });
+
+
+test('does not create a second calibration overlay when the current session is already open',()=>{
+ const {source}=loadCalibrationUiSource();
+ assert.ok(source.includes('function open() {\n      if (!calibrationSessionClosed && overlay) return true;'));
+});
