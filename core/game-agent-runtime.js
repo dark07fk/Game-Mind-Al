@@ -634,6 +634,61 @@
     return {...controlSequence,enemySequenceAssessment:summarizeEnemyCombatSequence(frames)};
   }
 
+  function parseTraversalVisionAssessment(raw, frameCapturedAtMs, captureGeneration) {
+    const unavailable = reason => ({
+      status: 'unavailable',
+      movementMode: 'unknown',
+      climbableSurface: 'uncertain',
+      surfaceContact: 'uncertain',
+      staminaStatus: 'uncertain',
+      staminaFraction: null,
+      evidence: '',
+      frameCapturedAtMs: Number.isSafeInteger(frameCapturedAtMs) ? frameCapturedAtMs : null,
+      captureGeneration: Number.isSafeInteger(captureGeneration) ? captureGeneration : null,
+      verified: false,
+      canGuideMovement: false,
+      reason
+    });
+    if (typeof raw !== 'string' || !raw.trim() || raw.length > 20000) {
+      return unavailable('لا توجد نتيجة رؤية صالحة لتقييم حالة الحركة والتسلق.');
+    }
+    let value;
+    try { value = JSON.parse(raw.trim()); } catch (_) {
+      return unavailable('نتيجة الرؤية ليست JSON مطابقاً لمخطط الحركة؛ لا يمكن اعتمادها.');
+    }
+    const enums = {
+      movementMode: ['grounded', 'climbing', 'airborne', 'swimming', 'unknown'],
+      climbableSurface: ['yes', 'no', 'uncertain'],
+      surfaceContact: ['contact', 'not_contact', 'uncertain'],
+      staminaStatus: ['high', 'medium', 'low', 'critical', 'not_visible', 'uncertain']
+    };
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        value.schemaVersion !== 1 ||
+        Object.entries(enums).some(([key, allowed]) => !allowed.includes(value[key])) ||
+        typeof value.sceneSummary !== 'string' || value.sceneSummary.length > 400 ||
+        typeof value.evidence !== 'string' || value.evidence.length > 240 ||
+        !(value.staminaFraction === null ||
+          (Number.isFinite(value.staminaFraction) && value.staminaFraction >= 0 && value.staminaFraction <= 1)) ||
+        (value.staminaStatus === 'not_visible' && value.staminaFraction !== null)) {
+      return unavailable('حقول تقييم الحركة أو التحمل غير مكتملة أو خارج الحدود.');
+    }
+    return {
+      status: 'visual_traversal_candidate_unverified',
+      sceneSummary: value.sceneSummary.trim(),
+      movementMode: value.movementMode,
+      climbableSurface: value.climbableSurface,
+      surfaceContact: value.surfaceContact,
+      staminaStatus: value.staminaStatus,
+      staminaFraction: value.staminaFraction,
+      evidence: value.evidence.trim(),
+      frameCapturedAtMs: Number.isSafeInteger(frameCapturedAtMs) ? frameCapturedAtMs : null,
+      captureGeneration: Number.isSafeInteger(captureGeneration) ? captureGeneration : null,
+      verified: false,
+      canGuideMovement: false,
+      reason: 'هذا تقدير بصري من إطار واحد؛ لا يثبت ملامسة سطح قابل للتسلق أو نسبة التحمل، ولا يسمح وحده بإرسال الحركة.'
+    };
+  }
+
   function createGameMindAgentRuntime({
     provider,
     gameName = 'اللعبة المحددة',
@@ -1029,7 +1084,7 @@
             throw new Error('تحليل الرؤية متعدد الوسائط غير متاح في الموفر');
           }
           vision = await provider.analyzeLatestFrame(
-            'صف عناصر واجهة اللعبة والأيقونات والحالة المرئية بوضوح. لا تخمّن النصوص غير المقروءة ولا تقترح أي إجراء أو ضغط.',
+            'حلّل إطار Genshin Impact وأعد JSON صالحاً فقط وفق المخطط: {\"schemaVersion\":1,\"sceneSummary\":\"وصف موجز للمشهد\",\"movementMode\":\"grounded|climbing|airborne|swimming|unknown\",\"climbableSurface\":\"yes|no|uncertain\",\"surfaceContact\":\"contact|not_contact|uncertain\",\"staminaStatus\":\"high|medium|low|critical|not_visible|uncertain\",\"staminaFraction\":null,\"evidence\":\"دليل بصري موجز\"}. لا تصف الشخصية بأنها تتسلق إلا إذا ظهرت وضعية التسلق بوضوح. لا تعتبر مجرد قرب الجدار ملامسة مؤكدة. قدّر نسبة التحمل بين 0 و1 فقط إذا كان الشريط ظاهراً بوضوح، وإلا استخدم null وnot_visible أو uncertain. لا تخمّن ولا تقترح أي إجراء أو ضغط.',
             { signal }
           );
           if (typeof vision !== 'string' || !vision.trim() || vision.length > 20000) {
@@ -1324,6 +1379,7 @@
         script: observation.ocr.script || 'unknown',
         visual: typeof observation.vision === 'string' ? observation.vision : '',
         visionReady: observation.visionReady === true,
+        traversalAssessment: parseTraversalVisionAssessment(observation.vision, observation.frameCapturedAtMs, observation.captureGeneration),
         sceneState: classifyOcrSceneState('', observation.ocr.text),
         // Frame timestamps come from Android elapsedRealtime, not the JS wall clock used by the helper default.
         // The native capture provider already rejects frames older than its freshness window.
@@ -1389,6 +1445,7 @@
         })) : [],
         visual: String(perception.visual || '').slice(0, 3000),
         visionReady: perception.visionReady === true,
+        traversalAssessment: perception.traversalAssessment || null,
         sceneState: perception.sceneState || 'unknown',
         frameCapturedAtMs: perception.frameCapturedAtMs ?? null,
         captureGeneration: perception.captureGeneration ?? null,
@@ -1419,7 +1476,7 @@
         'استخدم وصف الرؤية متعدد الوسائط إن توفر لفهم الأيقونات وتخطيط المشهد، واستخدم OCR للنصوص ومربعاتها. لا تفترض عناصر غير ظاهرة ولا تتعامل مع وصف الرؤية كدليل على إحداثيات الضغط.',
         'أعد كائن JSON واحداً فقط دون Markdown.',
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة؛ camera_drag للكاميرا؛ move_and_camera للحركة والكاميرا بالتزامن؛ wait من 100 إلى 1000ms؛ أو done:true.',
-        'لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
+        'تقييم التسلق والتحمل traversalAssessment تشخيص بصري غير موثق من إطار واحد؛ لا تعتبره إثباتاً ولا تسمح له وحده بتغيير الحركة أو إصدار أمر. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً ومتتالياً. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
         'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
@@ -1775,5 +1832,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, assessMinimapIdentity, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parseTraversalVisionAssessment, assessMinimapIdentity, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
