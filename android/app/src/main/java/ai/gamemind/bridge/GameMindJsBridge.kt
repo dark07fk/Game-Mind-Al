@@ -213,6 +213,8 @@ class GameMindJsBridge(
                 return false
             }
             if (right <= left || bottom <= top) return false
+            val centerExclusionRadius = root.optDouble("centerExclusionRadiusFraction", Double.NaN)
+            if (!centerExclusionRadius.isFinite() || centerExclusionRadius !in 0.05..0.24) return false
             val viewport = root.optJSONObject("viewport") ?: return false
             val viewportWidth = viewport.optInt("width", 0)
             val viewportHeight = viewport.optInt("height", 0)
