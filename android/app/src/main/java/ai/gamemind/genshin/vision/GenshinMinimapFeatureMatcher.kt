@@ -258,8 +258,9 @@ class GenshinMinimapFeatureMatcher(
 
         val keypoints = MatOfKeyPoint()
         val descriptors = Mat()
+        val noMask = Mat()
         try {
-            detector.detectAndCompute(layer.grayMap, Mat(), keypoints, descriptors)
+            detector.detectAndCompute(layer.grayMap, noMask, keypoints, descriptors)
             if (descriptors.empty() || keypoints.toArray().size < minMatches) {
                 keypoints.release()
                 descriptors.release()
@@ -270,6 +271,8 @@ class GenshinMinimapFeatureMatcher(
             keypoints.release()
             descriptors.release()
             return null
+        } finally {
+            noMask.release()
         }
     }
 
