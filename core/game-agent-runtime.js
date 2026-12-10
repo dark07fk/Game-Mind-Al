@@ -1452,6 +1452,9 @@
       if (action && action.type === 'wait') {
         return Number.isInteger(action.durationMs) && action.durationMs >= 0 && action.durationMs <= 1000;
       }
+      // Only the runtime's declared, bounded action vocabulary may reach the
+      // touch adapter. Raw tap/swipe payloads bypass semantic button checks.
+      if (!action || !['tap_button','move_vector','camera_drag'].includes(action.type)) return false;
       if (!isInputArmed()) return false;
       // Menus and dialogue require a fresh explicit user-directed decision;
       // do not continue movement/camera exploration under a changed interface.
