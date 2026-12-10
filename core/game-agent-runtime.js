@@ -780,6 +780,23 @@
             throw new Error('تغيرت صورة الشاشة أو جلسة التقاطها أثناء تحليل الرؤية؛ أعد طلب الاقتراح بعد استقرار الإطار.');
           visionUsed=true;
         }
+        const boundedSuggestionContext = {
+          recentObservations: recentSessionContext.slice(-6).map(item => ({
+            capturedAtMs: Number.isFinite(item?.capturedAtMs) ? item.capturedAtMs : null,
+            sceneState: String(item?.sceneState || 'unknown').slice(0, 40),
+            textSummary: String(item?.textSummary || '').slice(0, 160),
+            visualSummary: String(item?.visualSummary || '').slice(0, 160),
+            mapCandidateIds: Array.isArray(item?.mapCandidateIds)
+              ? item.mapCandidateIds.slice(0, 8).filter(id => typeof id === 'string').map(id => id.slice(0, 120)) : []
+          })),
+          existingSteps: taskSteps.slice(-12).map(step => ({
+            label: String(step?.label || '').slice(0, 160),
+            status: String(step?.status || 'unknown').slice(0, 40)
+          }))
+        };
+        const boundedSuggestionContextJson = JSON.stringify(boundedSuggestionContext);
+        if (boundedSuggestionContextJson.length > 5000)
+          throw new Error('تجاوز سياق اقتراح الخطوات الحد الآمن؛ لم يتم إنشاء اقتراح.');
         const prompt=[
           'أنت مخطط خطوات لمساعد Genshin Impact.',
           'استخدم الهدف وOCR ووصف الرؤية من الإطار الحالي لصياغة خطوات مقترحة فقط.',
@@ -794,10 +811,7 @@
           'النص المرئي المستخرج (غير مؤكد): '+visibleText,
           'استخدام الرؤية متعددة الوسائط: '+(visionUsed?'نعم':'لا؛ غير مفعلة في الإعدادات'),
           'وصف العناصر المرئية (غير مؤكد): '+(visualDescription||'غير متاح'),
-          'سياق الجلسة السابق (لمنع التكرار فقط، وليس دليلاً حالياً): '+JSON.stringify({
-            recentObservations:recentSessionContext.slice(-6),
-            existingSteps:taskSteps.map(step=>({label:step.label,status:step.status}))
-          })
+          'سياق الجلسة السابق (لمنع التكرار فقط، وليس دليلاً حالياً): '+boundedSuggestionContextJson
         ].join('\n');
         const raw=await provider.generateText(prompt,{signal});
         if(!sameFrameIdentity(frameAfter,readFrameIdentity()))
