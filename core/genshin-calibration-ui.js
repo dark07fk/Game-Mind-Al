@@ -336,6 +336,11 @@
         '<p>أدخل إحداثيات نقطتين موثقتين من خريطة العالم، ثم سجّل بداية الحركة ونهايتها. لا تُنفذ الواجهة أي حركة.</p>' +
         '<label>إحداثي X للبداية <input data-movement-start-x type="number" step="any"></label>' +
         '<label>إحداثي Y للبداية <input data-movement-start-y type="number" step="any"></label>' +
+        '<label>نوع الحركة التي ستنفذها بنفسك <select data-movement-intent>' +
+        '<option value="forward">إلى الأمام بالنسبة لاتجاه الشخصية</option>' +
+        '<option value="backward">إلى الخلف بالنسبة لاتجاه الشخصية</option>' +
+        '<option value="left">إلى اليسار</option><option value="right">إلى اليمين</option>' +
+        '<option value="unknown" selected>غير معروف / غير متأكد</option></select></label>' +
         '<button type="button" data-movement-start>تسجيل وقت البداية</button>' +
         '<label>إحداثي X للنهاية <input data-movement-end-x type="number" step="any"></label>' +
         '<label>إحداثي Y للنهاية <input data-movement-end-y type="number" step="any"></label>' +
@@ -416,8 +421,11 @@
           const endedAtMs=Number(bridge.latestFrameCapturedAtMs());
           if(!Number.isFinite(endedAtMs)||endedAtMs<=movementReferenceStart.startedAtMs)
             throw new Error('لم يصل إطار Android أحدث من إطار البداية؛ أعد المحاولة بعد تحديث الشاشة.');
+          const movementIntent=overlay.querySelector('[data-movement-intent]')?.value;
+          if(!['forward','backward','left','right','unknown'].includes(movementIntent))
+            throw new Error('حدد نوع الحركة أو اختر غير معروف.');
           const reference={
-            kind:'user_guided_manual_movement',confirmedByUser:true,
+            kind:'user_guided_manual_movement',confirmedByUser:true,movementIntent,
             startedAtMs:movementReferenceStart.startedAtMs,endedAtMs,
             startWorldPosition:movementReferenceStart.point,endWorldPosition,
             mapId:identity.mapId,region:identity.region,floor:identity.floor,
