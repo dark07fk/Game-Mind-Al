@@ -189,8 +189,8 @@
       /^(?:إعادة المحاولة|مغادرة الدهليز|استلام المكافأة|متابعة التحدي)$/
     ])) return { status:'combat_choice_visible', confidence:'explicit_text', verified:false };
     if (has([
-      /^(?:elemental skill|elemental burst|switch character|character switch)$/,
-      /^(?:المهارة العنصرية|الانفجار العنصري|تبديل الشخصية)$/
+      /^(?:normal attack|attack|elemental skill|skill|elemental burst|burst|switch character|character switch|jump|dash|sprint)$/,
+      /^(?:الهجوم العادي|الهجوم|هجوم عادي|المهارة العنصرية|المهارة|الانفجار العنصري|الانفجار|تبديل الشخصية|القفز|الاندفاع)$/
     ])) return { status:'combat_controls_visible', confidence:'explicit_text', verified:false };
     return { status:'unknown', confidence:'insufficient_ocr', verified:false };
   }
