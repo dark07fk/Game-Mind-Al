@@ -29,6 +29,17 @@
     finally{activeSnapshotSources.delete(source);}
   }
 
+  function minimapSegmentsCross(a,b,c,d,epsilon=1e-9){
+    const orient=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+    const on=(p,q,r)=>Math.min(p.x,q.x)-epsilon<=r.x&&r.x<=Math.max(p.x,q.x)+epsilon&&
+      Math.min(p.y,q.y)-epsilon<=r.y&&r.y<=Math.max(p.y,q.y)+epsilon;
+    const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+    if(((o1>epsilon&&o2< -epsilon)||(o1< -epsilon&&o2>epsilon))&&
+      ((o3>epsilon&&o4< -epsilon)||(o3< -epsilon&&o4>epsilon)))return true;
+    return (Math.abs(o1)<=epsilon&&on(a,b,c))||(Math.abs(o2)<=epsilon&&on(a,b,d))||
+      (Math.abs(o3)<=epsilon&&on(c,d,a))||(Math.abs(o4)<=epsilon&&on(c,d,b));
+  }
+
   function buildBrightCandidateReferenceSequences(frames,{maxDrift=0.025,maxFrameGapMs=750,ambiguityMargin=0.0005}={}){
     const reject=reason=>Object.freeze({available:false,ambiguous:true,sequences:Object.freeze([]),reason});
     if(!Array.isArray(frames)||frames.length<3||!Number.isFinite(maxDrift)||maxDrift<=0||
@@ -84,6 +95,16 @@
         const candidateIndex=bestCandidate[trackIndex];
         if(bestTrack[candidateIndex]!==trackIndex)
           return reject('المطابقة المكانية ليست متبادلة بين المسار والمرشح؛ رُفضت المجموعة لتجنب تبديل الهوية.');
+      }
+      for(let firstTrack=0;firstTrack<tracks.length;firstTrack++){
+        const firstPrevious=tracks[firstTrack].items[tracks[firstTrack].items.length-1].center;
+        const firstNext=candidates[bestCandidate[firstTrack]].center;
+        for(let secondTrack=firstTrack+1;secondTrack<tracks.length;secondTrack++){
+          const secondPrevious=tracks[secondTrack].items[tracks[secondTrack].items.length-1].center;
+          const secondNext=candidates[bestCandidate[secondTrack]].center;
+          if(minimapSegmentsCross(firstPrevious,firstNext,secondPrevious,secondNext))
+            return reject('تقاطع مساري مرشحين بين إطارين؛ لا يمكن ضمان استمرار الهوية عبر التقاطع.');
+        }
       }
       if(new Set(bestCandidate).size!==candidates.length)
         return reject('تتنافس مسارات متعددة على المرشح نفسه أو ظهر مرشح غير مرتبط؛ رُفض الاختيار.');
