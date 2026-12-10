@@ -350,6 +350,10 @@
         if(saved){
           const savedStatus=overlay.querySelector('[data-status]');
           if(savedStatus)savedStatus.textContent='توجد معايرة سابقة، لكن لم تُستعد هويتها أو نقاطها. أدخل هوية الخريطة الظاهرة حالياً وأكّدها يدوياً قبل أي استخدام.';
+          const centerRadiusInput=overlay.querySelector('[data-center-exclusion-radius]');
+          if(centerRadiusInput&&Number.isFinite(saved.centerExclusionRadiusFraction)&&
+            saved.centerExclusionRadiusFraction>=0.05&&saved.centerExclusionRadiusFraction<=0.24)
+            centerRadiusInput.value=String(saved.centerExclusionRadiusFraction);
         }
       } catch (_) {}
       const img = overlay.querySelector('img');
