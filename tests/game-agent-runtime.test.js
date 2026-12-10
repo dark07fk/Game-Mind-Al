@@ -2330,6 +2330,57 @@ test('climbing safety policy pauses across transitions and critical stamina, and
   assert.equal(stable.cautiousMovement,false);
 });
 
+
+test('runtime validation blocks all game input during traversal transitions and critical climbing stamina', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    goal:'اختبر بوابة الحركة',
+    provider,
+    touchActions,
+    getCalibration:()=>calibration,
+    isInputArmed:()=>true
+  });
+  const validate = runtime.getAdapter().validateAction;
+  const action = {type:'tap_button',button:'interact'};
+  const basePerception = {
+    sceneState:'unknown',
+    combatUiState:'combat',
+    combatActionGate:{allowGameInput:true},
+    lines:[{text:'PLAY'}]
+  };
+  const climbing = {
+    status:'repeated_climbing_visual_candidate',
+    framesUsed:3,
+    movementMode:'climbing',
+    staminaStatus:'high',
+    staminaFraction:0.7,
+    staminaTrend:'stable',
+    verified:false,
+    canGuideMovement:false
+  };
+
+  const transitionAllowed = await validate(action,{perception:{
+    ...basePerception,
+    traversalTemporalAssessment:{...climbing,staminaStatus:'critical',staminaFraction:0.05},
+    traversalMovementState:{transitionCandidate:true}
+  }});
+  assert.equal(transitionAllowed,false);
+
+  const criticalAllowed = await validate(action,{perception:{
+    ...basePerception,
+    traversalTemporalAssessment:{...climbing,staminaStatus:'critical',staminaFraction:0.08},
+    traversalMovementState:{transitionCandidate:false}
+  }});
+  assert.equal(criticalAllowed,false);
+
+  const stableAllowed = await validate(action,{perception:{
+    ...basePerception,
+    traversalTemporalAssessment:climbing,
+    traversalMovementState:{transitionCandidate:false}
+  }});
+  assert.equal(stableAllowed,true);
+});
+
 test('unconfirmed or incomplete traversal observations never authorize movement', () => {
   const unavailable = assessTraversalSafetyPolicy(null,{transitionCandidate:false});
   assert.equal(unavailable.decision,'observe_only');
