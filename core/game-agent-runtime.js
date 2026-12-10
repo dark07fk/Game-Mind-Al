@@ -1651,7 +1651,25 @@
         combatActionGate: combatGate,
         combatStatusSignals: perception.combatStatusSignals || null,
         healthBarAnalysis: perception.healthBarAnalysis || null,
-        enemyCombatAssessment: perception.enemyCombatAssessment || null,
+        enemyCombatAssessment: perception.enemyCombatAssessment && typeof perception.enemyCombatAssessment === 'object'
+          ? {
+            status: String(perception.enemyCombatAssessment.status || 'unknown'),
+            opponentCount: Number.isInteger(perception.enemyCombatAssessment.opponentCount)
+              ? perception.enemyCombatAssessment.opponentCount : null,
+            targetAlignmentStatus: String(perception.enemyCombatAssessment.targetAlignmentStatus || 'unavailable'),
+            targetRegions: Array.isArray(perception.enemyCombatAssessment.targetRegionCandidates)
+              ? perception.enemyCombatAssessment.targetRegionCandidates.slice(0, 4).map(region => ({
+                left: Number.isFinite(region?.left) ? region.left : null,
+                top: Number.isFinite(region?.top) ? region.top : null,
+                right: Number.isFinite(region?.right) ? region.right : null,
+                bottom: Number.isFinite(region?.bottom) ? region.bottom : null,
+                centerX: Number.isFinite(region?.centerX) ? region.centerX : null,
+                centerY: Number.isFinite(region?.centerY) ? region.centerY : null
+              })) : [],
+            targetAlignmentVerified: false,
+            canGuideCamera: false,
+            canGuideCombat: false
+          } : null,
         calibratedCombatControls: perception.calibratedCombatControls || null,
         combatControlSequence: perception.combatControlSequence && typeof perception.combatControlSequence === 'object'
           ? {
@@ -1711,6 +1729,7 @@
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة؛ camera_drag للكاميرا؛ move_and_camera للحركة والكاميرا بالتزامن؛ wait من 100 إلى 1000ms؛ أو done:true.',
         'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط، ويصنف traversalMovementState حالات الأرض والتسلق والهواء والسباحة أو تعارض الإطارات. هذه الحالات تشخيصية ولا تثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. عند ظهور تسلق متكرر مع تحمل حرج، ستفرض المنظومة انتظاراً قصيراً تلقائياً. وعند انخفاض التحمل أو تناقصه، ترفض الحركة ذات الدفعات الطويلة أو المتجهات الكبيرة، حتى لو اجتازت بقية بوابات التحقق. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
         'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
+        'مناطق أشرطة صحة الخصوم المرصودة يدوياً هي مرشحات موضعية داخل الصورة فقط؛ لا تساوِ بينها وبين صندوق جسم الخصم أو مركزه أو اتجاه التصويب. targetAlignmentVerified وcanGuideCamera وcanGuideCombat تبقى false؛ لا تحرك الكاميرا ولا تصدر هجوماً اعتماداً عليها. استخدمها للتلخيص فقط وانتظر أدلة مستقلة مرتبطة بالإطار نفسه.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
         'الهدف: ' + currentGoal,
