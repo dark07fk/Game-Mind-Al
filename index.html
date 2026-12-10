@@ -238,7 +238,8 @@
         <select class="manager-input" id="genshinSourceMap" onchange="populateGenshinSourceAreas()"></select>
         <label class="manager-field" for="genshinSourceArea">المنطقة</label>
         <select class="manager-input" id="genshinSourceArea"></select>
-        <button class="primary" type="button" onclick="importGenshinOfficialArea()">استيراد المنطقة المحددة</button>
+        <button class="primary" id="genshinMapImportButton" type="button" onclick="importGenshinOfficialArea()">استيراد المنطقة المحددة</button>
+        <button class="small-btn" id="genshinMapImportCancel" type="button" onclick="cancelGenshinOfficialImport()" disabled style="display:none">إلغاء الاستيراد والتراجع</button>
         <button class="small-btn" type="button" onclick="openGenshinMapViewer()">عرض الخريطة والعلامات المستوردة</button>
         <p class="notice" id="genshinMapCatalogSummary" aria-live="polite">جارٍ تحميل فهرس المواقع…</p>
         <p class="notice" id="genshinMapCatalogRegions">—</p>
