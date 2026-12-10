@@ -109,3 +109,21 @@ test('uses imported Arabic map glossary entries when the shared translator is av
     else global.translateGenshinContent=previous;
   }
 });
+
+
+test('filters selected areas while building markers without allocating a second points array',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-official-map-adapter'),'utf8');
+  const start=source.indexOf('function convertOfficialMap');
+  const end=source.indexOf('return Object.freeze({SOURCE_URL',start);
+  const converter=source.slice(start,end);
+  assert.match(converter,/for\(const point of allPoints\)/);
+  assert.match(converter,/selectedAreaId!==null&&Number\(point\?\.areaId\)!==selectedAreaId/);
+  assert.match(converter,/markers\.push\(marker\)/);
+  assert.doesNotMatch(converter,/allPoints\.filter\(/);
+  const mixed={...input,points:[...input.points,{id:90,labelId:2,x:9,y:9,areaId:2}],
+    areas:[...input.areas,{id:2,name:'Liyue',mapId:2}]};
+  const result=adapter.convertOfficialMap({...mixed,areaId:1});
+  assert.equal(result.markers.length,5);
+  assert.ok(result.markers.every(marker=>marker.id!=='teyvat:90'));
+});
