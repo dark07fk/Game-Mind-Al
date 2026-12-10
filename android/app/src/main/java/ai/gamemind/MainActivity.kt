@@ -566,7 +566,7 @@ class MainActivity : ComponentActivity() {
             activeEngine.state.value is InferenceEngine.State.ModelReady
         val capture = captureService
         val captureConnected = captureBound && capture != null
-        val freshFrame = capture?.latestFrameCapturedAtMs() != null
+        val freshFrame = capture?.hasFreshFrameForDiagnostics() == true
         val diagnosticsIntent = Intent(this, CrashReportActivity::class.java).apply {
             putExtra("runtime_snapshot", true)
             putExtra("model_ready", modelReady)
