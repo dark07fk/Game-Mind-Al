@@ -186,6 +186,10 @@ class GameMindJsBridge(
     @JavascriptInterface
     fun latestFrameCapturedAtMs(): Long? = if (closed.get()) null else frameTimestampProvider()
 
+    /** Monotonic clock shared with screen-capture timestamps. */
+    @JavascriptInterface
+    fun monotonicTimeMs(): Long = if (closed.get()) -1L else SystemClock.elapsedRealtime()
+
     /** Generation token for the active screen-capture binding; changes invalidate in-flight frame groups. */
     @JavascriptInterface
     fun captureContextGeneration(): Long = if (closed.get()) -1L else try {
