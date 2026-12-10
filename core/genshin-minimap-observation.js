@@ -598,6 +598,7 @@
     if(maxObservedDrift>maxDrift)return reject('تحرك المرشح بين الإطارات أكثر من حد الثبات.');
     return {
       available:true,ambiguous:false,stable:true,framesObserved:minFrames,
+      trackedCenters:Object.freeze(centers.map(center=>Object.freeze({x:center.x,y:center.y}))),
       center:{x:centers.reduce((sum,p)=>sum+p.x,0)/centers.length,
         y:centers.reduce((sum,p)=>sum+p.y,0)/centers.length},
       maxObservedDrift,requiresUserConfirmation:true,
@@ -1157,7 +1158,11 @@
     }
     const tracking=trackMarkerAcrossFrames(frames,{minFrames,maxDrift});
     if(!tracking.available)return tracking;
-    return Object.freeze({...tracking,firstFrameCapturedAtMs:frames[0].capturedAtMs,
+    return Object.freeze({...tracking,
+      trackedFrames:Object.freeze(tracking.trackedCenters.map((center,index)=>Object.freeze({
+        frameCapturedAtMs:frames[index].capturedAtMs,center
+      }))),
+      firstFrameCapturedAtMs:frames[0].capturedAtMs,
       latestFrameCapturedAtMs:frames[frames.length-1].capturedAtMs,
       playerIdentityVerified:false,canGuideMovement:false,
       reason:'التتبع ثابت وحديث زمنياً، لكنه يظل مرشحاً بصرياً لا هوية مؤكدة للاعب.'});
@@ -1891,5 +1896,37 @@
     };
   }
 
-  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,corroborateMinimapMarkerDetectors,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  
+
+  function assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration,maxDistance=0.012}={}){
+    const reject=reason=>Object.freeze({available:false,corroborated:false,selectedMarkerMatch:false,
+      playerIdentityVerified:false,canGuideMovement:false,frameCapturedAtMs:null,matchedFrameCount:0,reason});
+    if(!tracking?.available||tracking.stable!==true||!Array.isArray(tracking.trackedFrames)||
+      !Array.isArray(detectorCorroboration)||!Number.isFinite(maxDistance)||maxDistance<=0||maxDistance>0.1)
+      return reject('مسار المرشح أو بيانات توافق الكاشفين غير مكتملة.');
+    if(tracking.trackedFrames.length<3||detectorCorroboration.length!==tracking.trackedFrames.length)
+      return reject('عدد إطارات مسار المرشح لا يطابق عدد نتائج توافق الكاشفين.');
+    let previous=-Infinity;
+    for(let i=0;i<tracking.trackedFrames.length;i++){
+      const tracked=tracking.trackedFrames[i],detected=detectorCorroboration[i];
+      if(!tracked||!Number.isFinite(tracked.frameCapturedAtMs)||tracked.frameCapturedAtMs<=previous||
+        !tracked.center||!Number.isFinite(tracked.center.x)||!Number.isFinite(tracked.center.y))
+        return reject('توقيت أو مركز أحد إطارات مسار المرشح غير صالح.');
+      previous=tracked.frameCapturedAtMs;
+      if(!detected||detected.available!==true||detected.corroborated!==true||
+        detected.frameCapturedAtMs!==tracked.frameCapturedAtMs||!detected.center||
+        !Number.isFinite(detected.center.x)||!Number.isFinite(detected.center.y))
+        return reject('أحد الإطارات لا يملك توافقاً صالحاً ومتزامناً بين الكاشفين.');
+      const distance=Math.hypot(tracked.center.x-detected.center.x,tracked.center.y-detected.center.y);
+      if(distance>maxDistance)
+        return reject('مسار المرشح المختار لا يطابق موقع اتفاق الكاشفين في أحد الإطارات.');
+    }
+    return Object.freeze({available:true,corroborated:true,selectedMarkerMatch:true,
+      playerIdentityVerified:false,canGuideMovement:false,
+      frameCapturedAtMs:tracking.trackedFrames[tracking.trackedFrames.length-1].frameCapturedAtMs,
+      matchedFrameCount:tracking.trackedFrames.length,maxDistance,
+      reason:'تطابق مسار المرشح المختار مع اتفاق الكاشفين في جميع الإطارات؛ يثبت اتساق المسار فقط ولا يثبت هوية اللاعب.'});
+  }
+
+  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,corroborateMinimapMarkerDetectors,assessTrackedMarkerDetectorContinuity,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
