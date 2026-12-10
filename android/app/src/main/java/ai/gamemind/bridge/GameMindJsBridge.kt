@@ -496,12 +496,16 @@ class GameMindJsBridge(
         job.invokeOnCompletion { synchronized(activeJobs) { activeJobs.remove(job) } }
     }
 
-    private fun rejectArabicOcrInstall(id: String, message: String) {
+    private fun rejectArabicOcrInstall(
+        id: String,
+        message: String,
+        isCurrent: () -> Boolean = { true },
+    ) {
         val payload = JSONObject()
             .put("id", id)
             .put("error", message)
             .toString()
-        dispatch("_rejectArabicOcrInstall", payload)
+        dispatch("_rejectArabicOcrInstall", payload, isCurrent)
     }
 
     /** Acquires a lifecycle lease so close/replacement cannot race an active OCR request. */
@@ -638,7 +642,8 @@ class GameMindJsBridge(
     fun cancelGeneration(requestId: String): Boolean {
         if (!REQUEST_ID.matches(requestId)) return false
         val job = synchronized(activeGenerationJobs) { activeGenerationJobs[requestId] } ?: return false
-        return job.cancel(CancellationException("Generation request cancelled by caller"))
+        job.cancel(CancellationException("Generation request cancelled by caller"))
+        return true
     }
 
     /**
