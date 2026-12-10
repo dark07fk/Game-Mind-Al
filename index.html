@@ -759,7 +759,10 @@
               ?diagnostics:null;
             const markerCorroboration=orientationDiagnostics?.detectorCorroboration;
             const sameFrameCorroboration=markerCorroboration&&
-              markerCorroboration.frameCapturedAtMs===frameCapturedAtMs
+              markerCorroboration.frameCapturedAtMs===frameCapturedAtMs&&
+              markerCorroboration.captureGenerationAvailable===true&&
+              Number.isSafeInteger(markerCorroboration.captureGeneration)&&
+              markerCorroboration.captureGeneration===captureGeneration
               ?markerCorroboration:null;
             const attestation=observation?.playerIdentityAttestation;
             const sameFrameAttestation=attestation&&attestation.frameCapturedAtMs===frameCapturedAtMs&&
@@ -1729,14 +1732,19 @@
       const diagnostics=observation.orientationDiagnostics;
       let worldHeadingCandidate=null;
       if(diagnostics&&diagnostics.frameCapturedAtMs===observation.frameCapturedAtMs&&
+        diagnostics.captureGenerationAvailable===true&&
+        Number.isSafeInteger(diagnostics.captureGeneration)&&diagnostics.captureGeneration>=0&&
+        diagnostics.captureGeneration===observation.captureGeneration&&
         diagnostics.frameCount>=3&&typeof api.assessWorldHeadingCandidate==='function'){
         const sequence=diagnostics.brightOrientationSequence;
-        worldHeadingCandidate=api.assessWorldHeadingCandidate({
+        const assessedHeading=api.assessWorldHeadingCandidate({
           orientationSequence:sequence?{...sequence,frameCapturedAtMs:diagnostics.frameCapturedAtMs}:null,
           transform,
           mapIdentity:calibration.mapIdentity,
           frameCapturedAtMs:observation.frameCapturedAtMs
         });
+        worldHeadingCandidate=assessedHeading?{...assessedHeading,
+          captureGenerationAvailable:true,captureGeneration:diagnostics.captureGeneration}:assessedHeading;
       }
       const movementReference=window.latestGenshinManualMovementReference;
       const manualMovementHeadingAssessment=movementReference&&
@@ -1795,15 +1803,19 @@
           reason:'يلزم رصد اتجاه حديث ومعايرة عالمية ومرجع حركة مكتمل.'};
       const diagnostics=observation.orientationDiagnostics;
       if(!diagnostics||diagnostics.frameCapturedAtMs!==observation.frameCapturedAtMs||
-        diagnostics.frameCount<3)
+        diagnostics.captureGenerationAvailable!==true||
+        !Number.isSafeInteger(diagnostics.captureGeneration)||diagnostics.captureGeneration<0||
+        diagnostics.captureGeneration!==observation.captureGeneration||diagnostics.frameCount<3)
         return {available:false,verified:false,canGuideMovement:false,
           reason:'لا توجد سلسلة اتجاه متزامنة من ثلاثة إطارات.'};
-      const candidate=api.assessWorldHeadingCandidate({
+      const assessedCandidate=api.assessWorldHeadingCandidate({
         orientationSequence:diagnostics.brightOrientationSequence
           ?{...diagnostics.brightOrientationSequence,frameCapturedAtMs:diagnostics.frameCapturedAtMs}:null,
         transform,mapIdentity:calibration.mapIdentity,
         frameCapturedAtMs:observation.frameCapturedAtMs
       });
+      const candidate=assessedCandidate?{...assessedCandidate,
+        captureGenerationAvailable:true,captureGeneration:diagnostics.captureGeneration}:assessedCandidate;
       return api.assessUserGuidedHeadingReference({
         worldHeadingCandidate:candidate,movementReference:reference,
         mapIdentity:calibration.mapIdentity
