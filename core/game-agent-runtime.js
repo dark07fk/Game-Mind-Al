@@ -1012,7 +1012,7 @@
     let lastActionFeedback = { status: 'none', detail: 'لم ينفذ الوكيل إجراءً بعد' };
     let lastObservedOcrText = '';
     let lastGestureCompletedAtMs = null;
-    let pausedAtWallClockMs = null;
+    let pausedAtMonotonicMs = null;
     let currentGoal = typeof goal === 'string' ? goal.trim() : '';
     const visitedMapCandidateIds = new Set();
     let latestMapCandidateIds = new Set();
@@ -2340,7 +2340,8 @@
       pause: () => {
         const paused=agent.pause();
         if(paused){
-          pausedAtWallClockMs=Date.now();
+          pausedAtMonotonicMs=Number(provider.getMonotonicTimeMs?.());
+          if(!Number.isFinite(pausedAtMonotonicMs)||pausedAtMonotonicMs<0)pausedAtMonotonicMs=null;
           try{onInputDisarm();}catch(_){}
         }
         return paused;
@@ -2349,16 +2350,18 @@
         if(agent.getStatus().state!==agentCore.STATES.PAUSED)return false;
         const frame=provider.getLatestFrameDataUrl();
         const capturedAt=Number(provider.getLatestFrameCapturedAtMs?.());
-        const frameAgeMs=Date.now()-capturedAt;
-        if(!isInputArmed()||!Number.isFinite(pausedAtWallClockMs)||
-           !Number.isFinite(capturedAt)||capturedAt<=pausedAtWallClockMs||
+        const nowMonotonicMs=Number(provider.getMonotonicTimeMs?.());
+        const frameAgeMs=nowMonotonicMs-capturedAt;
+        if(!isInputArmed()||!Number.isFinite(pausedAtMonotonicMs)||
+           !Number.isFinite(nowMonotonicMs)||nowMonotonicMs<0||
+           !Number.isFinite(capturedAt)||capturedAt<=pausedAtMonotonicMs||
            typeof frame!=='string'||!frame.startsWith('data:image/')||frame.length<=20||
            !Number.isFinite(frameAgeMs)||frameAgeMs<0||frameAgeMs>1500){
           lastActionFeedback={status:'resume_requires_fresh_frame_and_manual_arm',
             detail:'لا يمكن الاستئناف: فعّل التحكم يدوياً بعد الإيقاف المؤقت وانتظر إطار شاشة جديداً وحديثاً.'};
           return false;
         }
-        pausedAtWallClockMs=null;
+        pausedAtMonotonicMs=null;
         return agent.resume();
       },
       stop: () => agent.stop(),
