@@ -196,3 +196,17 @@ test('scopes confirmed marker lookup to the requested region, map, and type befo
   assert.match(lookup,/store\.list\(\{region,mapId,type:confirmedType\}\)/);
   assert.doesNotMatch(lookup,/store\.list\(\)/);
 });
+
+test('provides direct marker ID reads for small calibration reference sets',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  assert.match(source,/async function getMarkersByIds\(ids\)/);
+  assert.match(source,/unique\.map\(id=>requestResult\(tx\.objectStore\(MARKERS\)\.get\(id\)\)\)/);
+  assert.match(source,/getMarkersByIds,getMarkerStatuses/);
+  const ui=fs.readFileSync(require('node:path').join(__dirname,'../core/genshin-map-catalog-ui.js'),'utf8');
+  const start=ui.indexOf('window.matchGenshinCalibrationAnchorsToCatalog');
+  const end=ui.indexOf('window.assessGenshinWaypointFromPlayerPosition',start);
+  const matching=ui.slice(start,end);
+  assert.match(matching,/store\.getMarkersByIds\(referenceIds\)/);
+  assert.doesNotMatch(matching,/store\.list\(\)/);
+});
