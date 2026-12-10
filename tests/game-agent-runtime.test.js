@@ -2304,6 +2304,16 @@ test('classifies ledge approach and clearance as traversal transitions requiring
   assert.equal(approach.state,'ledge_transition_candidate');
   assert.equal(approach.transitionCandidate,true);
 
+  const atLedge = classifyTraversalMovementState({
+    framesUsed:3,
+    status:'repeated_climbing_visual_candidate',
+    movementMode:'climbing',
+    ledgeTransitionCandidate:false,
+    ledgeTransitionStatus:'ledge_contact_persisting'
+  });
+  assert.equal(atLedge.state,'ledge_transition_candidate');
+  assert.equal(atLedge.transitionCandidate,true);
+
   const cleared = classifyTraversalMovementState({
     framesUsed:3,
     status:'repeated_mode_candidate',
