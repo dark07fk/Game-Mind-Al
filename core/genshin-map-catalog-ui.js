@@ -161,7 +161,7 @@
         const region=window.GenshinRegions.find(regionId);
         if(!region)return [];
         const aliases=[region.id,region.name,region.label].map(value=>window.GenshinMapIdentityObserver.normalize(value));
-        const markers=await store.list();
+        const markers=await store.list({regions:[region.id,region.name,region.label].filter(value=>typeof value==='string'&&value)});
         const floors=new Map();
         for(const marker of markers){
           if(typeof marker.floor!=='string'||!marker.floor.trim())continue;
