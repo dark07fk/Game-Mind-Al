@@ -154,6 +154,24 @@ test('surfaces only a same-frame manual minimap projection as unverified positio
   assert.equal(changedGenerationPerception.playerIdentityAttestation,null);
 });
 
+test('rejects a minimap projection from a different capture generation',async()=>{
+  const provider=makeProvider();
+  provider.getCaptureContextGeneration=()=>4;
+  provider.getMinimapPositionProjection=async()=>({
+    available:true,captureGenerationAvailable:true,captureGeneration:3,
+    mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100
+  });
+  const runtime=createGameMindAgentRuntime({goal:'استكشف المنطقة',provider,touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'}}),
+    isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  const perception=await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.positionAssessment.status,'unavailable');
+  assert.equal(perception.positionAssessment.verified,false);
+  assert.equal(perception.positionAssessment.canGuideMovement,false);
+});
+
 test('rejects a minimap projection when its map identity differs from calibration', async () => {
   const provider=makeProvider();
   provider.getMinimapPositionProjection=async()=>({
