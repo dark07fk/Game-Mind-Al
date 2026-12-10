@@ -484,7 +484,7 @@ class GameMindJsBridge(
             try {
                 val output = StringBuilder()
                 inferenceMutex.withLock {
-                    engine.sendUserPrompt(prompt).collect { token ->
+                    engine.sendUserPrompt(prompt, predictLength = 384).collect { token ->
                         currentCoroutineContext().ensureActive()
                         if (output.length + token.length > MAX_TEXT_OUTPUT_CHARS) {
                             throw IllegalStateException("Text output exceeded its limit")
