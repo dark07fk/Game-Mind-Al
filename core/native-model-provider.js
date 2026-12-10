@@ -296,6 +296,16 @@ function createNativeModelProvider({
     return typeof encoded === 'string' && encoded ? `data:image/jpeg;base64,${encoded}` : null;
   }
 
+  function getMonotonicTimeMs() {
+    if (disposed || typeof nativeApi.monotonicTimeMs !== 'function') return null;
+    try {
+      const value = Number(nativeApi.monotonicTimeMs());
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function dispose() {
     if (disposed) return;
     gameInputEnabled=false;
@@ -320,7 +330,7 @@ function createNativeModelProvider({
   }
 
   return { generateText, recognizeLatestFrame, analyzeLatestFrame, installArabicOcrModels,
-    listOcrBackends, selectOcrBackend, setGameInputEnabled, executeGameAction, waitForGestureCompletion, getLatestFrameDataUrl, isVisionReady, dispose };
+    listOcrBackends, selectOcrBackend, setGameInputEnabled, executeGameAction, waitForGestureCompletion, getLatestFrameDataUrl, getMonotonicTimeMs, isVisionReady, dispose };
 }
 return { createNativeModelProvider };
 });
