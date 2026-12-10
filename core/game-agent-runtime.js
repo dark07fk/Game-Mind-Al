@@ -1338,6 +1338,40 @@
     };
     const plan = async (perception, { signal } = {}) => {
       const combatGate=perception.combatActionGate||classifyCombatActionGate(perception.combatUiState);
+      // Keep planning context bounded without dropping safety attestations or frame identity.
+      // Large OCR/vision payloads are clipped at field boundaries, never mid-JSON.
+      const planningEvidence = {
+        text: String(perception.text || '').slice(0, 3000),
+        lines: Array.isArray(perception.lines) ? perception.lines.slice(0, 32).map(line => ({
+          text: String(line?.text || '').slice(0, 240),
+          confidence: Number.isFinite(line?.confidence) ? line.confidence : null
+        })) : [],
+        visual: String(perception.visual || '').slice(0, 3000),
+        visionReady: perception.visionReady === true,
+        sceneState: perception.sceneState || 'unknown',
+        frameCapturedAtMs: perception.frameCapturedAtMs ?? null,
+        captureGeneration: perception.captureGeneration ?? null,
+        minimapIdentityAssessment: perception.minimapIdentityAssessment || null,
+        positionAssessment: perception.positionAssessment || null,
+        orientationAssessment: perception.orientationAssessment || null,
+        headingAssessment: perception.headingAssessment || null,
+        markerCorroboration: perception.markerCorroboration || null,
+        playerIdentityAttestation: perception.playerIdentityAttestation || null,
+        combatUiState: perception.combatUiState || null,
+        combatActionGate: combatGate,
+        combatStatusSignals: perception.combatStatusSignals || null,
+        healthBarAnalysis: perception.healthBarAnalysis || null,
+        enemyCombatAssessment: perception.enemyCombatAssessment || null,
+        calibratedCombatControls: perception.calibratedCombatControls || null,
+        combatCompletionEvidence: perception.combatCompletionEvidence || null,
+        activeTaskStep: perception.activeTaskStep || null,
+        mapCandidates: Array.isArray(perception.mapCandidates) ? perception.mapCandidates.slice(0, 8) : [],
+        sessionMemory: perception.sessionMemory || null
+      };
+      const planningEvidenceJson = JSON.stringify(planningEvidence);
+      if (planningEvidenceJson.length > 10000) {
+        throw new Error('بيانات الإدراك المنظمة تجاوزت حد التخطيط الآمن؛ أوقف التخطيط بدلاً من إسقاط أدلة التحقق.');
+      }
       if(combatGate.allowGameInput!==true)return {type:'wait',durationMs:500};
       const prompt = [
         'أنت وكيل يتحكم في لعبة على شاشة Android.',
@@ -1359,7 +1393,7 @@
         'لا تستنتج أسماء المهام أو نقاط الطريق أو عناصر العالم من المعرفة العامة وحدها؛ استخدم ما يظهر في الإطار الحالي فقط، وميّز بين النص المقروء والوصف البصري غير المؤكد.',
         'ملاحظات ما بعد الإجراء السابق (تغير نصي لا يثبت نجاح هدف اللعبة): ' + JSON.stringify(lastActionFeedback),
         'إذا كانت sceneState تساوي loading أو menu أو dialogue فلا تنفذ أي إدخال يغيّر اللعبة؛ أعد wait قصيراً ثم أعد الملاحظة. لا تفترض أن ظهور قائمة أو حوار يعني أن اختياراً مناسباً للهدف ظاهر.', 
-        'حالة OCR والرؤية: ' + JSON.stringify(perception)
+        'حالة OCR والرؤية المنظمة والمحدودة: ' + planningEvidenceJson
       ].join('\n');
       // A malformed model response is a planning failure, not an action.
       // Retry generation once with stricter JSON guidance; execution remains downstream
