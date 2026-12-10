@@ -639,7 +639,7 @@
 
 
   function summarizeBrightMarkerOrientationAcrossFrames(frameResults,{
-    minFrames=3,maxAxisDeviationDegrees=18,minPolarityAgreement=0.67
+    minFrames=3,maxAxisDeviationDegrees=18,minPolarityAgreement=0.67,maxFrameGapMs=750
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,framesObserved:0,
       polarityAgreement:null,axisMeanDegrees:null,axisDeviationDegrees:null,
@@ -647,10 +647,15 @@
     if(!Array.isArray(frameResults)||!Number.isInteger(minFrames)||minFrames<2||
       frameResults.length<minFrames||!Number.isFinite(maxAxisDeviationDegrees)||
       maxAxisDeviationDegrees<=0||maxAxisDeviationDegrees>90||
-      !Number.isFinite(minPolarityAgreement)||minPolarityAgreement<0.5||minPolarityAgreement>1)
+      !Number.isFinite(minPolarityAgreement)||minPolarityAgreement<0.5||minPolarityAgreement>1||
+      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||maxFrameGapMs>5000)
       return reject('عدد الإطارات أو حدود ثبات الاتجاه الشكلي غير صالحة.');
     const frames=frameResults.slice(-minFrames);
-    if(frames.some(frame=>!frame||!Array.isArray(frame.candidates)||frame.candidates.length!==1))
+    if(frames.some((frame,index)=>!Number.isFinite(frame?.capturedAtMs)||
+      (index>0&&(frame.capturedAtMs<=frames[index-1].capturedAtMs||
+        frame.capturedAtMs-frames[index-1].capturedAtMs>maxFrameGapMs))))
+      return reject('توقيت الإطارات مفقود أو غير متزايد أو يفوق الحد الزمني المسموح.');
+    if(frames.some(frame=>!Array.isArray(frame.candidates)||frame.candidates.length!==1))
       return reject('يجب وجود مرشح ساطع واحد بالضبط في كل إطار؛ تعدد المرشحين أو غيابهم يجعل المقارنة ملتبسة.');
     const candidates=frames.map(frame=>frame.candidates[0]);
     if(candidates.some(candidate=>!Number.isFinite(candidate.orientationAxisDegrees)||
