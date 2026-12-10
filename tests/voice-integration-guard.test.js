@@ -311,7 +311,8 @@ test('stopping the gameplay agent also cancels active voice capture, pending tra
   assert.ok(stopBody.includes('gameplayAgent?gameplayAgent.stop()'));
   assert.ok(stopBody.includes('Promise.all('));
   const session = read('core/voice-session.js');
-  assert.ok(session.includes('if(previous===STATE.STARTING){'));\n  assert.ok(session.includes('else if(previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING){'));
+  assert.ok(session.includes('if(previous===STATE.STARTING){'));
+  assert.ok(session.includes('else if(previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING){'));
   assert.ok(session.includes('if(previous===STATE.SPEAKING){try{await stopSpeech();}catch(_){}}'));
 });
 
