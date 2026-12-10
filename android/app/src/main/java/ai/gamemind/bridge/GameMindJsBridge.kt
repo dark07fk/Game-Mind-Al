@@ -264,13 +264,12 @@ class GameMindJsBridge(
             mapIdentityJson.length !in 2..1024 || frameCapturedAtMs <= 0L ||
             captureGeneration < 0L
         ) return false
-        if (!activeMinimapRequests.compareAndSet(0, 1)) return false
         val identity = try {
             JSONObject(mapIdentityJson).let { value ->
                 listOf("mapId", "region", "floor").all { value.optString(it).isNotBlank() }
             }
         } catch (_: Exception) { false }
-        if (!identity) return false
+        if (!identity || !activeMinimapRequests.compareAndSet(0, 1)) return false
 
         scope.launch(Dispatchers.Default) {
             try {
