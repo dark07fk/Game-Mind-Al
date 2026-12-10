@@ -766,6 +766,24 @@ test('rejects stale chromatic frames and changing candidate colors',()=>{
  assert.equal(analyzeChromaticCandidateSequence(changed,{nowCapturedAtMs:250}).available,false);
 });
 
+test('rejects unavailable ambiguous and truncated frames in direct chromatic analysis',()=>{
+ const {analyzeChromaticCandidateSequence,analyzeChromaticCandidateSetAcrossFrames}=require('../core/genshin-minimap-observation');
+ const candidate={center:{x:0.4,y:0.5},meanColor:{r:200,g:80,b:50},aspectRatio:1,pixelArea:10};
+ const makeFrames=flags=>[100,200,300].map((capturedAtMs,index)=>({
+  capturedAtMs,candidates:[candidate],...(index===1?flags:{})
+ }));
+ for(const flags of [{available:false},{scanComplete:false},{ambiguous:true},{truncated:true},{diagnostics:{truncated:true}}]){
+  const sequence=analyzeChromaticCandidateSequence(makeFrames(flags),{nowCapturedAtMs:350});
+  assert.equal(sequence.available,false);
+  assert.equal(sequence.ambiguous,true);
+  const set=analyzeChromaticCandidateSetAcrossFrames(makeFrames(flags));
+  assert.equal(set.available,false);
+  assert.equal(set.ambiguous,true);
+  assert.equal(set.playerIdentityVerified,false);
+  assert.equal(set.canGuideMovement,false);
+ }
+});
+
 test('extracts chromatic minimap blobs with geometry and color descriptors without naming icons',()=>{
  const {findChromaticMarkerCandidates}=require('../core/genshin-minimap-observation');
  const width=20,height=20,data=new Uint8ClampedArray(width*height*4);
