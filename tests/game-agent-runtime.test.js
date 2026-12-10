@@ -2292,6 +2292,34 @@ test('minimap identity readiness requires calibrated map, region, floor, and a f
 });
 
 
+
+test('classifies ledge approach and clearance as traversal transitions requiring a pause', () => {
+  const approach = classifyTraversalMovementState({
+    framesUsed:3,
+    status:'repeated_grounded_visual_candidate',
+    movementMode:'grounded',
+    ledgeTransitionCandidate:true,
+    ledgeTransitionStatus:'approach_to_ledge_candidate'
+  });
+  assert.equal(approach.state,'ledge_transition_candidate');
+  assert.equal(approach.transitionCandidate,true);
+
+  const cleared = classifyTraversalMovementState({
+    framesUsed:3,
+    status:'repeated_mode_candidate',
+    movementMode:'grounded',
+    ledgeTransitionCandidate:false,
+    ledgeTransitionStatus:'ledge_cleared_candidate'
+  });
+  assert.equal(cleared.state,'ledge_transition_candidate');
+  assert.equal(cleared.transitionCandidate,true);
+
+  assert.equal(assessTraversalSafetyPolicy(
+    {status:'repeated_climbing_visual_candidate',framesUsed:3,movementMode:'climbing'},
+    approach
+  ).forceWait,true);
+});
+
 test('climbing safety policy pauses across transitions and critical stamina, and limits low-stamina movement', () => {
   const climbing = {
     status:'repeated_climbing_visual_candidate',
