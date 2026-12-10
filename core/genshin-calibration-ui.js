@@ -572,13 +572,17 @@
             throw new Error('لا يوجد تحليل حديث مطابق لهوية الخريطة الحالية.');
           const samples=latestTrackingResult.markerReferenceFrames;
           if(!Array.isArray(samples)||samples.length<3||samples.some(item=>
-            !Number.isFinite(item.frameCapturedAtMs)||item.shapeDescriptor?.version!==1))
-            throw new Error('العينة الحالية غير مكتملة أو لا تحتوي أوصافاً شكلية صالحة.');
+            !Number.isFinite(item.frameCapturedAtMs)||item.shapeDescriptor?.version!==1||
+            item.colorDescriptor?.version!==1||!item.colorDescriptor.chromaticity))
+            throw new Error('العينة الحالية غير مكتملة؛ يلزم وصفا الشكل واللون في كل إطار.');
           markerReferenceFrames=Object.freeze(samples.map(item=>Object.freeze({
-            frameCapturedAtMs:item.frameCapturedAtMs,shapeDescriptor:Object.freeze({...item.shapeDescriptor})})));
+            frameCapturedAtMs:item.frameCapturedAtMs,
+            shapeDescriptor:Object.freeze({...item.shapeDescriptor}),
+            colorDescriptor:Object.freeze({...item.colorDescriptor,
+              chromaticity:Object.freeze({...item.colorDescriptor.chromaticity})})})));
           markerReferenceIdentity=Object.freeze({...trackingIdentitySnapshot});
           overlay.querySelector('[data-compare-marker-reference]').disabled=true;
-          status.textContent='حُفظت عينة شكلية من '+markerReferenceFrames.length+' إطارات في الذاكرة المؤقتة لهذه الجلسة فقط. أجرِ تحليلاً جديداً للمقارنة؛ هذا لا يثبت هوية اللاعب.';
+          status.textContent='حُفظت عينة شكلية ولونية من '+markerReferenceFrames.length+' إطارات في الذاكرة المؤقتة لهذه الجلسة فقط. أجرِ تحليلاً جديداً للمقارنة؛ هذا لا يثبت هوية اللاعب.';
         }catch(error){status.textContent=error.message;}
       };
       overlay.querySelector('[data-compare-marker-reference]').onclick=()=>{
@@ -593,10 +597,14 @@
           if(!Array.isArray(current)||current.some(item=>markerReferenceFrames.some(reference=>
             reference.frameCapturedAtMs===item.frameCapturedAtMs)))
             throw new Error('يجب أن تأتي العينة الحالية من إطارات جديدة غير إطارات المرجع.');
-          const comparison=window.GameMindGenshinMinimapObservation.assessMarkerReferenceSequence({
-            frames:current,referenceFrames:markerReferenceFrames,minFrames:3});
-          status.textContent=comparison.reason+'\\nالإطارات المتشابهة: '+comparison.matchedFrameCount+'/'+comparison.requiredFrameCount+
-            '.\\nتنبيه: لا يثبت هذا التشابه هوية اللاعب ولا يفعّل الحركة.';
+          if(current.some(item=>item.shapeDescriptor?.version!==1||
+            item.colorDescriptor?.version!==1||!item.colorDescriptor.chromaticity))
+            throw new Error('أوصاف الشكل واللون غير مكتملة في التحليل الحالي؛ رُفضت المقارنة.');
+          const comparison=window.GameMindGenshinMinimapObservation.assessCombinedMarkerReferenceMatch({
+            candidateSequences:[{id:'selected-session-candidate',frames:current}],
+            referenceFrames:markerReferenceFrames,minFrames:3});
+          status.textContent=comparison.reason+'\\nعدد المرشحين المطابقين: '+comparison.matchCount+
+            '.\\nتنبيه: التشابه الهندسي واللوني لا يثبت هوية اللاعب ولا يفعّل الحركة.';
         }catch(error){status.textContent=error.message;}
       };
       analyzeButton.onclick = async () => {
