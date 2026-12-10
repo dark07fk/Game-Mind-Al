@@ -593,6 +593,8 @@
           if(!latestTrackingResult||!trackingIdentitySnapshot||
             !sameTrackingIdentity(trackingIdentitySnapshot,markerReferenceIdentity))
             throw new Error('أجرِ تحليلاً جديداً ضمن هوية الخريطة نفسها قبل المقارنة.');
+          if(latestTrackingResult.candidateScansComplete!==true)
+            throw new Error('اكتُشف اقتطاع أو نقص في مسح المرشحين؛ رُفضت المقارنة المرجعية لهذه الجلسة.');
           const current=latestTrackingResult.markerReferenceFrames;
           if(!Array.isArray(current)||current.some(item=>markerReferenceFrames.some(reference=>
             reference.frameCapturedAtMs===item.frameCapturedAtMs)))
