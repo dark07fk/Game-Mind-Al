@@ -1680,7 +1680,12 @@
               window.latestGenshinWorldAnchors=null;
               return {available:false,reason:'بيانات معايرة العالم المحفوظة ناقصة أو غير صالحة؛ حُذفت.'};
             }
-          }catch(error){return {available:false,reason:'تعذر إعادة التحقق من نقاط معايرة العالم المحفوظة: '+error.message};}
+          }catch(error){
+            try{localStorage.removeItem('game-mind-genshin-world-anchors-v1');}catch(_){}
+            window.latestGenshinWorldTransform=null;
+            window.latestGenshinWorldAnchors=null;
+            return {available:false,reason:'تعذر إعادة التحقق من نقاط معايرة العالم المحفوظة؛ أُزيلت البيانات غير الصالحة: '+error.message};
+          }
         }
       }
       if(!observation)return {available:false,reason:'لا يوجد رصد حديث لمؤشر اللاعب.'};
