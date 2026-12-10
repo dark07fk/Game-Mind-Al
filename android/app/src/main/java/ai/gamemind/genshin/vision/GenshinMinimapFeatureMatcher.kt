@@ -264,7 +264,13 @@ class GenshinMinimapFeatureMatcher(
         layer: ReferenceLayer,
     ): IndexedLayer? {
         val cached = indexedLayer
-        if (cached?.source === layer) return cached
+        if (cached != null &&
+            cached.source.layerId == layer.layerId &&
+            cached.source.mapId == layer.mapId &&
+            cached.source.region == layer.region &&
+            cached.source.floor == layer.floor &&
+            cached.source.grayMap === layer.grayMap
+        ) return cached
         cached?.close()
         indexedLayer = null
 
