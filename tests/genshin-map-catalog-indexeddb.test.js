@@ -10,7 +10,7 @@ test('requires IndexedDB instead of silently falling back to localStorage',()=>{
 test('exposes asynchronous catalog operations when an IndexedDB provider exists',()=>{
   const provider={open(){return {}}};
   const store=createGenshinMapCatalogIndexedDBStore({indexedDB:provider});
-  assert.equal(DB_VERSION,2,'existing databases migrate to marker-status schema v2');
+  assert.equal(DB_VERSION,3,'existing databases migrate to the mapId index schema v3');
   for(const method of ['load','list','importData','findObjectiveCandidates','stats','getMarkerStatuses','getAllMarkerStatuses','setMarkerStatus','statsByRegionType','exportData']){
     assert.equal(typeof store[method],'function');
   }
@@ -41,7 +41,7 @@ test('releases the cached IndexedDB connection when another context upgrades the
 test('updates imported marker records while keeping progress statuses in a separate store',()=>{
   const fs=require('node:fs');
   const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
-  assert.match(source,/const known=new Set\(existing\);\s*let added=0,updated=0;/);
+  assert.match(source,/const known=new Set\\\(existingById.keys\\\(\\\)\\\);/);
   assert.match(source,/if\(known\.has\(marker\.id\)\)updated\+\+;\s*else\{added\+\+;known\.add\(marker\.id\);\}\s*markerStore\.put\(\{\.\.\.marker\}\);/);
   assert.match(source,/return \{added,updated,total:known\.size,source:doc\.source\.name\};/);
   assert.match(source,/const db=await open\(\),tx=db\.transaction\(\[MARKERS,SOURCES\],'readwrite'\)/);
@@ -64,4 +64,26 @@ test('loads large official map source files sequentially instead of retaining fi
   const source=fs.readFileSync(require('node:path').join(__dirname,'../core/genshin-map-catalog-ui.js'),'utf8');
   assert.match(source,/for\(const key of keys\)\{\s*const raw=await readFile\(\$\(fileIds\[key\]\)\.files\[0\]\);\s*sourceFiles\[key\]=window\.GenshinOfficialMapAdapter\.parseRecords\(raw,key\);\s*\}/);
   assert.doesNotMatch(source,/Promise\.all\(keys\.map\(key=>readFile/);
+});
+
+
+test('indexes map IDs and queries only matching markers through a cursor',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  assert.match(source,/const DB_VERSION=3/);
+  assert.match(source,/createIndex\('mapId','mapId'/);
+  assert.match(source,/store\.index\('mapId'\)\.openCursor\(root\.IDBKeyRange\.only\(Number\(filters\.mapId\)\)\)/);
+  assert.match(source,/const marker=cursor\.value;[\s\S]*?cursor\.continue\(\);/);
+  assert.doesNotMatch(source,/async function list\(filters=\{\}\)\{[\s\S]*?getAll\(\)/);
+});
+
+test('aggregates region progress with cursors instead of loading all marker and status rows',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  const start=source.indexOf('async function statsByRegionType');
+  const end=source.indexOf('async function exportData',start);
+  const stats=source.slice(start,end);
+  assert.match(stats,/markerStore\.openCursor\(\)/);
+  assert.match(stats,/statusStore\.get\(marker\.id\)/);
+  assert.doesNotMatch(stats,/getAll\(\)/);
 });
