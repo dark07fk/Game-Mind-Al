@@ -13,15 +13,23 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class CrashReportActivity : Activity() {
-    private lateinit var report: File
+    private lateinit var crashReport: File
+    private lateinit var diagnosticReport: File
     private lateinit var results: TextView
     private lateinit var summary: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        report = File(filesDir, "diagnostics/latest-crash.txt")
+        val diagnosticsDir = File(filesDir, "diagnostics")
+        if (!diagnosticsDir.exists()) diagnosticsDir.mkdirs()
+        crashReport = File(diagnosticsDir, "latest-crash.txt")
+        diagnosticReport = File(diagnosticsDir, "latest-checks.txt")
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 28, 24, 24)
@@ -43,9 +51,13 @@ class CrashReportActivity : Activity() {
             text = "إعادة الفحص"
             setOnClickListener { runDiagnostics() }
         }
-        val share = Button(this).apply {
+        val shareChecks = Button(this).apply {
+            text = "مشاركة تقرير الفحص"
+            setOnClickListener { shareReport(diagnosticReport, "Game-Mind-Al diagnostic report") }
+        }
+        val shareCrash = Button(this).apply {
             text = "مشاركة تقرير العطل"
-            setOnClickListener { shareCrashReport() }
+            setOnClickListener { shareReport(crashReport, "Game-Mind-Al crash report") }
         }
         val openApp = Button(this).apply {
             text = "فتح التطبيق الرئيسي"
@@ -60,7 +72,8 @@ class CrashReportActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         root.addView(refresh)
-        root.addView(share)
+        root.addView(shareChecks)
+        root.addView(shareCrash)
         root.addView(openApp)
         setContentView(ScrollView(this).apply { addView(root) })
         runDiagnostics()
@@ -86,6 +99,7 @@ class CrashReportActivity : Activity() {
             }
         }
 
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date())
         add("تشغيل الفاحص", "سليم", "واجهة التشخيص تعمل")
         add("إصدار Android", "سليم", "SDK ${Build.VERSION.SDK_INT} / ${Build.VERSION.RELEASE}")
 
@@ -142,14 +156,15 @@ class CrashReportActivity : Activity() {
             if (accessibilityEnabled) "الخدمة مفعّلة في إعدادات Android"
             else "الخدمة غير مفعّلة أو لم يمنحها المستخدم الإذن")
 
-        add("سجل الأعطال", if (report.isFile) "تحذير" else "سليم",
-            if (report.isFile) "يوجد تقرير عطل محفوظ محلياً" else "لا يوجد تقرير عطل محفوظ")
+        add("سجل الأعطال", if (crashReport.isFile) "تحذير" else "سليم",
+            if (crashReport.isFile) "يوجد تقرير عطل محفوظ محلياً" else "لا يوجد تقرير عطل محفوظ")
 
         lines += ""
         lines += "فحوص تتطلب تشغيل التطبيق الرئيسي:"
         lines += "• اتصال JavaScript Bridge وخدمة التقاط الشاشة لا يمكن تأكيدهما من شاشة التشخيص وحدها."
         lines += "• جاهزية النموذج المحلي وOCR ومعايرة اللمس تحتاج فحصاً أثناء تشغيل ميزاتها."
         lines += "• لا ينفذ هذا الفاحص أي إيماءات أو أوامر داخل اللعبة."
+        lines += "• لا يسجل صور الشاشة أو نص OCR أو إحداثيات اللمس."
         lines += "• لا يرسل أي بيانات تلقائياً؛ المشاركة تتم فقط عند ضغطك على الزر."
 
         summary.text = when {
@@ -157,19 +172,31 @@ class CrashReportActivity : Activity() {
             warnings > 0 -> "النتيجة: لا توجد أخطاء مؤكدة، مع $warnings تحذيرات"
             else -> "النتيجة: الفحوص الأساسية سليمة"
         }
-        results.text = lines.joinToString("\n")
+        results.text = "وقت الفحص: $timestamp\n" + lines.joinToString("\n")
+
+        runCatching {
+            diagnosticReport.writeText(
+                "Game-Mind-Al diagnostic report\n" +
+                    "Time: $timestamp\n" +
+                    "Summary: $errors errors, $warnings warnings\n\n" +
+                    lines.joinToString("\n"),
+                Charsets.UTF_8
+            )
+        }.onFailure {
+            summary.text = summary.text.toString() + "\nتعذر حفظ التقرير محلياً."
+        }
     }
 
-    private fun shareCrashReport() {
-        if (!report.isFile) {
-            summary.text = "لا يوجد تقرير عطل لمشاركته."
+    private fun shareReport(file: File, subject: String) {
+        if (!file.isFile) {
+            summary.text = "لا يوجد تقرير محفوظ لمشاركته."
             return
         }
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Game-Mind-Al crash report")
-            putExtra(Intent.EXTRA_TEXT, report.readText(Charsets.UTF_8))
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, file.readText(Charsets.UTF_8))
         }
-        startActivity(Intent.createChooser(send, "مشاركة تقرير العطل"))
+        startActivity(Intent.createChooser(send, "مشاركة التقرير"))
     }
 }
