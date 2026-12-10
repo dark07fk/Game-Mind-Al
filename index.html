@@ -751,7 +751,12 @@
             // Request native camera-sector diagnostics independently when world projection
             // returned early or did not carry camera evidence for this exact frame.
             let cameraOrientation=result?.cameraOrientation||null;
-            if(!cameraOrientation&&typeof window.requestGenshinMinimapCandidate==='function'){
+            // A frame-local unavailable candidate may still carry a valid three-frame
+            // temporal rotation estimate; request the independent native path unless
+            // either source already contains usable single-frame or temporal evidence.
+            if((!cameraOrientation||
+              (cameraOrientation.available!==true&&cameraOrientation.temporal?.available!==true))&&
+              typeof window.requestGenshinMinimapCandidate==='function'){
               try{
                 const nativeResult=await window.requestGenshinMinimapCandidate();
                 const nativeIdentity=nativeResult?.mapIdentity;
@@ -763,7 +768,8 @@
                   nativeIdentity?.mapId===mapIdentity.mapId&&
                   nativeIdentity?.region===mapIdentity.region&&
                   nativeIdentity?.floor===mapIdentity.floor&&
-                  nativeCamera?.available===true){
+                  nativeCamera&&
+                  (nativeCamera.available===true||nativeCamera.temporal?.available===true)){
                   const temporal=nativeCamera.temporal||{};
                   const temporalWindowValid=temporal.available===true&&temporal.frameCount===3&&
                     Number.isSafeInteger(temporal.firstFrameCapturedAtMs)&&
