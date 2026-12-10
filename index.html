@@ -760,6 +760,9 @@
               ?markerCorroboration:null;
             const attestation=observation?.playerIdentityAttestation;
             const sameFrameAttestation=attestation&&attestation.frameCapturedAtMs===frameCapturedAtMs&&
+              attestation.captureGenerationAvailable===true&&
+              Number.isSafeInteger(attestation.captureGeneration)&&attestation.captureGeneration>=0&&
+              attestation.captureGeneration===captureGeneration&&
               attestation.mapIdentity?.mapId===mapIdentity.mapId&&
               attestation.mapIdentity?.region===mapIdentity.region&&
               attestation.mapIdentity?.floor===mapIdentity.floor&&
