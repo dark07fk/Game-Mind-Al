@@ -1805,6 +1805,15 @@
               ?{available:perception.orientationAssessment.nativeCameraRotationCandidate.available===true,
                 angleDegrees:Number.isFinite(perception.orientationAssessment.nativeCameraRotationCandidate.angleDegrees)?perception.orientationAssessment.nativeCameraRotationCandidate.angleDegrees:null,
                 peakScore:Number.isFinite(perception.orientationAssessment.nativeCameraRotationCandidate.peakScore)?perception.orientationAssessment.nativeCameraRotationCandidate.peakScore:0,
+                temporalAvailable:perception.orientationAssessment.nativeCameraRotationCandidate.temporalAvailable===true&&
+                  perception.orientationAssessment.nativeCameraRotationCandidate.temporalFrameCount===3,
+                temporalFrameCount:Number.isSafeInteger(perception.orientationAssessment.nativeCameraRotationCandidate.temporalFrameCount)
+                  ?Math.max(0,Math.min(3,perception.orientationAssessment.nativeCameraRotationCandidate.temporalFrameCount)):0,
+                temporalNetRotationDegrees:Number.isFinite(perception.orientationAssessment.nativeCameraRotationCandidate.temporalNetRotationDegrees)
+                  ?Math.max(-180,Math.min(180,perception.orientationAssessment.nativeCameraRotationCandidate.temporalNetRotationDegrees)):null,
+                temporalMedianPeakScore:Number.isFinite(perception.orientationAssessment.nativeCameraRotationCandidate.temporalMedianPeakScore)
+                  ?Math.max(0,Math.min(1000000,perception.orientationAssessment.nativeCameraRotationCandidate.temporalMedianPeakScore)):0,
+                temporalReason:String(perception.orientationAssessment.nativeCameraRotationCandidate.temporalReason||'unavailable').slice(0,120),
                 verified:false,cameraRotationVerified:false,facingDirectionAvailable:false,playerIdentityVerified:false,canGuideMovement:false}
               :null,
             facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false}
@@ -1921,6 +1930,7 @@
         'combatVisionAssessment يصف صناديق أجسام مرشحة من إطار واحد، بينما enemyTargetSequence يلخص التطابق المكاني التقريبي عبر ثلاثة إطارات متتابعة. التكرار لا يثبت هوية العدو أو اتجاهه أو موقعه العالمي؛ لا تستخدم أيّاً منهما وحده لتوجيه الكاميرا أو القتال. تبقى verified:false وcanGuideCamera:false وcanGuideCombat:false. إذا ظهر مرشح مستمر، اطلب ملاحظة بصرية أحدث وتحققاً مستقلاً من اتجاه الكاميرا بدلاً من إصدار حركة تصويب.',
         'تسلسل مرشحات أجسام الخصوم: '+JSON.stringify(perception.enemyTargetSequence||{status:'unavailable',persistentTargets:[],verified:false,canGuideCamera:false,canGuideCombat:false}),
         'أدلة اتجاه الكاميرا الحالية: '+JSON.stringify({orientation:perception.orientationAssessment||null,heading:perception.headingAssessment||null,markerCorroboration:perception.markerCorroboration||null,playerIdentity:perception.playerIdentityAttestation||null}),
+        'تسلسل دوران قطاع الرؤية في الخريطة المصغرة هو مؤشر دوران كاميرا تشخيصي من ثلاثة إطارات فقط؛ temporalNetRotationDegrees يصف تغير قطاع الرؤية لا اتجاه مواجهة اللاعب ولا اتجاه الحركة. لا تعكس الإشارة ولا تحولها إلى متجه حركة أو تصويب. عند غياب التسلسل أو عدم اتساقه اعتبر الاتجاه مجهولاً. تبقى cameraRotationVerified وfacingDirectionAvailable وplayerIdentityVerified وcanGuideMovement=false.',
         'قارن تشخيص محور الشكل ودوران الخلفية مع مرشح اتجاه الخريطة فقط كتحليل اتساق؛ اختلاف العلاقة أو غياب أي عنصر يعني اتجاه غير محسوم. حتى عند توافقها لا تعتبرها تحققاً لاتجاه الكاميرا أو مقدمة الشخصية أو هوية اللاعب، ولا تستخدمها لتصويب آلي. cameraRotationVerified وfacingDirectionAvailable وplayerIdentityVerified تبقى false حتى يتوفر تحقق مستقل فعلي.' ,
         'مناطق أشرطة صحة الخصوم المرصودة يدوياً هي مرشحات موضعية داخل الصورة فقط؛ لا تساوِ بينها وبين صندوق جسم الخصم أو مركزه أو اتجاه التصويب. targetAlignmentVerified وcanGuideCamera وcanGuideCombat تبقى false؛ لا تحرك الكاميرا ولا تصدر هجوماً اعتماداً عليها. استخدمها للتلخيص فقط وانتظر أدلة مستقلة مرتبطة بالإطار نفسه.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
