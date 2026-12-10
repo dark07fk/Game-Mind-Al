@@ -1461,7 +1461,17 @@
             markerShapeMotionRelation:latestTrackingResult.markerShapeMotionRelation,
             backgroundRotationSummary:latestTrackingResult.backgroundRotationSummary
           }:null;
-          onObservation({...observation,orientationDiagnostics});
+          const playerIdentityAttestation=Object.freeze({
+            status:'user_attested_candidate',
+            confirmedBy:confirmed.confirmedBy,
+            evidence:confirmed.identityEvidence,
+            frameCapturedAtMs:markerFrameTime,
+            mapIdentity:Object.freeze({...identity}),
+            automatedVerification:false,
+            playerIdentityVerified:false,
+            canGuideMovement:false
+          });
+          onObservation({...observation,playerIdentityAttestation,orientationDiagnostics});
           confirmButton.disabled = true;
           showMessage('تم وضع علامة يدوية على المرشح كمؤشر محتمل للاعب وربط الرصد بهوية الخريطة والطابق. لم يتم التحقق آلياً من الهوية أو الاتجاه، ولم يُفعّل توجيه الحركة.');
         } catch (error) { showMessage(error.message || 'تعذر إنشاء الرصد.'); }
