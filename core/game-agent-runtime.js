@@ -1616,6 +1616,12 @@
                 angleDegrees:Number.isFinite(nativeCamera.angleDegrees)?nativeCamera.angleDegrees:null,
                 peakScore:Number.isFinite(nativeCamera.peakScore)?Math.max(0,Math.min(1000000,nativeCamera.peakScore)):0,
                 temporalAvailable:nativeCamera.temporalAvailable===true&&nativeCamera.temporalFrameCount===3&&
+                  Number.isSafeInteger(nativeCamera.temporalFirstFrameCapturedAtMs)&&
+                  Number.isSafeInteger(nativeCamera.temporalLastFrameCapturedAtMs)&&
+                  nativeCamera.temporalFirstFrameCapturedAtMs>0&&
+                  nativeCamera.temporalFirstFrameCapturedAtMs<nativeCamera.temporalLastFrameCapturedAtMs&&
+                  nativeCamera.temporalLastFrameCapturedAtMs===observation.frameCapturedAtMs&&
+                  nativeCamera.temporalLastFrameCapturedAtMs-nativeCamera.temporalFirstFrameCapturedAtMs<=750&&
                   Number.isFinite(nativeCamera.temporalNetRotationDegrees),
                 temporalFrameCount:Number.isSafeInteger(nativeCamera.temporalFrameCount)
                   ?Math.max(0,Math.min(3,nativeCamera.temporalFrameCount)):0,
