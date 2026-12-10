@@ -24,7 +24,7 @@ test('JavaScript revokes its input gate after Accessibility readiness disappears
   assert.match(page, /startInputReadinessMonitor\(\)/);
   assert.match(page, /nativeProviderGeneration\+\+/);
   assert.match(page, /generation!==nativeProviderGeneration\|\|provider!==nativeProvider/);
-  assert.match(page, /clearInterval\\(monitorId\\)[\\s\\S]*?inputReadinessMonitor===monitorId/);
+  assert.match(page, /clearInterval\(monitorId\)[\s\S]*?inputReadinessMonitor===monitorId/);
   assert.match(page, /window\.armGameMindInput=\(\)=>\{[\s\S]*?isInputReady\?\.\(\)!==true[\s\S]*?getActiveGenshinCalibration\(\)[\s\S]*?setGameInputEnabled\(true\)[\s\S]*?startInputReadinessMonitor\(\)/);
   assert.match(page, /window\.disarmGameMindInput=\(\)=>\{[\s\S]*?stopInputReadinessMonitor\(\)[\s\S]*?setGameInputEnabled\(false\)/);
 });
@@ -78,7 +78,7 @@ test('screen capture bindings reject stale Activity callbacks and stop orphaned 
   assert.match(activity, /if \(!activityDestroyed\)/);
   assert.match(activity, /override fun onBindingDied[\s\S]*?invalidateCaptureBinding/);
   assert.match(activity, /override fun onNullBinding[\s\S]*?invalidateCaptureBinding/);
-  assert.match(activity, /private fun invalidateCaptureBinding[\\s\\S]*?GameMindInputAccessibilityService\\.disarmActiveService\\(\\)[\\s\\S]*?disconnectedService\\?\\.stopCapture\\(\\)[\\s\\S]*?stopService\\(Intent\\(this, GameMindScreenCaptureService::class\\.java\\)\\)/);
+  assert.match(activity, /private fun invalidateCaptureBinding[\s\S]*?GameMindInputAccessibilityService\.disarmActiveService\(\)[\s\S]*?disconnectedService\?\.stopCapture\(\)[\s\S]*?stopService\(Intent\(this, GameMindScreenCaptureService::class\.java\)\)/);
   assert.match(activity, /override fun onDestroy\(\)[\s\S]*?activityDestroyed = true[\s\S]*?captureBindingGeneration\+\+/);
   assert.match(capture, /if \(source !== imageReader\) return@setOnImageAvailableListener/);
   assert.match(capture, /if \(source === imageReader\)[\s\S]*?latestFrame = CapturedFrame/);
