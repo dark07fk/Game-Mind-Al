@@ -2374,3 +2374,32 @@ test('compares marker shape reference samples across multiple timestamped frames
  assert.equal(assessMarkerReferenceSequence({frames,referenceFrames:unordered}).available,false);
  assert.equal(assessMarkerReferenceSequence({frames:frames.slice(1),referenceFrames}).available,false);
 });
+
+ 
+test('combines shape and color evidence and rejects ambiguous reference matches',()=>{
+ const {assessCombinedMarkerReferenceMatch}=require('../core/genshin-minimap-observation');
+ const shape={version:1,compactness:0.72,normalizedWidth:0.8,normalizedHeight:1};
+ const color={version:1,chromaticity:{r:0.2,g:0.3,b:0.5},meanLuminance:0.55};
+ const referenceFrames=[1000,1100,1200].map(frameCapturedAtMs=>({frameCapturedAtMs,shapeDescriptor:{...shape},colorDescriptor:{...color}}));
+ const frames=(shapeOffset=0,colorOffset=0)=>[100,200,300].map((frameCapturedAtMs,index)=>({
+  frameCapturedAtMs,
+  shapeDescriptor:{...shape,compactness:shape.compactness+shapeOffset+index*0.001},
+  colorDescriptor:{...color,chromaticity:{r:color.chromaticity.r+colorOffset,g:color.chromaticity.g-colorOffset,b:color.chromaticity.b}}
+ }));
+ const unique=assessCombinedMarkerReferenceMatch({candidateSequences:[
+  {id:'a',frames:frames()},{id:'b',frames:frames(0.3,0.3)}
+ ],referenceFrames});
+ assert.equal(unique.available,true);
+ assert.equal(unique.matchedCandidateId,'a');
+ assert.equal(unique.playerIdentityVerified,false);
+ assert.equal(unique.canGuideMovement,false);
+ const ambiguous=assessCombinedMarkerReferenceMatch({candidateSequences:[
+  {id:'a',frames:frames()},{id:'b',frames:frames(0.01,0.01)}
+ ],referenceFrames});
+ assert.equal(ambiguous.ambiguous,true);
+ assert.equal(ambiguous.matchedCandidateId,null);
+ const duplicate=assessCombinedMarkerReferenceMatch({candidateSequences:[
+  {id:'a',frames:frames()},{id:'a',frames:frames()}
+ ],referenceFrames});
+ assert.equal(duplicate.available,false);
+});
