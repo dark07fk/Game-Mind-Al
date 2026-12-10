@@ -21,9 +21,6 @@ import java.util.concurrent.atomic.AtomicReference
  * accessibility window. The service is never enabled programmatically.
  */
 class GameMindInputAccessibilityService : AccessibilityService() {
-    private val gestureLock = Any()
-    private val gestureInFlight = AtomicBoolean(false)
-    private val lastGestureOutcome = AtomicReference("idle")
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -32,6 +29,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         synchronized(gestureLock) {
             targetGamePackage = null
             activeService = this
+            if (!gestureInFlight.get()) lastGestureOutcome.set("idle")
         }
     }
 
@@ -40,6 +38,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             if (activeService === this) {
                 targetGamePackage = null
                 activeService = null
+                if (!gestureInFlight.get()) lastGestureOutcome.set("service_unavailable")
             }
         }
         return super.onUnbind(intent)
@@ -50,6 +49,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         synchronized(gestureLock) {
             targetGamePackage = null
             activeService = this
+            if (!gestureInFlight.get()) lastGestureOutcome.set("idle")
         }
     }
 
@@ -64,6 +64,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             if (activeService === this) {
                 targetGamePackage = null
                 activeService = null
+                if (!gestureInFlight.get()) lastGestureOutcome.set("service_unavailable")
             }
         }
         super.onDestroy()
@@ -114,13 +115,17 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             val accepted = try {
                 dispatchGesture(gesture, object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
-                        lastGestureOutcome.set("completed")
-                        gestureInFlight.set(false)
+                        synchronized(gestureLock) {
+                            lastGestureOutcome.set("completed")
+                            gestureInFlight.set(false)
+                        }
                     }
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
-                        lastGestureOutcome.set("cancelled")
-                        gestureInFlight.set(false)
+                        synchronized(gestureLock) {
+                            lastGestureOutcome.set("cancelled")
+                            gestureInFlight.set(false)
+                        }
                     }
                 }, null)
             } catch (_: RuntimeException) {
@@ -283,6 +288,11 @@ class GameMindInputAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        // Shared across AccessibilityService instances so reconnect cannot forget
+        // an accepted gesture or dispatch a second gesture before its callback.
+        private val gestureLock = Any()
+        private val gestureInFlight = AtomicBoolean(false)
+        private val lastGestureOutcome = AtomicReference("service_unavailable")
         private const val TAP_DURATION_MS = 55L
         private const val MIN_SWIPE_DURATION_MS = 100L
         private const val MAX_SWIPE_DURATION_MS = 1000L
@@ -300,7 +310,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         fun armForPackage(packageName: String): Boolean {
             if (!PACKAGE_NAME.matches(packageName)) return false
             val service = activeService ?: return false
-            return synchronized(service.gestureLock) {
+            return synchronized(gestureLock) {
                 if (activeService !== service) return@synchronized false
                 targetGamePackage = packageName
                 true
@@ -311,7 +321,7 @@ class GameMindInputAccessibilityService : AccessibilityService() {
         fun isServiceConnected(): Boolean = activeService != null
 
         /** Read-only lifecycle outcome of the most recently submitted gesture. */
-        fun getActiveGestureOutcome(): String = activeService?.lastGestureOutcome?.get() ?: "service_unavailable"
+        fun getActiveGestureOutcome(): String = lastGestureOutcome.get()
 
         /** True only when the selected package is armed and is the active accessibility window. */
         fun isTargetGameActive(packageName: String): Boolean {
