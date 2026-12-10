@@ -115,6 +115,8 @@ test('rejects non-mutual nearest-neighbor candidate assignments',async()=>{
   rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
  });
  assert.deepEqual(result.markerReferenceCandidateSequences,[]);
+ assert.equal(result.candidateScansComplete,false);
+ assert.deepEqual(result.markerReferenceFrames,[]);
  assert.equal(result.canGuideMovement,false);
 });
 
