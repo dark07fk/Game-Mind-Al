@@ -248,6 +248,7 @@
       overlay = null;
     }
     function open() {
+      if (!calibrationSessionClosed && overlay) return true;
       if (!isLandscape()) {
         alert('أدر الهاتف إلى الوضع الأفقي أولاً، ثم افتح المعايرة.');
         return false;
