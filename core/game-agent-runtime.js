@@ -1365,10 +1365,12 @@
       }
       // Planning may take seconds. Never dispatch an action if the live screen
       // changed after the OCR/vision observation used to produce that plan.
-      const currentFrame = provider.getLatestFrameDataUrl();
-      if (typeof currentFrame !== 'string' || currentFrame !== observation.frame) {
+      const currentFrameIdentity=readFrameIdentity();
+      const expectedFrameIdentity={dataUrl:observation.frame,capturedAtMs:observation.frameCapturedAtMs,
+        captureGeneration:observation.captureGeneration};
+      if (!sameFrameIdentity(expectedFrameIdentity,currentFrameIdentity)) {
         try{onInputDisarm();}catch(_){}
-        lastActionFeedback={status:'screen_changed',detail:'تغير المشهد بعد التخطيط؛ أُوقف التحكم ويلزم تفعيله يدوياً بعد ملاحظة جديدة.'};
+        lastActionFeedback={status:'screen_changed',detail:'تغيرت صورة الشاشة أو توقيتها أو جلسة الالتقاط بعد التخطيط؛ أُوقف التحكم ويلزم تفعيله يدوياً بعد ملاحظة جديدة.'};
         throw new Error(lastActionFeedback.detail);
       }
       if (typeof observation.calibrationSnapshot !== 'string' ||
