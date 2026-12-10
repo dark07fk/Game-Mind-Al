@@ -2525,3 +2525,36 @@ test('unconfirmed or incomplete traversal observations never authorize movement'
   assert.equal(insufficient.decision,'observe_only');
   assert.equal(insufficient.cautiousMovement,undefined);
 });
+
+
+test('execution independently blocks Android dispatch during ledge and movement transitions', async () => {
+  const provider = makeProvider();
+  const runtime = createGameMindAgentRuntime({
+    goal:'تحقق من توقف الحركة عند الحافة',
+    provider,
+    touchActions,
+    getCalibration:()=>calibration,
+    isInputArmed:()=>true
+  });
+  const execute = runtime.getAdapter().execute;
+  const climbing = {
+    status:'repeated_climbing_visual_candidate',
+    framesUsed:3,
+    movementMode:'climbing',
+    staminaStatus:'high',
+    staminaFraction:0.8,
+    staminaTrend:'approximately_stable',
+    verified:false,
+    canGuideMovement:false
+  };
+  await assert.rejects(
+    execute({type:'move_vector',x:0,y:-0.2},{
+      perception:{
+        traversalTemporalAssessment:climbing,
+        traversalMovementState:{state:'ledge_transition_candidate',transitionCandidate:true}
+      }
+    }),
+    /أوقف إرسال الإيماءة/
+  );
+  assert.equal(provider.actions.length,0);
+});
