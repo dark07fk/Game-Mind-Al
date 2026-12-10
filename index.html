@@ -725,14 +725,18 @@
           },
           getLatestFrameCapturedAtMs:()=>window.GameMindAndroid.latestFrameCapturedAtMs(),
           getCaptureContextGeneration:()=>window.GameMindAndroid.captureContextGeneration(),
-          getMinimapPositionProjection:async ({frameCapturedAtMs,mapIdentity}={})=>{
+          getMinimapPositionProjection:async ({frameCapturedAtMs,captureGeneration,mapIdentity}={})=>{
             const bridge=window.GameMindAndroid;
             const project=window.projectLatestGenshinPlayerPosition;
-            if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function'||typeof project!=='function'||
+            if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function'||
+              typeof bridge.captureContextGeneration!=='function'||typeof project!=='function'||
               !mapIdentity||!Number.isFinite(frameCapturedAtMs)||
-              Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs)return null;
+              !Number.isSafeInteger(captureGeneration)||captureGeneration<0||
+              Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+              Number(bridge.captureContextGeneration())!==captureGeneration)return null;
             const result=await project();
-            if(Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs)return null;
+            if(Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+              Number(bridge.captureContextGeneration())!==captureGeneration)return null;
             const observation=window.latestGenshinMinimapObservation;
             const diagnostics=observation?.orientationDiagnostics;
             const orientationDiagnostics=diagnostics&&
@@ -746,10 +750,16 @@
             return result?{...result,orientationDiagnostics,markerCorroboration:sameFrameCorroboration}:result;
           },
           executeGameAction:nativeProvider.executeGameAction,
-          getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs})=>{
+          getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs,captureGeneration})=>{
             const lookup=window.findGenshinObjectiveMapCandidates;
             const rank=window.rankGenshinObjectiveMapCandidates;
-            if(typeof lookup!=='function'||typeof rank!=='function')return [];
+            const bridge=window.GameMindAndroid;
+            if(typeof lookup!=='function'||typeof rank!=='function'||!bridge||
+              typeof bridge.latestFrameCapturedAtMs!=='function'||
+              typeof bridge.captureContextGeneration!=='function'||
+              !Number.isSafeInteger(captureGeneration)||captureGeneration<0||
+              Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+              Number(bridge.captureContextGeneration())!==captureGeneration)return [];
             try{
               const identity=mapIdentity||{};
               const constraints={
@@ -758,12 +768,14 @@
                 floor:typeof identity.floor==='string'?identity.floor:undefined
               };
               const candidates=await lookup({goal,visibleText,...constraints,limit:10});
-              if(!Array.isArray(candidates))return [];
-              const bridge=window.GameMindAndroid;
-              const currentFrameCapturedAtMs=bridge&&typeof bridge.latestFrameCapturedAtMs==='function'
-                ?Number(bridge.latestFrameCapturedAtMs()):NaN;
+              if(!Array.isArray(candidates)||
+                Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+                Number(bridge.captureContextGeneration())!==captureGeneration)return [];
+              const currentFrameCapturedAtMs=Number(bridge.latestFrameCapturedAtMs());
               const ranked=rank(candidates,{...constraints,frameCapturedAtMs,
                 currentFrameCapturedAtMs,maxAgeMs:1500});
+              if(Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+                Number(bridge.captureContextGeneration())!==captureGeneration)return [];
               let playerPosition=null;
               if(bridge&&typeof bridge.getVerifiedPlayerMapPosition==='function'){
                 try{playerPosition=bridge.getVerifiedPlayerMapPosition();}catch(_){playerPosition=null;}
