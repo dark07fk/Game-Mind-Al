@@ -9,6 +9,7 @@ import org.opencv.android.Utils
 import org.opencv.core.Mat
 import org.opencv.imgproc.Imgproc
 import java.io.Closeable
+import java.util.ArrayDeque
 
 /**
  * Native, in-memory bridge from a fresh Android screen-capture JPEG to an
