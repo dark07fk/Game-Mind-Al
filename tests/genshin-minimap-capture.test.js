@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {analyzeRecentFrames}=require('../core/genshin-minimap-capture');
+const {analyzeRecentFrames,waitForNewSnapshot}=require('../core/genshin-minimap-capture');
 
 function observationApi(){
   return {
@@ -535,4 +535,26 @@ test('releases decoded frame buffers and older data URLs after background analys
   assert.equal(Object.hasOwn(frame,'dataUrl'),false);
  }
  assert.equal(result.previewDataUrl,'data:image/jpeg;base64,CC==');
+});
+
+
+test('validates minimap frame wait timing bounds', async () => {
+  const getter = async () => null;
+  await assert.rejects(() => waitForNewSnapshot(getter, 10, {timeoutMs:0}), RangeError);
+  await assert.rejects(() => waitForNewSnapshot(getter, 10, {timeoutMs:4000,pollMs:0}), RangeError);
+  await assert.rejects(() => waitForNewSnapshot(getter, 10, {timeoutMs:30001}), RangeError);
+});
+
+test('does not accept a frame returned after the monotonic wait deadline', async () => {
+  await assert.rejects(() => waitForNewSnapshot(async () => {
+    await new Promise(resolve => setTimeout(resolve, 15));
+    return {dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:20};
+  }, 10, {timeoutMs:5,pollMs:1}), /لم يصل إطار شاشة أحدث/);
+});
+
+test('accepts only a newer captured frame within the wait deadline', async () => {
+  const result = await waitForNewSnapshot(async () => ({
+    dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:21
+  }), 20, {timeoutMs:100,pollMs:5});
+  assert.equal(result.capturedAtMs,21);
 });
