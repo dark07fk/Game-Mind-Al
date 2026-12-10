@@ -36,7 +36,7 @@ function createNativeModelProvider({
     }
   }
 
-  function registerPending(map, id, request, signal, message) {
+  function registerPending(map, id, request, signal, message, cancelNativeGeneration = false) {
     if (signal && typeof signal.addEventListener !== 'function') {
       request.reject(new TypeError('إشارة الإلغاء غير صالحة'));
       return false;
@@ -46,6 +46,9 @@ function createNativeModelProvider({
       if (map.get(id) !== request) return;
       map.delete(id);
       cleanupRequest(request);
+      if (cancelNativeGeneration && typeof nativeApi.cancelGeneration === 'function') {
+        try { nativeApi.cancelGeneration(id); } catch (_) { /* local promise still settles */ }
+      }
       request.reject(new Error(message));
     };
     map.set(id, request);
@@ -152,7 +155,7 @@ function createNativeModelProvider({
         if (pending.get(id) !== request) return;
         pending.delete(id); cleanupRequest(request); reject(new Error('انتهت مهلة النموذج المحلي'));
       }, timeoutMs);
-      if (!registerPending(pending, id, request, signal, 'انتهى طلب النموذج المحلي بسبب الإيقاف')) return;
+      if (!registerPending(pending, id, request, signal, 'انتهى طلب النموذج المحلي بسبب الإيقاف', true)) return;
       try { nativeApi.generate(prompt, id); } catch (error) { pending.delete(id); cleanupRequest(request); reject(error); }
     });
   }
@@ -290,7 +293,13 @@ function createNativeModelProvider({
       [pending, 'تم إغلاق موفر النموذج المحلي']
     ];
     for (const [map, message] of groups) {
-      for (const request of map.values()) { cleanupRequest(request); request.reject(new Error(message)); }
+      for (const [id, request] of map.entries()) {
+        cleanupRequest(request);
+        if (map === pending && typeof nativeApi.cancelGeneration === 'function') {
+          try { nativeApi.cancelGeneration(id); } catch (_) { /* disposal continues */ }
+        }
+        request.reject(new Error(message));
+      }
       map.clear();
     }
     for (const name of ['_resolve','_reject','_resolveOCR','_rejectOCR','_resolveArabicOcrInstall','_rejectArabicOcrInstall','_resolveVision','_rejectVision']) delete callbackTarget[name];
