@@ -349,7 +349,7 @@
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
         if(saved){
           const savedStatus=overlay.querySelector('[data-status]');
-          if(savedStatus)savedStatus.textContent='توجد معايرة سابقة، لكن لم تُستعد هويتها أو نقاطها. أدخل هوية الخريطة الظاهرة حالياً وأكّدها يدوياً قبل أي استخدام.';
+          if(savedStatus)savedStatus.textContent=Number.isFinite(saved.centerExclusionRadiusFraction)?'توجد معايرة سابقة، لكن لم تُستعد هويتها أو نقاطها. أدخل هوية الخريطة الظاهرة حالياً وأكّدها يدوياً قبل أي استخدام.':'المعايرة السابقة تفتقد إعداد استبعاد مركز الخريطة؛ اضبط القيمة الجديدة ثم احفظ المعايرة مجدداً.';
           const centerRadiusInput=overlay.querySelector('[data-center-exclusion-radius]');
           if(centerRadiusInput&&Number.isFinite(saved.centerExclusionRadiusFraction)&&
             saved.centerExclusionRadiusFraction>=0.05&&saved.centerExclusionRadiusFraction<=0.24)
@@ -642,6 +642,7 @@
         status.textContent='جارٍ تحليل إطار الشاشة الحالي محلياً...';
         try{
           const result=await window.requestGenshinMinimapCandidate();
+          if(calibrationSessionClosed)return;
           const identityNow=readTrackingIdentity();
           if(!sameTrackingIdentity(identityAtStart,identityNow)){
             status.textContent='تغيّرت هوية الخريطة أثناء التحليل؛ أُهملت النتيجة.';
