@@ -980,13 +980,19 @@
     const lowOrFalling = temporal.staminaStatus === 'low' ||
       temporal.staminaTrend === 'decreasing' ||
       (Number.isFinite(fraction) && fraction <= 0.3);
+    if (lowOrFalling) {
+      return {
+        decision:'stop_movement_and_reobserve',
+        forceWait:true,
+        cautiousMovement:false,
+        reason:'التحمل منخفض أو يتناقص أثناء التسلق؛ أوقف أوامر الإدخال وأعد الرصد حتى يتحسن الاحتياطي ويستقر اتجاهه.'
+      };
+    }
     return {
-      decision:lowOrFalling ? 'short_cautious_movement_only' : 'continue_observation_only',
+      decision:'continue_observation_only',
       forceWait:false,
-      cautiousMovement:lowOrFalling,
-      reason:lowOrFalling
-        ? 'التحمل منخفض أو يتناقص؛ إذا اجتازت الحركة جميع بوابات التحقق المستقلة، قيدها إلى دفعة قصيرة واتجاه صغير.'
-        : 'حالة التسلق مرصودة بصرياً، لكن هوية اللاعب وسلامة المسار غير موثقتين؛ لا تمنح إذناً بالحركة.'
+      cautiousMovement:false,
+      reason:'حالة التسلق مرصودة بصرياً، لكن هوية اللاعب وسلامة المسار غير موثقتين؛ لا تمنح إذناً بالحركة.'
     };
   }
 
