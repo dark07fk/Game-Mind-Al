@@ -617,6 +617,8 @@
         latestTrackingResult = null;
         trackingIdentitySnapshot = null;
         confirmButton.disabled = true;
+        const diagnosticsAtAnalysisStart=overlay.querySelector('[data-marker-diagnostics]');
+        if(diagnosticsAtAnalysisStart)diagnosticsAtAnalysisStart.textContent='بدأ تحليل جديد؛ أُبطلت نتائج التحليل السابق وتنتظر هذه اللوحة نتائج الإطارات الحالية.';
         const identityAtAnalysisStart = readTrackingIdentity();
         const identityGenerationAtAnalysisStart = mapIdentityGeneration;
         const sessionGenerationAtAnalysisStart = calibrationSessionGeneration;
