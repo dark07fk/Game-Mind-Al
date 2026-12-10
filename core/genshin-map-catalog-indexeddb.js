@@ -86,28 +86,42 @@
       const doc=root.GenshinMapCatalog.normalizeDocument(raw);
       const db=await open(),tx=db.transaction([MARKERS,SOURCES],'readwrite');
       const done=transactionDone(tx),markerStore=tx.objectStore(MARKERS),sourceStore=tx.objectStore(SOURCES);
-      const existingMarkers=await requestResult(markerStore.getAll());
-      const existingById=new Map(existingMarkers.map(marker=>[marker.id,marker]));
-      for(const marker of doc.markers){
-        const existingMarker=existingById.get(marker.id);
-        if(existingMarker&&existingMarker.region!==marker.region){
-          tx.abort();
-          try{await done;}catch(_){}
-          throw new Error('تعارض معرّف الموقع بين منطقتين؛ أُوقف الاستيراد لحماية بيانات المنطقة الموجودة');
-        }
-      }
-      const known=new Set(existingById.keys());
-      let added=0,updated=0;
-      for(const marker of doc.markers){
-        if(known.has(marker.id))updated++;
-        else{added++;known.add(marker.id);}
-        markerStore.put({...marker});
-      }
-      const sourceKey=doc.source.name+'|'+doc.source.url;
-      const sourceExists=await requestResult(sourceStore.get(sourceKey));
-      if(!sourceExists)sourceStore.put({key:sourceKey,source:doc.source});
-      await done;
-      return {added,updated,total:known.size,source:doc.source.name};
+      let added=0,updated=0,total=0,importError=null,index=0;
+      await new Promise(resolve=>{
+        const abort=(error)=>{importError=error;try{tx.abort();}catch(_){}resolve();};
+        const processNext=()=>{
+          if(index>=doc.markers.length){
+            const sourceKey=doc.source.name+'|'+doc.source.url;
+            const sourceRequest=sourceStore.get(sourceKey);
+            sourceRequest.onerror=()=>abort(sourceRequest.error||new Error('تعذر قراءة مصدر الفهرس'));
+            sourceRequest.onsuccess=()=>{
+              if(!sourceRequest.result)sourceStore.put({key:sourceKey,source:doc.source});
+              const countRequest=markerStore.count();
+              countRequest.onerror=()=>abort(countRequest.error||new Error('تعذر حساب عدد المواقع'));
+              countRequest.onsuccess=()=>{total=countRequest.result;resolve();};
+            };
+            return;
+          }
+          const marker=doc.markers[index++];
+          const getRequest=markerStore.get(marker.id);
+          getRequest.onerror=()=>abort(getRequest.error||new Error('تعذر فحص الموقع الموجود'));
+          getRequest.onsuccess=()=>{
+            const existingMarker=getRequest.result;
+            if(existingMarker&&existingMarker.region!==marker.region){
+              abort(new Error('تعارض معرّف الموقع بين منطقتين؛ أُوقف الاستيراد لحماية بيانات المنطقة الموجودة'));
+              return;
+            }
+            if(existingMarker)updated++;else added++;
+            const putRequest=markerStore.put({...marker});
+            putRequest.onerror=()=>abort(putRequest.error||new Error('تعذر حفظ الموقع'));
+            putRequest.onsuccess=processNext;
+          };
+        };
+        processNext();
+      });
+      try{await done;}catch(error){if(!importError)importError=error;}
+      if(importError)throw importError;
+      return {added,updated,total,source:doc.source.name};
     }
     async function findObjectiveCandidates(options={}){
       if(!root.GenshinMapCatalog||typeof root.GenshinMapCatalog.findObjectiveCandidates!=='function')
