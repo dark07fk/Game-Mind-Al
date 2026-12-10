@@ -152,3 +152,16 @@ test('processes catalog records in bounded concurrent batches inside the same tr
   assert.match(importer,/db\.transaction\(\[MARKERS,SOURCES\],'readwrite'\)/);
   assert.match(importer,/tx\.abort\(\)/);
 });
+
+
+test('counts catalog markers at startup without loading every marker into memory',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  const start=source.indexOf('async function load()');
+  const end=source.indexOf('async function list(',start);
+  const loader=source.slice(start,end);
+  assert.match(loader,/objectStore\(MARKERS\)\.count\(\)/);
+  assert.match(loader,/objectStore\(SOURCES\)\.getAll\(\)/);
+  assert.doesNotMatch(loader,/objectStore\(MARKERS\)\.getAll\(\)/);
+  assert.match(loader,/return \{total,sources:sources\.map\(s=>s\.source\)\}/);
+});
