@@ -110,8 +110,8 @@ class GenshinMinimapTemplateMatcher(
             it.layerId.isNotBlank() && it.mapId.isNotBlank() &&
                 it.region.isNotBlank() && it.floor.isNotBlank() &&
                 it.scale.isFinite() && it.scale > 0f &&
-                !it.colorMap.empty() && it.colorMap.channels() == 3 &&
-                !it.grayMap.empty() && it.grayMap.channels() == 1
+                !it.colorMap.empty() && it.colorMap.type() == CvType.CV_8UC3 &&
+                !it.grayMap.empty() && it.grayMap.type() == CvType.CV_8UC1
         }
         if (validLayers.isEmpty()) return null
 
