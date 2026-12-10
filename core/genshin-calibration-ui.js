@@ -639,10 +639,16 @@
           return;
         }
         button.disabled=true;
-        status.textContent='جارٍ تحليل إطار الشاشة الحالي محلياً...';
+        status.textContent='جارٍ جمع وتحليل ثلاثة إطارات حديثة محلياً...';
         try{
-          const result=await window.requestGenshinMinimapCandidate();
-          if(calibrationSessionClosed)return;
+          let result=null;
+          for(let attempt=0;attempt<8;attempt++){
+            result=await window.requestGenshinMinimapCandidate();
+            if(calibrationSessionClosed)return;
+            if(result?.available===true)break;
+            if(result?.reason!=='collecting_three_frame_position_consensus')break;
+            await new Promise(resolve=>setTimeout(resolve,120));
+          }
           const identityNow=readTrackingIdentity();
           if(!sameTrackingIdentity(identityAtStart,identityNow)){
             status.textContent='تغيّرت هوية الخريطة أثناء التحليل؛ أُهملت النتيجة.';
