@@ -68,24 +68,38 @@
           candidate.center.y<0||candidate.center.y>1||candidate.shapeDescriptor?.version!==1||
           candidate.colorDescriptor?.version!==1))
         return reject('تغير عدد المرشحين أو نقصت أوصافهم أو إحداثياتهم بين الإطارات؛ رُفض بناء المسارات.');
-      const distances=tracks.map(track=>{
+      const spatialDistances=tracks.map(track=>{
         const prior=track.items[track.items.length-1];
         return candidates.map(candidate=>Math.hypot(candidate.center.x-prior.center.x,
           candidate.center.y-prior.center.y));
       });
-      const bestCandidate=distances.map(row=>{
-        const ranked=row.map((distance,index)=>({distance,index})).filter(x=>x.distance<=maxDrift)
-          .sort((a,b)=>a.distance-b.distance);
-        if(!ranked.length||(ranked.length>1&&ranked[1].distance-ranked[0].distance<ambiguityMargin))
+      const descriptorCosts=tracks.map(track=>{
+        const prior=track.items[track.items.length-1];
+        return candidates.map(candidate=>{
+          const a=prior.colorDescriptor.chromaticity,b=candidate.colorDescriptor.chromaticity;
+          const colorDelta=Math.hypot(a.r-b.r,a.g-b.g,a.b-b.b);
+          const shapeDelta=Math.abs(prior.shapeDescriptor.compactness-candidate.shapeDescriptor.compactness)+
+            Math.abs(prior.shapeDescriptor.normalizedWidth-candidate.shapeDescriptor.normalizedWidth)+
+            Math.abs(prior.shapeDescriptor.normalizedHeight-candidate.shapeDescriptor.normalizedHeight);
+          return colorDelta*0.05+shapeDelta*0.02;
+        });
+      });
+      const costs=spatialDistances.map((row,trackIndex)=>row.map((distance,index)=>
+        distance+descriptorCosts[trackIndex][index]));
+      const bestCandidate=costs.map((row,trackIndex)=>{
+        const ranked=row.map((cost,index)=>({cost,distance:spatialDistances[trackIndex][index],index}))
+          .filter(x=>x.distance<=maxDrift).sort((a,b)=>a.cost-b.cost);
+        if(!ranked.length||(ranked.length>1&&ranked[1].cost-ranked[0].cost<ambiguityMargin))
           return null;
         return ranked[0].index;
       });
       if(bestCandidate.some(index=>index===null))
         return reject('لا يوجد مرشح أقرب وحيد لكل مسار؛ رُفضت المطابقة.');
       const bestTrack=candidates.map((_,candidateIndex)=>{
-        const ranked=distances.map((row,trackIndex)=>({distance:row[candidateIndex],trackIndex}))
-          .filter(x=>x.distance<=maxDrift).sort((a,b)=>a.distance-b.distance);
-        if(!ranked.length||(ranked.length>1&&ranked[1].distance-ranked[0].distance<ambiguityMargin))
+        const ranked=costs.map((row,trackIndex)=>({cost:row[candidateIndex],
+          distance:spatialDistances[trackIndex][candidateIndex],trackIndex}))
+          .filter(x=>x.distance<=maxDrift).sort((a,b)=>a.cost-b.cost);
+        if(!ranked.length||(ranked.length>1&&ranked[1].cost-ranked[0].cost<ambiguityMargin))
           return null;
         return ranked[0].trackIndex;
       });
