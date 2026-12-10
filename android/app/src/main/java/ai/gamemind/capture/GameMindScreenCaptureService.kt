@@ -304,6 +304,25 @@ class GameMindScreenCaptureService : Service() {
         return Base64.encodeToString(frame.jpeg, Base64.NO_WRAP) to frame.capturedAtMs
     }
 
+    /**
+     * Immutable-by-contract JPEG snapshot for native vision consumers.
+     * The byte array is owned by the capture service and must not be modified.
+     * This avoids a Base64 round-trip through the WebView for native OpenCV work.
+     */
+    data class NativeJpegFrameSnapshot internal constructor(
+        val jpeg: ByteArray,
+        val capturedAtMs: Long,
+    )
+
+    fun latestNativeJpegFrameSnapshot(): NativeJpegFrameSnapshot? {
+        val frame = latestFrame ?: return null
+        if (SystemClock.elapsedRealtime() - frame.capturedAtMs > MAX_FRAME_AGE_MS) {
+            if (latestFrame === frame) latestFrame = null
+            return null
+        }
+        return NativeJpegFrameSnapshot(frame.jpeg, frame.capturedAtMs)
+    }
+
     /** Latest consented screen frame as base64 JPEG; null until a frame is captured. */
     fun latestFrameBase64(): String? = latestFrameSnapshot()?.first
 
