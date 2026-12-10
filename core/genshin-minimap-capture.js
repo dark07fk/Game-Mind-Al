@@ -29,6 +29,43 @@
     finally{activeSnapshotSources.delete(source);}
   }
 
+  function buildBrightCandidateReferenceSequences(frames,{maxDrift=0.025}={}){
+    const reject=reason=>Object.freeze({available:false,ambiguous:true,sequences:Object.freeze([]),reason});
+    if(!Array.isArray(frames)||frames.length<3||!Number.isFinite(maxDrift)||maxDrift<=0)
+      return reject('يلزم ثلاثة إطارات وحد حركة صالح لبناء مسارات المرشحين.');
+    const first=frames[0]?.candidates;
+    if(!Array.isArray(first)||first.length===0||first.some(candidate=>
+      !candidate?.center||!candidate.shapeDescriptor||!candidate.colorDescriptor))
+      return reject('المرشحون الأوائل يفتقدون أوصاف الشكل أو اللون.');
+    const tracks=first.map((candidate,index)=>({id:'bright-candidate-'+(index+1),items:[candidate]}));
+    for(let fi=1;fi<frames.length;fi++){
+      const candidates=frames[fi]?.candidates;
+      if(!Array.isArray(candidates)||candidates.length!==tracks.length||
+        candidates.some(candidate=>!candidate?.center||!candidate.shapeDescriptor||!candidate.colorDescriptor))
+        return reject('تغير عدد المرشحين أو نقصت أوصافهم بين الإطارات؛ رُفض بناء المسارات.');
+      const claimed=new Set();
+      for(const track of tracks){
+        const previous=track.items[track.items.length-1];
+        const ranked=candidates.map((candidate,index)=>({candidate,index,
+          distance:Math.hypot(candidate.center.x-previous.center.x,candidate.center.y-previous.center.y)}))
+          .filter(item=>item.distance<=maxDrift).sort((a,b)=>a.distance-b.distance);
+        if(!ranked.length)return reject('اختفى أحد المرشحين بين الإطارات؛ رُفضت جميع المسارات.');
+        if(ranked.length>1&&ranked[1].distance-ranked[0].distance<0.0005)
+          return reject('توجد مطابقة مكانية متعادلة لأحد المرشحين؛ رُفض الاختيار.');
+        if(claimed.has(ranked[0].index))return reject('تتنافس مسارات متعددة على المرشح نفسه؛ رُفض الاختيار.');
+        claimed.add(ranked[0].index);track.items.push(ranked[0].candidate);
+      }
+      if(claimed.size!==candidates.length)return reject('ظهر مرشح جديد غير مرتبط بمسار؛ رُفض الاختيار.');
+    }
+    const sequences=tracks.map(track=>Object.freeze({id:track.id,frames:Object.freeze(
+      track.items.map((candidate,index)=>Object.freeze({frameCapturedAtMs:frames[index].capturedAtMs,
+        shapeDescriptor:candidate.shapeDescriptor,colorDescriptor:candidate.colorDescriptor}))
+    )}));
+    return Object.freeze({available:true,ambiguous:false,sequences:Object.freeze(sequences),
+      playerIdentityVerified:false,canGuideMovement:false,
+      reason:'تم تتبع جميع المرشحين دون فقد أو تبديل مسار؛ لا يدل ذلك على هوية أيقونة اللاعب.'});
+  }
+
   async function analyzeRecentFramesUnlocked({getFrameSnapshot,decodeImageData,rect,observationApi,minFrames=3,timeoutMs=4000,maxFrameGapMs=750}={}){
     if(typeof decodeImageData!=='function'||!observationApi||
       typeof observationApi.findBrightMarkerCandidates!=='function'||
@@ -237,7 +274,7 @@
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
     return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,detectorCorroboration:Object.freeze(detectorCorroboration),backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
-      markerReferenceFrames:Object.freeze(markerReferenceFrames),
+      markerReferenceFrames:Object.freeze(markerReferenceFrames),      markerReferenceCandidateSequences:buildBrightCandidateReferenceSequences(frames).sequences,
       brightFrameCandidates:Object.freeze(latestBrightCandidates),
       brightOrientationSequence:Object.freeze(brightOrientationSequence),
       markerBackgroundMotion:Object.freeze(markerBackgroundMotion),
