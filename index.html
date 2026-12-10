@@ -780,6 +780,8 @@
               playerIdentityAttestation:sameFrameAttestation}:result;
           },
           executeGameAction:sessionProvider.executeGameAction,
+          waitForGestureCompletion:sessionProvider.waitForGestureCompletion,
+          getMonotonicTimeMs:sessionProvider.getMonotonicTimeMs,
           getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs,captureGeneration})=>{
             const lookup=window.findGenshinObjectiveMapCandidates;
             const rank=window.rankGenshinObjectiveMapCandidates;
