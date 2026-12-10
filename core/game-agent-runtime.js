@@ -1644,6 +1644,7 @@
               const shapeMotion=orientation.markerShapeMotionRelation||{};
               const rotation=orientation.backgroundRotationSummary||{};
               orientationAssessment={
+                ...orientationAssessment,
                 status:'shape_axis_diagnostic_only',
                 available:shape.available===true&&axisCamera.available===true,
                 frameCapturedAtMs:orientation.frameCapturedAtMs,
