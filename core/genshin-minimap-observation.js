@@ -822,6 +822,9 @@
       !Number.isFinite(predictionWeight)||predictionWeight<0||predictionWeight>1)
       return reject('عدد الإطارات أو حدود مقارنة اللون والشكل والحجم غير صالحة.');
     const frames=frameResults.slice(-minFrames);
+    if(frames.some(frame=>!frame||frame.available===false||frame.scanComplete===false||
+      frame.ambiguous===true||frame.truncated===true||frame.diagnostics?.truncated===true))
+      return reject('إحدى الإطارات الملونة غير متاحة أو ملتبسة أو مقتطعة؛ رُفض تتبعها مباشرة.');
     const expectedCandidateCount=frames[0]?.candidates?.length;
     if(!Number.isInteger(expectedCandidateCount)||expectedCandidateCount<1||
       frames.some(frame=>!Array.isArray(frame?.candidates)||frame.candidates.length!==expectedCandidateCount))
