@@ -24,9 +24,10 @@ test('voice stop and cancel reuse the active native capture request ID', () => {
   const html = read('index.html');
   assert.ok(html.includes('let activeNativeVoiceCaptureId=null;'));
   assert.ok(html.includes('activeNativeVoiceCaptureId=data.requestId;'));
-  assert.ok(html.includes('const requestId=activeNativeVoiceCaptureId;'));
-  assert.ok(!html.includes('const requestId="vstop_"'));
-  assert.ok(!html.includes('const requestId="vcancel_"'));
+  assert.ok(html.includes('const requestId=activeVoiceSessionRequestId||activeNativeVoiceCaptureId;'));
+  assert.ok(html.includes('const requestId=activeVoiceSessionRequestId||activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId;'));
+  assert.ok(html.includes('window.GameMindVoiceCapture.stop(requestId);'));
+  assert.ok(html.includes('window.GameMindVoiceCapture.cancel(requestId);'));
   assert.ok(html.includes('if(activeNativeVoiceCaptureId===data.requestId)activeNativeVoiceCaptureId=null;'));
 });
 
@@ -37,7 +38,10 @@ test('voice capture prevents overlapping start/stop/cancel and allows cancellati
   assert.ok(html.includes('let voiceCaptureCancelPending=false;'));
   assert.ok(html.includes('let voiceCaptureProcessing=false;'));
   assert.ok(html.includes('if(voiceCaptureStartPending||activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId)return false;'));
-  assert.ok(html.includes('if(voiceCaptureStopPending||voiceCaptureCancelPending)return false;'));
+  assert.ok(html.includes('if(!voiceSession||voiceCaptureStopPending||voiceCaptureCancelPending)return false;'));
+  assert.ok(html.includes('if(!voiceSession||voiceCaptureCancelPending)return false;'));
+  assert.ok(html.includes('await voiceSession.release()'));
+  assert.ok(html.includes('await voiceSession.cancel()'));
   assert.ok(html.includes('voiceCaptureStopPending&&!voiceCaptureProcessing'));
   assert.ok(html.includes('waiters.push({resolve,reject})'));
   assert.ok(html.includes('pending.forEach(waiter=>waiter.resolve(data))'));
