@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -456,14 +458,14 @@ class GameMindJsBridge(
                 val output = StringBuilder()
                 inferenceMutex.withLock {
                     engine.sendUserPrompt(prompt).collect { token ->
-                        ensureActive()
+                        currentCoroutineContext().ensureActive()
                         if (output.length + token.length > MAX_TEXT_OUTPUT_CHARS) {
                             throw IllegalStateException("Text output exceeded its limit")
                         }
                         output.append(token)
                     }
                 }
-                ensureActive()
+                currentCoroutineContext().ensureActive()
                 resolve(requestId, output.toString())
             } catch (_: CancellationException) {
                 // A caller cancelled this request; do not deliver a late failure callback.
