@@ -2616,3 +2616,22 @@ test('rejects missing, non-monotonic, and stale timestamps in marker orientation
  assert.equal(summarizeBrightMarkerOrientationAcrossFrames(
   [frame(1000),frame(1750),frame(2500)]).available,true);
 });
+
+
+test('rejects ambiguous or truncated detector output during cross-detector corroboration',()=>{
+ const {corroborateMinimapMarkerDetectors}=require('../core/genshin-minimap-observation');
+ const bright={available:true,candidates:[{center:{x:0.4,y:0.5}}]};
+ const chromatic={available:true,candidates:[{center:{x:0.401,y:0.501}}]};
+ for(const invalid of [
+  { ...chromatic,ambiguous:true },
+  { ...chromatic,truncated:true },
+  { ...chromatic,diagnostics:{truncated:true} }
+ ]){
+  const result=corroborateMinimapMarkerDetectors({brightResult:bright,chromaticResult:invalid,
+   brightFrameCapturedAtMs:1200,chromaticFrameCapturedAtMs:1200});
+  assert.equal(result.available,false);
+  assert.equal(result.corroborated,false);
+  assert.equal(result.playerIdentityVerified,false);
+  assert.equal(result.canGuideMovement,false);
+ }
+});
