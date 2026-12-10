@@ -86,7 +86,9 @@
       if(signal&&signal.aborted)throw new Error('أُلغي الاستيراد قبل البدء؛ لم تتغير البيانات');
       const doc=root.GenshinMapCatalog.normalizeDocument(raw);
       const step=Number.isInteger(batchSize)&&batchSize>0?Math.min(batchSize,500):50;
-      const db=await open(),tx=db.transaction([MARKERS,SOURCES],'readwrite');
+      const db=await open();
+      if(signal&&signal.aborted)throw new Error('أُلغي الاستيراد أثناء فتح قاعدة البيانات؛ لم تتغير البيانات');
+      const tx=db.transaction([MARKERS,SOURCES],'readwrite');
       const done=transactionDone(tx),markerStore=tx.objectStore(MARKERS),sourceStore=tx.objectStore(SOURCES);
       let added=0,updated=0,total=0,importError=null,index=0,finished=false,resolveWork=null;
       const abort=(error)=>{
