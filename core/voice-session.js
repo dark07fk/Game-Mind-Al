@@ -4,6 +4,7 @@ const STATE=Object.freeze({IDLE:'idle',STARTING:'starting',RECORDING:'recording'
 const MAX_TRANSCRIPT_CHARS=1200;
 function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>{},captureCancel=()=>{},submitConfirmedText=()=>{},speakExplicitly=()=>{},stopSpeech=()=>{}}={}){
  let state=STATE.IDLE,permissionGranted=false,transcript='',lastError=null,generation=0;
+ let pendingStartToken=null,pendingStartDisposition=null;
  function emit(event,extra={}){onEvent({event,state,...extra});}
  function snapshot(){return Object.freeze({state,permissionGranted,transcript,lastError});}
  function requirePermission(){if(!permissionGranted)throw new Error('إذن الميكروفون غير ممنوح');}
@@ -12,7 +13,12 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   if(!permissionGranted){
    generation++;
    const previous=state;
-   if(previous===STATE.STARTING||previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING){
+   if(previous===STATE.STARTING){
+    // Wait for native startup to settle, then stop that late recorder exactly once.
+    pendingStartDisposition='stop-requested';
+    transcript='';state=STATE.IDLE;emit('capture-cancelled',{reason:'permission-revoked'});
+   }
+   else if(previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING){
     try{await captureCancel();}finally{transcript='';state=STATE.IDLE;emit('capture-cancelled',{reason:'permission-revoked'});}
    }
    else if(previous===STATE.READY||previous===STATE.CONFIRMING){transcript='';state=STATE.IDLE;emit('transcript-discarded',{reason:'permission-revoked'});}
@@ -20,16 +26,28 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
   emit('permission',{granted:permissionGranted});return snapshot();
  }
  async function pressToTalk(){
+  requirePermission();
   if(state!==STATE.IDLE&&state!==STATE.READY)throw new Error('جلسة الصوت مشغولة');
   const token=++generation;
+  pendingStartToken=token;pendingStartDisposition=null;
   transcript='';lastError=null;state=STATE.STARTING;emit('capture-starting');
   try{await captureStart();}
-  catch(error){if(token===generation){state=STATE.ERROR;lastError=String(error&&error.message||error);emit('capture-error',{message:lastError});}throw error;}
+  catch(error){
+   if(pendingStartToken===token){pendingStartToken=null;pendingStartDisposition=null;}
+   if(token===generation){state=STATE.ERROR;lastError=String(error&&error.message||error);emit('capture-error',{message:lastError});}
+   throw error;
+  }
   if(token!==generation||!permissionGranted){
-   try{await captureCancel();}finally{if(token===generation){state=STATE.IDLE;emit('capture-cancelled',{reason:'stale-start'});}}
-   if(!permissionGranted)throw new Error('لم يمنح Android إذن الميكروفون أو أُلغي طلب التسجيل');
+   const disposition=pendingStartToken===token?pendingStartDisposition:null;
+   if(pendingStartToken===token){pendingStartToken=null;pendingStartDisposition=null;}
+   try{
+    if(disposition==='stop-requested')await captureStop();
+    else if(disposition!=='cancel-issued')await captureCancel();
+   }finally{if(token===generation){state=STATE.IDLE;emit('capture-cancelled',{reason:'stale-start'});}}
+   if(!permissionGranted)throw new Error('سُحب إذن Android للميكروفون أو أُلغي طلب التسجيل');
    return snapshot();
   }
+  pendingStartToken=null;pendingStartDisposition=null;
   state=STATE.RECORDING;emit('capture-started');return snapshot();
  }
  async function release(){
@@ -75,7 +93,11 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
  async function cancel(){
   const previous=state;
   generation++;
-  if(previous===STATE.STARTING||previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING){
+  if(previous===STATE.STARTING){
+   pendingStartDisposition='cancel-issued';
+   try{await captureCancel();}catch(_){}
+  }
+  else if(previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING){
    try{await captureCancel();}catch(_){}
   }
   if(previous===STATE.SPEAKING){try{await stopSpeech();}catch(_){}}
@@ -84,6 +106,7 @@ function createVoiceSession({onEvent=()=>{},captureStart=()=>{},captureStop=()=>
  async function stop(){
   const previous=state;
   generation++;
+  if(previous===STATE.STARTING)pendingStartDisposition='stop-requested';
   if(previous===STATE.RECORDING){try{await captureStop();}catch(_){}}
   if(previous===STATE.SPEAKING){try{await stopSpeech();}catch(_){}}
   transcript='';state=STATE.IDLE;emit('stopped');return snapshot();
