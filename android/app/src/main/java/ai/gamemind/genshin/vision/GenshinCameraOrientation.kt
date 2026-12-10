@@ -59,7 +59,7 @@ object GenshinCameraOrientation {
                 polar,
                 Size(360.0, 360.0),
                 center,
-                radius,
+                maxRadius,
                 Imgproc.INTER_LINEAR or Imgproc.WARP_POLAR_LINEAR,
             )
 
