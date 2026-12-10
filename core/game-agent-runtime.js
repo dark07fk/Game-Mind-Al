@@ -1759,10 +1759,37 @@
         captureGeneration: perception.captureGeneration ?? null,
         minimapIdentityAssessment: perception.minimapIdentityAssessment || null,
         positionAssessment: perception.positionAssessment || null,
-        orientationAssessment: perception.orientationAssessment || null,
-        headingAssessment: perception.headingAssessment || null,
-        markerCorroboration: perception.markerCorroboration || null,
-        playerIdentityAttestation: perception.playerIdentityAttestation || null,
+        orientationAssessment: perception.orientationAssessment && typeof perception.orientationAssessment === 'object'
+          ? {status:String(perception.orientationAssessment.status||'unknown').slice(0,64),
+            available:perception.orientationAssessment.available===true,
+            frameCount:Number.isInteger(perception.orientationAssessment.frameCount)?Math.min(12,perception.orientationAssessment.frameCount):0,
+            shapeAxisStable:perception.orientationAssessment.shapeAxisStable===true,
+            shapeAxisDegrees:Number.isFinite(perception.orientationAssessment.shapeAxisDegrees)?perception.orientationAssessment.shapeAxisDegrees:null,
+            shapeAxisPolarity:['positive_axis','negative_axis'].includes(perception.orientationAssessment.shapeAxisPolarity)?perception.orientationAssessment.shapeAxisPolarity:'indeterminate',
+            backgroundRelation:String(perception.orientationAssessment.backgroundRelation||'indeterminate').slice(0,48),
+            relativeMotionRelation:String(perception.orientationAssessment.relativeMotionRelation||'indeterminate').slice(0,32),
+            backgroundRotationMedianDegrees:Number.isFinite(perception.orientationAssessment.backgroundRotationMedianDegrees)?perception.orientationAssessment.backgroundRotationMedianDegrees:null,
+            backgroundRotationDirectionConsistent:perception.orientationAssessment.backgroundRotationDirectionConsistent===true,
+            facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false}
+          : {status:'unavailable',available:false,facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false},
+        headingAssessment: perception.headingAssessment && typeof perception.headingAssessment === 'object'
+          ? {status:String(perception.headingAssessment.status||'unknown').slice(0,64),
+            worldHeadingCandidateAvailable:perception.headingAssessment.worldHeadingCandidateAvailable===true,
+            worldHeadingCandidateDegrees:Number.isFinite(perception.headingAssessment.worldHeadingCandidateDegrees)?perception.headingAssessment.worldHeadingCandidateDegrees:null,
+            worldDirectionVector:perception.headingAssessment.worldDirectionVector&&
+              Number.isFinite(perception.headingAssessment.worldDirectionVector.x)&&Number.isFinite(perception.headingAssessment.worldDirectionVector.y)
+              ?{x:perception.headingAssessment.worldDirectionVector.x,y:perception.headingAssessment.worldDirectionVector.y}:null,
+            facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false}
+          : {status:'unavailable',worldHeadingCandidateAvailable:false,facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false},
+        markerCorroboration: perception.markerCorroboration && typeof perception.markerCorroboration === 'object'
+          ? {available:perception.markerCorroboration.available===true,corroborated:perception.markerCorroboration.corroborated===true,
+            selectedMarkerMatch:perception.markerCorroboration.selectedMarkerMatch===true,playerIdentityVerified:false,canGuideMovement:false}
+          : {available:false,corroborated:false,playerIdentityVerified:false,canGuideMovement:false},
+        playerIdentityAttestation: perception.playerIdentityAttestation && typeof perception.playerIdentityAttestation === 'object'
+          ? {status:String(perception.playerIdentityAttestation.status||'unknown').slice(0,48),
+            confirmedBy:String(perception.playerIdentityAttestation.confirmedBy||'').slice(0,80),
+            automatedVerification:false,playerIdentityVerified:false,canGuideMovement:false}
+          : null,
         combatUiState: perception.combatUiState || null,
         combatActionGate: combatGate,
         combatStatusSignals: perception.combatStatusSignals || null,
@@ -1856,6 +1883,8 @@
         'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
         'combatVisionAssessment يصف صناديق أجسام مرشحة من إطار واحد، بينما enemyTargetSequence يلخص التطابق المكاني التقريبي عبر ثلاثة إطارات متتابعة. التكرار لا يثبت هوية العدو أو اتجاهه أو موقعه العالمي؛ لا تستخدم أيّاً منهما وحده لتوجيه الكاميرا أو القتال. تبقى verified:false وcanGuideCamera:false وcanGuideCombat:false. إذا ظهر مرشح مستمر، اطلب ملاحظة بصرية أحدث وتحققاً مستقلاً من اتجاه الكاميرا بدلاً من إصدار حركة تصويب.',
         'تسلسل مرشحات أجسام الخصوم: '+JSON.stringify(perception.enemyTargetSequence||{status:'unavailable',persistentTargets:[],verified:false,canGuideCamera:false,canGuideCombat:false}),
+        'أدلة اتجاه الكاميرا الحالية: '+JSON.stringify({orientation:perception.orientationAssessment||null,heading:perception.headingAssessment||null,markerCorroboration:perception.markerCorroboration||null,playerIdentity:perception.playerIdentityAttestation||null}),
+        'قارن تشخيص محور الشكل ودوران الخلفية مع مرشح اتجاه الخريطة فقط كتحليل اتساق؛ اختلاف العلاقة أو غياب أي عنصر يعني اتجاه غير محسوم. حتى عند توافقها لا تعتبرها تحققاً لاتجاه الكاميرا أو مقدمة الشخصية أو هوية اللاعب، ولا تستخدمها لتصويب آلي. cameraRotationVerified وfacingDirectionAvailable وplayerIdentityVerified تبقى false حتى يتوفر تحقق مستقل فعلي.' ,
         'مناطق أشرطة صحة الخصوم المرصودة يدوياً هي مرشحات موضعية داخل الصورة فقط؛ لا تساوِ بينها وبين صندوق جسم الخصم أو مركزه أو اتجاه التصويب. targetAlignmentVerified وcanGuideCamera وcanGuideCombat تبقى false؛ لا تحرك الكاميرا ولا تصدر هجوماً اعتماداً عليها. استخدمها للتلخيص فقط وانتظر أدلة مستقلة مرتبطة بالإطار نفسه.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
