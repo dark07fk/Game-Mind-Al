@@ -65,7 +65,7 @@
       const db=await open(),tx=db.transaction(MARKERS,'readonly'),done=transactionDone(tx);
       const store=tx.objectStore(MARKERS),rows=[];
       const source=filters.mapId!==undefined&&store.indexNames.contains('mapId')
-        ?store.index('mapId').openCursor(IDBKeyRange.only(Number(filters.mapId)))
+        ?store.index('mapId').openCursor(root.IDBKeyRange.only(Number(filters.mapId)))
         :store.openCursor();
       await new Promise((resolve,reject)=>{
         source.onerror=()=>reject(source.error||new Error('تعذر قراءة علامات الخريطة'));
