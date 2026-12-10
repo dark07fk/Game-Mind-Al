@@ -110,6 +110,45 @@
       };
     }
 
+    if (action.type === 'move_and_camera') {
+      const move = normalizeVector(action.x, action.y);
+      const camera = normalizeDirection(action.dx, action.dy);
+      const durationMs = action.durationMs;
+      if (!Number.isInteger(durationMs) || durationMs < 300 || durationMs > 800) {
+        return { accepted: false, reason: 'invalid_combined_duration', gestures: [] };
+      }
+      const moveRect = calibration.zones.movement;
+      const moveCenter = {
+        x: Number(((moveRect.left + moveRect.right) / 2).toFixed(12)),
+        y: Number(((moveRect.top + moveRect.bottom) / 2).toFixed(12))
+      };
+      const moveRadius = Math.min(moveRect.right - moveRect.left, moveRect.bottom - moveRect.top) * 0.42;
+      const cameraRect = calibration.zones.camera;
+      const cameraCenter = {
+        x: (cameraRect.left + cameraRect.right) / 2,
+        y: (cameraRect.top + cameraRect.bottom) / 2
+      };
+      const cameraDistance = Math.min(cameraRect.right - cameraRect.left, cameraRect.bottom - cameraRect.top) * 0.35;
+      return {
+        accepted: true,
+        gestures: [{
+          type: 'multi_swipe',
+          moveStart: moveCenter,
+          moveEnd: {
+            x: clamp(moveCenter.x + move.x * moveRadius, moveRect.left, moveRect.right),
+            y: clamp(moveCenter.y + move.y * moveRadius, moveRect.top, moveRect.bottom)
+          },
+          cameraStart: cameraCenter,
+          cameraEnd: {
+            x: clamp(cameraCenter.x + camera.x * cameraDistance, cameraRect.left, cameraRect.right),
+            y: clamp(cameraCenter.y + camera.y * cameraDistance, cameraRect.top, cameraRect.bottom)
+          },
+          durationMs,
+          control: 'movement_and_camera'
+        }]
+      };
+    }
+
     if (action.type === 'camera_drag') {
       const rect = calibration.zones.camera;
       const vector = normalizeDirection(action.dx, action.dy);
@@ -164,6 +203,20 @@
           startY: gesture.start.y,
           endX: gesture.end.x,
           endY: gesture.end.y,
+          durationMs: gesture.durationMs
+        });
+      }
+      if (gesture.type === 'multi_swipe') {
+        return provider.executeGameAction({
+          type: 'multi_swipe',
+          moveStartX: gesture.moveStart.x,
+          moveStartY: gesture.moveStart.y,
+          moveEndX: gesture.moveEnd.x,
+          moveEndY: gesture.moveEnd.y,
+          cameraStartX: gesture.cameraStart.x,
+          cameraStartY: gesture.cameraStart.y,
+          cameraEndX: gesture.cameraEnd.x,
+          cameraEndY: gesture.cameraEnd.y,
           durationMs: gesture.durationMs
         });
       }
