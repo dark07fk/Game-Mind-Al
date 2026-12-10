@@ -275,9 +275,6 @@
         detector:detection?.diagnostics||null
       });
     });
-    const candidateScansComplete=frames.every(frame=>
-      frame.available===true&&frame.ambiguous!==true&&frame.truncated!==true&&
-      frame.diagnostics?.truncated!==true);
     const markerReferenceFrames=candidateScansComplete&&tracking?.available===true&&tracking.stable===true&&
       frames.every(frame=>Array.isArray(frame.candidates)&&frame.candidates.length===1&&
         frame.candidates[0]?.shapeDescriptor?.version===1&&
@@ -286,6 +283,9 @@
         shapeDescriptor:Object.freeze({...frame.candidates[0].shapeDescriptor}),
         colorDescriptor:Object.freeze({...frame.candidates[0].colorDescriptor,
           chromaticity:Object.freeze({...frame.candidates[0].colorDescriptor.chromaticity})})})):[];
+    const candidateScansComplete=frames.every(frame=>
+      frame.available===true&&frame.ambiguous!==true&&frame.truncated!==true&&
+      frame.diagnostics?.truncated!==true);
     const latestChromaticFrame=frames[frames.length-1];
     const latestChromaticScanComplete=latestChromaticFrame?.chromaticDetection?.available===true&&
       latestChromaticFrame.chromaticDetection.ambiguous!==true&&
@@ -309,23 +309,27 @@
         orientationPolarityConfidence:candidate.orientationPolarityConfidence,
         facingDirectionAvailable:false,orientationRequiresVisualReview:true
       })): [];
-    const brightOrientationSequence=typeof observationApi.summarizeBrightMarkerOrientationAcrossFrames==='function'
+    const brightOrientationSequence=candidateScansComplete&&typeof observationApi.summarizeBrightMarkerOrientationAcrossFrames==='function'
       ?observationApi.summarizeBrightMarkerOrientationAcrossFrames(frames.map(frame=>({
         capturedAtMs:frame.capturedAtMs,
         candidates:Array.isArray(frame.candidates)?frame.candidates:[]
       })),{minFrames:Math.min(3,frames.length),maxFrameGapMs}):{
         available:false,ambiguous:true,stable:false,facingDirectionAvailable:false,
         playerIdentityVerified:false,canGuideMovement:false,
-        reason:'تحليل ثبات قطبية المؤشر عبر الإطارات غير متاح.'
+        reason:candidateScansComplete
+          ?'تحليل ثبات قطبية المؤشر عبر الإطارات غير متاح.'
+          :'المسح الساطع غير مكتمل أو ملتبس؛ رُفض تحليل اتجاه المحور.'
       };
 
-    const markerAxisRotationRelation=typeof observationApi.compareMarkerAxisChangesWithBackgroundRotation==='function'
+    const markerAxisRotationRelation=candidateScansComplete&&typeof observationApi.compareMarkerAxisChangesWithBackgroundRotation==='function'
       ?observationApi.compareMarkerAxisChangesWithBackgroundRotation(frames.map(frame=>({
         capturedAtMs:frame.capturedAtMs,candidates:Array.isArray(frame.candidates)?frame.candidates:[]
       })),backgroundRotation.slice(-(Math.min(3,frames.length)-1)),{minFrames:Math.min(3,frames.length),maxFrameGapMs})
       :{available:false,ambiguous:true,stable:false,relation:'indeterminate',
         shapeAxisFacingAvailable:false,cameraRotationVerified:false,canGuideMovement:false,
-        requiresVisualReview:true,reason:'مقارنة تغير محور الشكل بدوران الخلفية غير متاحة.'};
+        requiresVisualReview:true,reason:candidateScansComplete
+          ?'مقارنة تغير محور الشكل بدوران الخلفية غير متاحة.'
+          :'المسح الساطع غير مكتمل أو ملتبس؛ رُفضت مقارنة محور الشكل بدوران الخلفية.'};
 
     const markerShapeMotionRelation=typeof observationApi.compareMarkerShapeAxisWithRelativeMotion==='function'
       ?observationApi.compareMarkerShapeAxisWithRelativeMotion(brightOrientationSequence,markerBackgroundMotion)
