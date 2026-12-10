@@ -2040,7 +2040,7 @@
       facingDirectionAvailable:false,requiresIndependentFacingEvidence:true,
       status:'manual_movement_reference_diagnostic',
       movementIntent:movementReference.movementIntent,
-      geometricAlignment,alignmentInterpretation,
+      alignment:geometricAlignment,geometricAlignment,alignmentInterpretation,
       angleDifferenceDegrees:Number(angleDifferenceDegrees.toFixed(2)),
       movementMagnitude:Number(movementMagnitude.toFixed(6)),
       mapId:worldHeadingCandidate.mapId,region:worldHeadingCandidate.region,floor:worldHeadingCandidate.floor,
