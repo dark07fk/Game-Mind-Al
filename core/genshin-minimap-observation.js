@@ -1410,12 +1410,14 @@
         :'الشكل خارج حدود الوصف المرجعي؛ رُفض التشابه الهندسي دون استنتاج هوية بديلة.'});
   }
 
-  function assessMarkerReferenceSequence({frames,referenceFrames,minFrames=3,maxCompactnessDelta=0.12,maxNormalizedDimensionDelta=0.15}={}){
+  function assessMarkerReferenceSequence({frames,referenceFrames,minFrames=3,maxFrameGapMs=750,maxCompactnessDelta=0.12,maxNormalizedDimensionDelta=0.15}={}){
     const reject=reason=>Object.freeze({available:false,shapeSimilar:false,matchedFrameCount:0,
       playerIdentityVerified:false,canGuideMovement:false,reason});
     if(!Array.isArray(frames)||!Array.isArray(referenceFrames)||!Number.isInteger(minFrames)||minFrames<3||
       frames.length<minFrames||referenceFrames.length<minFrames)
       return reject('يلزم توفر عدد كافٍ من إطارات المرشح والعينة المرجعية.');
+    if(!Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||maxFrameGapMs>5000)
+      return reject('الحد الأقصى للفاصل الزمني بين الإطارات غير صالح.');
     const current=frames.slice(-minFrames),reference=referenceFrames.slice(-minFrames);
     let previousCurrent=-Infinity,previousReference=-Infinity;
     const comparisons=[];
@@ -1423,8 +1425,11 @@
       const frame=current[i],sample=reference[i];
       if(!frame||!sample||!Number.isFinite(frame.frameCapturedAtMs)||
         !Number.isFinite(sample.frameCapturedAtMs)||frame.frameCapturedAtMs<=previousCurrent||
-        sample.frameCapturedAtMs<=previousReference||!frame.shapeDescriptor||!sample.shapeDescriptor)
-        return reject('توقيت أو وصف أحد إطارات العينة المرجعية غير صالح.');
+        sample.frameCapturedAtMs<=previousReference||
+        (i>0&&(frame.frameCapturedAtMs-previousCurrent>maxFrameGapMs||
+          sample.frameCapturedAtMs-previousReference>maxFrameGapMs))||
+        !frame.shapeDescriptor||!sample.shapeDescriptor)
+        return reject('توقيت أو وصف أحد إطارات العينة المرجعية غير صالح أو يتضمن فجوة زمنية كبيرة.');
       previousCurrent=frame.frameCapturedAtMs;previousReference=sample.frameCapturedAtMs;
       const comparison=compareMarkerShapeDescriptor(frame.shapeDescriptor,sample.shapeDescriptor,
         {maxCompactnessDelta,maxNormalizedDimensionDelta});
@@ -1441,7 +1446,7 @@
         :'لم تتطابق الخصائص الهندسية مع العينة المرجعية في جميع الإطارات؛ رُفض اعتماد التشابه.'});
   }
 
-  function assessUniqueMarkerReferenceMatch({candidateSequences,referenceFrames,minFrames=3,maxCompactnessDelta=0.12,maxNormalizedDimensionDelta=0.15}={}){
+  function assessUniqueMarkerReferenceMatch({candidateSequences,referenceFrames,minFrames=3,maxFrameGapMs=750,maxCompactnessDelta=0.12,maxNormalizedDimensionDelta=0.15}={}){
     const reject=reason=>Object.freeze({available:false,ambiguous:true,shapeSimilar:false,
       matchedCandidateId:null,matchCount:0,playerIdentityVerified:false,canGuideMovement:false,reason});
     if(!Array.isArray(candidateSequences)||candidateSequences.length===0||
@@ -1453,7 +1458,7 @@
       if(!entry||typeof entry.id!=='string'||!entry.id.trim()||ids.has(entry.id)||
         !Array.isArray(entry.frames))return reject('معرّفات المرشحين مفقودة أو مكررة أو تسلسل الإطارات غير صالح.');
       ids.add(entry.id);
-      const assessment=assessMarkerReferenceSequence({frames:entry.frames,referenceFrames,minFrames,
+      const assessment=assessMarkerReferenceSequence({frames:entry.frames,referenceFrames,minFrames,maxFrameGapMs,
         maxCompactnessDelta,maxNormalizedDimensionDelta});
       if(assessment.available&&assessment.shapeSimilar)matches.push({id:entry.id,assessment});
     }
