@@ -639,7 +639,7 @@
 
 
   function summarizeBrightMarkerOrientationAcrossFrames(frameResults,{
-    minFrames=3,maxAxisDeviationDegrees=18,minPolarityAgreement=0.67,maxFrameGapMs=750
+    minFrames=3,maxAxisDeviationDegrees=18,minPolarityAgreement=0.67,maxFrameGapMs=750,maxCenterDrift=0.025
   }={}){
     const reject=reason=>({available:false,ambiguous:true,stable:false,framesObserved:0,
       polarityAgreement:null,axisMeanDegrees:null,axisDeviationDegrees:null,
@@ -648,7 +648,8 @@
       frameResults.length<minFrames||!Number.isFinite(maxAxisDeviationDegrees)||
       maxAxisDeviationDegrees<=0||maxAxisDeviationDegrees>90||
       !Number.isFinite(minPolarityAgreement)||minPolarityAgreement<0.5||minPolarityAgreement>1||
-      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||maxFrameGapMs>5000)
+      !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||maxFrameGapMs>5000||
+      !Number.isFinite(maxCenterDrift)||maxCenterDrift<=0||maxCenterDrift>0.25)
       return reject('عدد الإطارات أو حدود ثبات الاتجاه الشكلي غير صالحة.');
     const frames=frameResults.slice(-minFrames);
     if(frames.some((frame,index)=>!Number.isFinite(frame?.capturedAtMs)||
@@ -658,6 +659,15 @@
     if(frames.some(frame=>!Array.isArray(frame.candidates)||frame.candidates.length!==1))
       return reject('يجب وجود مرشح ساطع واحد بالضبط في كل إطار؛ تعدد المرشحين أو غيابهم يجعل المقارنة ملتبسة.');
     const candidates=frames.map(frame=>frame.candidates[0]);
+    if(candidates.some(candidate=>!candidate.center||
+      !Number.isFinite(candidate.center.x)||!Number.isFinite(candidate.center.y)||
+      candidate.center.x<0||candidate.center.x>1||candidate.center.y<0||candidate.center.y>1))
+      return reject('مركز المرشح مفقود أو خارج حدود الخريطة المصغرة.');
+    const firstCenter=candidates[0].center;
+    const maxObservedCenterDrift=Math.max(...candidates.map(candidate=>
+      Math.hypot(candidate.center.x-firstCenter.x,candidate.center.y-firstCenter.y)));
+    if(maxObservedCenterDrift>maxCenterDrift)
+      return reject('تغير موضع المرشح بين الإطارات؛ لا يمكن ربط محور الشكل بمسار مكاني مستمر.');
     if(candidates.some(candidate=>!Number.isFinite(candidate.orientationAxisDegrees)||
       candidate.orientationAxisDegrees<0||candidate.orientationAxisDegrees>=180||
       !Number.isFinite(candidate.orientationAxisConfidence)||candidate.orientationAxisConfidence<0||
@@ -697,7 +707,8 @@
       axisMeanDegrees:Number(axisMeanDegrees.toFixed(2)),axisDeviationDegrees:Number(axisDeviationDegrees.toFixed(2)),
       axisStable,axisConfidenceMean:Number(axisConfidenceMean.toFixed(3)),
       axisConfidenceSpread:Number(axisConfidenceSpread.toFixed(3)),
-      axisShapeReliable,axisConfidenceConsistent,dominantPolarity,polarityVotes:votes.length,
+      axisShapeReliable,axisConfidenceConsistent,maxObservedCenterDrift:Number(maxObservedCenterDrift.toFixed(4)),
+      dominantPolarity,polarityVotes:votes.length,
       polarityAgreement:Number(polarityAgreement.toFixed(3)),polarityStable,
       meanPolarityConfidence:Number(polarityConfidenceMean.toFixed(3)),polarityEvidenceStrong,
       shapeDirectionCandidateAvailable:stable,
