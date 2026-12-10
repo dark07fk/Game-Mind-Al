@@ -41,7 +41,7 @@ test('releases the cached IndexedDB connection when another context upgrades the
 test('updates imported marker records while keeping progress statuses in a separate store',()=>{
   const fs=require('node:fs');
   const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
-  assert.match(source,/const known=new Set\\\(existingById.keys\\\(\\\)\\\);/);
+  assert.match(source,/existingMarker&&existingMarker\\\.region!==marker\\\.region/);
   assert.match(source,/if\(known\.has\(marker\.id\)\)updated\+\+;\s*else\{added\+\+;known\.add\(marker\.id\);\}\s*markerStore\.put\(\{\.\.\.marker\}\);/);
   assert.match(source,/return \{added,updated,total:known\.size,source:doc\.source\.name\};/);
   assert.match(source,/const db=await open\(\),tx=db\.transaction\(\[MARKERS,SOURCES\],'readwrite'\)/);
@@ -86,4 +86,18 @@ test('aggregates region progress with cursors instead of loading all marker and 
   assert.match(stats,/markerStore\.openCursor\(\)/);
   assert.match(stats,/statusStore\.get\(marker\.id\)/);
   assert.doesNotMatch(stats,/getAll\(\)/);
+});
+
+
+test('streams catalog imports by checking and writing one marker at a time',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  const start=source.indexOf('async function importData');
+  const end=source.indexOf('async function findObjectiveCandidates',start);
+  const importer=source.slice(start,end);
+  assert.match(importer,/markerStore\.get\(marker\.id\)/);
+  assert.match(importer,/markerStore\.put\(\{\.\.\.marker\}\)/);
+  assert.match(importer,/markerStore\.count\(\)/);
+  assert.doesNotMatch(importer,/markerStore\.getAll\(\)/);
+  assert.doesNotMatch(importer,/new Map\(existingMarkers\.map/);
 });
