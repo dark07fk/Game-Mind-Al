@@ -686,7 +686,10 @@
     const controlSequence=analyzeCombatControlSequence(frames,calibration,{
       minFrames,nowCapturedAtMs:currentAt
     });
-    return {...controlSequence,enemySequenceAssessment:summarizeEnemyCombatSequence(frames)};
+    const finalFrame=frames[frames.length-1];
+    return {...controlSequence,enemySequenceAssessment:summarizeEnemyCombatSequence(frames),
+      frameDataUrl:finalFrame.dataUrl,frameCapturedAtMs:finalFrame.capturedAtMs,
+      captureGeneration:finalFrame.captureGeneration,lines:finalFrame.lines};
   }
 
   function parseTraversalVisionAssessment(raw, frameCapturedAtMs, captureGeneration) {
@@ -1393,15 +1396,32 @@
         if (JSON.stringify(getCalibration()) !== calibrationSnapshot) {
           throw new Error('تغيرت معايرة الشاشة أثناء الملاحظة؛ أعد قراءة المشهد قبل التخطيط');
         }
-        const currentProgressText = typeof ocr.text === 'string' ? ocr.text.trim() : '';
+        // Capture the combat OCR sequence before binding the observation frame.
+        // The planner and dispatcher must refer to the exact same final frame.
+        const combatControlSequence=await captureCombatControlSequence(provider,getCalibration());
+        const finalFrameIdentity=readFrameIdentity();
+        if(!finalFrameIdentity||!sameFrameIdentity({
+          dataUrl:combatControlSequence.frameDataUrl,
+          capturedAtMs:combatControlSequence.frameCapturedAtMs,
+          captureGeneration:combatControlSequence.captureGeneration
+        },finalFrameIdentity))continue;
+        const finalOcrLines=Array.isArray(combatControlSequence.lines)?combatControlSequence.lines:ocr.lines;
+        const finalOcrText=finalOcrLines.map(line=>typeof line?.text==='string'?line.text:'').filter(Boolean).join('\\n');
+        const finalOcr={...ocr,lines:finalOcrLines,text:finalOcrText};
+        const frameChangedForSequence=finalFrameIdentity.dataUrl!==frameAfterOcr||
+          finalFrameIdentity.capturedAtMs!==capturedAtAfterOcr;
+        const currentProgressText = finalOcrText.trim();
         lastTaskProgressSignal = {
           ...classifyTaskProgressChange(currentGoal,lastTaskProgressText,currentProgressText),
-          capturedAtMs:capturedAtAfterOcr
+          capturedAtMs:finalFrameIdentity.capturedAtMs
         };
         lastTaskProgressText = currentProgressText;
         lastObservedOcrText = currentProgressText;
-        return { frame: frameAfterOcr, frameCapturedAtMs: capturedAtAfterOcr, captureGeneration:frameIdentityAfterOcr.captureGeneration, observedAtWallClockMs: Date.now(), ocr, vision, visionReady, calibrationSnapshot,
-          taskProgressSignal:{...lastTaskProgressSignal} };
+        return { frame: finalFrameIdentity.dataUrl, frameCapturedAtMs: finalFrameIdentity.capturedAtMs,
+          captureGeneration:finalFrameIdentity.captureGeneration, observedAtWallClockMs: Date.now(),
+          ocr:finalOcr, vision:frameChangedForSequence?'':vision,
+          visionReady:frameChangedForSequence?false:visionReady, calibrationSnapshot,
+          combatControlSequence, taskProgressSignal:{...lastTaskProgressSignal} };
       }
       throw new Error('تغيرت الشاشة أثناء تحليل OCR أو الرؤية؛ أعد المحاولة للحصول على قراءة متطابقة');
     };
@@ -1734,7 +1754,8 @@
       }
       const traversalTemporalAssessment = assessTraversalTemporalConsensus(traversalHistory);
       const traversalMovementState = classifyTraversalMovementState(traversalTemporalAssessment);
-      const combatControlSequence = await captureCombatControlSequence(provider, getCalibration());
+      const combatControlSequence = observation.combatControlSequence||
+        {status:'unavailable',matches:[],framesUsed:0,verified:false,canDispatch:false};
       const combatUiState=classifyCombatUiState(observation.ocr.text);
       const combatActionGate=classifyCombatActionGate(combatUiState,
         classifyOcrSceneState('',observation.ocr.text),combatControlSequence);
