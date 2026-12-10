@@ -156,6 +156,12 @@ class GameMindJsBridge(
     @JavascriptInterface
     fun latestFrameCapturedAtMs(): Long? = if (closed.get()) null else frameTimestampProvider()
 
+    /** Generation token for the active screen-capture binding; changes invalidate in-flight frame groups. */
+    @JavascriptInterface
+    fun captureContextGeneration(): Long = if (closed.get()) -1L else try {
+        ocrContextGenerationProvider()
+    } catch (_: Exception) { -1L }
+
     /** Bounded semantic accessibility tree for the currently armed game window. */
     @JavascriptInterface
     fun getVisibleAccessibilityElements(): String {
