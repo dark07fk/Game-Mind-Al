@@ -399,10 +399,14 @@
           const bridge=window.GameMindAndroid;
           if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
             throw new Error('توقيت إطارات Android غير متاح؛ لا يمكن تسجيل مرجع متزامن.');
+          if(typeof bridge.captureContextGeneration!=='function')
+            throw new Error('جيل جلسة الالتقاط غير متاح؛ لا يمكن ربط مرجع الحركة بإطارات موثوقة.');
           const startedAtMs=Number(bridge.latestFrameCapturedAtMs());
-          if(!Number.isFinite(startedAtMs)||startedAtMs<=0)
-            throw new Error('توقيت إطار البداية غير صالح.');
-          movementReferenceStart={point,startedAtMs,identity,sessionGeneration:calibrationSessionGeneration};
+          const captureGeneration=Number(bridge.captureContextGeneration());
+          if(!Number.isFinite(startedAtMs)||startedAtMs<=0||
+            !Number.isSafeInteger(captureGeneration)||captureGeneration<0)
+            throw new Error('توقيت إطار البداية أو جيل الالتقاط غير صالح.');
+          movementReferenceStart={point,startedAtMs,captureGeneration,identity,sessionGeneration:calibrationSessionGeneration};
           movementEndButton.disabled=false;
           movementReferenceStatus.textContent='سُجلت نقطة البداية ووقتها. نفّذ الحركة بنفسك داخل اللعبة، ثم أدخل إحداثيات النهاية.';
         }catch(error){movementReferenceStatus.textContent=error.message;}
@@ -418,15 +422,20 @@
           const bridge=window.GameMindAndroid;
           if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function')
             throw new Error('توقيت إطارات Android غير متاح؛ أُبطل مرجع الحركة.');
+          if(typeof bridge.captureContextGeneration!=='function')
+            throw new Error('جيل جلسة الالتقاط غير متاح؛ أُبطل مرجع الحركة.');
           const endedAtMs=Number(bridge.latestFrameCapturedAtMs());
-          if(!Number.isFinite(endedAtMs)||endedAtMs<=movementReferenceStart.startedAtMs)
-            throw new Error('لم يصل إطار Android أحدث من إطار البداية؛ أعد المحاولة بعد تحديث الشاشة.');
+          const endedCaptureGeneration=Number(bridge.captureContextGeneration());
+          if(!Number.isFinite(endedAtMs)||endedAtMs<=movementReferenceStart.startedAtMs||
+            !Number.isSafeInteger(endedCaptureGeneration)||endedCaptureGeneration!==movementReferenceStart.captureGeneration)
+            throw new Error('تغيّرت جلسة الالتقاط أو لم يصل إطار أحدث؛ أُبطل مرجع الحركة وأعد تسجيل البداية.');
           const movementIntent=overlay.querySelector('[data-movement-intent]')?.value;
           if(!['forward','backward','left','right','unknown'].includes(movementIntent))
             throw new Error('حدد نوع الحركة أو اختر غير معروف.');
           const reference={
             kind:'user_guided_manual_movement',confirmedByUser:true,movementIntent,
             startedAtMs:movementReferenceStart.startedAtMs,endedAtMs,
+            captureGeneration:movementReferenceStart.captureGeneration,
             startWorldPosition:movementReferenceStart.point,endWorldPosition,
             mapId:identity.mapId,region:identity.region,floor:identity.floor,
             coordinateSource:'user_entered_from_world_map',
