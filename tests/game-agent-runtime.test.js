@@ -253,6 +253,26 @@ test('rejects orientation and heading diagnostics from a different capture gener
   assert.equal(perception.headingAssessment.canGuideMovement,false);
 });
 
+test('rejects detector corroboration from a different capture generation', async () => {
+  const provider=makeProvider();
+  provider.getMinimapPositionProjection=async()=>({
+    available:true,captureGenerationAvailable:true,captureGeneration:4,
+    mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
+    markerCorroboration:{available:true,corroborated:true,selectedMarkerMatch:true,
+      frameCapturedAtMs:100,captureGenerationAvailable:true,captureGeneration:3}
+  });
+  const runtime=createGameMindAgentRuntime({
+    goal:'استكشف المنطقة',provider,touchActions,
+    getCalibration:()=>({...calibration,mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'}}),
+    isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  const perception=await runtime.getAdapter().perceive(observation);
+  assert.equal(perception.markerCorroboration.available,false);
+  assert.equal(perception.markerCorroboration.corroborated,false);
+  assert.equal(perception.markerCorroboration.canGuideMovement,false);
+});
+
 test('does not surface stale orientation diagnostics from a different frame', async () => {
   const provider=makeProvider();
   provider.getMinimapPositionProjection=async()=>({
