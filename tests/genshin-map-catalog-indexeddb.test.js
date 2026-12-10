@@ -165,3 +165,12 @@ test('counts catalog markers at startup without loading every marker into memory
   assert.doesNotMatch(loader,/objectStore\(MARKERS\)\.getAll\(\)/);
   assert.match(loader,/return \{total,sources:sources\.map\(s=>s\.source\)\}/);
 });
+
+test('does not start a catalog transaction when cancellation arrives while IndexedDB is opening',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  const start=source.indexOf('async function importData');
+  const end=source.indexOf('async function findObjectiveCandidates',start);
+  const importer=source.slice(start,end);
+  assert.match(importer,/const db=await open\(\);\s*if\(signal&&signal\.aborted\)throw new Error\('أُلغي الاستيراد أثناء فتح قاعدة البيانات؛ لم تتغير البيانات'\);\s*const tx=db\.transaction\(\[MARKERS,SOURCES\],'readwrite'\)/);
+});
