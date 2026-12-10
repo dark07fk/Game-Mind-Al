@@ -207,11 +207,13 @@ class GameMindJsBridge(
                 return false
             }
             if (right <= left || bottom <= top) return false
-            val ratio = (right - left) / (bottom - top)
-            if (ratio !in 0.80..1.25) return false
             val viewport = root.optJSONObject("viewport") ?: return false
-            if (viewport.optInt("width", 0) <= viewport.optInt("height", 0) ||
-                viewport.optInt("height", 0) <= 0) return false
+            val viewportWidth = viewport.optInt("width", 0)
+            val viewportHeight = viewport.optInt("height", 0)
+            if (viewportWidth <= viewportHeight || viewportHeight <= 0) return false
+            val pixelAspectRatio = ((right - left) * viewportWidth) /
+                ((bottom - top) * viewportHeight)
+            if (pixelAspectRatio !in 0.80..1.25) return false
             genshinCalibrationSink(json)
         } catch (_: Exception) {
             false
