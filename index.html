@@ -718,6 +718,7 @@
             return imageData;
           },
           getLatestFrameCapturedAtMs:()=>window.GameMindAndroid.latestFrameCapturedAtMs(),
+          getCaptureContextGeneration:()=>window.GameMindAndroid.captureContextGeneration(),
           getMinimapPositionProjection:async ({frameCapturedAtMs,mapIdentity}={})=>{
             const bridge=window.GameMindAndroid;
             const project=window.projectLatestGenshinPlayerPosition;
