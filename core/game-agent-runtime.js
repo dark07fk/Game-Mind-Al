@@ -718,7 +718,6 @@
         const frameAfter=readFrameIdentity();
         if(!sameFrameIdentity(frameBefore,frameAfter))
           throw new Error('تغيرت صورة الشاشة أو جلسة التقاطها أثناء قراءة السياق؛ أعد طلب الاقتراح بعد استقرار الإطار.');
-        const frameAfterUrl=frameAfter.dataUrl;
         const capturedAtAfter=frameAfter.capturedAtMs;
         const visibleText=typeof ocr?.text==='string'?ocr.text.trim().slice(0,6000):'';
         if(!visibleText)throw new Error('لم يُستخرج نص واضح من الشاشة الحالية؛ لن أخمّن سياق المهمة.');
@@ -764,6 +763,8 @@
           })
         ].join('\n');
         const raw=await provider.generateText(prompt,{signal});
+        if(!sameFrameIdentity(frameAfter,readFrameIdentity()))
+          throw new Error('تغيرت صورة الشاشة أو جلسة التقاطها أثناء إنشاء الاقتراح؛ أُهملت النتيجة القديمة.');
         if(requestId!==taskSuggestionRequestId||requestedGoal!==currentGoal)
           return {available:false,reason:'تغير الهدف أثناء إنشاء الاقتراح؛ تم تجاهل النتيجة القديمة.'};
         const parsedSteps=parseTaskStepSuggestions(raw);
