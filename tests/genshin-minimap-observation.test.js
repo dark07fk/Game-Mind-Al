@@ -2403,3 +2403,17 @@ test('combines shape and color evidence and rejects ambiguous reference matches'
  ],referenceFrames});
  assert.equal(duplicate.available,false);
 });
+
+
+test('rejects detector continuity with out-of-bounds centers or excessive frame gaps',()=>{
+ const {analyzeMarkerFrameSequence,assessTrackedMarkerDetectorContinuity}=require('../core/genshin-minimap-observation');
+ const frames=[1000,1100,1200].map((capturedAtMs,i)=>({capturedAtMs,candidates:[{center:{x:0.4+i*0.001,y:0.6}}]}));
+ const tracking=analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:1250});
+ const corroboration=tracking.trackedFrames.map(item=>({available:true,corroborated:true,
+  frameCapturedAtMs:item.frameCapturedAtMs,center:{...item.center}}));
+ const outside=corroboration.map((item,index)=>index===1?{...item,center:{x:1.01,y:0.5}}:item);
+ assert.equal(assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration:outside}).available,false);
+ const gapTracking={...tracking,trackedFrames:tracking.trackedFrames.map((item,index)=>index===2?{...item,frameCapturedAtMs:item.frameCapturedAtMs+1000}:item)};
+ const gapCorroboration=corroboration.map((item,index)=>index===2?{...item,frameCapturedAtMs:item.frameCapturedAtMs+1000}:item);
+ assert.equal(assessTrackedMarkerDetectorContinuity({tracking:gapTracking,detectorCorroboration:gapCorroboration}).available,false);
+});
