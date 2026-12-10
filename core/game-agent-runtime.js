@@ -237,7 +237,7 @@
     };
   }
 
-  function classifyCombatActionGate(combatUiState) {
+  function classifyCombatActionGate(combatUiState, sceneState='unknown') {
     const status=combatUiState&&typeof combatUiState.status==='string'
       ?combatUiState.status:'unknown';
     if(status==='combat_result_screen')
@@ -252,8 +252,11 @@
     if(status==='combat_controls_visible')
       return {status:'controls_visible_unverified',allowGameInput:false,requiresUserReview:false,
         reason:'تسميات أزرار القتال ظاهرة؛ لا يُسمح بتفعيل أزرار القتال تلقائياً.'};
+    if(status==='unknown'&&sceneState==='exploration_signal_unverified')
+      return {status:'exploration_input_allowed_with_action_validation',allowGameInput:true,requiresUserReview:false,
+        reason:'إشارة استكشاف صريحة فقط؛ تبقى كل حركة أو تفاعل خاضعة لمعايرة المستخدم والتحقق المستقل وحدود الإجراء.'};
     return {status:'combat_state_unknown',allowGameInput:false,requiresUserReview:false,
-      reason:'حالة القتال غير واضحة؛ يلزم رصد جديد دون إدخال يغيّر اللعبة.'};
+      reason:'حالة القتال أو الاستكشاف غير واضحة؛ يلزم رصد جديد دون إدخال يغيّر اللعبة.'};
   }
 
   function classifyCombatStatusSignals(ocrText) {
@@ -1284,7 +1287,8 @@
         headingAssessment,
         markerCorroboration,
         combatUiState: classifyCombatUiState(observation.ocr.text),
-        combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text)),
+        combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text),
+          classifyOcrSceneState('',observation.ocr.text)),
         combatStatusSignals: classifyCombatStatusSignals(observation.ocr.text),
         healthBarAnalysis,
         enemyCombatAssessment: assessEnemyCombatState(observation.ocr.text, healthBarAnalysis),
