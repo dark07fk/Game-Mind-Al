@@ -27,7 +27,8 @@
     let databasePromise=null;
     function open(){
       if(databasePromise)return databasePromise;
-      databasePromise=new Promise((resolve,reject)=>{
+      let cachedOpen;
+      cachedOpen=new Promise((resolve,reject)=>{
         const request=indexedDB.open(name,DB_VERSION);
         request.onupgradeneeded=()=>{
           const db=request.result;
@@ -45,7 +46,8 @@
         };
         request.onerror=()=>reject(request.error||new Error('تعذر فتح قاعدة بيانات الخرائط'));
         request.onblocked=()=>reject(new Error('قاعدة بيانات الخرائط محجوبة من تبويب آخر'));
-      }).catch(error=>{databasePromise=null;throw error;});
+      }).catch(error=>{if(databasePromise===cachedOpen)databasePromise=null;throw error;});
+      databasePromise=cachedOpen;
       return databasePromise;
     }
     async function load(){
