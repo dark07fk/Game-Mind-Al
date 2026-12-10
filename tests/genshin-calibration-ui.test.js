@@ -81,6 +81,14 @@ test('binds projected heading and detector diagnostics to the current capture ge
  assert.ok(html.includes('diagnostics.captureGeneration!==observation.captureGeneration'));
 });
 
+test('rejects stale minimap projection when frame or capture generation changes during catalog loading',()=>{
+ const html=require('node:fs').readFileSync(require.resolve('../index.html'),'utf8');
+ assert.ok(html.includes('observation.frameCapturedAtMs!==nowMs'));
+ assert.ok(html.includes('Number(bridge.captureContextGeneration())!==observationGeneration'));
+ assert.ok(html.includes('window.latestGenshinMinimapObservation!==observation'));
+ assert.ok(html.includes('تغيّر إطار الشاشة أو جلسة الالتقاط أثناء تحميل فهرس الخرائط'));
+});
+
 test('startup reports saved calibration as requiring fresh map identity confirmation',()=>{
  const fs=require('node:fs');
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
