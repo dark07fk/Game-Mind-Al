@@ -506,3 +506,30 @@ test('reuses decoded pixel buffers across minimap detectors without copying them
   assert.deepEqual(chromaticBuffers,decodedBuffers);
   for(let index=0;index<3;index++)assert.strictEqual(brightBuffers[index],chromaticBuffers[index]);
 });
+
+test('releases decoded frame buffers and older data URLs after background analysis',async()=>{
+ const stamps=[100,200,300,300],frameUrls=[
+  'data:image/jpeg;base64,AA==','data:image/jpeg;base64,BB==','data:image/jpeg;base64,CC=='
+ ];
+ const api=observationApi();
+ let observedFrames=null;
+ const analyze=api.analyzeMarkerFrameSequence;
+ api.analyzeMarkerFrameSequence=(frames,options)=>{
+  observedFrames=frames;
+  return analyze(frames,options);
+ };
+ const result=await analyzeRecentFrames({
+  getFrameSnapshot:async()=>{
+   const capturedAtMs=stamps.shift();
+   return {dataUrl:capturedAtMs===300&&stamps.length===0?'data:image/jpeg;base64,CC==':frameUrls.shift(),capturedAtMs};
+  },
+  decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+  rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
+ });
+ assert.equal(observedFrames.length,3);
+ for(const frame of observedFrames){
+  assert.equal(frame.imageData,null);
+  assert.equal(Object.hasOwn(frame,'dataUrl'),false);
+ }
+ assert.equal(result.previewDataUrl,'data:image/jpeg;base64,CC==');
+});
