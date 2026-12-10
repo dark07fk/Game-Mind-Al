@@ -317,6 +317,11 @@
         '<button type="button" data-compare-catalog disabled>قارن مع فهرس المنطقة والطابق الحاليين</button>' +
         '<pre data-catalog-results aria-live="polite" style="white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px"></pre></fieldset>' +
         '<button type="button" data-analyze-marker>تحليل مؤشر الخريطة عبر 3 إطارات</button><button type="button" data-confirm-marker disabled>وضع علامة مرشح اللاعب (تأكيد يدوي)</button>' +
+        '<fieldset data-marker-reference><legend>عينة مرجعية شكلية (داخل جلسة المعايرة فقط)</legend>' +
+        '<p>احفظ عينة من جلسة مستقلة ثم حلّل إطارات جديدة وقارنها. العينة لا تثبت هوية اللاعب ولا تُحفظ بعد إغلاق النافذة.</p>' +
+        '<button type="button" data-save-marker-reference disabled>حفظ العينة المرجعية الحالية</button>' +
+        '<button type="button" data-compare-marker-reference disabled>مقارنة التحليل الحالي بالعينة</button>' +
+        '<pre data-marker-reference-status aria-live="polite">لا توجد عينة مرجعية محفوظة في هذه الجلسة.</pre></fieldset>' +
         '<fieldset><legend>مرجع حركة يدوي (للتشخيص فقط)</legend>' +
         '<p>أدخل إحداثيات نقطتين موثقتين من خريطة العالم، ثم سجّل بداية الحركة ونهايتها. لا تُنفذ الواجهة أي حركة.</p>' +
         '<label>إحداثي X للبداية <input data-movement-start-x type="number" step="any"></label>' +
@@ -415,6 +420,8 @@
       const confirmButton = overlay.querySelector('[data-confirm-marker]');
       let trackedMarker = null;
       let latestTrackingResult = null;
+      let markerReferenceFrames = null;
+      let markerReferenceIdentity = null;
       let minimapRect = null;
       let trackingIdentitySnapshot = null;
       let mapIdentityGeneration = 0;
@@ -442,6 +449,8 @@
         catalogResults.textContent='أُبطلت المقارنة السابقة بسبب تغيير هوية الخريطة.';
         trackedMarker=null;
         latestTrackingResult=null;
+        markerReferenceFrames=null;
+        markerReferenceIdentity=null;
         trackingIdentitySnapshot=null;
         movementReferenceStart=null;
         movementEndButton.disabled=true;
@@ -554,6 +563,41 @@
           if(!calibrationSessionClosed&&sessionGenerationAtStart===calibrationSessionGeneration)
             compareCatalogButton.disabled=currentTracks.length===0;
         }
+      };
+      overlay.querySelector('[data-save-marker-reference]').onclick=()=>{
+        const status=overlay.querySelector('[data-marker-reference-status]');
+        try{
+          if(!latestTrackingResult||!trackingIdentitySnapshot||
+            !sameTrackingIdentity(trackingIdentitySnapshot,readTrackingIdentity()))
+            throw new Error('لا يوجد تحليل حديث مطابق لهوية الخريطة الحالية.');
+          const samples=latestTrackingResult.markerReferenceFrames;
+          if(!Array.isArray(samples)||samples.length<3||samples.some(item=>
+            !Number.isFinite(item.frameCapturedAtMs)||item.shapeDescriptor?.version!==1))
+            throw new Error('العينة الحالية غير مكتملة أو لا تحتوي أوصافاً شكلية صالحة.');
+          markerReferenceFrames=Object.freeze(samples.map(item=>Object.freeze({
+            frameCapturedAtMs:item.frameCapturedAtMs,shapeDescriptor:Object.freeze({...item.shapeDescriptor})})));
+          markerReferenceIdentity=Object.freeze({...trackingIdentitySnapshot});
+          overlay.querySelector('[data-compare-marker-reference]').disabled=true;
+          status.textContent='حُفظت عينة شكلية من '+markerReferenceFrames.length+' إطارات في الذاكرة المؤقتة لهذه الجلسة فقط. أجرِ تحليلاً جديداً للمقارنة؛ هذا لا يثبت هوية اللاعب.';
+        }catch(error){status.textContent=error.message;}
+      };
+      overlay.querySelector('[data-compare-marker-reference]').onclick=()=>{
+        const status=overlay.querySelector('[data-marker-reference-status]');
+        try{
+          if(!markerReferenceFrames||!sameTrackingIdentity(markerReferenceIdentity,readTrackingIdentity()))
+            throw new Error('لا توجد عينة مرجعية صالحة لهوية الخريطة الحالية.');
+          if(!latestTrackingResult||!trackingIdentitySnapshot||
+            !sameTrackingIdentity(trackingIdentitySnapshot,markerReferenceIdentity))
+            throw new Error('أجرِ تحليلاً جديداً ضمن هوية الخريطة نفسها قبل المقارنة.');
+          const current=latestTrackingResult.markerReferenceFrames;
+          if(!Array.isArray(current)||current.some(item=>markerReferenceFrames.some(reference=>
+            reference.frameCapturedAtMs===item.frameCapturedAtMs)))
+            throw new Error('يجب أن تأتي العينة الحالية من إطارات جديدة غير إطارات المرجع.');
+          const comparison=window.GameMindGenshinMinimapObservation.assessMarkerReferenceSequence({
+            frames:current,referenceFrames:markerReferenceFrames,minFrames:3});
+          status.textContent=comparison.reason+'\\nالإطارات المتشابهة: '+comparison.matchedFrameCount+'/'+comparison.requiredFrameCount+
+            '.\\nتنبيه: لا يثبت هذا التشابه هوية اللاعب ولا يفعّل الحركة.';
+        }catch(error){status.textContent=error.message;}
       };
       analyzeButton.onclick = async () => {
         if(markerAnalysisInFlight)return;
@@ -743,6 +787,19 @@
           trackedMarker = result.tracking.available ? result.tracking : null;
           latestTrackingResult = result;
           trackingIdentitySnapshot = Object.freeze({...identityAtAnalysisStart});
+          const saveMarkerReferenceButton=overlay.querySelector('[data-save-marker-reference]');
+          const compareMarkerReferenceButton=overlay.querySelector('[data-compare-marker-reference]');
+          const markerReferenceStatus=overlay.querySelector('[data-marker-reference-status]');
+          const hasReferenceFrames=Array.isArray(result.markerReferenceFrames)&&result.markerReferenceFrames.length>=3;
+          saveMarkerReferenceButton.disabled=!hasReferenceFrames;
+          compareMarkerReferenceButton.disabled=!markerReferenceFrames||!hasReferenceFrames||
+            !sameTrackingIdentity(markerReferenceIdentity,identityAtAnalysisStart)||
+            markerReferenceFrames.some(reference=>result.markerReferenceFrames.some(current=>
+              current.frameCapturedAtMs===reference.frameCapturedAtMs));
+          if(markerReferenceStatus&&!markerReferenceFrames)
+            markerReferenceStatus.textContent=hasReferenceFrames
+              ?'توجد عينة مرشحة للحفظ من الإطارات الحالية.'
+              :'لم تتوفر عينة: يلزم مسار واحد مستقر ووصف شكل صالح في كل إطار.';
           const stableTrackCount = result.multiCandidateTracking?.available
             ? result.multiCandidateTracking.tracks.filter(track =>
                 track.status === 'persistent' &&
