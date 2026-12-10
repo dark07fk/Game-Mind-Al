@@ -243,6 +243,20 @@ function createNativeModelProvider({
       if (!values.every(value => Number.isFinite(value) && value >= 0 && value <= 1) || !Number.isInteger(action.durationMs) || action.durationMs < 100 || action.durationMs > 1000) return false;
       return typeof nativeApi.swipe === 'function' && nativeApi.swipe(action.startX, action.startY, action.endX, action.endY, action.durationMs) === true;
     }
+    if (action.type === 'multi_swipe') {
+      if(!gameInputEnabled)return false;
+      const values = [
+        action.moveStartX, action.moveStartY, action.moveEndX, action.moveEndY,
+        action.cameraStartX, action.cameraStartY, action.cameraEndX, action.cameraEndY
+      ];
+      if (!values.every(value => Number.isFinite(value) && value >= 0 && value <= 1) ||
+          !Number.isInteger(action.durationMs) || action.durationMs < 100 || action.durationMs > 1000) return false;
+      return typeof nativeApi.multiSwipe === 'function' && nativeApi.multiSwipe(
+        action.moveStartX, action.moveStartY, action.moveEndX, action.moveEndY,
+        action.cameraStartX, action.cameraStartY, action.cameraEndX, action.cameraEndY,
+        action.durationMs
+      ) === true;
+    }
     return false;
   }
   async function waitForGestureCompletion({ timeoutMs = 5000, pollMs = 50, signal } = {}) {
