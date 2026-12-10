@@ -2,8 +2,52 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameMindAgentRuntime, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, assessTraversalSafetyPolicy } = require('../core/game-agent-runtime');
+const { createGameMindAgentRuntime, parseTraversalVisionAssessment, parseCombatVisionAssessment, parsePlan, parseTaskStepSuggestions, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyCombatStatusSignals, classifyCombatActionGate, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, assessTraversalSafetyPolicy } = require('../core/game-agent-runtime');
 const touchActions = require('../core/genshin-touch-actions');
+
+test('rejects empty visual evidence for traversal and enemy candidates', () => {
+  const traversal = {
+    schemaVersion:1, sceneSummary:'Climbing scene', movementMode:'climbing',
+    climbableSurface:'yes', surfaceContact:'contact', staminaStatus:'high',
+    staminaFraction:0.8, ledgeState:'no_ledge', evidence:'   '
+  };
+  const parsedTraversal = parseTraversalVisionAssessment(JSON.stringify(traversal),1000,4);
+  assert.equal(parsedTraversal.status,'unavailable');
+  assert.equal(parsedTraversal.canGuideMovement,false);
+
+  const combat = {
+    schemaVersion:1, enemyTargets:[{
+      left:0.2,top:0.2,right:0.4,bottom:0.5,confidence:0.9,evidence:' '
+    }]
+  };
+  const parsedCombat = parseCombatVisionAssessment(JSON.stringify(combat),1000,4);
+  assert.equal(parsedCombat.status,'unavailable');
+  assert.deepEqual(parsedCombat.targets,[]);
+  assert.equal(parsedCombat.canGuideCombat,false);
+});
+
+test('accepts visual candidates only when their evidence fields are non-empty', () => {
+  const traversal = {
+    schemaVersion:1, sceneSummary:'Climbing scene', movementMode:'climbing',
+    climbableSurface:'yes', surfaceContact:'contact', staminaStatus:'high',
+    staminaFraction:0.8, ledgeState:'no_ledge', evidence:'Character posture and wall contact are visible'
+  };
+  const parsedTraversal = parseTraversalVisionAssessment(JSON.stringify(traversal),1000,4);
+  assert.equal(parsedTraversal.status,'visual_traversal_candidate_unverified');
+  assert.equal(parsedTraversal.verified,false);
+  assert.equal(parsedTraversal.canGuideMovement,false);
+
+  const combat = {
+    schemaVersion:1, enemyTargets:[{
+      left:0.2,top:0.2,right:0.4,bottom:0.5,confidence:0.9,evidence:'Visible enemy body'
+    }]
+  };
+  const parsedCombat = parseCombatVisionAssessment(JSON.stringify(combat),1000,4);
+  assert.equal(parsedCombat.status,'enemy_body_regions_visual_candidates');
+  assert.equal(parsedCombat.targets.length,1);
+  assert.equal(parsedCombat.canGuideCombat,false);
+});
+
 
 const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},skill:{x:0.82,y:0.56},burst:{x:0.9,y:0.48},jump:{x:0.72,y:0.72},interact:{x:0.5,y:0.5},dash:{x:0.77,y:0.68}}, zones:{movement:{left:0.03,top:0.52,right:0.3,bottom:0.96},camera:{left:0.34,top:0.08,right:0.95,bottom:0.92}} };
 function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', accepted = true } = {}) {
