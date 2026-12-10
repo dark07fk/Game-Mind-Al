@@ -598,7 +598,7 @@
         return {...unavailable,status:'capture_generation_changed',framesUsed:frames.length};
       if(beforeUrl!==afterUrl||beforeAt!==afterAt||!Array.isArray(ocr?.lines))continue;
       if(sequenceGeneration===null)sequenceGeneration=afterGeneration;
-      frames.push({capturedAtMs:afterAt,captureGeneration:afterGeneration,lines:ocr.lines});
+      frames.push({dataUrl:afterUrl,capturedAtMs:afterAt,captureGeneration:afterGeneration,lines:ocr.lines});
       lastTimestamp=afterAt;
     }
     if(frames.length<minFrames)return {...unavailable,status:'insufficient_distinct_frames',framesUsed:frames.length};
@@ -608,7 +608,7 @@
     if(Number.isNaN(currentGeneration))return {...unavailable,status:'invalid_capture_generation',framesUsed:frames.length};
     if(currentGeneration!==sequenceGeneration)
       return {...unavailable,status:'capture_generation_changed',framesUsed:frames.length};
-    if(currentUrl==null||currentAt!==frames[frames.length-1].capturedAtMs)
+    if(currentUrl!==frames[frames.length-1].dataUrl||currentAt!==frames[frames.length-1].capturedAtMs)
       return {...unavailable,status:'stale_sequence',framesUsed:frames.length};
     const controlSequence=analyzeCombatControlSequence(frames,calibration,{
       minFrames,nowCapturedAtMs:currentAt
