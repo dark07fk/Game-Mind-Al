@@ -1152,6 +1152,23 @@ test('records an empty current step search instead of retaining stale map candid
  assert.match(latest.summary,/لم تظهر مرشحات/);
 });
 
+test('drops catalog results if calibration changes while the lookup is pending',async()=>{
+ const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
+ let activeCalibration={...calibration,mapIdentity:{mapId:1,region:'Mondstadt',floor:'Surface'}};
+ provider.getObjectiveMapCandidates=async()=>{
+  activeCalibration={...activeCalibration,mapIdentity:{mapId:2,region:'Liyue',floor:'Surface'}};
+  return [{marker:{id:'stale-map-marker',title:'Chest'},evidence:{goalTitleMatch:true}}];
+ };
+ const runtime=createGameMindAgentRuntime({goal:'Find a chest',provider,touchActions,
+  getCalibration:()=>activeCalibration,isInputArmed:()=>false});
+ runtime.setTaskSteps(['Find the chest']);
+ const observation=await runtime.getAdapter().observe();
+ const perception=await runtime.getAdapter().perceive(observation);
+ assert.deepEqual(perception.mapCandidates,[]);
+ const latest=[...runtime.getTaskProgress().evidence].reverse().find(item=>item.type==='step_map_candidates');
+ assert.deepEqual(latest.markerIds,[]);
+});
+
 test('drops catalog results if the live frame changes while the lookup is pending',async()=>{
  const provider=makeProvider({plan:'{"type":"wait","durationMs":500}'});
  provider.getObjectiveMapCandidates=async()=>{provider.setCapturedAtMs(101);return [
