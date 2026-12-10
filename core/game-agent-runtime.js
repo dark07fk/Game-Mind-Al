@@ -689,6 +689,63 @@
     };
   }
 
+  function assessTraversalTemporalConsensus(history) {
+    const frames = Array.isArray(history) ? history.slice(-3) : [];
+    const base = {
+      status: 'insufficient_distinct_frames',
+      framesUsed: frames.length,
+      movementMode: 'unknown',
+      climbableSurface: 'uncertain',
+      surfaceContact: 'uncertain',
+      staminaStatus: 'uncertain',
+      staminaFraction: null,
+      staminaTrend: 'unknown',
+      verified: false,
+      canGuideMovement: false,
+      reason: 'يلزم توافق ثلاثة إطارات حديثة ومختلفة؛ هذه النتيجة تشخيصية ولا تفتح التحكم.'
+    };
+    if (frames.length < 3) return base;
+    const first = frames[0];
+    const last = frames[2];
+    if (!frames.every((frame, index) =>
+      frame && frame.status === 'visual_traversal_candidate_unverified' &&
+      Number.isSafeInteger(frame.frameCapturedAtMs) &&
+      Number.isSafeInteger(frame.captureGeneration) &&
+      frame.captureGeneration === first.captureGeneration &&
+      (index === 0 || frame.frameCapturedAtMs > frames[index - 1].frameCapturedAtMs &&
+        frame.frameCapturedAtMs - frames[index - 1].frameCapturedAtMs <= 1500)
+    )) return {...base, status:'discontinuous_sequence', reason:'الإطارات ليست متتابعة أو تنتمي إلى جلسات التقاط مختلفة.'};
+    if (last.frameCapturedAtMs - first.frameCapturedAtMs > 3000)
+      return {...base, status:'stale_sequence', reason:'تجاوزت سلسلة الرصد نافذة الزمن المسموحة.'};
+    const sameMode = frames.every(frame => frame.movementMode === first.movementMode);
+    const climbingConfirmedVisually = sameMode && first.movementMode === 'climbing' &&
+      frames.every(frame => frame.climbableSurface === 'yes' && frame.surfaceContact === 'contact');
+    const groundedRepeated = sameMode && first.movementMode === 'grounded';
+    const fractions = frames.map(frame => frame.staminaFraction);
+    const staminaTrend = fractions.every(Number.isFinite)
+      ? (fractions[2] < fractions[0] - 0.05 ? 'decreasing' :
+         fractions[2] > fractions[0] + 0.05 ? 'increasing_or_noisy' : 'approximately_stable')
+      : 'not_measurable';
+    return {
+      status: climbingConfirmedVisually ? 'repeated_climbing_visual_candidate' :
+        groundedRepeated ? 'repeated_grounded_visual_candidate' :
+        sameMode ? 'repeated_mode_candidate' : 'conflicting_mode_observations',
+      framesUsed: 3,
+      firstFrameCapturedAtMs: first.frameCapturedAtMs,
+      lastFrameCapturedAtMs: last.frameCapturedAtMs,
+      captureGeneration: first.captureGeneration,
+      movementMode: sameMode ? first.movementMode : 'unknown',
+      climbableSurface: climbingConfirmedVisually ? 'yes' : 'uncertain',
+      surfaceContact: climbingConfirmedVisually ? 'contact' : 'uncertain',
+      staminaStatus: last.staminaStatus,
+      staminaFraction: last.staminaFraction,
+      staminaTrend,
+      verified: false,
+      canGuideMovement: false,
+      reason: 'توافق بصري متكرر فقط؛ لا يثبت هوية اللاعب أو قابلية السطح فعلياً أو سلامة المسار، ولا يسمح وحده بإرسال الحركة.'
+    };
+  }
+
   function createGameMindAgentRuntime({
     provider,
     gameName = 'اللعبة المحددة',
@@ -730,6 +787,7 @@
     let suggestedTaskSteps = [];
     let taskSuggestionRequestId = 0;
     let taskCompletionVerified = false;
+    let traversalHistory = [];
     const emitTaskProgress = () => {
       try { onTaskProgressChange(getTaskProgress()); } catch (_) {}
     };
@@ -1371,6 +1429,22 @@
           }
         }catch(_){}
       }
+      const traversalAssessment = parseTraversalVisionAssessment(observation.vision, observation.frameCapturedAtMs, observation.captureGeneration);
+      if (traversalAssessment.status === 'visual_traversal_candidate_unverified') {
+        const previous = traversalHistory[traversalHistory.length - 1];
+        if (!previous || previous.captureGeneration !== traversalAssessment.captureGeneration ||
+            traversalAssessment.frameCapturedAtMs <= previous.frameCapturedAtMs ||
+            traversalAssessment.frameCapturedAtMs - previous.frameCapturedAtMs > 1500) {
+          traversalHistory = [];
+        }
+        if (!traversalHistory.some(frame => frame.frameCapturedAtMs === traversalAssessment.frameCapturedAtMs)) {
+          traversalHistory.push(traversalAssessment);
+          if (traversalHistory.length > 3) traversalHistory.shift();
+        }
+      } else {
+        traversalHistory = [];
+      }
+      const traversalTemporalAssessment = assessTraversalTemporalConsensus(traversalHistory);
       const combatControlSequence = await captureCombatControlSequence(provider, getCalibration());
       const perceptionResult = {
         sessionMemory:getSessionMemory(),
@@ -1379,7 +1453,8 @@
         script: observation.ocr.script || 'unknown',
         visual: typeof observation.vision === 'string' ? observation.vision : '',
         visionReady: observation.visionReady === true,
-        traversalAssessment: parseTraversalVisionAssessment(observation.vision, observation.frameCapturedAtMs, observation.captureGeneration),
+        traversalAssessment,
+        traversalTemporalAssessment,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
         // Frame timestamps come from Android elapsedRealtime, not the JS wall clock used by the helper default.
         // The native capture provider already rejects frames older than its freshness window.
@@ -1446,6 +1521,7 @@
         visual: String(perception.visual || '').slice(0, 3000),
         visionReady: perception.visionReady === true,
         traversalAssessment: perception.traversalAssessment || null,
+        traversalTemporalAssessment: perception.traversalTemporalAssessment || null,
         sceneState: perception.sceneState || 'unknown',
         frameCapturedAtMs: perception.frameCapturedAtMs ?? null,
         captureGeneration: perception.captureGeneration ?? null,
@@ -1476,7 +1552,7 @@
         'استخدم وصف الرؤية متعدد الوسائط إن توفر لفهم الأيقونات وتخطيط المشهد، واستخدم OCR للنصوص ومربعاتها. لا تفترض عناصر غير ظاهرة ولا تتعامل مع وصف الرؤية كدليل على إحداثيات الضغط.',
         'أعد كائن JSON واحداً فقط دون Markdown.',
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة؛ camera_drag للكاميرا؛ move_and_camera للحركة والكاميرا بالتزامن؛ wait من 100 إلى 1000ms؛ أو done:true.',
-        'تقييم التسلق والتحمل traversalAssessment تشخيص بصري غير موثق من إطار واحد؛ لا تعتبره إثباتاً ولا تسمح له وحده بتغيير الحركة أو إصدار أمر. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً ومتتالياً. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
+        'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط لخفض التذبذب، لكنه يظل غير موثق ولا يثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
         'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
@@ -1832,5 +1908,5 @@
     };
   }
 
-  return { createGameMindAgentRuntime, parseTraversalVisionAssessment, assessMinimapIdentity, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
+  return { createGameMindAgentRuntime, parseTraversalVisionAssessment, assessTraversalTemporalConsensus, assessMinimapIdentity, parsePlan, parseTaskStepSuggestions, classifyOcrSceneState, classifyCombatUiState, classifyCombatActionGate, classifyCombatStatusSignals, assessEnemyCombatState, classifyCombatWaveSignal, summarizeEnemyCombatSequence, assessCombatCompletionEvidence, analyzeCalibratedHealthBars, matchCombatControlLabels, analyzeCombatControlSequence, captureCombatControlSequence, classifyTaskProgressChange, hasExplicitGoalCompletionEvidence, extractVisibleAccessibilityText };
 });
