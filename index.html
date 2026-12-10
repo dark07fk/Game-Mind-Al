@@ -1658,6 +1658,7 @@
     window.clearGenshinCalibration=()=>{
       if(!confirm('هل تريد مسح معايرة Genshin المحفوظة؟'))return;
       genshinCalibrationUi.clear();
+      try{window.GameMindAndroid?.clearGenshinMinimapCalibration?.()}catch(_){}
       localStorage.removeItem('game-mind-genshin-world-anchors-v1');
       window.latestGenshinWorldTransform=null;
       window.latestGenshinWorldAnchors=null;
