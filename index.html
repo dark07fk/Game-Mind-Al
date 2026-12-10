@@ -1903,7 +1903,9 @@
               temporalAvailable:nativeCamera.temporal?.available===true&&nativeCamera.temporal?.frameCount===3&&
                 Number.isSafeInteger(nativeCamera.temporal?.firstFrameCapturedAtMs)&&
                 Number.isSafeInteger(nativeCamera.temporal?.lastFrameCapturedAtMs)&&
-                nativeCamera.temporal.lastFrameCapturedAtMs===nativeResult.frameCapturedAtMs,
+                nativeCamera.temporal.firstFrameCapturedAtMs<nativeCamera.temporal.lastFrameCapturedAtMs&&
+                nativeCamera.temporal.lastFrameCapturedAtMs===nativeResult.frameCapturedAtMs&&
+                nativeCamera.temporal.lastFrameCapturedAtMs-nativeCamera.temporal.firstFrameCapturedAtMs<=750,
               temporalFrameCount:Number.isSafeInteger(nativeCamera.temporal?.frameCount)
                 ?Math.max(0,Math.min(3,nativeCamera.temporal.frameCount)):0,
               temporalNetRotationDegrees:Number.isFinite(nativeCamera.temporal?.netRotationDegrees)
