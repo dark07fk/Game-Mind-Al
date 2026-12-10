@@ -216,7 +216,7 @@ class GenshinMinimapFramePipeline(
         const val MAX_JPEG_BYTES = 16 * 1024 * 1024
         const val MIN_FRAME_EDGE = 240
         const val MAX_FRAME_EDGE = 8192
-        const val MAX_FRAME_PIXELS = 20_000_000L
+        const val MAX_FRAME_PIXELS = 12_000_000L
         const val MAX_FRAME_AGE_MS = 1_500L
         const val MAX_ASPECT_DELTA = 0.03
     }
