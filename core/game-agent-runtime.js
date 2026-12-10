@@ -551,6 +551,17 @@
          !Array.isArray(frame.lines))return {...unavailable,status:'stale_or_invalid_sequence'};
       previousTimestamp=frame.capturedAtMs;
     }
+    const generationFields=frames.map(frame=>Object.prototype.hasOwnProperty.call(frame,'captureGeneration'));
+    if(generationFields.some(Boolean)&&!generationFields.every(Boolean))
+      return {...unavailable,status:'invalid_capture_generation_sequence'};
+    const generations=frames.map(frame=>frame.captureGeneration);
+    if(generationFields.every(Boolean)){
+      const allLegacy=generations.every(value=>value===null);
+      if(!allLegacy&&generations.some(value=>!Number.isSafeInteger(value)||value<0))
+        return {...unavailable,status:'invalid_capture_generation_sequence'};
+      if(!allLegacy&&generations.some(value=>value!==generations[0]))
+        return {...unavailable,status:'capture_generation_changed'};
+    }
     const perFrame=frames.map(frame=>matchCombatControlLabels(frame.lines,calibration));
     if(perFrame.some(result=>result.status==='unavailable'))
       return {...unavailable,status:'invalid_frame_detection'};
