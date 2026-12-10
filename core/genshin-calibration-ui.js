@@ -600,9 +600,11 @@
           if(current.some(item=>item.shapeDescriptor?.version!==1||
             item.colorDescriptor?.version!==1||!item.colorDescriptor.chromaticity))
             throw new Error('أوصاف الشكل واللون غير مكتملة في التحليل الحالي؛ رُفضت المقارنة.');
+          const candidateSequences=latestTrackingResult.markerReferenceCandidateSequences;
+          if(!Array.isArray(candidateSequences)||candidateSequences.length===0)
+            throw new Error('تعذر تتبع جميع المرشحين عبر الإطارات دون فقد أو التباس؛ رُفضت المقارنة.');
           const comparison=window.GameMindGenshinMinimapObservation.assessCombinedMarkerReferenceMatch({
-            candidateSequences:[{id:'selected-session-candidate',frames:current}],
-            referenceFrames:markerReferenceFrames,minFrames:3});
+            candidateSequences,referenceFrames:markerReferenceFrames,minFrames:3});
           status.textContent=comparison.reason+'\\nعدد المرشحين المطابقين: '+comparison.matchCount+
             '.\\nتنبيه: التشابه الهندسي واللوني لا يثبت هوية اللاعب ولا يفعّل الحركة.';
         }catch(error){status.textContent=error.message;}
