@@ -751,12 +751,18 @@ class MainActivity : ComponentActivity() {
                 // Revoke native input immediately, then wait for agent + voice teardown
                 // before changing the selected game or launching another one.
                 cancelPendingAgentStart()
+                val switchGeneration = agentStartGeneration
                 GameMindInputAccessibilityService.disarmActiveService()
                 gameStatusView.text = "جارٍ إيقاف الوكيل وجلسة الصوت..."
                 webView.evaluateJavascript(
                     "(function(){return Promise.resolve().then(function(){if(typeof window.stopGameMindAgent!=='function')return true;return window.stopGameMindAgent();}).then(function(result){return !!(result&&result.state==='stopped');},function(){return false;});})()"
                 ) { result ->
                     runOnUiThread {
+                        // A later start, stop, or switch request invalidates this
+                        // callback; stale teardown must never select/launch a game.
+                        if (switchGeneration != agentStartGeneration || activityDestroyed ||
+                            isFinishing || isDestroyed
+                        ) return@runOnUiThread
                         if (result != "true") {
                             gameStatusView.text = "تعذر تأكيد إيقاف الوكيل والصوت؛ لم يتم تبديل اللعبة"
                             return@runOnUiThread
