@@ -39,6 +39,13 @@ function validateActionShape(action, maxActionDurationMs) {
       Number.isInteger(action.durationMs) && action.durationMs >= 100 &&
       action.durationMs <= Math.min(800, maxActionDurationMs);
   }
+  if (action.type === 'move_and_camera') {
+    return [action.x, action.y, action.dx, action.dy].every(Number.isFinite) &&
+      Math.hypot(action.x, action.y) <= 1.001 &&
+      Math.hypot(action.dx, action.dy) <= 1.001 &&
+      Number.isInteger(action.durationMs) && action.durationMs >= 300 &&
+      action.durationMs <= Math.min(800, maxActionDurationMs);
+  }
   if (action.type === 'wait') {
     return Number.isInteger(action.durationMs) &&
       action.durationMs >= 0 && action.durationMs <= maxActionDurationMs;
