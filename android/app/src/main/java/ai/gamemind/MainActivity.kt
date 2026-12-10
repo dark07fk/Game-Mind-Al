@@ -795,6 +795,19 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val selectedPackage = selectedGamePackage ?: return
+        // Returning to the assistant means the selected game is no longer the
+        // foreground target. Revoke the native grant and stop the JS loop; never
+        // silently resume gameplay input when the user returns to this Activity.
+        if (!GameMindInputAccessibilityService.isTargetGameActive(selectedPackage)) {
+            cancelPendingAgentStart()
+            GameMindInputAccessibilityService.disarmActiveService()
+            if (pageReady && !activityDestroyed) {
+                webView.evaluateJavascript(
+                    "window.stopGameMindAgent && window.stopGameMindAgent()",
+                    null
+                )
+            }
+        }
         if (GameMindInputAccessibilityService.isServiceConnected()) {
             gameStatusView.text = "اللعبة المحددة: ${selectedGameLabel ?: selectedPackage}"
             if (pendingGameLaunch) launchSelectedGame()
