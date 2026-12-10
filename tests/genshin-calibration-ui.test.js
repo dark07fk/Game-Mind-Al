@@ -586,6 +586,17 @@ test('provides session-only multi-frame marker reference capture and comparison 
 });
 
 
+test('preserves explicit user marker attestation without upgrading it to verified identity',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(ui.includes("status:'user_attested_candidate'"));
+ assert.ok(ui.includes("confirmedBy:confirmed.confirmedBy"));
+ assert.ok(ui.includes("automatedVerification:false"));
+ assert.ok(ui.includes("playerIdentityVerified:false"));
+ assert.ok(ui.includes("canGuideMovement:false"));
+ assert.ok(ui.includes("onObservation({...observation,playerIdentityAttestation,orientationDiagnostics})"));
+});
+
 test('clears stale marker diagnostics as soon as a new analysis invalidates the previous result',()=>{
  const fs=require('node:fs');
  const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
