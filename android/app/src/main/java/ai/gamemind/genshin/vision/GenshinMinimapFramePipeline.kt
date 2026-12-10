@@ -91,6 +91,15 @@ class GenshinMinimapFramePipeline(
     @Volatile
     private var closed = false
 
+    private data class CandidateSample(
+        val capturedAtMs: Long,
+        val captureGeneration: Long,
+        val identity: MapIdentity,
+        val candidate: GenshinMinimapFeatureMatcher.Candidate,
+    )
+
+    private val recentCandidates = ArrayDeque<CandidateSample>()
+
     @Synchronized
     fun analyze(
         snapshot: GameMindScreenCaptureService.NativeJpegFrameSnapshot,
@@ -197,16 +206,24 @@ class GenshinMinimapFramePipeline(
                     expectedRegion = identity.region,
                     expectedFloor = identity.floor,
                 )
-                return if (candidate.available) {
-                    Result(
-                        available = true,
-                        reason = "unverified_map_position_candidate",
-                        frameCapturedAtMs = snapshot.capturedAtMs,
-                        captureGeneration = context.expectedCaptureGeneration,
-                        mapIdentity = identity,
-                        candidate = candidate,
-                    )
-                } else unavailable(candidate.reason)
+                if (!candidate.available) {
+                    recentCandidates.clear()
+                    return unavailable(candidate.reason)
+                }
+                val consensus = recordCandidateFrame(
+                    candidate,
+                    snapshot.capturedAtMs,
+                    context.expectedCaptureGeneration,
+                    identity,
+                ) ?: return unavailable("collecting_three_frame_position_consensus")
+                return Result(
+                    available = true,
+                    reason = "stable_but_unverified_multi_frame_candidate",
+                    frameCapturedAtMs = snapshot.capturedAtMs,
+                    captureGeneration = context.expectedCaptureGeneration,
+                    mapIdentity = identity,
+                    candidate = consensus,
+                )
             }
         } catch (_: Exception) {
             return unavailable("minimap_frame_analysis_failed")
@@ -217,10 +234,97 @@ class GenshinMinimapFramePipeline(
         }
     }
 
+    private fun recordCandidateFrame(
+        candidate: GenshinMinimapFeatureMatcher.Candidate,
+        capturedAtMs: Long,
+        captureGeneration: Long,
+        identity: MapIdentity,
+    ): GenshinMinimapFeatureMatcher.Candidate? {
+        val previous = recentCandidates.lastOrNull()
+        if (previous != null && (
+            previous.identity != identity ||
+            previous.captureGeneration != captureGeneration ||
+            capturedAtMs <= previous.capturedAtMs ||
+            capturedAtMs - previous.capturedAtMs > MAX_CONSENSUS_GAP_MS
+        )) recentCandidates.clear()
+
+        if (recentCandidates.lastOrNull()?.capturedAtMs == capturedAtMs) {
+            return null
+        }
+        recentCandidates.addLast(
+            CandidateSample(capturedAtMs, captureGeneration, identity, candidate)
+        )
+        while (recentCandidates.size > CONSENSUS_FRAME_COUNT) recentCandidates.removeFirst()
+        val samples = recentCandidates.toList()
+        if (samples.size < CONSENSUS_FRAME_COUNT) return null
+        if (samples.last().capturedAtMs - samples.first().capturedAtMs > MAX_CONSENSUS_WINDOW_MS) {
+            recentCandidates.clear()
+            recentCandidates.addLast(
+                CandidateSample(capturedAtMs, captureGeneration, identity, candidate)
+            )
+            return null
+        }
+
+        val candidates = samples.map { it.candidate }
+        if (candidates.any {
+            !it.available || it.layerId != candidate.layerId ||
+                it.mapId != identity.mapId || it.region != identity.region ||
+                it.floor != identity.floor || it.x == null || it.y == null ||
+                it.rotationDegrees == null || it.scale == null
+        }) {
+            recentCandidates.clear()
+            return null
+        }
+        val coordinates = candidates.map { it.x!! to it.y!! }
+        for (i in coordinates.indices) {
+            for (j in i + 1 until coordinates.size) {
+                if (kotlin.math.hypot(
+                    (coordinates[i].first - coordinates[j].first).toDouble(),
+                    (coordinates[i].second - coordinates[j].second).toDouble(),
+                ) > MAX_POSITION_SPREAD) {
+                    recentCandidates.clear()
+                    recentCandidates.addLast(
+                        CandidateSample(capturedAtMs, captureGeneration, identity, candidate)
+                    )
+                    return null
+                }
+                val angleDelta = kotlin.math.abs(
+                    ((candidates[i].rotationDegrees!! - candidates[j].rotationDegrees!! + 540f) % 360f) - 180f
+                )
+                if (angleDelta > MAX_ROTATION_SPREAD_DEGREES) {
+                    recentCandidates.clear()
+                    recentCandidates.addLast(
+                        CandidateSample(capturedAtMs, captureGeneration, identity, candidate)
+                    )
+                    return null
+                }
+                val scaleA = candidates[i].scale!!
+                val scaleB = candidates[j].scale!!
+                val scaleRatio = maxOf(scaleA, scaleB) / minOf(scaleA, scaleB)
+                if (!scaleRatio.isFinite() || scaleRatio > MAX_SCALE_RATIO) {
+                    recentCandidates.clear()
+                    recentCandidates.addLast(
+                        CandidateSample(capturedAtMs, captureGeneration, identity, candidate)
+                    )
+                    return null
+                }
+            }
+        }
+        val sortedX = coordinates.map { it.first }.sorted()
+        val sortedY = coordinates.map { it.second }.sorted()
+        return candidate.copy(
+            x = sortedX[sortedX.size / 2],
+            y = sortedY[sortedY.size / 2],
+            confidence = candidates.map { it.confidence }.average(),
+            reason = "stable_three_frame_candidate_still_unverified",
+        )
+    }
+
     @Synchronized
     override fun close() {
         if (closed) return
         closed = true
+        recentCandidates.clear()
         featureMatcher.close()
     }
 
@@ -231,5 +335,11 @@ class GenshinMinimapFramePipeline(
         const val MAX_FRAME_PIXELS = 12_000_000L
         const val MAX_FRAME_AGE_MS = 1_500L
         const val MAX_ASPECT_DELTA = 0.12
+        const val CONSENSUS_FRAME_COUNT = 3
+        const val MAX_CONSENSUS_GAP_MS = 400L
+        const val MAX_CONSENSUS_WINDOW_MS = 750L
+        const val MAX_POSITION_SPREAD = 30.0
+        const val MAX_ROTATION_SPREAD_DEGREES = 10f
+        const val MAX_SCALE_RATIO = 1.25f
     }
 }
