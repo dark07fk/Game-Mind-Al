@@ -584,3 +584,11 @@ test('provides session-only multi-frame marker reference capture and comparison 
  assert.ok(ui.includes('لا يثبت هذا التشابه هوية اللاعب'));
  assert.ok(ui.includes('markerReferenceFrames=null'));
 });
+
+
+test('clears stale marker diagnostics as soon as a new analysis invalidates the previous result',()=>{
+ const fs=require('node:fs');
+ const ui=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
+ assert.ok(ui.includes("latestTrackingResult = null;\n        trackingIdentitySnapshot = null;\n        confirmButton.disabled = true;\n        const diagnosticsAtAnalysisStart=overlay.querySelector('[data-marker-diagnostics]');"));
+ assert.ok(ui.includes("diagnosticsAtAnalysisStart.textContent='بدأ تحليل جديد؛ أُبطلت نتائج التحليل السابق وتنتظر هذه اللوحة نتائج الإطارات الحالية.'"));
+});
