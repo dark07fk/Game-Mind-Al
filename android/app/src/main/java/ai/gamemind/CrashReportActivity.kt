@@ -87,7 +87,7 @@ class CrashReportActivity : Activity() {
         }
 
         add("تشغيل الفاحص", "سليم", "واجهة التشخيص تعمل")
-        add("إصدار Android", "سليم", "SDK \${Build.VERSION.SDK_INT} / \${Build.VERSION.RELEASE}")
+        add("إصدار Android", "سليم", "SDK ${Build.VERSION.SDK_INT} / ${Build.VERSION.RELEASE}")
 
         val version = runCatching {
             @Suppress("DEPRECATION")
@@ -96,7 +96,7 @@ class CrashReportActivity : Activity() {
             add("معلومات التطبيق", "تحذير", "تعذر قراءة رقم الإصدار")
             "غير معروف"
         }
-        add("حزمة التطبيق", "سليم", "\$packageName — \$version")
+        add("حزمة التطبيق", "سليم", "$packageName — $version")
 
         val memory = runCatching {
             val info = ActivityManager.MemoryInfo()
@@ -112,7 +112,7 @@ class CrashReportActivity : Activity() {
         } else {
             val (available, total, low) = memory
             add("ذاكرة الجهاز", if (low || available < 700) "تحذير" else "سليم",
-                "متاح تقريباً \$available MB من \$total MB")
+                "متاح تقريباً $available MB من $total MB")
         }
 
         val storage = runCatching {
@@ -122,7 +122,7 @@ class CrashReportActivity : Activity() {
             add("مساحة التطبيق", "تحذير", "تعذر قراءة المساحة الحرة")
         } else {
             add("مساحة التطبيق", if (storage < 300) "تحذير" else "سليم",
-                "متاح تقريباً \$storage MB داخل مساحة التطبيق")
+                "متاح تقريباً $storage MB داخل مساحة التطبيق")
         }
 
         val accessibilityEnabled = runCatching {
@@ -153,11 +153,11 @@ class CrashReportActivity : Activity() {
         lines += "• لا يرسل أي بيانات تلقائياً؛ المشاركة تتم فقط عند ضغطك على الزر."
 
         summary.text = when {
-            errors > 0 -> "النتيجة: \$errors أخطاء، \$warnings تحذيرات"
-            warnings > 0 -> "النتيجة: لا توجد أخطاء مؤكدة، مع \$warnings تحذيرات"
+            errors > 0 -> "النتيجة: $errors أخطاء، $warnings تحذيرات"
+            warnings > 0 -> "النتيجة: لا توجد أخطاء مؤكدة، مع $warnings تحذيرات"
             else -> "النتيجة: الفحوص الأساسية سليمة"
         }
-        results.text = lines.joinToString("\\n")
+        results.text = lines.joinToString("\n")
     }
 
     private fun shareCrashReport() {
