@@ -354,3 +354,16 @@ test('rejects overlapping analyses that share the same frame snapshot source',as
   assert.equal(result.frameCount,3);
   assert.equal(result.canGuideMovement,false);
 });
+
+
+test('rejects exact nearest-neighbor ties even when ambiguity margin is zero',()=>{
+ const frames=[100,200,300].map(capturedAtMs=>({capturedAtMs,candidates:[0.5,0.5].map(x=>({
+  center:{x,y:0.5},
+  shapeDescriptor:{version:1,compactness:0.7,normalizedWidth:0.8,normalizedHeight:0.9},
+  colorDescriptor:{version:1,chromaticity:{r:0.2,g:0.3,b:0.5},meanLuminance:0.4}
+ }))}));
+ const result=buildBrightCandidateReferenceSequences(frames,{ambiguityMargin:0});
+ assert.equal(result.available,false);
+ assert.deepEqual(result.sequences,[]);
+ assert.match(result.reason,/أقرب وحيد/);
+});
