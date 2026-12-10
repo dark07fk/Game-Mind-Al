@@ -704,17 +704,23 @@
           analyzeLatestFrame:nativeProvider.analyzeLatestFrame,
           isVisionReady:nativeProvider.isVisionReady,
           getLatestFrameDataUrl:nativeProvider.getLatestFrameDataUrl,
-          getLatestFrameImageData:async ({expectedFrameCapturedAtMs,expectedFrameDataUrl}={})=>{
+          getLatestFrameImageData:async ({expectedFrameCapturedAtMs,expectedFrameDataUrl,expectedCaptureGeneration}={})=>{
             const bridge=window.GameMindAndroid;
             const decoder=window.GameMindGenshinMinimapCapture;
             if(!bridge||!nativeProvider||!decoder||typeof decoder.decodeDataUrlToImageData!=='function'||
-              typeof bridge.latestFrameCapturedAtMs!=='function')return null;
+              typeof bridge.latestFrameCapturedAtMs!=='function'||
+              typeof bridge.captureContextGeneration!=='function')return null;
             const before=Number(bridge.latestFrameCapturedAtMs());
+            const beforeGeneration=Number(bridge.captureContextGeneration());
             const dataUrl=nativeProvider.getLatestFrameDataUrl();
-            if(before!==expectedFrameCapturedAtMs||dataUrl!==expectedFrameDataUrl)return null;
+            if(!Number.isSafeInteger(beforeGeneration)||beforeGeneration<0||
+              before!==expectedFrameCapturedAtMs||beforeGeneration!==expectedCaptureGeneration||
+              dataUrl!==expectedFrameDataUrl)return null;
             const imageData=await decoder.decodeDataUrlToImageData(dataUrl);
             const after=Number(bridge.latestFrameCapturedAtMs());
-            if(after!==before||nativeProvider.getLatestFrameDataUrl()!==dataUrl)return null;
+            const afterGeneration=Number(bridge.captureContextGeneration());
+            if(after!==before||afterGeneration!==beforeGeneration||
+              nativeProvider.getLatestFrameDataUrl()!==dataUrl)return null;
             return imageData;
           },
           getLatestFrameCapturedAtMs:()=>window.GameMindAndroid.latestFrameCapturedAtMs(),
