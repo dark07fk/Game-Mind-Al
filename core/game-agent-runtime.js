@@ -733,9 +733,38 @@
         (value.staminaStatus === 'not_visible' && value.staminaFraction !== null)) {
       return unavailable('حقول تقييم الحركة أو التحمل غير مكتملة أو خارج الحدود.');
     }
+    const facing = value.characterFacing;
+    const facingDirections = ['up','up_right','right','down_right','down','down_left','left','up_left','unclear'];
+    const characterFacingCandidate = facing && typeof facing === 'object' && !Array.isArray(facing) &&
+      ['visible','not_visible','uncertain'].includes(facing.status) &&
+      facingDirections.includes(facing.screenDirection) &&
+      Number.isFinite(facing.confidence) && facing.confidence >= 0 && facing.confidence <= 1 &&
+      typeof facing.evidence === 'string' && facing.evidence.length <= 160 &&
+      (facing.status !== 'visible' || (facing.screenDirection !== 'unclear' && facing.evidence.trim()))
+      ? {
+          status:facing.status,
+          screenDirection:facing.status === 'visible' ? facing.screenDirection : 'unclear',
+          confidence:facing.status === 'visible' ? Number(facing.confidence.toFixed(3)) : 0,
+          evidence:facing.evidence.trim(),
+          frameCapturedAtMs:Number.isSafeInteger(frameCapturedAtMs) ? frameCapturedAtMs : null,
+          captureGeneration:Number.isSafeInteger(captureGeneration) ? captureGeneration : null,
+          coordinateSpace:'screen_image',
+          verified:false,
+          worldHeadingAvailable:false,
+          playerIdentityVerified:false,
+          canGuideMovement:false
+        }
+      : {
+          status:'unavailable',screenDirection:'unclear',confidence:0,evidence:'',
+          frameCapturedAtMs:Number.isSafeInteger(frameCapturedAtMs) ? frameCapturedAtMs : null,
+          captureGeneration:Number.isSafeInteger(captureGeneration) ? captureGeneration : null,
+          coordinateSpace:'screen_image',verified:false,worldHeadingAvailable:false,
+          playerIdentityVerified:false,canGuideMovement:false
+        };
     return {
       status: 'visual_traversal_candidate_unverified',
       sceneSummary: value.sceneSummary.trim(),
+      characterFacingCandidate,
       movementMode: value.movementMode,
       climbableSurface: value.climbableSurface,
       surfaceContact: value.surfaceContact,
@@ -1393,7 +1422,7 @@
             throw new Error('تحليل الرؤية متعدد الوسائط غير متاح في الموفر');
           }
           vision = await provider.analyzeLatestFrame(
-            'حلّل إطار Genshin Impact وأعد JSON صالحاً فقط وفق المخطط: {\"schemaVersion\":1,\"sceneSummary\":\"وصف موجز للمشهد\",\"movementMode\":\"grounded|climbing|airborne|swimming|unknown\",\"climbableSurface\":\"yes|no|uncertain\",\"surfaceContact\":\"contact|not_contact|uncertain\",\"staminaStatus\":\"high|medium|low|critical|not_visible|uncertain\",\"staminaFraction\":null,\"ledgeState\":\"approaching_edge|at_ledge|ledge_cleared|no_ledge|uncertain\",\"evidence\":\"دليل بصري موجز\",\"enemyTargets\":[{\"left\":0.2,\"top\":0.2,\"right\":0.4,\"bottom\":0.6,\"confidence\":0.7,\"evidence\":\"دليل قصير على ظهور جسم الخصم\"}]}. enemyTargets لا تتجاوز أربعة صناديق نسبية 0..1 حول أجسام خصوم ظاهرة بوضوح؛ لا تدرج أشرطة الصحة أو مؤشرات التصويب أو الشخصية أو عناصر الواجهة. إذا لم يظهر خصم واضح فاستخدم مصفوفة فارغة. لا تخمّن صناديق أو مواقع. لا تصف الشخصية بأنها تتسلق إلا إذا ظهرت وضعية التسلق بوضوح. لا تعتبر مجرد قرب الجدار ملامسة مؤكدة. حدّد ledgeState فقط إذا ظهرت حافة/قمة المنصة أو تجاوزها بوضوح في الإطار؛ لا تستنتج الوصول إلى القمة من مجرد تغير زاوية الكاميرا أو اختفاء الجدار. قدّر نسبة التحمل فقط إذا كان الشريط ظاهراً بوضوح، وإلا استخدم null وnot_visible أو uncertain. لا تقترح أي إجراء أو ضغط.',
+            'حلّل إطار Genshin Impact وأعد JSON صالحاً فقط وفق المخطط: {\"schemaVersion\":1,\"sceneSummary\":\"وصف موجز للمشهد\",\"movementMode\":\"grounded|climbing|airborne|swimming|unknown\",\"climbableSurface\":\"yes|no|uncertain\",\"surfaceContact\":\"contact|not_contact|uncertain\",\"staminaStatus\":\"high|medium|low|critical|not_visible|uncertain\",\"staminaFraction\":null,\"ledgeState\":\"approaching_edge|at_ledge|ledge_cleared|no_ledge|uncertain\",\"evidence\":\"دليل بصري موجز\",\"characterFacing":{"status":"visible|not_visible|uncertain","screenDirection":"up|up_right|right|down_right|down|down_left|left|up_left|unclear","confidence":0.0,"evidence":"دليل من اتجاه الجذع/الوجه الظاهر فقط"},"enemyTargets\":[{\"left\":0.2,\"top\":0.2,\"right\":0.4,\"bottom\":0.6,\"confidence\":0.7,\"evidence\":\"دليل قصير على ظهور جسم الخصم\"}]}. enemyTargets لا تتجاوز أربعة صناديق نسبية 0..1 حول أجسام خصوم ظاهرة بوضوح؛ لا تدرج أشرطة الصحة أو مؤشرات التصويب أو الشخصية أو عناصر الواجهة. إذا لم يظهر خصم واضح فاستخدم مصفوفة فارغة. لا تخمّن صناديق أو مواقع. لا تصف الشخصية بأنها تتسلق إلا إذا ظهرت وضعية التسلق بوضوح. لا تعتبر مجرد قرب الجدار ملامسة مؤكدة. حدّد ledgeState فقط إذا ظهرت حافة/قمة المنصة أو تجاوزها بوضوح في الإطار؛ لا تستنتج الوصول إلى القمة من مجرد تغير زاوية الكاميرا أو اختفاء الجدار. قدّر نسبة التحمل فقط إذا كان الشريط ظاهراً بوضوح، وإلا استخدم null وnot_visible أو uncertain. إذا كانت شخصية اللاعب ظاهرة بوضوح، قدّر اتجاه مواجهتها داخل صورة الشاشة فقط من هيئة الجسم/الوجه/الجذع؛ لا تستنتج الاتجاه العالمي أو اتجاه الخريطة من الكاميرا أو المؤشر أو الحركة. إذا كانت الشخصية من الخلف أو محجوبة أو صغيرة أو ملتبسة، اجعل status=uncertain أو not_visible وscreenDirection=unclear وconfidence=0 مع سبب موجز. هذا مرشح بصري غير موثوق ولا يثبت هوية اللاعب ولا يسمح بالحركة. لا تقترح أي إجراء أو ضغط.',
             { signal }
           );
           if (typeof vision !== 'string' || !vision.trim() || vision.length > 20000) {
@@ -1798,6 +1827,10 @@
         visual: typeof observation.vision === 'string' ? observation.vision : '',
         visionReady: observation.visionReady === true,
         traversalAssessment,
+        characterFacingCandidate:traversalAssessment.characterFacingCandidate || {
+          status:'unavailable',screenDirection:'unclear',confidence:0,coordinateSpace:'screen_image',
+          verified:false,worldHeadingAvailable:false,playerIdentityVerified:false,canGuideMovement:false
+        },
         combatVisionAssessment,
         enemyTargetSequence,
         traversalTemporalAssessment,
