@@ -8,6 +8,14 @@
   let mapViewer=null;
   let store=null;
   let selectedMarker=null;
+  let activeCatalogImportController=null;
+  window.cancelGenshinOfficialImport=()=>{
+    if(activeCatalogImportController&&!activeCatalogImportController.signal.aborted){
+      $('genshinMapImportCancel').disabled=true;
+      status.textContent='جارٍ إلغاء الاستيراد والتراجع عن تغييرات هذه العملية…';
+      activeCatalogImportController.abort();
+    }
+  };
   async function render(){
     if(!store)return;
     const progress=await store.statsByRegionType();
@@ -114,22 +122,35 @@
     }catch(error){status.textContent='تعذر فتح الخريطة: '+error.message;}
   };
   window.importGenshinOfficialArea=async function(){
+    if(activeCatalogImportController)throw new Error('هناك عملية استيراد جارية بالفعل');
+    const controller=new AbortController();
+    activeCatalogImportController=controller;
+    const importButton=$('genshinMapImportButton'),cancelButton=$('genshinMapImportCancel');
+    importButton.disabled=true;cancelButton.disabled=false;cancelButton.style.display='inline-flex';
     try{
       if(!store)throw new Error('قاعدة بيانات الخرائط لم تجهز بعد');
       if(!sourceFiles.points||!sourceFiles.labels||!sourceFiles.areas||!sourceFiles.maps||!sourceFiles.floors)throw new Error('حمّل ملفات المصدر الخمسة الأساسية أولاً');
       const map=sourceFiles.maps.find(item=>String(item.id)===$('genshinSourceMap').value);
       const areaId=Number($('genshinSourceArea').value);
       if(!map||!Number.isInteger(areaId))throw new Error('اختر خريطة ومنطقة صحيحتين');
-      status.textContent='جارٍ تحويل المواقع وحفظها في قاعدة البيانات…';
+      status.textContent='جارٍ تحويل المواقع وتجهيز الاستيراد الذري…';
       const doc=window.GenshinOfficialMapAdapter.convertOfficialMap({
         map,points:sourceFiles.points,labels:sourceFiles.labels,areas:sourceFiles.areas,
         floors:sourceFiles.floors,areaId
       });
-      const result=await store.importData(doc);
+      const result=await store.importData(doc,{
+        signal:controller.signal,
+        batchSize:50,
+        onProgress:({processed,total})=>{status.textContent='جارٍ استيراد المواقع '+processed+' / '+total+'؛ يمكنك الإلغاء وسيتم التراجع عن العملية كلها.';}
+      });
       await render();
-      if(mapViewer&&sourceFiles.meta&&Number(sourceFiles.meta.mapId)===Number(map.id)){mapViewer.setMeta(sourceFiles.meta,map.slug);mapViewer.setMarkers(await store.list());}
+      if(mapViewer&&sourceFiles.meta&&Number(sourceFiles.meta.mapId)===Number(map.id)){mapViewer.setMeta(sourceFiles.meta,map.slug);mapViewer.setMarkers(await store.list({mapId:Number(map.id)}));}
       status.textContent='اكتمل استيراد '+map.name+' / '+(sourceFiles.areas.find(x=>Number(x.id)===areaId)?.name||areaId)+': أضيف '+result.added+' موقع، وحُدّث '+result.updated+' موقع موجود مع الحفاظ على حالات التقدم. الإجمالي '+result.total+'.';
     }catch(error){status.textContent='لم يكتمل الاستيراد: '+(error.message||'خطأ غير معروف');}
+    finally{
+      activeCatalogImportController=null;
+      importButton.disabled=false;cancelButton.disabled=true;cancelButton.style.display='none';
+    }
   };
   (async()=>{
     try{
