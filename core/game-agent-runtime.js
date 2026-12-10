@@ -763,6 +763,58 @@
       reason:'مناطق الجسم تقديرات نموذج الرؤية من إطار واحد؛ لا تثبت هوية العدو أو استمرارية الهدف ولا تسمح وحدها بتوجيه الكاميرا أو القتال.'};
   }
 
+
+  function summarizeEnemyTargetSequence(history) {
+    const frames=Array.isArray(history)?history.slice(-3):[];
+    const base={status:'insufficient_distinct_frames',framesUsed:frames.length,
+      persistentTargets:[],verified:false,canGuideCamera:false,canGuideCombat:false,
+      reason:'يلزم ظهور متكرر ومتقارب زمنياً لجسم الخصم في ثلاثة إطارات؛ النتيجة مرشح بصري فقط.'};
+    if(frames.length<3)return base;
+    const first=frames[0],last=frames[2];
+    if(!frames.every((frame,index)=>frame&&
+      frame.status==='enemy_body_regions_visual_candidates'&&
+      Number.isSafeInteger(frame.frameCapturedAtMs)&&Number.isSafeInteger(frame.captureGeneration)&&
+      frame.captureGeneration===first.captureGeneration&&
+      (index===0||(frame.frameCapturedAtMs>frames[index-1].frameCapturedAtMs&&
+        frame.frameCapturedAtMs-frames[index-1].frameCapturedAtMs<=1000))))
+      return {...base,status:'discontinuous_or_missing_target_frames'};
+    if(last.frameCapturedAtMs-first.frameCapturedAtMs>2200)
+      return {...base,status:'stale_target_sequence'};
+    const iou=(a,b)=>{
+      const left=Math.max(a.left,b.left),top=Math.max(a.top,b.top);
+      const right=Math.min(a.right,b.right),bottom=Math.min(a.bottom,b.bottom);
+      const intersection=Math.max(0,right-left)*Math.max(0,bottom-top);
+      const areaA=(a.right-a.left)*(a.bottom-a.top),areaB=(b.right-b.left)*(b.bottom-b.top);
+      const union=areaA+areaB-intersection;
+      return union>0?intersection/union:0;
+    };
+    const tracks=frames[0].targets.map(target=>({regions:[target.region],confidences:[target.confidence]}));
+    for(let frameIndex=1;frameIndex<frames.length;frameIndex++){
+      const unused=new Set(frames[frameIndex].targets.map((_,index)=>index));
+      for(const track of tracks){
+        if(track.regions.length!==frameIndex)continue;
+        let best=-1,bestScore=0;
+        for(const candidateIndex of unused){
+          const score=iou(track.regions[track.regions.length-1],frames[frameIndex].targets[candidateIndex].region);
+          if(score>bestScore){bestScore=score;best=candidateIndex;}
+        }
+        if(best>=0&&bestScore>=0.20){
+          const match=frames[frameIndex].targets[best];
+          track.regions.push(match.region);track.confidences.push(match.confidence);unused.delete(best);
+        }
+      }
+    }
+    const persistentTargets=tracks.filter(track=>track.regions.length===3).slice(0,4).map(track=>({
+      region:track.regions[2],framesObserved:3,
+      meanConfidence:Number((track.confidences.reduce((a,b)=>a+b,0)/3).toFixed(3)),
+      verified:false
+    }));
+    return {status:persistentTargets.length?'repeated_enemy_body_region_candidates':'no_persistent_enemy_body_match',
+      framesUsed:3,firstFrameCapturedAtMs:first.frameCapturedAtMs,lastFrameCapturedAtMs:last.frameCapturedAtMs,
+      captureGeneration:first.captureGeneration,persistentTargets,verified:false,canGuideCamera:false,canGuideCombat:false,
+      reason:'تطابق مكاني تقريبي لصناديق جسم الخصم عبر ثلاثة إطارات فقط؛ لا يثبت هوية الهدف أو موضعه في العالم ولا يسمح بتوجيه الكاميرا أو القتال.'};
+  }
+
   function assessTraversalTemporalConsensus(history) {
     const frames = Array.isArray(history) ? history.slice(-3) : [];
     const base = {
@@ -933,6 +985,7 @@
     let taskSuggestionRequestId = 0;
     let taskCompletionVerified = false;
     let traversalHistory = [];
+    let enemyTargetHistory = [];
     const emitTaskProgress = () => {
       try { onTaskProgressChange(getTaskProgress()); } catch (_) {}
     };
@@ -1576,6 +1629,17 @@
       }
       const traversalAssessment = parseTraversalVisionAssessment(observation.vision, observation.frameCapturedAtMs, observation.captureGeneration);
       const combatVisionAssessment = parseCombatVisionAssessment(observation.vision, observation.frameCapturedAtMs, observation.captureGeneration);
+      if(combatVisionAssessment.status==='enemy_body_regions_visual_candidates'){
+        const previous=enemyTargetHistory[enemyTargetHistory.length-1];
+        if(!previous||previous.captureGeneration!==combatVisionAssessment.captureGeneration||
+          combatVisionAssessment.frameCapturedAtMs<=previous.frameCapturedAtMs||
+          combatVisionAssessment.frameCapturedAtMs-previous.frameCapturedAtMs>1000)enemyTargetHistory=[];
+        if(!enemyTargetHistory.some(frame=>frame.frameCapturedAtMs===combatVisionAssessment.frameCapturedAtMs)){
+          enemyTargetHistory.push(combatVisionAssessment);
+          if(enemyTargetHistory.length>3)enemyTargetHistory.shift();
+        }
+      }else enemyTargetHistory=[];
+      const enemyTargetSequence=summarizeEnemyTargetSequence(enemyTargetHistory);
       if (traversalAssessment.status === 'visual_traversal_candidate_unverified') {
         const previous = traversalHistory[traversalHistory.length - 1];
         if (!previous || previous.captureGeneration !== traversalAssessment.captureGeneration ||
@@ -1602,6 +1666,7 @@
         visionReady: observation.visionReady === true,
         traversalAssessment,
         combatVisionAssessment,
+        enemyTargetSequence,
         traversalTemporalAssessment,
         traversalMovementState,
         sceneState: classifyOcrSceneState('', observation.ocr.text),
@@ -1702,6 +1767,15 @@
         combatActionGate: combatGate,
         combatStatusSignals: perception.combatStatusSignals || null,
         healthBarAnalysis: perception.healthBarAnalysis || null,
+        enemyTargetSequence: perception.enemyTargetSequence && typeof perception.enemyTargetSequence === 'object'
+          ? {status:String(perception.enemyTargetSequence.status||'unknown'),framesUsed:Number.isInteger(perception.enemyTargetSequence.framesUsed)?perception.enemyTargetSequence.framesUsed:0,
+            persistentTargets:Array.isArray(perception.enemyTargetSequence.persistentTargets)?perception.enemyTargetSequence.persistentTargets.slice(0,4).map(target=>({
+              region:target.region&&[target.region.left,target.region.top,target.region.right,target.region.bottom].every(Number.isFinite)?{
+                left:target.region.left,top:target.region.top,right:target.region.right,bottom:target.region.bottom}:null,
+              framesObserved:Number.isInteger(target.framesObserved)?target.framesObserved:0,
+              meanConfidence:Number.isFinite(target.meanConfidence)?target.meanConfidence:null,verified:false
+            })):[],verified:false,canGuideCamera:false,canGuideCombat:false}
+          : {status:'unavailable',framesUsed:0,persistentTargets:[],verified:false,canGuideCamera:false,canGuideCombat:false},
         enemyCombatAssessment: perception.enemyCombatAssessment && typeof perception.enemyCombatAssessment === 'object'
           ? {
             status: String(perception.enemyCombatAssessment.status || 'unknown'),
