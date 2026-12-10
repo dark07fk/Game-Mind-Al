@@ -336,7 +336,11 @@
       const noInternalIslands=laterActive<=Math.max(1,Math.floor(width*0.03));
       const fillExtentEstimate=consistentStart&&noInternalIslands
         ?Number((firstEmpty/width).toFixed(3)):null;
-      bars.push({role:region.role,colorCoverage:Number(colorCoverage.toFixed(3)),
+      bars.push({role:region.role,
+        normalizedRegion:{left:region.left,top:region.top,right:region.right,bottom:region.bottom,
+          centerX:Number(((region.left+region.right)/2).toFixed(5)),
+          centerY:Number(((region.top+region.bottom)/2).toFixed(5))},
+        colorCoverage:Number(colorCoverage.toFixed(3)),
         fillExtentEstimate,fillExtentStatus:fillExtentEstimate===null?'ambiguous_color_pattern':'approximate_left_to_right_extent',
         sampledPixels:total,matchedPixels:matched,verified:false,
         interpretation:'امتداد اللون تقدير تقريبي داخل منطقة معايرة فقط؛ لا يساوي نسبة الصحة المؤكدة.'});
@@ -367,8 +371,20 @@
       enemyBarSignals:enemyBars.map(bar=>({
         colorCoverage:Number.isFinite(bar.colorCoverage)?bar.colorCoverage:null,
         fillExtentEstimate:Number.isFinite(bar.fillExtentEstimate)?bar.fillExtentEstimate:null,
-        fillExtentStatus:bar.fillExtentStatus||'unknown'
+        fillExtentStatus:bar.fillExtentStatus||'unknown',
+        normalizedRegion:bar.normalizedRegion&&[bar.normalizedRegion.left,bar.normalizedRegion.top,
+          bar.normalizedRegion.right,bar.normalizedRegion.bottom,bar.normalizedRegion.centerX,
+          bar.normalizedRegion.centerY].every(Number.isFinite)
+          ?{left:bar.normalizedRegion.left,top:bar.normalizedRegion.top,
+            right:bar.normalizedRegion.right,bottom:bar.normalizedRegion.bottom,
+            centerX:bar.normalizedRegion.centerX,centerY:bar.normalizedRegion.centerY}:null
       })),
+      targetRegionCandidates:enemyBars.map(bar=>bar.normalizedRegion).filter(region=>
+        region&&[region.left,region.top,region.right,region.bottom,region.centerX,region.centerY].every(Number.isFinite))
+        .slice(0,4),
+      targetAlignmentStatus:enemyBars.length?'manual_enemy_bar_region_candidate':'no_enemy_target_region',
+      targetAlignmentVerified:false,
+      canGuideCamera:false,
       countStatus:uniqueCounts.length===1?'explicit_count_text_unverified':
         uniqueCounts.length>1?'conflicting_count_text':'count_not_visible',
       verified:false,
