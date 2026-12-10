@@ -95,10 +95,12 @@
       for(let sx=0;sx<width&&candidates.length<maxCandidates;sx++){
         const start=sy*width+sx;
         if(seen[start]||!isBright(sx,sy))continue;
-        const queue=[start];seen[start]=1;diagnostics.componentsScanned++;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,perimeter=0,sumX=0,sumY=0,sumXX=0,sumYY=0,sumXY=0;
+        const queue=[start];seen[start]=1;diagnostics.componentsScanned++;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,perimeter=0,sumX=0,sumY=0,sumXX=0,sumYY=0,sumXY=0,sumR=0,sumG=0,sumB=0;
         while(head<queue.length){
           const index=queue[head++],x=index%width,y=Math.floor(index/width);
+          const colorIndex=((top+y)*imageData.width+left+x)*4;
           count++;sumX+=x;sumY+=y;sumXX+=x*x;sumYY+=y*y;sumXY+=x*y;
+          sumR+=data[colorIndex];sumG+=data[colorIndex+1];sumB+=data[colorIndex+2];
           for(const [bx,by] of [[0,-1],[1,0],[0,1],[-1,0]])
             if(x+bx<0||y+by<0||x+bx>=width||y+by>=height||!isBright(x+bx,y+by))perimeter++;
           minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
@@ -138,8 +140,16 @@
           ?(projectionThirdMoment/count)/Math.pow(axisVariance,1.5):0;
         const polarityHint=Math.abs(axisSkewness)>=0.35
           ?(axisSkewness>0?'positive_axis':'negative_axis'):'indeterminate';
+        const meanColor={r:Math.round(sumR/count),g:Math.round(sumG/count),b:Math.round(sumB/count)};
+        const colorTotal=meanColor.r+meanColor.g+meanColor.b;
+        const colorDescriptor=Object.freeze({version:1,
+          chromaticity:Object.freeze({r:Number((colorTotal?meanColor.r/colorTotal:0).toFixed(4)),
+            g:Number((colorTotal?meanColor.g/colorTotal:0).toFixed(4)),
+            b:Number((colorTotal?meanColor.b/colorTotal:0).toFixed(4))}),
+          meanLuminance:Number(((0.2126*meanColor.r+0.7152*meanColor.g+0.0722*meanColor.b)/255).toFixed(4))});
         candidates.push({
           center:{x:(left+meanX+0.5)/imageData.width,y:(top+meanY+0.5)/imageData.height},
+          meanColor,colorDescriptor,
           pixelArea:count,aspectRatio:ratio,density,
           shapeDescriptor:Object.freeze({version:1,perimeter,compactness:Number((perimeter>0?4*Math.PI*count/(perimeter*perimeter):0).toFixed(4)),
             normalizedWidth:Number((boxW/Math.max(boxW,boxH)).toFixed(4)),
@@ -232,9 +242,15 @@
         if(aspectRatio<0.35||aspectRatio>2.8){diagnostics.rejected.shape++;continue;}
         if(density<minDensity){diagnostics.rejected.density++;continue;}
         const meanColor={r:Math.round(sumR/count),g:Math.round(sumG/count),b:Math.round(sumB/count)};
+        const colorTotal=meanColor.r+meanColor.g+meanColor.b;
+        const colorDescriptor=Object.freeze({version:1,
+          chromaticity:Object.freeze({r:Number((colorTotal?meanColor.r/colorTotal:0).toFixed(4)),
+            g:Number((colorTotal?meanColor.g/colorTotal:0).toFixed(4)),
+            b:Number((colorTotal?meanColor.b/colorTotal:0).toFixed(4))}),
+          meanLuminance:Number(((0.2126*meanColor.r+0.7152*meanColor.g+0.0722*meanColor.b)/255).toFixed(4))});
         candidates.push({
           center:{x:(left+sumX/count+0.5)/imageData.width,y:(top+sumY/count+0.5)/imageData.height},
-          pixelArea:count,aspectRatio,density,meanColor,
+          pixelArea:count,aspectRatio,density,meanColor,colorDescriptor,
           shapeDescriptor:Object.freeze({version:1,perimeter,compactness:Number((perimeter>0?4*Math.PI*count/(perimeter*perimeter):0).toFixed(4)),
             normalizedWidth:Number((boxW/Math.max(boxW,boxH)).toFixed(4)),
             normalizedHeight:Number((boxH/Math.max(boxW,boxH)).toFixed(4))}),
@@ -1336,6 +1352,36 @@
       reason:'اتفق كاشف السطوع وكاشف اللون على الموقع نفسه في الإطار ذاته؛ هذا يعزز وجود مرشح بصري مشترك لكنه لا يثبت أنه مؤشر اللاعب.'});
   }
 
+  function compareMarkerColorDescriptor(candidate,reference,{
+    maxChromaticityDistance=0.08,maxLuminanceDelta=0.25
+  }={}){
+    const reject=reason=>Object.freeze({available:false,colorSimilar:false,
+      playerIdentityVerified:false,canGuideMovement:false,reason});
+    const valid=value=>value&&value.version===1&&value.chromaticity&&
+      ['r','g','b'].every(key=>Number.isFinite(value.chromaticity[key])&&
+        value.chromaticity[key]>=0&&value.chromaticity[key]<=1)&&
+      Math.abs(value.chromaticity.r+value.chromaticity.g+value.chromaticity.b-1)<=0.015&&
+      Number.isFinite(value.meanLuminance)&&value.meanLuminance>=0&&value.meanLuminance<=1;
+    if(!valid(candidate)||!valid(reference))return reject('وصف اللون المرشح أو المرجعي غير صالح.');
+    if(!Number.isFinite(maxChromaticityDistance)||maxChromaticityDistance<0||maxChromaticityDistance>1||
+      !Number.isFinite(maxLuminanceDelta)||maxLuminanceDelta<0||maxLuminanceDelta>1)
+      return reject('حدود مقارنة اللون غير صالحة.');
+    const chromaticityDistance=Math.hypot(
+      candidate.chromaticity.r-reference.chromaticity.r,
+      candidate.chromaticity.g-reference.chromaticity.g,
+      candidate.chromaticity.b-reference.chromaticity.b);
+    const luminanceDelta=Math.abs(candidate.meanLuminance-reference.meanLuminance);
+    const colorSimilar=chromaticityDistance<=maxChromaticityDistance&&luminanceDelta<=maxLuminanceDelta;
+    return Object.freeze({available:true,colorSimilar,
+      chromaticityDistance:Number(chromaticityDistance.toFixed(4)),
+      luminanceDelta:Number(luminanceDelta.toFixed(4)),
+      playerIdentityVerified:false,canGuideMovement:false,
+      evidence:'color_descriptor_similarity_only',
+      reason:colorSimilar
+        ?'اللون قريب من العينة ضمن الحدود؛ اللون وحده لا يحدد هوية الأيقونة.'
+        :'اللون خارج حدود العينة؛ رُفض التشابه اللوني.'});
+  }
+
   function compareMarkerShapeDescriptor(candidate,reference,{
     maxCompactnessDelta=0.12,maxNormalizedDimensionDelta=0.15
   }={}){
@@ -2027,5 +2073,5 @@
       reason:'تطابق مسار المرشح المختار مع اتفاق الكاشفين في جميع الإطارات؛ يثبت اتساق المسار فقط ولا يثبت هوية اللاعب.'});
   }
 
-  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,corroborateMinimapMarkerDetectors,assessTrackedMarkerDetectorContinuity,compareMarkerShapeDescriptor,assessMarkerReferenceSequence,assessUniqueMarkerReferenceMatch,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
+  return {VERSION,validateTransformCatalogSnapshot,point,rectangle,buildObservation,corroborateMinimapMarkerDetectors,assessTrackedMarkerDetectorContinuity,compareMarkerShapeDescriptor,compareMarkerColorDescriptor,assessMarkerReferenceSequence,assessUniqueMarkerReferenceMatch,assessWorldHeadingCandidate,assessUserGuidedHeadingReference,assessCalibrationSnapshotStability,findBrightMarkerCandidates,findChromaticMarkerCandidates,estimateBackgroundTranslation,estimateBackgroundScale,estimateBackgroundRotation,assessBackgroundTransformStability,summarizeBrightMarkerOrientationAcrossFrames,assessMarkerMotionRelativeToBackground,compareMarkerAxisChangesWithBackgroundRotation,compareMarkerShapeAxisWithRelativeMotion,trackChromaticCandidatesAcrossFrames,analyzeChromaticCandidateSetAcrossFrames,analyzeChromaticCandidateSequence,trackMarkerAcrossFrames,analyzeMarkerFrameSequence,confirmTrackedPlayerMarker,calibrateWorldTransform,associateMinimapBlobsWithCatalog,associateChromaticTracksWithCatalogAcrossFrames,projectPlayerPosition};
 });
