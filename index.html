@@ -1642,7 +1642,14 @@
       getFrame:()=>nativeProvider?nativeProvider.getLatestFrameDataUrl():null,
       getFrameSnapshot:()=>{const bridge=window.GameMindAndroid;if(!nativeProvider||!bridge||typeof bridge.latestFrameCapturedAtMs!=='function'||typeof bridge.captureContextGeneration!=='function')return null;const generationBefore=Number(bridge.captureContextGeneration());const before=Number(bridge.latestFrameCapturedAtMs());const dataUrl=nativeProvider.getLatestFrameDataUrl();const after=Number(bridge.latestFrameCapturedAtMs());const generationAfter=Number(bridge.captureContextGeneration());return dataUrl&&Number.isSafeInteger(generationBefore)&&generationBefore>=0&&generationBefore===generationAfter&&Number.isFinite(before)&&before===after?{dataUrl,capturedAtMs:after,captureGeneration:generationAfter}:null;},
       validateCalibration:value=>GameMindGenshinTouch.validateCalibration(value),
-      onSaved:()=>{document.getElementById('genshinCalibrationStatus').textContent='المعايرة محفوظة على هذا الجهاز.'},
+      onSaved:calibration=>{
+        const bridge=window.GameMindAndroid;
+        const accepted=!!bridge&&typeof bridge.setGenshinMinimapCalibration==='function'&&
+          bridge.setGenshinMinimapCalibration(JSON.stringify(calibration));
+        document.getElementById('genshinCalibrationStatus').textContent=accepted
+          ?'حُفظت المعايرة محلياً ووصلت بياناتها إلى Android؛ لم يتم إثبات اتجاه الشمال أو موقع اللاعب.'
+          :'حُفظت المعايرة محلياً؛ تعذر مزامنتها مع Android حالياً. أعد فتح المعايرة بعد جاهزية الجسر.';
+      },
       onObservation:observation=>{window.latestGenshinMinimapObservation=observation&&typeof observation==='object'?Object.freeze({...observation,receivedAtWallClockMs:Date.now()}):null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
       onMovementReference:reference=>{window.latestGenshinManualMovementReference=reference&&typeof reference==='object'?Object.freeze({...reference}):null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
       onWorldTransform:(transform,anchors)=>{window.latestGenshinWorldTransform=transform||null;window.latestGenshinWorldAnchors=anchors||null;if(transform&&anchors){localStorage.setItem('game-mind-genshin-world-anchors-v1',JSON.stringify({mapId:transform.mapId,region:transform.region,floor:transform.floor,anchors}))}else{localStorage.removeItem('game-mind-genshin-world-anchors-v1')}window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()},
