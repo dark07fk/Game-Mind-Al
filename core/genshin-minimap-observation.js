@@ -2018,6 +2018,11 @@
       orientationSequence.axisConfidenceMean<0.12||orientationSequence.axisConfidenceMean>1||
       !Number.isFinite(orientationSequence.axisConfidenceSpread)||
       orientationSequence.axisConfidenceSpread<0||orientationSequence.axisConfidenceSpread>0.35||
+      orientationSequence.axisShapeReliable!==true||orientationSequence.axisConfidenceConsistent!==true||
+      orientationSequence.axisStable!==true||orientationSequence.polarityStable!==true||
+      orientationSequence.polarityEvidenceStrong!==true||
+      !Number.isFinite(orientationSequence.meanPolarityConfidence)||
+      orientationSequence.meanPolarityConfidence<0.25||orientationSequence.meanPolarityConfidence>1||
       !['positive_axis','negative_axis'].includes(orientationSequence.dominantPolarity))
       return reject('محور المؤشر وقطبيته غير مستقرين أو لا يطابقان إطار الملاحظة.');
     if(!transform?.coefficients||transform.provenanceComplete!==true||
