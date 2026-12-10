@@ -563,7 +563,8 @@ test('labels marker confirmation as a user-attested candidate, not verified iden
 
 
 test('shows same-frame detector corroboration as supporting evidence without verifying player identity',()=>{
- const {source}=loadCalibrationUiSource();
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
  assert.match(source,/detectorCorroborationSummary/);
  assert.match(source,/توافق كاشفي السطوع واللون/);
  assert.match(source,/هذا التوافق لا يثبت أن العلامة هي مؤشر اللاعب/);
@@ -657,7 +658,8 @@ test('clears stale marker diagnostics as soon as a new analysis invalidates the 
 
 
 test('does not create a second calibration overlay when the current session is already open',()=>{
- const {source}=loadCalibrationUiSource();
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require.resolve('../core/genshin-calibration-ui'),'utf8');
  assert.ok(source.includes('function open() {\n      if (!calibrationSessionClosed && overlay) return true;'));
 });
 
