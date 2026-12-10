@@ -12,7 +12,7 @@ test('Arabic OCR rejects recycled, empty, and oversized bitmaps before native in
 });
 
 test('Arabic OCR releases bitmap memory even when a queued coroutine is cancelled before starting',()=>{
-  assert.match(source,/val job = scope\.launch/);
+  assert.match(source,/val job = try \\{\\s*scope\\.launch/);
   assert.match(source,/job\.invokeOnCompletion\s*\{ cause ->[\s\S]*?if \(!bitmap\.isRecycled\) bitmap\.recycle\(\)/);
   assert.match(source,/finally\s*\{\s*if \(!bitmap\.isRecycled\) bitmap\.recycle\(\)/);
 });
@@ -25,7 +25,7 @@ test('Arabic OCR serializes native engine access and does not initialize the mod
 
 
 test('Arabic OCR bounds queued recognition work and completes callbacks on cancellation',()=>{
-  assert.match(source,/private val maxPendingRecognitions = 2/);
+  assert.match(source,/private val maxPendingRecognitions = 1/);
   assert.match(source,/val pending = pendingRecognitions\.incrementAndGet\(\)/);
   assert.match(source,/if \(pending > maxPendingRecognitions\)[\s\S]*?pendingRecognitions\.decrementAndGet\(\)[\s\S]*?onFailure\(/);
   assert.match(source,/val callbackDelivered = AtomicBoolean\(false\)/);
