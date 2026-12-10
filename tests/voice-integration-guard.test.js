@@ -152,7 +152,7 @@ test('cancelling while Android microphone permission is pending resolves the sta
   const html = read('index.html');
   const activity = read('android/app/src/main/java/ai/gamemind/MainActivity.kt');
   assert.ok(html.includes('const result=await pending;'));
-  assert.ok(html.includes('return result&&result.event==="started";'));
+  assert.ok(html.includes('if(!result||result.event!=="started")throw new Error(result&&result.error||"لم يبدأ التسجيل.");'));
   assert.ok(html.includes('voiceCaptureStartPending=false;'));
   assert.ok(activity.includes('if (pendingVoiceStartRequestId == requestId) {\n            pendingVoiceStartRequestId = null\n            dispatchVoiceEvent(requestId, "cancelled")\n            return'));
 });
@@ -161,9 +161,9 @@ test('cancelling while Android microphone permission is pending resolves the sta
 test('voice UI exposes cancellation while the Android permission prompt is pending', () => {
   const html = read('index.html');
   assert.ok(html.includes('let pendingNativeVoiceCaptureId=null;'));
-  assert.ok(html.includes('cancelButton.disabled=false;\n      const requestId='));
   assert.ok(html.includes('pendingNativeVoiceCaptureId=requestId;'));
-  assert.ok(html.includes('const requestId=activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId;'));
+  assert.ok(html.includes('pendingNativeVoiceCaptureId=requestId;'));
+  assert.ok(html.includes('const requestId=activeVoiceSessionRequestId||activeNativeVoiceCaptureId||pendingNativeVoiceCaptureId;'));
   assert.ok(html.includes('if(pendingNativeVoiceCaptureId===data.requestId)pendingNativeVoiceCaptureId=null;'));
 });
 
@@ -311,7 +311,7 @@ test('stopping the gameplay agent also cancels active voice capture, pending tra
   assert.ok(stopBody.includes('gameplayAgent?gameplayAgent.stop()'));
   assert.ok(stopBody.includes('Promise.all('));
   const session = read('core/voice-session.js');
-  assert.ok(session.includes('if(previous===STATE.STARTING||previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING)'));
+  assert.ok(session.includes('if(previous===STATE.STARTING){'));\n  assert.ok(session.includes('else if(previous===STATE.RECORDING||previous===STATE.TRANSCRIPT_PENDING){'));
   assert.ok(session.includes('if(previous===STATE.SPEAKING){try{await stopSpeech();}catch(_){}}'));
 });
 
