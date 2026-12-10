@@ -118,7 +118,11 @@ test('surfaces only a same-frame manual minimap projection as unverified positio
   const provider=makeProvider();
   provider.getMinimapPositionProjection=async()=>({
     available:true,source:'manually_selected_marker_with_calibrated_transform',
-    mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100
+    mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
+    playerIdentityAttestation:{status:'user_attested_candidate',confirmedBy:'explicit_user_confirmation',
+      evidence:'user_attested_visual_candidate',frameCapturedAtMs:100,
+      mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'},
+      automatedVerification:false,playerIdentityVerified:false,canGuideMovement:false}
   });
   const runtime=createGameMindAgentRuntime({
     goal:'استكشف المنطقة',provider,touchActions,
@@ -132,6 +136,12 @@ test('surfaces only a same-frame manual minimap projection as unverified positio
   assert.equal(perception.positionAssessment.verified,false);
   assert.equal(perception.positionAssessment.canGuideMovement,false);
   assert.equal(perception.positionAssessment.frameCapturedAtMs,100);
+  assert.deepEqual(perception.playerIdentityAttestation,{
+    status:'user_attested_candidate',confirmedBy:'explicit_user_confirmation',
+    evidence:'user_attested_visual_candidate',frameCapturedAtMs:100,
+    mapIdentity:{mapId:2,region:'Mondstadt',floor:'surface'},
+    automatedVerification:false,playerIdentityVerified:false,canGuideMovement:false
+  });
 });
 
 test('rejects a minimap projection when its map identity differs from calibration', async () => {
