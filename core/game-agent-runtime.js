@@ -247,8 +247,8 @@
       return {status:'hold_choice_screen',allowGameInput:false,requiresUserReview:true,
         reason:'ظهرت خيارات قتال؛ اترك اختيارها للمستخدم.'};
     if(status==='combat_objective_visible')
-      return {status:'objective_visible_unverified',allowGameInput:true,requiresUserReview:false,
-        reason:'نص الهدف ظاهر فقط؛ لا يثبت حالة الخصوم أو نجاح القتال.'};
+      return {status:'objective_visible_unverified',allowGameInput:false,requiresUserReview:true,
+        reason:'نص الهدف ظاهر فقط ولا يثبت حالة الخصوم؛ أوقف إدخال اللعبة حتى يراجع المستخدم الحالة.'};
     if(status==='combat_controls_visible')
       return {status:'controls_visible_unverified',allowGameInput:false,requiresUserReview:false,
         reason:'تسميات أزرار القتال ظاهرة؛ لا يُسمح بتفعيل أزرار القتال تلقائياً.'};
