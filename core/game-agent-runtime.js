@@ -1659,6 +1659,17 @@
               ? perception.enemyCombatSequence.opponentCount : null,
             frameCounts: Array.isArray(perception.enemyCombatSequence.frameCounts)
               ? perception.enemyCombatSequence.frameCounts.slice(0, 8) : [],
+            visibleCountPath: Array.isArray(perception.enemyCombatSequence.visibleCountPath)
+              ? perception.enemyCombatSequence.visibleCountPath.slice(0, 8) : [],
+            countTransitions: Array.isArray(perception.enemyCombatSequence.countTransitions)
+              ? perception.enemyCombatSequence.countTransitions.slice(0, 7).map(item => ({
+                from: Number.isInteger(item?.from) ? item.from : null,
+                to: Number.isInteger(item?.to) ? item.to : null,
+                direction: ['decreasing','increasing'].includes(item?.direction) ? item.direction : 'unknown'
+              })) : [],
+            countTrend: ['decreasing','increasing','changing_or_noisy','approximately_stable','not_measurable']
+              .includes(perception.enemyCombatSequence.countTrend)
+              ? perception.enemyCombatSequence.countTrend : 'not_measurable',
             framesUsed: Number.isInteger(perception.enemyCombatSequence.framesUsed)
               ? perception.enemyCombatSequence.framesUsed : 0,
             stableAcrossFrames: perception.enemyCombatSequence.stableAcrossFrames === true,
