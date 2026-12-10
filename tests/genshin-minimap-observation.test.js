@@ -2287,3 +2287,21 @@ test('extracts resolution-normalized shape descriptors without claiming marker i
  }
  assert.equal(bright.candidates[0].shapeDescriptor.compactness,chromatic.candidates[0].shapeDescriptor.compactness);
 });
+
+
+test('compares marker shape descriptors as diagnostics without verifying player identity',()=>{
+ const {compareMarkerShapeDescriptor}=require('../core/genshin-minimap-observation');
+ const reference={version:1,compactness:0.72,normalizedWidth:0.8,normalizedHeight:1};
+ const similar=compareMarkerShapeDescriptor({version:1,compactness:0.75,normalizedWidth:0.78,normalizedHeight:0.98},reference);
+ assert.equal(similar.available,true);
+ assert.equal(similar.shapeSimilar,true);
+ assert.equal(similar.playerIdentityVerified,false);
+ assert.equal(similar.canGuideMovement,false);
+ const different=compareMarkerShapeDescriptor({version:1,compactness:0.2,normalizedWidth:0.2,normalizedHeight:1},reference);
+ assert.equal(different.available,true);
+ assert.equal(different.shapeSimilar,false);
+ const malformed=compareMarkerShapeDescriptor({version:2,compactness:0.72,normalizedWidth:0.8,normalizedHeight:1},reference);
+ assert.equal(malformed.available,false);
+ const invalidThreshold=compareMarkerShapeDescriptor(reference,reference,{maxCompactnessDelta:2});
+ assert.equal(invalidThreshold.available,false);
+});
