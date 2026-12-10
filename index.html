@@ -1899,7 +1899,7 @@
         return {available:false,reason:'معرّف جلسة التقاط الشاشة غير متاح.'};
       const observationDiagnostics=observation.orientationDiagnostics;
       const observationGeneration=observationDiagnostics?.captureGeneration;
-      if(!observationDiagnostics||observationDiagnostics.frameCapturedAtMs!==nowMs||
+      if(!observationDiagnostics||observationDiagnostics.frameCapturedAtMs!==currentFrameCapturedAtMs||
         observationDiagnostics.captureGenerationAvailable!==true||
         !Number.isSafeInteger(observationGeneration)||observationGeneration<0||
         Number(bridge.captureContextGeneration())!==observationGeneration)
