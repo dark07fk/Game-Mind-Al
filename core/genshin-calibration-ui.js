@@ -1460,6 +1460,9 @@
           });
           const orientationDiagnostics=latestTrackingResult?{
             frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
+            captureGenerationAvailable:latestTrackingResult.captureGenerationAvailable===true,
+            captureGeneration:latestTrackingResult.captureGenerationAvailable===true
+              ?latestTrackingResult.captureGeneration:null,
             frameCount:latestTrackingResult.frameCount,
             detectorCorroboration,
             brightOrientationSequence:latestTrackingResult.brightOrientationSequence,
