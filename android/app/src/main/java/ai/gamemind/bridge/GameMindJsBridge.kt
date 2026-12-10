@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 private val GENSHIN_MINIMAP_REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,80}$")
 
@@ -67,6 +68,7 @@ class GameMindJsBridge(
     private val activeJobs = mutableSetOf<Job>()
     private val activeGenerationJobs = mutableMapOf<String, Job>()
     private val closed = AtomicBoolean(false)
+    private val activeMinimapRequests = AtomicInteger(0)
     private val ocrLifecycleLock = Any()
     private val activeOcrCalls = mutableMapOf<GameMindOcrBackend, Int>()
     private val retiredOcrBackends = mutableSetOf<GameMindOcrBackend>()
@@ -262,6 +264,7 @@ class GameMindJsBridge(
             mapIdentityJson.length !in 2..1024 || frameCapturedAtMs <= 0L ||
             captureGeneration < 0L
         ) return false
+        if (!activeMinimapRequests.compareAndSet(0, 1)) return false
         val identity = try {
             JSONObject(mapIdentityJson).let { value ->
                 listOf("mapId", "region", "floor").all { value.optString(it).isNotBlank() }
@@ -270,23 +273,27 @@ class GameMindJsBridge(
         if (!identity) return false
 
         scope.launch(Dispatchers.Default) {
-            val result = try {
-                genshinMinimapCandidateProvider(
-                    mapIdentityJson,
-                    frameCapturedAtMs,
-                    captureGeneration,
-                )
-            } catch (_: Exception) {
-                JSONObject().put("available", false)
-                    .put("reason", "native_minimap_analysis_failed").toString()
-            }
-            if (!closed.get()) {
-                val callback = "window.onGenshinMinimapCandidateResult&&" +
-                    "window.onGenshinMinimapCandidateResult(" +
-                    JSONObject.quote(requestId) + "," + JSONObject.quote(result) + ");"
-                webView.post {
-                    if (!closed.get()) runCatching { webView.evaluateJavascript(callback, null) }
+            try {
+                val result = try {
+                    genshinMinimapCandidateProvider(
+                        mapIdentityJson,
+                        frameCapturedAtMs,
+                        captureGeneration,
+                    )
+                } catch (_: Exception) {
+                    JSONObject().put("available", false)
+                        .put("reason", "native_minimap_analysis_failed").toString()
                 }
+                if (!closed.get()) {
+                    val callback = "window.onGenshinMinimapCandidateResult&&" +
+                        "window.onGenshinMinimapCandidateResult(" +
+                        JSONObject.quote(requestId) + "," + JSONObject.quote(result) + ");"
+                    webView.post {
+                        if (!closed.get()) runCatching { webView.evaluateJavascript(callback, null) }
+                    }
+                }
+            } finally {
+                activeMinimapRequests.set(0)
             }
         }
         return true
