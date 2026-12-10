@@ -1433,8 +1433,10 @@
         lastActionFeedback = { status: 'stale_frame', detail: 'لم تصل صورة ملتقطة بعد اكتمال الإيماءة خلال مهلة التحقق؛ لا يمكن تأكيد استجابة اللعبة' };
         return false;
       }
-      const frameBeforeOcr = provider.getLatestFrameDataUrl();
-      if (typeof frameBeforeOcr !== 'string' || !frameBeforeOcr.startsWith('data:image/') || frameBeforeOcr.length <= 20) return false;
+      const frameIdentityBeforeOcr=readFrameIdentity();
+      const frameBeforeOcr=frameIdentityBeforeOcr?.dataUrl;
+      if (!frameIdentityBeforeOcr || typeof frameBeforeOcr !== 'string' ||
+          !frameBeforeOcr.startsWith('data:image/') || frameBeforeOcr.length <= 20) return false;
       let afterOcr;
       try {
         afterOcr = await provider.recognizeLatestFrame({ signal });
@@ -1442,9 +1444,11 @@
         lastActionFeedback = { status: 'inconclusive', detail: 'تعذر إعادة قراءة OCR بعد الإجراء' };
         return false;
       }
-      const frameAfterOcr = provider.getLatestFrameDataUrl();
-      const capturedAtAfterOcr = Number(provider.getLatestFrameCapturedAtMs?.());
-      if (typeof frameAfterOcr !== 'string' || !frameAfterOcr.startsWith('data:image/') ||
+      const frameIdentityAfterOcr=readFrameIdentity();
+      const frameAfterOcr=frameIdentityAfterOcr?.dataUrl;
+      const capturedAtAfterOcr=Number(frameIdentityAfterOcr?.capturedAtMs);
+      if (!sameFrameIdentity(frameIdentityBeforeOcr,frameIdentityAfterOcr) ||
+          typeof frameAfterOcr !== 'string' || !frameAfterOcr.startsWith('data:image/') ||
           frameAfterOcr.length <= 20 || frameBeforeOcr !== frameAfterOcr ||
           !Number.isFinite(capturedAtAfterOcr) || capturedAtAfterOcr <= requiredAfterMs ||
           capturedAtAfterOcr !== capturedAtBeforeOcr) return false;
