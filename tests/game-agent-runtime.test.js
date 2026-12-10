@@ -433,6 +433,26 @@ test('cancels a planned input when the live screen changes before dispatch', asy
   assert.equal(provider.actions.length, 0);
 });
 
+test('cancels a planned input when capture generation changes but the frame stays identical',async()=>{
+  const provider=makeProvider();
+  let generation=3;
+  provider.getCaptureContextGeneration=()=>generation;
+  const originalGenerate=provider.generateText;
+  provider.generateText=async(...args)=>{
+    const plan=await originalGenerate(...args);
+    generation=4;
+    return plan;
+  };
+  const runtime=createGameMindAgentRuntime({goal:'test objective',
+    provider,touchActions,getCalibration:()=>calibration,
+    isInputArmed:()=>true,maxActionsPerSession:1
+  });
+  const result=await runtime.start();
+  assert.equal(result.state,'error');
+  assert.match(result.reason,/تغيرت صورة الشاشة أو توقيتها أو جلسة الالتقاط بعد التخطيط/);
+  assert.equal(provider.actions.length,0);
+});
+
 test('does not treat an accepted adapter response as dispatched without explicit confirmation', async () => {
   const provider = makeProvider();
   const runtime = createGameMindAgentRuntime({
