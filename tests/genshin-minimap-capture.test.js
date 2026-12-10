@@ -170,6 +170,35 @@ test('rejects crossing candidate paths instead of silently swapping track identi
  assert.equal(result.canGuideMovement,false);
 });
 
+test('rejects frame groups that cross capture binding generations',async()=>{
+  const snapshots=[
+    {dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:100,captureGeneration:7},
+    {dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:200,captureGeneration:7},
+    {dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:300,captureGeneration:8}
+  ];
+  await assert.rejects(()=>analyzeRecentFrames({
+    getFrameSnapshot:async()=>snapshots.shift(),
+    decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:observationApi()
+  }),/تغيّرت جلسة التقاط الشاشة/);
+});
+
+test('rejects a capture generation change before publishing completed diagnostics',async()=>{
+  const snapshots=[
+    {dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:100,captureGeneration:11},
+    {dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:200,captureGeneration:11},
+    {dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:300,captureGeneration:11},
+    {dataUrl:'data:image/jpeg;base64,AA==',capturedAtMs:300,captureGeneration:12}
+  ];
+  await assert.rejects(()=>analyzeRecentFrames({
+    getFrameSnapshot:async()=>snapshots.shift(),
+    decodeImageData:async()=>({width:1,height:1,data:new Uint8ClampedArray(4)}),
+    rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},
+    observationApi:observationApi()
+  }),/تغيّرت جلسة التقاط الشاشة/);
+});
+
 test('rejects duplicate timestamps instead of reusing a captured frame',async()=>{
   const stamps=[100,100,100,100,100];
   await assert.rejects(()=>analyzeRecentFrames({
