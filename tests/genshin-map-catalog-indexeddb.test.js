@@ -36,3 +36,14 @@ test('releases the cached IndexedDB connection when another context upgrades the
   const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
   assert.ok(source.includes('db.onversionchange=()=>{\n            db.close();\n            if(databasePromise===cachedOpen)databasePromise=null;\n          };'));
 });
+
+
+test('updates imported marker records while keeping progress statuses in a separate store',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  assert.match(source,/const known=new Set\(existing\);\s*let added=0,updated=0;/);
+  assert.match(source,/if\(known\.has\(marker\.id\)\)updated\+\+;\s*else\{added\+\+;known\.add\(marker\.id\);\}\s*markerStore\.put\(\{\.\.\.marker\}\);/);
+  assert.match(source,/return \{added,updated,total:known\.size,source:doc\.source\.name\};/);
+  assert.match(source,/const db=await open\(\),tx=db\.transaction\(\[MARKERS,SOURCES\],'readwrite'\)/);
+  assert.match(source,/tx\.objectStore\(MARKER_STATUS\)\.put\(\{markerId,status,updatedAt:Date\.now\(\)\}\)/);
+});
