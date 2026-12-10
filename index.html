@@ -1889,13 +1889,12 @@
           if(window.latestGenshinMinimapObservation===observation&&
             currentCapturedAt===observation.frameCapturedAtMs&&
             currentGeneration===observation.captureGeneration&&
-            nativeResult?.available===true&&
-            nativeResult.frameCapturedAtMs===observation.frameCapturedAtMs&&
+            nativeResult?.frameCapturedAtMs===observation.frameCapturedAtMs&&
             nativeResult.captureGeneration===observation.captureGeneration&&
             nativeIdentity?.mapId===calibration.mapIdentity.mapId&&
             nativeIdentity?.region===calibration.mapIdentity.region&&
             nativeIdentity?.floor===calibration.mapIdentity.floor&&
-            nativeCamera&&typeof nativeCamera==='object'){
+            nativeCamera&&typeof nativeCamera==='object'&&nativeCamera.available===true){
             cameraOrientation={
               available:nativeCamera.available===true,
               angleDegrees:Number.isFinite(nativeCamera.angleDegrees)?nativeCamera.angleDegrees:null,
