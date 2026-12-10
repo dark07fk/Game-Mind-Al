@@ -21,6 +21,9 @@ for (const required of [
   'match.maxCenterDrift<=0.035',
   'sequenceAgeMs<=1500',
   'latestCombatFrameAt-sequence.capturedAtMs',
+  'observation.combatControlSequence',
+  'sequenceBoundToLatest',
+  'boundFrameIdentity.dataUrl',
   "['attack','skill','burst','jump','dash'].includes(action.button)"
 ]) {
   if (!runtime.includes(required)) throw new Error('Missing combat dispatch guard: ' + required);
