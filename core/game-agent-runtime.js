@@ -1073,7 +1073,10 @@
           const latestFrameIdentity=readFrameIdentity();
           const expectedFrameIdentity={dataUrl:observation.frame,capturedAtMs:observation.frameCapturedAtMs,
             captureGeneration:observation.captureGeneration};
-          if(!sameFrameIdentity(expectedFrameIdentity,latestFrameIdentity))mapCandidates=[];
+          const calibrationStillCurrent=typeof observation.calibrationSnapshot==='string'&&
+            JSON.stringify(getCalibration())===observation.calibrationSnapshot;
+          if(!sameFrameIdentity(expectedFrameIdentity,latestFrameIdentity)||!calibrationStillCurrent)
+            mapCandidates=[];
           else if(Array.isArray(found))mapCandidates=found.slice(0,10);
         }catch(_){mapCandidates=[];}
       }
