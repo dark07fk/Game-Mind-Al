@@ -144,6 +144,9 @@ class GameMindInputAccessibilityService : AccessibilityService() {
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
                         synchronized(gestureLock) {
+                            // A cancelled gesture invalidates the current input grant.
+                            // Require an explicit re-arm before any later action can run.
+                            targetGamePackage = null
                             lastGestureOutcome.set("cancelled")
                             gestureInFlight.set(false)
                         }
@@ -154,6 +157,9 @@ class GameMindInputAccessibilityService : AccessibilityService() {
                 false
             }
             if (!accepted) {
+                // Android did not accept the gesture. Revoke the grant so a queued
+                // follow-up action cannot run under the same stale authorization.
+                targetGamePackage = null
                 lastGestureOutcome.set("rejected")
                 gestureInFlight.set(false)
             }
