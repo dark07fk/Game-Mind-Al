@@ -733,19 +733,19 @@
               !isCurrentSession()||sessionProvider.getLatestFrameDataUrl()!==dataUrl)return null;
             return imageData;
           },
-          getLatestFrameCapturedAtMs:()=>window.GameMindAndroid.latestFrameCapturedAtMs(),
-          getCaptureContextGeneration:()=>window.GameMindAndroid.captureContextGeneration(),
+          getLatestFrameCapturedAtMs:()=>isCurrentSession()?sessionBridge.latestFrameCapturedAtMs():-1,
+          getCaptureContextGeneration:()=>isCurrentSession()?sessionBridge.captureContextGeneration():-1,
           getMinimapPositionProjection:async ({frameCapturedAtMs,captureGeneration,mapIdentity}={})=>{
             const bridge=window.GameMindAndroid;
             const project=window.projectLatestGenshinPlayerPosition;
-            if(!bridge||typeof bridge.latestFrameCapturedAtMs!=='function'||
+            if(!isCurrentSession()||bridge!==sessionBridge||typeof bridge.latestFrameCapturedAtMs!=='function'||
               typeof bridge.captureContextGeneration!=='function'||typeof project!=='function'||
               !mapIdentity||!Number.isFinite(frameCapturedAtMs)||
               !Number.isSafeInteger(captureGeneration)||captureGeneration<0||
               Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
               Number(bridge.captureContextGeneration())!==captureGeneration)return null;
             const result=await project();
-            if(Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+            if(!isCurrentSession()||Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
               Number(bridge.captureContextGeneration())!==captureGeneration)return null;
             const observation=window.latestGenshinMinimapObservation;
             const diagnostics=observation?.orientationDiagnostics;
@@ -764,7 +764,7 @@
             const lookup=window.findGenshinObjectiveMapCandidates;
             const rank=window.rankGenshinObjectiveMapCandidates;
             const bridge=window.GameMindAndroid;
-            if(typeof lookup!=='function'||typeof rank!=='function'||!bridge||
+            if(!isCurrentSession()||bridge!==sessionBridge||typeof lookup!=='function'||typeof rank!=='function'||!bridge||
               typeof bridge.latestFrameCapturedAtMs!=='function'||
               typeof bridge.captureContextGeneration!=='function'||
               !Number.isSafeInteger(captureGeneration)||captureGeneration<0||
@@ -778,13 +778,13 @@
                 floor:typeof identity.floor==='string'?identity.floor:undefined
               };
               const candidates=await lookup({goal,visibleText,...constraints,limit:10});
-              if(!Array.isArray(candidates)||
+              if(!isCurrentSession()||!Array.isArray(candidates)||
                 Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
                 Number(bridge.captureContextGeneration())!==captureGeneration)return [];
               const currentFrameCapturedAtMs=Number(bridge.latestFrameCapturedAtMs());
               const ranked=rank(candidates,{...constraints,frameCapturedAtMs,
                 currentFrameCapturedAtMs,maxAgeMs:1500});
-              if(Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
+              if(!isCurrentSession()||Number(bridge.latestFrameCapturedAtMs())!==frameCapturedAtMs||
                 Number(bridge.captureContextGeneration())!==captureGeneration)return [];
               let playerPosition=null;
               if(bridge&&typeof bridge.getVerifiedPlayerMapPosition==='function'){
