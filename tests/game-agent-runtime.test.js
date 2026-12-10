@@ -2381,6 +2381,41 @@ test('runtime validation blocks all game input during traversal transitions and 
   assert.equal(stableAllowed,true);
 });
 
+
+test('low or falling climbing stamina rejects long movement and simultaneous movement-camera gestures', async () => {
+  const provider=makeProvider();
+  const runtime=createGameMindAgentRuntime({
+    goal:'اختبر حد الحركة عند انخفاض التحمل',
+    provider,
+    touchActions,
+    getCalibration:()=>calibration,
+    isInputArmed:()=>true
+  });
+  const validate=runtime.getAdapter().validateAction;
+  const perception={
+    sceneState:'unknown',
+    combatActionGate:{allowGameInput:true},
+    traversalTemporalAssessment:{
+      status:'repeated_climbing_visual_candidate',
+      framesUsed:3,
+      movementMode:'climbing',
+      staminaStatus:'low',
+      staminaFraction:0.24,
+      staminaTrend:'decreasing',
+      verified:false,
+      canGuideMovement:false
+    },
+    traversalMovementState:{transitionCandidate:false}
+  };
+  const longMove=await validate({type:'move_vector',x:0.35,y:0.1,durationMs:500},{perception});
+  assert.equal(longMove,false);
+
+  const longCombined=await validate({
+    type:'move_and_camera',x:0.25,y:0.1,dx:0.1,dy:0.1,durationMs:500
+  },{perception});
+  assert.equal(longCombined,false);
+});
+
 test('unconfirmed or incomplete traversal observations never authorize movement', () => {
   const unavailable = assessTraversalSafetyPolicy(null,{transitionCandidate:false});
   assert.equal(unavailable.decision,'observe_only');
