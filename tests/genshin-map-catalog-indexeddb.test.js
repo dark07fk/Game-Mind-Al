@@ -29,3 +29,10 @@ test('map UI exposes candidate lookup without treating suggestions as navigation
   assert.match(source,/window\.findGenshinObjectiveMapCandidates=async/);
   assert.match(source,/store\.findObjectiveCandidates\(\{goal,visibleText,region,limit\}\)/);
 });
+
+
+test('releases the cached IndexedDB connection when another context upgrades the database',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
+  assert.ok(source.includes('db.onversionchange=()=>{\n            db.close();\n            if(databasePromise===cachedOpen)databasePromise=null;\n          };'));
+});
