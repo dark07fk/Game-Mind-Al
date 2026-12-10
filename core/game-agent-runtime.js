@@ -735,6 +735,9 @@
       lastFrameCapturedAtMs: last.frameCapturedAtMs,
       captureGeneration: first.captureGeneration,
       movementMode: sameMode ? first.movementMode : 'unknown',
+      observedMovementModes: frames.map(frame => frame.movementMode),
+      transitionFrom: sameMode ? null : first.movementMode,
+      transitionTo: sameMode ? null : last.movementMode,
       climbableSurface: climbingConfirmedVisually ? 'yes' : 'uncertain',
       surfaceContact: climbingConfirmedVisually ? 'contact' : 'uncertain',
       staminaStatus: last.staminaStatus,
@@ -750,9 +753,21 @@
     const base = {state:'unknown',stable:false,transitionCandidate:false,verified:false,canGuideMovement:false,
       reason:'لا توجد ثلاثة إطارات متوافقة لتصنيف وضع الحركة.'};
     if (!temporal || temporal.framesUsed !== 3) return base;
-    if (temporal.status === 'conflicting_mode_observations')
-      return {...base,state:'transition_or_visual_conflict',transitionCandidate:true,
-        reason:'تغير وضع الحركة أو تعارضت ملاحظات الرؤية؛ يلزم رصد جديد.'};
+    if (temporal.status === 'conflicting_mode_observations') {
+      const knownModes = Array.isArray(temporal.observedMovementModes)
+        ? temporal.observedMovementModes.filter(mode =>
+            ['grounded','climbing','airborne','swimming'].includes(mode)) : [];
+      const edgeTransition = knownModes.length >= 2 &&
+        knownModes[0] !== knownModes[knownModes.length - 1];
+      return {...base,state:edgeTransition ? 'movement_transition_candidate' : 'transition_or_visual_conflict',
+        transitionCandidate:true,
+        transitionFrom:temporal.transitionFrom || null,
+        transitionTo:temporal.transitionTo || null,
+        observedMovementModes:knownModes,
+        reason:edgeTransition
+          ? 'تغير وضع الحركة بين الإطارات؛ قد يكون انتقالاً بين التسلق والهواء أو الأرض أو السباحة، لكنه غير مؤكد.'
+          : 'تعارضت ملاحظات وضع الحركة؛ يلزم رصد جديد.'};
+    }
     if (temporal.status === 'repeated_climbing_visual_candidate' && temporal.movementMode === 'climbing')
       return {...base,state:'climbing_candidate',stable:true,
         reason:'تسلق مرصود بصرياً عبر ثلاثة إطارات؛ لا يثبت هوية اللاعب أو أمان المسار.'};
