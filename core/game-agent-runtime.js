@@ -573,22 +573,41 @@
        maxAttempts<minFrames||maxAttempts>20)return {...unavailable,status:'unavailable'};
     const frames=[];
     let lastTimestamp=-Infinity;
+    let sequenceGeneration=null;
+    const readGeneration=()=>{
+      if(typeof provider.getCaptureContextGeneration!=='function')return null;
+      const value=provider.getCaptureContextGeneration();
+      return Number.isSafeInteger(value)&&value>=0?value:NaN;
+    };
     for(let attempt=0;attempt<maxAttempts&&frames.length<minFrames;attempt++){
       if(attempt>0)await new Promise(resolve=>setTimeout(resolve,100));
       const beforeUrl=provider.getLatestFrameDataUrl();
       const beforeAt=Number(provider.getLatestFrameCapturedAtMs());
+      const beforeGeneration=readGeneration();
+      if(Number.isNaN(beforeGeneration))return {...unavailable,status:'invalid_capture_generation',framesUsed:frames.length};
       if(!beforeUrl||!Number.isFinite(beforeAt)||beforeAt<=lastTimestamp)continue;
+      if(sequenceGeneration!==null&&beforeGeneration!==sequenceGeneration)
+        return {...unavailable,status:'capture_generation_changed',framesUsed:frames.length};
       let ocr;
       try{ocr=await provider.recognizeLatestFrame();}catch(_){continue;}
       const afterUrl=provider.getLatestFrameDataUrl();
       const afterAt=Number(provider.getLatestFrameCapturedAtMs());
+      const afterGeneration=readGeneration();
+      if(Number.isNaN(afterGeneration))return {...unavailable,status:'invalid_capture_generation',framesUsed:frames.length};
+      if(beforeGeneration!==afterGeneration||(sequenceGeneration!==null&&afterGeneration!==sequenceGeneration))
+        return {...unavailable,status:'capture_generation_changed',framesUsed:frames.length};
       if(beforeUrl!==afterUrl||beforeAt!==afterAt||!Array.isArray(ocr?.lines))continue;
-      frames.push({capturedAtMs:afterAt,lines:ocr.lines});
+      if(sequenceGeneration===null)sequenceGeneration=afterGeneration;
+      frames.push({capturedAtMs:afterAt,captureGeneration:afterGeneration,lines:ocr.lines});
       lastTimestamp=afterAt;
     }
     if(frames.length<minFrames)return {...unavailable,status:'insufficient_distinct_frames',framesUsed:frames.length};
     const currentUrl=provider.getLatestFrameDataUrl();
     const currentAt=Number(provider.getLatestFrameCapturedAtMs());
+    const currentGeneration=readGeneration();
+    if(Number.isNaN(currentGeneration))return {...unavailable,status:'invalid_capture_generation',framesUsed:frames.length};
+    if(currentGeneration!==sequenceGeneration)
+      return {...unavailable,status:'capture_generation_changed',framesUsed:frames.length};
     if(currentUrl==null||currentAt!==frames[frames.length-1].capturedAtMs)
       return {...unavailable,status:'stale_sequence',framesUsed:frames.length};
     const controlSequence=analyzeCombatControlSequence(frames,calibration,{
