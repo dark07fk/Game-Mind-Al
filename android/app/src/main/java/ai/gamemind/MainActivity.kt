@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var visionStatusView: TextView
     private lateinit var mapPackStatusView: TextView
     private var loadedMinimapAssets: GenshinMinimapTemplateMatcher.LoadedMapAssets? = null
+    @Volatile private var genshinMinimapCalibrationJson: String? = null
     private var modelEngine: InferenceEngine? = null
     private var jsBridge: GameMindJsBridge? = null
     private var updateJsBridge: GameMindUpdateJsBridge? = null
@@ -1074,7 +1075,14 @@ class MainActivity : ComponentActivity() {
             accessibilityClick = { label ->
                 GameMindInputAccessibilityService.clickUniqueActiveGameElement(label)
             },
-            inferenceMutex = modelManager.engineOperationMutex
+            inferenceMutex = modelManager.engineOperationMutex,
+            genshinCalibrationSink = { json ->
+                if (activityDestroyed) false else {
+                    genshinMinimapCalibrationJson = json
+                    true
+                }
+            },
+            genshinCalibrationSource = { genshinMinimapCalibrationJson }
         )
         webView.addJavascriptInterface(jsBridge!!, "GameMindAndroid")
         webView.evaluateJavascript(
