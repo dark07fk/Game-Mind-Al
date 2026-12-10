@@ -59,6 +59,39 @@ object ArabicOcrModelInstaller {
         maxBytes = 16L * 1024L
     )
 
+    // In-process leases protect model files while a native OCR backend may
+    // still have an initialized engine or an accepted recognition in flight.
+    private val bundleLeaseLock = Any()
+    private val bundleLeaseCounts = mutableMapOf<String, Int>()
+    private var latestBundleDirectory: String? = null
+
+    fun retain(models: InstalledModels) {
+        synchronized(bundleLeaseLock) {
+            val key = models.detector.parentFile.canonicalPath
+            bundleLeaseCounts[key] = (bundleLeaseCounts[key] ?: 0) + 1
+        }
+    }
+
+    fun release(models: InstalledModels) {
+        synchronized(bundleLeaseLock) {
+            val key = models.detector.parentFile.canonicalPath
+            val count = bundleLeaseCounts[key] ?: return
+            if (count <= 1) bundleLeaseCounts.remove(key)
+            else bundleLeaseCounts[key] = count - 1
+            cleanupUnusedBundlesLocked(models.detector.parentFile.parentFile)
+        }
+    }
+
+    private fun cleanupUnusedBundlesLocked(root: File) {
+        root.listFiles()?.forEach { directory ->
+            if (!directory.isDirectory || !directory.name.startsWith("bundle-")) return@forEach
+            val key = runCatching { directory.canonicalPath }.getOrNull() ?: return@forEach
+            if (key == latestBundleDirectory || (bundleLeaseCounts[key] ?: 0) > 0) return@forEach
+            // Cleanup is best-effort; never fail a valid installation or OCR close.
+            runCatching { directory.deleteRecursively() }
+        }
+    }
+
     suspend fun install(
         context: Context,
         isCurrent: () -> Boolean = { true }
@@ -86,11 +119,16 @@ object ArabicOcrModelInstaller {
         val recognizerFile = installArtifact(directory, arabicRecognizer, ::ensureCurrent)
         val configurationFile = installArtifact(directory, recognizerConfig, ::ensureCurrent)
         ensureCurrent()
-        InstalledModels(
+        val installed = InstalledModels(
             detector = detectorFile,
             recognizer = recognizerFile,
             configuration = configurationFile
         )
+        synchronized(bundleLeaseLock) {
+            latestBundleDirectory = directory.canonicalPath
+            cleanupUnusedBundlesLocked(File(context.applicationContext.filesDir, "ocr/paddle-arabic"))
+        }
+        installed
     }
 
     private suspend fun installArtifact(
