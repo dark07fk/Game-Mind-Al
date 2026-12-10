@@ -1741,6 +1741,46 @@ test('captures distinct stable OCR frames before reporting persistent combat con
   assert.equal(result.canDispatch,false);
 });
 
+test('rejects a combat OCR frame when capture generation changes during recognition',async()=>{
+  let generation=12;
+  const provider={
+    getCaptureContextGeneration:()=>generation,
+    getLatestFrameCapturedAtMs:()=>100,
+    getLatestFrameDataUrl:()=>'combat-frame',
+    recognizeLatestFrame:async()=>{
+      generation+=1;
+      return {lines:[{text:'Normal Attack',normalizedBox:{left:0.89,top:0.69,right:0.91,bottom:0.71}}]};
+    }
+  };
+  const result=await captureCombatControlSequence(provider,calibration,{maxAttempts:4});
+  assert.equal(result.status,'capture_generation_changed');
+  assert.equal(result.framesUsed,0);
+  assert.equal(result.canDispatch,false);
+});
+
+test('rejects a combat OCR sequence when capture generation changes between frames',async()=>{
+  let frameIndex=0;
+  let generation=21;
+  const timestamps=[100,200,300];
+  const provider={
+    getCaptureContextGeneration:()=>generation,
+    getLatestFrameCapturedAtMs:()=>timestamps[frameIndex],
+    getLatestFrameDataUrl:()=> 'combat-frame-'+frameIndex,
+    recognizeLatestFrame:async()=>{
+      const lines=[{text:'Normal Attack',normalizedBox:{left:0.89,top:0.69,right:0.91,bottom:0.71}}];
+      if(frameIndex<timestamps.length-1)setTimeout(()=>{
+        frameIndex+=1;
+        generation+=1;
+      },30);
+      return {lines};
+    }
+  };
+  const result=await captureCombatControlSequence(provider,calibration,{maxAttempts:5});
+  assert.equal(result.status,'capture_generation_changed');
+  assert.equal(result.framesUsed,1);
+  assert.equal(result.canDispatch,false);
+});
+
 test('does not claim persistence when the OCR provider repeats the same captured frame', async () => {
   const provider = {
     getLatestFrameCapturedAtMs: () => 100,
