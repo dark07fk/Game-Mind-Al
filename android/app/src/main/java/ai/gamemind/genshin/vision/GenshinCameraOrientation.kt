@@ -51,8 +51,8 @@ object GenshinCameraOrientation {
             Imgproc.GaussianBlur(gray, gray, Size(3.0, 3.0), 0.0)
 
             val center = Point(gray.cols() / 2.0, gray.rows() / 2.0)
-            val radius = minOf(gray.cols(), gray.rows()) / 2.0
-            if (radius < 40.0) return Estimate(false, reason = "minimap_too_small")
+            // Match BetterGI's polar radius and central radial sampling band.
+            val maxRadius = 360.0
 
             Imgproc.warpPolar(
                 gray,
