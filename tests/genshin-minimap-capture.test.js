@@ -388,6 +388,7 @@ test('rejects truncated bright-candidate scans before exporting reference tracks
   rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
  });
  assert.deepEqual(result.markerReferenceCandidateSequences,[]);
+ assert.deepEqual(result.brightFrameCandidates,[]);
  assert.equal(result.canGuideMovement,false);
 });
 
@@ -405,6 +406,7 @@ test('rejects ambiguous candidate scans even when the detector did not mark trun
   rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
  });
  assert.equal(result.candidateScansComplete,false);
+ assert.deepEqual(result.brightFrameCandidates,[]);
  assert.deepEqual(result.markerReferenceFrames,[]);
  assert.deepEqual(result.markerReferenceCandidateSequences,[]);
  assert.equal(result.canGuideMovement,false);
@@ -425,6 +427,7 @@ test('does not track chromatic candidates from truncated scans',async()=>{
   rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
  });
  assert.equal(result.chromaticCandidateScansComplete,false);
+ assert.deepEqual(result.chromaticFrameCandidates,[]);
  assert.equal(result.chromaticTracking.available,false);
  assert.equal(result.multiCandidateTracking.available,false);
  assert.equal(result.canGuideMovement,false);
