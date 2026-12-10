@@ -311,7 +311,19 @@ class MainActivity : ComponentActivity() {
                     }
                     val startRunnable = Runnable {
                         val packageName = selectedGamePackage
-                        if (!agentStartPending || requestGeneration != agentStartGeneration || isFinishing || packageName == null) return@Runnable
+                        if (!agentStartPending || requestGeneration != agentStartGeneration ||
+                            isFinishing || isDestroyed || activityDestroyed || packageName == null
+                        ) return@Runnable
+                        // The delayed start is valid only while its original page,
+                        // model and capture session are still ready.
+                        if (!pageReady || !captureBound || captureService?.latestFrameBase64() == null ||
+                            modelEngine == null
+                        ) {
+                            cancelPendingAgentStart()
+                            GameMindInputAccessibilityService.disarmActiveService()
+                            gameStatusView.text = "تغيرت جاهزية النموذج أو التقاط الشاشة؛ أُلغي تشغيل الوكيل"
+                            return@Runnable
+                        }
                         if (!GameMindInputAccessibilityService.isTargetGameActive(packageName)) {
                             cancelPendingAgentStart()
                             GameMindInputAccessibilityService.disarmActiveService()
