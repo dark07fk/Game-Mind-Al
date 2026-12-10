@@ -59,6 +59,28 @@
     return magnitude > 1 ? { x: x / magnitude, y: y / magnitude } : { x, y };
   }
 
+  function assessTraversalSafety(context) {
+    if (context === undefined || context === null) {
+      return { accepted: true, required: false, reason: null };
+    }
+    const states = new Set(['wall_contact', 'climbing', 'ledge_approach', 'ledge_transition']);
+    if (!context || typeof context !== 'object' || Array.isArray(context) ||
+        !states.has(context.state)) {
+      return { accepted: false, required: true, reason: 'unknown_or_invalid_traversal_state' };
+    }
+    if (context.visionVerified !== true ||
+        !Number.isSafeInteger(context.frameAgeMs) || context.frameAgeMs < 0 || context.frameAgeMs > 750 ||
+        !Number.isSafeInteger(context.captureGeneration) || context.captureGeneration < 0) {
+      return { accepted: false, required: true, reason: 'traversal_visual_evidence_stale_or_unverified' };
+    }
+    if (!Number.isFinite(context.staminaRatio) || context.staminaRatio < 0 ||
+        context.staminaRatio > 1 || context.staminaRatio < 0.25 ||
+        !['stable', 'rising'].includes(context.staminaTrend)) {
+      return { accepted: false, required: true, reason: 'traversal_stamina_reserve_insufficient_or_uncertain' };
+    }
+    return { accepted: true, required: true, reason: 'fresh_traversal_evidence_and_stamina_reserve' };
+  }
+
   function compile(action, calibration) {
     if (!validateCalibration(calibration)) {
       return { accepted: false, reason: 'calibration_missing_or_invalid', gestures: [] };
@@ -87,6 +109,8 @@
     }
 
     if (action.type === 'move_vector') {
+      const traversal = assessTraversalSafety(action.traversalContext);
+      if (!traversal.accepted) return { accepted: false, reason: traversal.reason, gestures: [] };
       const vector = normalizeVector(action.x, action.y);
       const durationMs = action.durationMs === undefined ? 450 : action.durationMs;
       if (!Number.isInteger(durationMs) || durationMs < 200 || durationMs > 900) {
@@ -111,6 +135,8 @@
     }
 
     if (action.type === 'move_and_camera') {
+      const traversal = assessTraversalSafety(action.traversalContext);
+      if (!traversal.accepted) return { accepted: false, reason: traversal.reason, gestures: [] };
       const move = normalizeVector(action.x, action.y);
       const camera = normalizeDirection(action.dx, action.dy);
       const durationMs = action.durationMs;
@@ -231,5 +257,5 @@
     };
   }
 
-  return { validateCalibration, compile, normalizeVector, dispatch };
+  return { validateCalibration, compile, normalizeVector, assessTraversalSafety, dispatch };
 });
