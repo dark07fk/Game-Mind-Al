@@ -2006,8 +2006,12 @@
       !['forward','backward','left','right','unknown'].includes(movementReference.movementIntent)||
       !Number.isFinite(movementReference.startedAtMs)||
       !Number.isFinite(movementReference.endedAtMs)||
-      movementReference.startedAtMs<=0||movementReference.endedAtMs<=movementReference.startedAtMs)
-      return reject('يلزم مرجع حركة يدوية يتضمن نوع الحركة الذي أكده المستخدم وتوقيت البداية والنهاية.');
+      movementReference.startedAtMs<=0||movementReference.endedAtMs<=movementReference.startedAtMs||
+      !Number.isSafeInteger(movementReference.captureGeneration)||movementReference.captureGeneration<0||
+      worldHeadingCandidate.captureGenerationAvailable!==true||
+      !Number.isSafeInteger(worldHeadingCandidate.captureGeneration)||
+      worldHeadingCandidate.captureGeneration!==movementReference.captureGeneration)
+      return reject('يلزم مرجع حركة واتجاه مرشح من جيل الالتقاط نفسه، مع نوع الحركة والتوقيت الصحيحين.');
     if(!Number.isFinite(worldHeadingCandidate.frameCapturedAtMs)||
       worldHeadingCandidate.frameCapturedAtMs>movementReference.startedAtMs||
       movementReference.startedAtMs-worldHeadingCandidate.frameCapturedAtMs>5000)
