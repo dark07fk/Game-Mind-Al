@@ -922,7 +922,7 @@
     // Ledge approach/clearance is a traversal transition even when the
     // character's broad movement mode remains unchanged across all frames.
     if (temporal.ledgeTransitionCandidate === true ||
-        ['approach_to_ledge_candidate','ledge_contact_persisting','ledge_cleared_candidate'].includes(temporal.ledgeTransitionStatus)) {
+        ['approach_persisting','approach_to_ledge_candidate','ledge_contact_persisting','ledge_cleared_candidate'].includes(temporal.ledgeTransitionStatus)) {
       return {...base,state:'ledge_transition_candidate',transitionCandidate:true,
         ledgeTransitionStatus:temporal.ledgeTransitionStatus || 'unspecified',
         reason:'رُصد انتقال محتمل عند حافة؛ أوقف الحركة مؤقتاً وأعد الرصد قبل متابعة المسار.'};
