@@ -5,7 +5,7 @@
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.GenshinMapCatalogIndexedDB=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
-  const DB_VERSION=2;
+  const DB_VERSION=3;
   const DEFAULT_DB='game-mind-al.genshin-map-catalog';
   const MARKERS='markers', SOURCES='sources', MARKER_STATUS='markerStatus';
 
@@ -32,7 +32,8 @@
         const request=indexedDB.open(name,DB_VERSION);
         request.onupgradeneeded=()=>{
           const db=request.result;
-          if(!db.objectStoreNames.contains(MARKERS))db.createObjectStore(MARKERS,{keyPath:'id'});
+          const markerStore=db.objectStoreNames.contains(MARKERS)?request.transaction.objectStore(MARKERS):db.createObjectStore(MARKERS,{keyPath:'id'});
+          if(!markerStore.indexNames.contains('mapId'))markerStore.createIndex('mapId','mapId',{unique:false});
           if(!db.objectStoreNames.contains(SOURCES))db.createObjectStore(SOURCES,{keyPath:'key'});
           if(!db.objectStoreNames.contains(MARKER_STATUS))db.createObjectStore(MARKER_STATUS,{keyPath:'markerId'});
         };
@@ -62,9 +63,23 @@
     }
     async function list(filters={}){
       const db=await open(),tx=db.transaction(MARKERS,'readonly'),done=transactionDone(tx);
-      const rows=await requestResult(tx.objectStore(MARKERS).getAll());
+      const store=tx.objectStore(MARKERS),rows=[];
+      const source=filters.mapId!==undefined&&store.indexNames.contains('mapId')
+        ?store.index('mapId').openCursor(IDBKeyRange.only(Number(filters.mapId)))
+        :store.openCursor();
+      await new Promise((resolve,reject)=>{
+        source.onerror=()=>reject(source.error||new Error('تعذر قراءة علامات الخريطة'));
+        source.onsuccess=()=>{
+          const cursor=source.result;
+          if(!cursor){resolve();return;}
+          const marker=cursor.value;
+          if((filters.mapId===undefined||marker.mapId===Number(filters.mapId))&&
+            (!filters.region||marker.region===filters.region)&&(!filters.type||marker.type===filters.type))rows.push(marker);
+          cursor.continue();
+        };
+      });
       await done;
-      return rows.filter(m=>(!filters.region||m.region===filters.region)&&(!filters.type||m.type===filters.type));
+      return rows;
     }
     async function importData(raw){
       if(!root.GenshinMapCatalog)throw new Error('وحدة التحقق من فهرس الخرائط غير محملة');
