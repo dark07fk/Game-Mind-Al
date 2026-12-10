@@ -88,15 +88,21 @@
       const step=Number.isInteger(batchSize)&&batchSize>0?Math.min(batchSize,500):50;
       const db=await open(),tx=db.transaction([MARKERS,SOURCES],'readwrite');
       const done=transactionDone(tx),markerStore=tx.objectStore(MARKERS),sourceStore=tx.objectStore(SOURCES);
-      let added=0,updated=0,total=0,importError=null,index=0,finished=false;
+      let added=0,updated=0,total=0,importError=null,index=0,finished=false,resolveWork=null;
       const abort=(error)=>{
         if(finished)return;
         importError=error;
         try{tx.abort();}catch(_){}
+        if(resolveWork)resolveWork();
       };
       const onAbort=()=>abort(new Error('أُلغي الاستيراد؛ تراجعت قاعدة البيانات عن كل تغييرات هذه العملية'));
       if(signal)signal.addEventListener('abort',onAbort,{once:true});
+      tx.addEventListener('abort',()=>{
+        if(!finished&&!importError)importError=tx.error||new Error('أُلغيت معاملة استيراد الفهرس');
+        if(resolveWork)resolveWork();
+      });
       await new Promise(resolve=>{
+        resolveWork=resolve;
         const fail=error=>{abort(error);resolve();};
         const processNext=()=>{
           if(signal&&signal.aborted){fail(new Error('أُلغي الاستيراد؛ تراجعت قاعدة البيانات عن كل تغييرات هذه العملية'));return;}
