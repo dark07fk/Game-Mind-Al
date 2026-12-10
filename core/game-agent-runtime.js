@@ -1421,7 +1421,7 @@
         const boundFrameIdentity=sequenceBoundToLatest?finalFrameIdentity:frameIdentityAfterOcr;
         const frameChangedForSequence=boundFrameIdentity.dataUrl!==frameAfterOcr||
           boundFrameIdentity.capturedAtMs!==capturedAtAfterOcr;
-        const currentProgressText = finalOcrText.trim();
+        const currentProgressText = (sequenceBoundToLatest?finalOcrText:(typeof ocr.text==='string'?ocr.text:finalOcrText)).trim();
         lastTaskProgressSignal = {
           ...classifyTaskProgressChange(currentGoal,lastTaskProgressText,currentProgressText),
           capturedAtMs:boundFrameIdentity.capturedAtMs
