@@ -1878,13 +1878,45 @@
         worldHeadingCandidate=assessedHeading?{...assessedHeading,
           captureGenerationAvailable:true,captureGeneration:diagnostics.captureGeneration}:assessedHeading;
       }
+      let cameraOrientation=null;
+      if(typeof window.requestGenshinMinimapCandidate==='function'){
+        try{
+          const nativeResult=await window.requestGenshinMinimapCandidate();
+          const currentGeneration=Number(bridge.captureContextGeneration());
+          const currentCapturedAt=Number(bridge.latestFrameCapturedAtMs());
+          const nativeIdentity=nativeResult?.mapIdentity;
+          const nativeCamera=nativeResult?.cameraOrientation;
+          if(window.latestGenshinMinimapObservation===observation&&
+            currentCapturedAt===observation.frameCapturedAtMs&&
+            currentGeneration===observation.captureGeneration&&
+            nativeResult?.available===true&&
+            nativeResult.frameCapturedAtMs===observation.frameCapturedAtMs&&
+            nativeResult.captureGeneration===observation.captureGeneration&&
+            nativeIdentity?.mapId===calibration.mapIdentity.mapId&&
+            nativeIdentity?.region===calibration.mapIdentity.region&&
+            nativeIdentity?.floor===calibration.mapIdentity.floor&&
+            nativeCamera&&typeof nativeCamera==='object'){
+            cameraOrientation={
+              available:nativeCamera.available===true,
+              angleDegrees:Number.isFinite(nativeCamera.angleDegrees)?nativeCamera.angleDegrees:null,
+              peakScore:Number.isFinite(nativeCamera.peakScore)?Math.max(0,Math.min(1000000,nativeCamera.peakScore)):0,
+              reason:typeof nativeCamera.reason==='string'?nativeCamera.reason.slice(0,120):'',
+              frameCapturedAtMs:nativeResult.frameCapturedAtMs,
+              captureGeneration:nativeResult.captureGeneration,
+              mapIdentity:{mapId:nativeIdentity.mapId,region:nativeIdentity.region,floor:nativeIdentity.floor},
+              verified:false,cameraRotationVerified:false,facingDirectionAvailable:false,
+              playerIdentityVerified:false,canGuideMovement:false
+            };
+          }
+        }catch(_){cameraOrientation=null;}
+      }
       const movementReference=window.latestGenshinManualMovementReference;
       const manualMovementHeadingAssessment=movementReference&&
         typeof api.assessUserGuidedHeadingReference==='function'
         ?api.assessUserGuidedHeadingReference({
           worldHeadingCandidate,movementReference,mapIdentity:calibration.mapIdentity
         }):null;
-      return {...projected,worldHeadingCandidate,manualMovementHeadingAssessment};
+      return {...projected,worldHeadingCandidate,manualMovementHeadingAssessment,cameraOrientation};
     };
     window.compareLatestMinimapCatalogMarkers=({visualCandidates,temporalTracks,markers,confirmedType,maxDistance}={})=>{
        const observation=window.latestGenshinMinimapObservation;
