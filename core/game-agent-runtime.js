@@ -1230,7 +1230,10 @@
                 automatedVerification:false,playerIdentityVerified:false,canGuideMovement:false};
             }
             const corroboration=projected.markerCorroboration;
-            if(corroboration&&corroboration.frameCapturedAtMs===observation.frameCapturedAtMs){
+            if(corroboration&&corroboration.frameCapturedAtMs===observation.frameCapturedAtMs&&
+              corroboration.captureGenerationAvailable===true&&
+              Number.isSafeInteger(corroboration.captureGeneration)&&corroboration.captureGeneration>=0&&
+              corroboration.captureGeneration===observation.captureGeneration){
               markerCorroboration={
                 available:corroboration.available===true,
                 corroborated:corroboration.corroborated===true,
