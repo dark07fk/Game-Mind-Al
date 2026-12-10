@@ -329,7 +329,9 @@
         '<p>احفظ عينة من جلسة مستقلة ثم حلّل إطارات جديدة وقارنها. العينة لا تثبت هوية اللاعب ولا تُحفظ بعد إغلاق النافذة.</p>' +
         '<button type="button" data-save-marker-reference disabled>حفظ العينة المرجعية الحالية</button>' +
         '<button type="button" data-compare-marker-reference disabled>مقارنة التحليل الحالي بالعينة</button>' +
-        '<pre data-marker-reference-status aria-live="polite">لا توجد عينة مرجعية محفوظة في هذه الجلسة.</pre></fieldset>' +
+        '<pre data-marker-reference-status aria-live="polite">لا توجد عينة مرجعية محفوظة في هذه الجلسة.</pre>' +
+        '<button type="button" data-run-native-minimap-match>تحليل إطار حديث بالمحرك الأصلي</button>' +
+        '<pre data-native-minimap-match-status aria-live="polite">لم يُشغّل التحليل الأصلي بعد.</pre></fieldset>' +
         '<fieldset><legend>مرجع حركة يدوي (للتشخيص فقط)</legend>' +
         '<p>أدخل إحداثيات نقطتين موثقتين من خريطة العالم، ثم سجّل بداية الحركة ونهايتها. لا تُنفذ الواجهة أي حركة.</p>' +
         '<label>إحداثي X للبداية <input data-movement-start-x type="number" step="any"></label>' +
@@ -618,6 +620,46 @@
           status.textContent=comparison.reason+'\\nعدد المرشحين المطابقين: '+comparison.matchCount+
             '.\\nتنبيه: التشابه الهندسي واللوني لا يثبت هوية اللاعب ولا يفعّل الحركة.';
         }catch(error){status.textContent=error.message;}
+      };
+      overlay.querySelector('[data-run-native-minimap-match]').onclick = async () => {
+        const button=overlay.querySelector('[data-run-native-minimap-match]');
+        const status=overlay.querySelector('[data-native-minimap-match-status]');
+        if(button.disabled)return;
+        if(typeof window.requestGenshinMinimapCandidate!=='function'){
+          status.textContent='جسر تحليل الخريطة الأصلي غير متاح.';
+          return;
+        }
+        const identityAtStart=readTrackingIdentity();
+        if(!identityAtStart.mapId||!identityAtStart.region||!identityAtStart.floor){
+          status.textContent='أكّد هوية الخريطة والمنطقة والطابق أولاً.';
+          return;
+        }
+        button.disabled=true;
+        status.textContent='جارٍ تحليل إطار الشاشة الحالي محلياً...';
+        try{
+          const result=await window.requestGenshinMinimapCandidate();
+          const identityNow=readTrackingIdentity();
+          if(!sameTrackingIdentity(identityAtStart,identityNow)){
+            status.textContent='تغيّرت هوية الخريطة أثناء التحليل؛ أُهملت النتيجة.';
+            return;
+          }
+          if(!result||result.available!==true||!result.candidate){
+            status.textContent='لا توجد نتيجة مرشحة: '+(result?.reason||'التحليل غير متاح');
+            return;
+          }
+          const candidate=result.candidate;
+          status.textContent='مرشح موقع من المحرك الأصلي (غير مؤكد)\n'+
+            'الخريطة: '+candidate.mapId+' · المنطقة: '+candidate.region+' · الطابق: '+candidate.floor+'\n'+
+            'الإحداثيات: X='+Number(candidate.x).toFixed(2)+' · Y='+Number(candidate.y).toFixed(2)+'\n'+
+            'الدوران المقدر: '+Number(candidate.rotationDegrees).toFixed(1)+'° · الثقة: '+Number(candidate.confidence).toFixed(3)+'\n'+
+            'المطابقات: '+candidate.matches+' · المتوافق منها مع RANSAC: '+candidate.inliers+'\n'+
+            'الإطار: '+result.frameCapturedAtMs+' · جيل الالتقاط: '+result.captureGeneration+'\n'+
+            'التحقق: غير مؤكد · توجيه الحركة: معطّل. يلزم التحقق المستقل من هوية اللاعب.';
+        }catch(error){
+          status.textContent=error?.message||'تعذر تشغيل المحرك الأصلي.';
+        }finally{
+          if(!calibrationSessionClosed)button.disabled=false;
+        }
       };
       analyzeButton.onclick = async () => {
         if(markerAnalysisInFlight)return;
