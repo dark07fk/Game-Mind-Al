@@ -682,37 +682,47 @@
     };
     window.connectGameMindModel=function(){
       if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
+      // Fence the previous session before replacing any shared connection state.
       gameMindInputArmed=false;
       stopInputReadinessMonitor();
-      nativeProviderGeneration++;
+      try{gameplayAgent?.stop?.();}catch(_){}
+      try{nativeProvider?.setGameInputEnabled(false);}catch(_){}
       try{window.GameMindAndroid.disarmInput?.();}catch(_){}
-      if(nativeProvider){nativeProvider.setGameInputEnabled(false);nativeProvider.dispose();}
+      const previousProvider=nativeProvider;
+      nativeProviderGeneration++;
+      if(previousProvider)previousProvider.dispose();
+      gameplayAgent=null;
       window.GameMindNativeBridge=window.GameMindNativeBridge||{};
-      nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:window.GameMindAndroid,callbackTarget:window.GameMindNativeBridge});
-      ocrProvider=GameMindOcrProvider.createOcrProvider({providers:{latin:nativeProvider,arabic:nativeProvider},preferred:'latin'});
-      // Gameplay perception consumes the original OCR output. Translation/localization
-      // is deliberately excluded from the control loop so visible game labels stay
-      // faithful to the actual frame and cannot be rewritten before action validation.
-      const recognizeGenshinScreen=()=>ocrProvider.recognizeLatestFrame();
+      const sessionGeneration=nativeProviderGeneration;
+      const sessionBridge=window.GameMindAndroid;
+      nativeProvider=GameMindNativeProvider.createNativeModelProvider({nativeApi:sessionBridge,callbackTarget:window.GameMindNativeBridge});
+      const sessionProvider=nativeProvider;
+      ocrProvider=GameMindOcrProvider.createOcrProvider({providers:{latin:sessionProvider,arabic:sessionProvider},preferred:'latin'});
+      const sessionOcrProvider=ocrProvider;
+      const isCurrentSession=()=>sessionGeneration===nativeProviderGeneration&&sessionProvider===nativeProvider;
+      // Gameplay perception consumes only this connection's OCR provider.
+      const recognizeGenshinScreen=()=>isCurrentSession()
+        ?sessionOcrProvider.recognizeLatestFrame()
+        :Promise.reject(new Error('جلسة Android قديمة؛ أُهمل طلب OCR'));
       // Never reuse landscape touch coordinates while the device is in portrait.
       const getActiveGenshinCalibration=()=>window.getActiveGenshinCalibration?window.getActiveGenshinCalibration():null;
       aiAdapter=GameMindAIAdapter.createAiAdapter({generateText:nativeProvider.generateText,engine});
       gameplayAgent=GameMindAgentRuntime.createGameMindAgentRuntime({
         provider:{
-          generateText:nativeProvider.generateText,
+          generateText:sessionProvider.generateText,
           recognizeLatestFrame:recognizeGenshinScreen,
-          analyzeLatestFrame:nativeProvider.analyzeLatestFrame,
-          isVisionReady:nativeProvider.isVisionReady,
-          getLatestFrameDataUrl:nativeProvider.getLatestFrameDataUrl,
+          analyzeLatestFrame:sessionProvider.analyzeLatestFrame,
+          isVisionReady:()=>isCurrentSession()&&sessionProvider.isVisionReady(),
+          getLatestFrameDataUrl:sessionProvider.getLatestFrameDataUrl,
           getLatestFrameImageData:async ({expectedFrameCapturedAtMs,expectedFrameDataUrl,expectedCaptureGeneration}={})=>{
             const bridge=window.GameMindAndroid;
             const decoder=window.GameMindGenshinMinimapCapture;
-            if(!bridge||!nativeProvider||!decoder||typeof decoder.decodeDataUrlToImageData!=='function'||
+            if(!isCurrentSession()||bridge!==sessionBridge||!decoder||typeof decoder.decodeDataUrlToImageData!=='function'||
               typeof bridge.latestFrameCapturedAtMs!=='function'||
               typeof bridge.captureContextGeneration!=='function')return null;
             const before=Number(bridge.latestFrameCapturedAtMs());
             const beforeGeneration=Number(bridge.captureContextGeneration());
-            const dataUrl=nativeProvider.getLatestFrameDataUrl();
+            const dataUrl=sessionProvider.getLatestFrameDataUrl();
             if(!Number.isSafeInteger(beforeGeneration)||beforeGeneration<0||
               before!==expectedFrameCapturedAtMs||beforeGeneration!==expectedCaptureGeneration||
               dataUrl!==expectedFrameDataUrl)return null;
@@ -720,7 +730,7 @@
             const after=Number(bridge.latestFrameCapturedAtMs());
             const afterGeneration=Number(bridge.captureContextGeneration());
             if(after!==before||afterGeneration!==beforeGeneration||
-              nativeProvider.getLatestFrameDataUrl()!==dataUrl)return null;
+              !isCurrentSession()||sessionProvider.getLatestFrameDataUrl()!==dataUrl)return null;
             return imageData;
           },
           getLatestFrameCapturedAtMs:()=>window.GameMindAndroid.latestFrameCapturedAtMs(),
@@ -749,7 +759,7 @@
               ?markerCorroboration:null;
             return result?{...result,orientationDiagnostics,markerCorroboration:sameFrameCorroboration}:result;
           },
-          executeGameAction:nativeProvider.executeGameAction,
+          executeGameAction:sessionProvider.executeGameAction,
           getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs,captureGeneration})=>{
             const lookup=window.findGenshinObjectiveMapCandidates;
             const rank=window.rankGenshinObjectiveMapCandidates;
@@ -795,7 +805,8 @@
               typeof bridge.captureContextGeneration!=='function'||!observation||
               !Number.isFinite(observation.frameCapturedAtMs)||
               !Number.isSafeInteger(observation.captureGeneration)||observation.captureGeneration<0)return false;
-            const frameBefore=nativeProvider.getLatestFrameDataUrl();
+            if(!isCurrentSession())return false;
+            const frameBefore=sessionProvider.getLatestFrameDataUrl();
             const capturedAtBefore=Number(bridge.latestFrameCapturedAtMs());
             const generationBefore=Number(bridge.captureContextGeneration());
             if(typeof frameBefore!=='string'||capturedAtBefore<=observation.frameCapturedAtMs||
@@ -809,10 +820,10 @@
             try{completionOcr=await recognizeGenshinScreen();}catch(_){return false;}
             let accessibilityAfter;
             try{accessibilityAfter=bridge.getVisibleAccessibilityElements();}catch(_){return false;}
-            const frameAfter=nativeProvider.getLatestFrameDataUrl();
+            const frameAfter=sessionProvider.getLatestFrameDataUrl();
             const capturedAtAfter=Number(bridge.latestFrameCapturedAtMs());
             const generationAfter=Number(bridge.captureContextGeneration());
-            if(frameBefore!==frameAfter||capturedAtBefore!==capturedAtAfter||
+            if(!isCurrentSession()||frameBefore!==frameAfter||capturedAtBefore!==capturedAtAfter||
               generationBefore!==generationAfter||generationAfter!==observation.captureGeneration||
               accessibilityBefore!==accessibilityAfter)return false;
             const combinedEvidence=(completionOcr?.text||'')+'\n'+visibleAccessibility;
@@ -823,11 +834,16 @@
         goal:document.getElementById('genshinAgentGoal')?.value.trim()||'',
         touchActions:GameMindGenshinTouch,
         getCalibration:getActiveGenshinCalibration,
-        isInputArmed:()=>gameMindInputArmed,
+        isInputArmed:()=>isCurrentSession()&&gameMindInputArmed,
         useVision:()=>gameMindAgentVisionEnabled,
         onStateChange:status=>window.dispatchEvent(new CustomEvent('gamemind-agent-state',{detail:status})),
         onTaskProgressChange:progress=>window.dispatchEvent(new CustomEvent('genshin-task-progress',{detail:progress})),
-        onInputDisarm:()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);try{window.GameMindAndroid?.disarmInput?.();}catch(_){ }},
+        onInputDisarm:()=>{
+          if(!isCurrentSession())return;
+          gameMindInputArmed=false;
+          sessionProvider.setGameInputEnabled(false);
+          try{sessionBridge.disarmInput?.();}catch(_){}
+        },
         onPerception:perception=>{
           const controlSummary=document.getElementById('genshinCombatControlSummary');
           const controlList=document.getElementById('genshinCombatControlList');
@@ -1058,7 +1074,7 @@
         if(requestGeneration!==undefined&&window.GameMindAndroid?.isAgentStartRequestCurrent?.(requestGeneration)!==true)throw new Error('طلب تشغيل قديم؛ أُهمل');
         if(window.GameMindAndroid?.isInputReady?.()!==true)throw new Error('خدمة Accessibility ليست متصلة باللعبة المحددة؛ أعد اختيار اللعبة وتفعيل التحكم');
         if(!getActiveGenshinCalibration())throw new Error('أدر الهاتف أفقياً وأكمل معايرة Genshin أولاً');
-        if(!nativeProvider?.setGameInputEnabled(true))throw new Error('موصل التحكم غير جاهز؛ أعد الاتصال بالنموذج');
+        if(!nativeProvider||!nativeProvider.setGameInputEnabled(true))throw new Error('موصل التحكم غير جاهز؛ أعد الاتصال بالنموذج');
         gameMindInputArmed=true;
         startInputReadinessMonitor();
         return true;
