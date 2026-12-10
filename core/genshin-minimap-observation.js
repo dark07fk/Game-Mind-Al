@@ -95,10 +95,12 @@
       for(let sx=0;sx<width&&candidates.length<maxCandidates;sx++){
         const start=sy*width+sx;
         if(seen[start]||!isBright(sx,sy))continue;
-        const queue=[start];seen[start]=1;diagnostics.componentsScanned++;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,sumX=0,sumY=0,sumXX=0,sumYY=0,sumXY=0;
+        const queue=[start];seen[start]=1;diagnostics.componentsScanned++;let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,perimeter=0,sumX=0,sumY=0,sumXX=0,sumYY=0,sumXY=0;
         while(head<queue.length){
           const index=queue[head++],x=index%width,y=Math.floor(index/width);
           count++;sumX+=x;sumY+=y;sumXX+=x*x;sumYY+=y*y;sumXY+=x*y;
+          for(const [bx,by] of [[0,-1],[1,0],[0,1],[-1,0]])
+            if(x+bx<0||y+by<0||x+bx>=width||y+by>=height||!isBright(x+bx,y+by))perimeter++;
           minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
           for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
             if(!dx&&!dy)continue;
@@ -139,6 +141,9 @@
         candidates.push({
           center:{x:(left+meanX+0.5)/imageData.width,y:(top+meanY+0.5)/imageData.height},
           pixelArea:count,aspectRatio:ratio,density,
+          shapeDescriptor:Object.freeze({version:1,perimeter,compactness:Number((perimeter>0?4*Math.PI*count/(perimeter*perimeter):0).toFixed(4)),
+            normalizedWidth:Number((boxW/Math.max(boxW,boxH)).toFixed(4)),
+            normalizedHeight:Number((boxH/Math.max(boxW,boxH)).toFixed(4))}),
           orientationAxisDegrees:Number(orientationAxisDegrees),
           orientationAxisConfidence:Number(axisConfidence.toFixed(3)),
           orientationAxisSkewness:Number(axisSkewness.toFixed(3)),
@@ -204,11 +209,13 @@
         const start=sy*width+sx;
         if(seen[start]||!isChromatic(sx,sy))continue;
         const queue=[start];seen[start]=1;diagnostics.componentsScanned++;
-        let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,sumX=0,sumY=0,sumR=0,sumG=0,sumB=0;
+        let head=0,minX=sx,maxX=sx,minY=sy,maxY=sy,count=0,perimeter=0,sumX=0,sumY=0,sumR=0,sumG=0,sumB=0;
         while(head<queue.length){
           const index=queue[head++],x=index%width,y=Math.floor(index/width);
           const pixel=((top+y)*imageData.width+left+x)*4;
           count++;sumX+=x;sumY+=y;sumR+=data[pixel];sumG+=data[pixel+1];sumB+=data[pixel+2];
+          for(const [bx,by] of [[0,-1],[1,0],[0,1],[-1,0]])
+            if(x+bx<0||y+by<0||x+bx>=width||y+by>=height||!isChromatic(x+bx,y+by))perimeter++;
           minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
           for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
             if(!dx&&!dy)continue;
@@ -228,6 +235,9 @@
         candidates.push({
           center:{x:(left+sumX/count+0.5)/imageData.width,y:(top+sumY/count+0.5)/imageData.height},
           pixelArea:count,aspectRatio,density,meanColor,
+          shapeDescriptor:Object.freeze({version:1,perimeter,compactness:Number((perimeter>0?4*Math.PI*count/(perimeter*perimeter):0).toFixed(4)),
+            normalizedWidth:Number((boxW/Math.max(boxW,boxH)).toFixed(4)),
+            normalizedHeight:Number((boxH/Math.max(boxW,boxH)).toFixed(4))}),
           colorSpread:Math.max(meanColor.r,meanColor.g,meanColor.b)-Math.min(meanColor.r,meanColor.g,meanColor.b),
           bounds:{left:left+minX,top:top+minY,right:left+maxX+1,bottom:top+maxY+1}
         });
