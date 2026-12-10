@@ -742,7 +742,7 @@ class MainActivity : ComponentActivity() {
                 GameMindInputAccessibilityService.disarmActiveService()
                 gameStatusView.text = "جارٍ إيقاف الوكيل وجلسة الصوت..."
                 webView.evaluateJavascript(
-                    "(function(){return Promise.resolve().then(function(){if(typeof window.stopGameMindAgent!=='function')return true;return window.stopGameMindAgent();}).then(function(){return true;},function(){return false;});})()"
+                    "(function(){return Promise.resolve().then(function(){if(typeof window.stopGameMindAgent!=='function')return true;return window.stopGameMindAgent();}).then(function(result){return !!(result&&result.state==='stopped');},function(){return false;});})()"
                 ) { result ->
                     runOnUiThread {
                         if (result != "true") {
