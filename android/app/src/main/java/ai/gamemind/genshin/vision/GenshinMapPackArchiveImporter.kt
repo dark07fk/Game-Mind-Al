@@ -5,14 +5,34 @@ import android.content.Context
 import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FilterInputStream
+import java.io.InputStream
 import java.io.IOException
 import java.util.zip.ZipInputStream
 
 /** Imports a user-selected ZIP map pack into app-private storage. */
 object GenshinMapPackArchiveImporter {
+    private const val MAX_COMPRESSED_BYTES = 256L * 1024L * 1024L
     private const val MAX_EXPANDED_BYTES = 256L * 1024L * 1024L
     private const val MAX_ENTRY_BYTES = 128L * 1024L * 1024L
     private const val MAX_ENTRIES = 25
+    private class LimitedInputStream(input: InputStream, private val limit: Long) : FilterInputStream(input) {
+        private var consumed = 0L
+        override fun read(): Int {
+            val value = super.read()
+            if (value >= 0 && ++consumed > limit) throw IOException("Compressed map archive exceeds the size limit")
+            return value
+        }
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            val count = super.read(buffer, offset, length)
+            if (count > 0) {
+                consumed += count
+                if (consumed > limit) throw IOException("Compressed map archive exceeds the size limit")
+            }
+            return count
+        }
+    }
+
     private val allowedImage = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\\.(png|webp|jpg|jpeg)$", RegexOption.IGNORE_CASE)
 
     /** Caller owns the returned OpenCV Mats and must close them when no longer needed. */
@@ -31,7 +51,7 @@ object GenshinMapPackArchiveImporter {
                 ?: throw IOException("Cannot open selected ZIP file")
             input.use { raw ->
                 val buffer = ByteArray(16 * 1024)
-                ZipInputStream(raw).use { zip ->
+                ZipInputStream(LimitedInputStream(raw, MAX_COMPRESSED_BYTES)).use { zip ->
                     val seen = HashSet<String>()
                     var entryCount = 0
                     var expandedBytes = 0L
