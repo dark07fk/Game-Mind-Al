@@ -156,6 +156,7 @@
       !Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0)
       throw new TypeError('مدخلات تحليل الخريطة المصغّرة غير مكتملة.');
     const frames=[];
+    let lastCapturedDataUrl=null;
     let previous=-1;
     let captureGeneration=null;
     let captureGenerationMode=null;
@@ -170,6 +171,7 @@
         throw new Error('تغيّرت جلسة التقاط الشاشة أو فُقد معرّفها أثناء جمع الإطارات؛ أُلغيت المجموعة القديمة.');
       if(hasCaptureGeneration)captureGeneration=snapshot.captureGeneration;
       previous=snapshot.capturedAtMs;
+      lastCapturedDataUrl=snapshot.dataUrl;
       const decodedImageData=await decodeImageData(snapshot.dataUrl);
       if(!decodedImageData||!Number.isInteger(decodedImageData.width)||decodedImageData.width<=0||
         !Number.isInteger(decodedImageData.height)||decodedImageData.height<=0||!decodedImageData.data||
@@ -192,19 +194,18 @@
         frames.length=0;
       }
       frames.push({...detection,chromaticDetection,imageData,capturedAtMs:snapshot.capturedAtMs,
-        imageWidth:imageData.width,imageHeight:imageData.height,dataUrl:snapshot.dataUrl});
+        imageWidth:imageData.width,imageHeight:imageData.height});
     }
     const dimensions=new Set(frames.map(frame=>frame.imageWidth+'x'+frame.imageHeight));
     if(dimensions.size!==1)
       throw new Error('تغيّر حجم إطارات الشاشة أثناء الالتقاط؛ أُلغيت المقارنة لتجنب إحداثيات غير متوافقة.');
     const latest=await getFrameSnapshot();
-    const lastCapturedFrame=frames[frames.length-1];
-    if(captureGenerationMode!==null&&((latest?.captureGeneration!==undefined)!==captureGenerationMode||
+        if(captureGenerationMode!==null&&((latest?.captureGeneration!==undefined)!==captureGenerationMode||
       (captureGenerationMode&&latest.captureGeneration!==captureGeneration)))
       throw new Error('تغيّرت جلسة التقاط الشاشة أثناء التحليل؛ أُلغيت النتيجة القديمة.');
     if(!latest||typeof latest.dataUrl!=='string'||!latest.dataUrl.startsWith('data:image/')||
       !Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs!==previous||
-      latest.dataUrl!==lastCapturedFrame.dataUrl)
+      latest.dataUrl!==lastCapturedDataUrl)
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء التحليل؛ أُلغيت النتيجة لتجنب خلط المعاينة بمجموعة الإطارات.');
 
     const backgroundMotion=typeof observationApi.estimateBackgroundTranslation==='function'
@@ -228,6 +229,7 @@
         ...observationApi.estimateBackgroundScale(frames[index].imageData,frame.imageData,{rect})
       }))
       :[];
+    for(const frame of frames)frame.imageData=null;
     const markerBackgroundMotion=typeof observationApi.assessMarkerMotionRelativeToBackground==='function'
       ?observationApi.assessMarkerMotionRelativeToBackground(frames.map(frame=>({
         capturedAtMs:frame.capturedAtMs,imageWidth:frame.imageWidth,imageHeight:frame.imageHeight,
@@ -397,7 +399,7 @@
       throw new Error('تغيّرت جلسة التقاط الشاشة أثناء التشخيص؛ أُلغيت النتيجة القديمة.');
     if(!finalSnapshot||typeof finalSnapshot.dataUrl!=='string'||!finalSnapshot.dataUrl.startsWith('data:image/')||
       !Number.isFinite(finalSnapshot.capturedAtMs)||finalSnapshot.capturedAtMs!==previous||
-      finalSnapshot.dataUrl!==lastCapturedFrame.dataUrl)
+      finalSnapshot.dataUrl!==lastCapturedDataUrl)
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
     return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,detectorCorroboration:Object.freeze(detectorCorroboration),backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
