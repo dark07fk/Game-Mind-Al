@@ -762,13 +762,20 @@
       return {
         decision:'stop_movement_and_reobserve',
         forceWait:true,
+        cautiousMovement:false,
         reason:'ظهر مؤشر بصري متكرر على التسلق مع تحمل حرج؛ أوقف إصدار أوامر حركة جديدة مؤقتاً وأعد الرصد.'
       };
     }
+    const lowOrFalling = temporal.staminaStatus === 'low' ||
+      temporal.staminaTrend === 'decreasing' ||
+      (Number.isFinite(fraction) && fraction <= 0.3);
     return {
-      decision:'continue_observation_only',
+      decision:lowOrFalling ? 'short_cautious_movement_only' : 'continue_observation_only',
       forceWait:false,
-      reason:'حالة التسلق مرصودة بصرياً، لكن التحمل أو هوية اللاعب غير موثقين؛ لا تمنح إذناً بالحركة.'
+      cautiousMovement:lowOrFalling,
+      reason:lowOrFalling
+        ? 'التحمل منخفض أو يتناقص؛ إذا اجتازت الحركة جميع بوابات التحقق المستقلة، قيدها إلى دفعة قصيرة واتجاه صغير.'
+        : 'حالة التسلق مرصودة بصرياً، لكن هوية اللاعب وسلامة المسار غير موثقتين؛ لا تمنح إذناً بالحركة.'
     };
   }
 
@@ -1580,7 +1587,7 @@
         'استخدم وصف الرؤية متعدد الوسائط إن توفر لفهم الأيقونات وتخطيط المشهد، واستخدم OCR للنصوص ومربعاتها. لا تفترض عناصر غير ظاهرة ولا تتعامل مع وصف الرؤية كدليل على إحداثيات الضغط.',
         'أعد كائن JSON واحداً فقط دون Markdown.',
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة؛ camera_drag للكاميرا؛ move_and_camera للحركة والكاميرا بالتزامن؛ wait من 100 إلى 1000ms؛ أو done:true.',
-        'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط لخفض التذبذب، لكنه يظل غير موثق ولا يثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. عند ظهور تسلق متكرر مع تحمل حرج، ستفرض المنظومة انتظاراً قصيراً تلقائياً بدلاً من طلب حركة إضافية. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
+        'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط لخفض التذبذب، لكنه يظل غير موثق ولا يثبت هوية اللاعب أو سلامة المسار. لا تعتبره تصريحاً للحركة أو لتغيير اتجاهها. إذا أشار إلى تسلق أو قرب جدار أو انخفاض التحمل فاذكر عدم اليقين وانتظر تحققاً مستقلاً. عند ظهور تسلق متكرر مع تحمل حرج، ستفرض المنظومة انتظاراً قصيراً تلقائياً. وعند انخفاض التحمل أو تناقصه، ترفض الحركة ذات الدفعات الطويلة أو المتجهات الكبيرة، حتى لو اجتازت بقية بوابات التحقق. لا تصدر move_vector أو camera_drag إلا إذا كان وصف الرؤية المرئي غير فارغ. اعتمد على وصف المشهد المرئي لتحديد اتجاه عام آمن، ولا تستنتج إحداثيات لمس مطلقة منه.',
         'الحركة المنفردة: move_vector بقيم x و y بين -0.5 و0.5. الكاميرا المنفردة: camera_drag بقيم dx و dy بين -0.5 و0.5. عند وضوح الاتجاهين معاً استخدم move_and_camera بقيم x و y و dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms لتنفيذ اللمستين بالتزامن. لا تصدر هجوماً أو مهارة أو انفجاراً أو قفزاً أو اندفاعاً في هذه المرحلة.',
         'استخدم فقط مناطق الحركة والكاميرا والأزرار التي توفرها معايرة الهاتف. لا تنشئ إحداثيات مطلقة ولا تستخدم لوحة مفاتيح الكمبيوتر. إذا لم يكن الاتجاه واضحاً، أعد wait لمدة 500ms.',
         'اللعبة: ' + gameName,
@@ -1766,6 +1773,18 @@
       // Menus and dialogue require a fresh explicit user-directed decision;
       // do not continue movement/camera exploration under a changed interface.
       if (['loading', 'menu', 'dialogue'].includes(context.perception.sceneState)) return false;
+      const traversalPolicy = assessTraversalSafetyPolicy(context.perception.traversalTemporalAssessment);
+      if (traversalPolicy.forceWait === true) return false;
+      if (traversalPolicy.cautiousMovement === true &&
+          (action.type === 'move_vector' || action.type === 'move_and_camera')) {
+        const movementMagnitude = Math.hypot(action.x, action.y);
+        const cameraMagnitude = action.type === 'move_and_camera'
+          ? Math.hypot(action.dx, action.dy) : 0;
+        if (movementMagnitude > 0.2 || cameraMagnitude > 0.2 ||
+            (action.type === 'move_and_camera' && action.durationMs !== 300) ||
+            (action.type === 'move_vector' && action.durationMs !== undefined && action.durationMs !== 300)) return false;
+      }
+
       if (action.type === 'tap_button') {
         if (action.button !== 'interact') return false;
         const visibleChoice = /^(?:play|talk(?: to [\p{L}\p{N} '’.-]{1,80})?|continue|confirm|interact|ابدأ|تحدث(?: مع .{1,60})?|متابعة|تأكيد|تفاعل)[.!…؟]*$/iu;
