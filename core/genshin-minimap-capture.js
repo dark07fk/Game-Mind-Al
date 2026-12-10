@@ -141,6 +141,11 @@
       reason:frame.chromaticDetection?.reason||'كاشف الألوان غير متاح.',
       detector:frame.chromaticDetection?.diagnostics||null
     }));
+    const markerReferenceFrames=tracking?.available===true&&tracking.stable===true&&
+      frames.every(frame=>Array.isArray(frame.candidates)&&frame.candidates.length===1&&
+        frame.candidates[0]?.shapeDescriptor?.version===1)
+      ?frames.map(frame=>Object.freeze({frameCapturedAtMs:frame.capturedAtMs,
+        shapeDescriptor:Object.freeze({...frame.candidates[0].shapeDescriptor})})):[];
     const latestChromaticFrame=frames[frames.length-1];
     const latestChromaticCandidates=Array.isArray(latestChromaticFrame?.chromaticDetection?.candidates)
       ?latestChromaticFrame.chromaticDetection.candidates.map((candidate,index)=>Object.freeze({
@@ -229,6 +234,7 @@
       throw new Error('وصل إطار أحدث أو تغيّر محتوى الإطار أثناء حساب التشخيصات؛ أُلغيت النتيجة قبل اعتماد المعاينة.');
     return Object.freeze({tracking,chromaticTracking,multiCandidateTracking,detectorCorroboration:Object.freeze(detectorCorroboration),backgroundMotion:Object.freeze(backgroundMotion),backgroundScale:Object.freeze(backgroundScale),backgroundRotation:Object.freeze(backgroundRotation),backgroundRotationSummary,backgroundStability,diagnostics,chromaticDiagnostics,
       chromaticFrameCandidates:Object.freeze(latestChromaticCandidates),
+      markerReferenceFrames:Object.freeze(markerReferenceFrames),
       brightFrameCandidates:Object.freeze(latestBrightCandidates),
       brightOrientationSequence:Object.freeze(brightOrientationSequence),
       markerBackgroundMotion:Object.freeze(markerBackgroundMotion),
