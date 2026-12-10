@@ -683,6 +683,7 @@
       surfaceContact: 'uncertain',
       staminaStatus: 'uncertain',
       staminaFraction: null,
+      ledgeState: 'uncertain',
       evidence: '',
       frameCapturedAtMs: Number.isSafeInteger(frameCapturedAtMs) ? frameCapturedAtMs : null,
       captureGeneration: Number.isSafeInteger(captureGeneration) ? captureGeneration : null,
@@ -701,11 +702,13 @@
       movementMode: ['grounded', 'climbing', 'airborne', 'swimming', 'unknown'],
       climbableSurface: ['yes', 'no', 'uncertain'],
       surfaceContact: ['contact', 'not_contact', 'uncertain'],
-      staminaStatus: ['high', 'medium', 'low', 'critical', 'not_visible', 'uncertain']
+      staminaStatus: ['high', 'medium', 'low', 'critical', 'not_visible', 'uncertain'],
+      ledgeState: ['approaching_edge', 'at_ledge', 'ledge_cleared', 'no_ledge', 'uncertain']
     };
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
         value.schemaVersion !== 1 ||
-        Object.entries(enums).some(([key, allowed]) => !allowed.includes(value[key])) ||
+        Object.entries(enums).some(([key, allowed]) =>
+          key === 'ledgeState' && value[key] === undefined ? false : !allowed.includes(value[key])) ||
         typeof value.sceneSummary !== 'string' || value.sceneSummary.length > 400 ||
         typeof value.evidence !== 'string' || value.evidence.length > 240 ||
         !(value.staminaFraction === null ||
@@ -721,6 +724,7 @@
       surfaceContact: value.surfaceContact,
       staminaStatus: value.staminaStatus,
       staminaFraction: value.staminaFraction,
+      ledgeState: enums.ledgeState.includes(value.ledgeState) ? value.ledgeState : 'uncertain',
       evidence: value.evidence.trim(),
       frameCapturedAtMs: Number.isSafeInteger(frameCapturedAtMs) ? frameCapturedAtMs : null,
       captureGeneration: Number.isSafeInteger(captureGeneration) ? captureGeneration : null,
@@ -825,6 +829,8 @@
       surfaceContact: 'uncertain',
       staminaStatus: 'uncertain',
       staminaFraction: null,
+      ledgeState: 'uncertain',
+      ledgeTransitionCandidate: false,
       staminaTrend: 'unknown',
       verified: false,
       canGuideMovement: false,
@@ -868,6 +874,10 @@
       surfaceContact: climbingConfirmedVisually ? 'contact' : 'uncertain',
       staminaStatus: last.staminaStatus,
       staminaFraction: last.staminaFraction,
+      ledgeState: last.ledgeState || 'uncertain',
+      ledgeTransitionCandidate: frames.some((frame,index) => index > 0 &&
+        ['approaching_edge','at_ledge','ledge_cleared'].includes(frame.ledgeState) &&
+        frame.ledgeState !== frames[index-1].ledgeState),
       staminaTrend,
       verified: false,
       canGuideMovement: false,
@@ -1340,7 +1350,7 @@
             throw new Error('تحليل الرؤية متعدد الوسائط غير متاح في الموفر');
           }
           vision = await provider.analyzeLatestFrame(
-            'حلّل إطار Genshin Impact وأعد JSON صالحاً فقط وفق المخطط: {\"schemaVersion\":1,\"sceneSummary\":\"وصف موجز للمشهد\",\"movementMode\":\"grounded|climbing|airborne|swimming|unknown\",\"climbableSurface\":\"yes|no|uncertain\",\"surfaceContact\":\"contact|not_contact|uncertain\",\"staminaStatus\":\"high|medium|low|critical|not_visible|uncertain\",\"staminaFraction\":null,\"evidence\":\"دليل بصري موجز\",\"enemyTargets\":[{\"left\":0.2,\"top\":0.2,\"right\":0.4,\"bottom\":0.6,\"confidence\":0.7,\"evidence\":\"دليل قصير على ظهور جسم الخصم\"}]}. enemyTargets لا تتجاوز أربعة صناديق نسبية 0..1 حول أجسام خصوم ظاهرة بوضوح؛ لا تدرج أشرطة الصحة أو مؤشرات التصويب أو الشخصية أو عناصر الواجهة. إذا لم يظهر خصم واضح فاستخدم مصفوفة فارغة. لا تخمّن صناديق أو مواقع. لا تصف الشخصية بأنها تتسلق إلا إذا ظهرت وضعية التسلق بوضوح. لا تعتبر مجرد قرب الجدار ملامسة مؤكدة. قدّر نسبة التحمل فقط إذا كان الشريط ظاهراً بوضوح، وإلا استخدم null وnot_visible أو uncertain. لا تقترح أي إجراء أو ضغط.',
+            'حلّل إطار Genshin Impact وأعد JSON صالحاً فقط وفق المخطط: {\"schemaVersion\":1,\"sceneSummary\":\"وصف موجز للمشهد\",\"movementMode\":\"grounded|climbing|airborne|swimming|unknown\",\"climbableSurface\":\"yes|no|uncertain\",\"surfaceContact\":\"contact|not_contact|uncertain\",\"staminaStatus\":\"high|medium|low|critical|not_visible|uncertain\",\"staminaFraction\":null,\"ledgeState\":\"approaching_edge|at_ledge|ledge_cleared|no_ledge|uncertain\",\"evidence\":\"دليل بصري موجز\",\"enemyTargets\":[{\"left\":0.2,\"top\":0.2,\"right\":0.4,\"bottom\":0.6,\"confidence\":0.7,\"evidence\":\"دليل قصير على ظهور جسم الخصم\"}]}. enemyTargets لا تتجاوز أربعة صناديق نسبية 0..1 حول أجسام خصوم ظاهرة بوضوح؛ لا تدرج أشرطة الصحة أو مؤشرات التصويب أو الشخصية أو عناصر الواجهة. إذا لم يظهر خصم واضح فاستخدم مصفوفة فارغة. لا تخمّن صناديق أو مواقع. لا تصف الشخصية بأنها تتسلق إلا إذا ظهرت وضعية التسلق بوضوح. لا تعتبر مجرد قرب الجدار ملامسة مؤكدة. حدّد ledgeState فقط إذا ظهرت حافة/قمة المنصة أو تجاوزها بوضوح في الإطار؛ لا تستنتج الوصول إلى القمة من مجرد تغير زاوية الكاميرا أو اختفاء الجدار. قدّر نسبة التحمل فقط إذا كان الشريط ظاهراً بوضوح، وإلا استخدم null وnot_visible أو uncertain. لا تقترح أي إجراء أو ضغط.',
             { signal }
           );
           if (typeof vision !== 'string' || !vision.trim() || vision.length > 20000) {
