@@ -766,18 +766,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchSelectedGame(): Boolean {
-        val selectedPackage = selectedGamePackage ?: return false
+        val selectedPackage = selectedGamePackage ?: run {
+            pendingGameLaunch = false
+            GameMindInputAccessibilityService.disarmActiveService()
+            return false
+        }
         val launchIntent = packageManager.getLaunchIntentForPackage(selectedPackage)
         if (launchIntent == null) {
+            pendingGameLaunch = false
+            GameMindInputAccessibilityService.disarmActiveService()
             gameStatusView.text = "تعذر تشغيل اللعبة المحددة"
             return false
         }
+        // Consume the pending request before calling the platform so a failed
+        // launch cannot be retried automatically on every Activity resume.
+        pendingGameLaunch = false
         return try {
-            pendingGameLaunch = false
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(launchIntent)
             true
         } catch (error: Exception) {
+            GameMindInputAccessibilityService.disarmActiveService()
             gameStatusView.text = "تعذر فتح اللعبة المحددة"
             false
         }
