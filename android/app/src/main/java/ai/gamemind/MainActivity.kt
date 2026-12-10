@@ -997,6 +997,19 @@ class MainActivity : ComponentActivity() {
                     endX * maxX, endY * maxY, duration
                 )
             },
+            multiSwipeDispatcher = { moveStartX, moveStartY, moveEndX, moveEndY,
+                                     cameraStartX, cameraStartY, cameraEndX, cameraEndY, duration ->
+                val metrics = android.util.DisplayMetrics()
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay.getRealMetrics(metrics)
+                val maxX = (metrics.widthPixels - 1).coerceAtLeast(1)
+                val maxY = (metrics.heightPixels - 1).coerceAtLeast(1)
+                GameMindInputAccessibilityService.multiSwipeActiveGame(
+                    moveStartX * maxX, moveStartY * maxY, moveEndX * maxX, moveEndY * maxY,
+                    cameraStartX * maxX, cameraStartY * maxY, cameraEndX * maxX, cameraEndY * maxY,
+                    duration
+                )
+            },
             gestureOutcomeProvider = {
                 GameMindInputAccessibilityService.getActiveGestureOutcome()
             },
