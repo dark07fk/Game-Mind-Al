@@ -2510,7 +2510,7 @@ test('selects only a unique geometric marker reference and rejects ambiguous mat
  assert.equal(unique.canGuideMovement,false);
  const ambiguous=assessUniqueMarkerReferenceMatch({candidateSequences:[
   {id:'candidate-a',frames:frames(0)},
-  {id:'candidate-b',frames(0.01)}
+  {id:'candidate-b',frames:frames(0.01)}
  ],referenceFrames});
  assert.equal(ambiguous.available,true);
  assert.equal(ambiguous.ambiguous,true);
