@@ -401,6 +401,9 @@ test('rejects truncated bright-candidate scans before exporting reference tracks
 test('rejects ambiguous candidate scans even when the detector did not mark truncation',async()=>{
  const stamps=[100,200,300,300];
  const api=observationApi();
+ let orientationCalls=0;
+ api.summarizeBrightMarkerOrientationAcrossFrames=()=>{orientationCalls++;return {available:true,stable:true};};
+ api.compareMarkerAxisChangesWithBackgroundRotation=()=>{orientationCalls++;return {available:true,stable:true};};
  api.findBrightMarkerCandidates=()=>{
   const base=observationApi().findBrightMarkerCandidates(null,{rect:{left:0.7,top:0.05,right:0.95,bottom:0.3}});
   return {...base,ambiguous:true,diagnostics:{...base.diagnostics,truncated:false}};
@@ -411,6 +414,10 @@ test('rejects ambiguous candidate scans even when the detector did not mark trun
   rect:{left:0.7,top:0.05,right:0.95,bottom:0.3},observationApi:api
  });
  assert.equal(result.candidateScansComplete,false);
+ assert.equal(orientationCalls,0);
+ assert.equal(result.brightOrientationSequence.available,false);
+ assert.equal(result.markerAxisRotationRelation.available,false);
+ assert.match(result.brightOrientationSequence.reason,/غير مكتمل أو ملتبس/);
  assert.deepEqual(result.brightFrameCandidates,[]);
  assert.deepEqual(result.markerReferenceFrames,[]);
  assert.deepEqual(result.markerReferenceCandidateSequences,[]);
