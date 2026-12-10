@@ -37,9 +37,19 @@
       const parsed=JSON.parse(raw);
       return Array.isArray(parsed)?parsed:[parsed];
     }catch(error){
-      const rows=raw.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
-      try{return rows.map(line=>JSON.parse(line));}
-      catch(_){throw new Error(label+' ليس JSON أو JSONL صالحاً');}
+      const rows=[];
+      let start=0;
+      while(start<raw.length){
+        let end=raw.indexOf('\n',start);
+        if(end<0)end=raw.length;
+        const line=raw.slice(start,end).trim();
+        if(line){
+          try{rows.push(JSON.parse(line));}
+          catch(_){throw new Error(label+' ليس JSON أو JSONL صالحاً');}
+        }
+        start=end+1;
+      }
+      return rows;
     }
   }
   function requiredString(value,label){
