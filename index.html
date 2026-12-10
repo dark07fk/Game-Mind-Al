@@ -764,7 +764,23 @@
                   nativeIdentity?.region===mapIdentity.region&&
                   nativeIdentity?.floor===mapIdentity.floor&&
                   nativeCamera?.available===true){
+                  const temporal=nativeCamera.temporal||{};
+                  const temporalWindowValid=temporal.available===true&&temporal.frameCount===3&&
+                    Number.isSafeInteger(temporal.firstFrameCapturedAtMs)&&
+                    Number.isSafeInteger(temporal.lastFrameCapturedAtMs)&&
+                    temporal.firstFrameCapturedAtMs<temporal.lastFrameCapturedAtMs&&
+                    temporal.lastFrameCapturedAtMs===frameCapturedAtMs&&
+                    temporal.lastFrameCapturedAtMs-temporal.firstFrameCapturedAtMs<=750;
                   cameraOrientation={...nativeCamera,frameCapturedAtMs,
+                    temporalAvailable:temporalWindowValid,
+                    temporalFrameCount:Number.isSafeInteger(temporal.frameCount)
+                      ?Math.max(0,Math.min(3,temporal.frameCount)):0,
+                    temporalNetRotationDegrees:Number.isFinite(temporal.netRotationDegrees)
+                      ?Math.max(-180,Math.min(180,temporal.netRotationDegrees)):null,
+                    temporalMedianPeakScore:Number.isFinite(temporal.medianPeakScore)
+                      ?Math.max(0,Math.min(1000000,temporal.medianPeakScore)):0,
+                    temporalReason:typeof temporal.reason==='string'?temporal.reason.slice(0,120):
+                      'temporal_sequence_unavailable',
                     captureGenerationAvailable:true,captureGeneration,mapIdentity:{
                       mapId:mapIdentity.mapId,region:mapIdentity.region,floor:mapIdentity.floor
                     },verified:false,cameraRotationVerified:false,facingDirectionAvailable:false,
