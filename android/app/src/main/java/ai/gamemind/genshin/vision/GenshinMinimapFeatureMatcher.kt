@@ -219,8 +219,8 @@ class GenshinMinimapFeatureMatcher(
                 val mapX = matrix[0] * centerX + matrix[1] * centerY + matrix[2]
                 val mapY = matrix[3] * centerX + matrix[4] * centerY + matrix[5]
                 if (!mapX.isFinite() || !mapY.isFinite() ||
-                    mapX !in 0.0 until layer.grayMap.cols().toDouble() ||
-                    mapY !in 0.0 until layer.grayMap.rows().toDouble()
+                    mapX < 0.0 || mapX >= layer.grayMap.cols().toDouble() ||
+                    mapY < 0.0 || mapY >= layer.grayMap.rows().toDouble()
                 ) continue
 
                 val inlierRatio = inliers.toDouble() / good.size
