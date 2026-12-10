@@ -94,7 +94,7 @@ class GenshinMinimapTemplateMatcher(
         layers: List<MapLayer>,
         rank: Int = 2,
         previous: PreviousPosition? = null,
-        minFineConfidence: Double = 0.0,
+        minFineConfidence: Double = 0.95,
     ): Match? {
         if (minimapBgr.empty() || minimapBgr.channels() != 3 ||
             minimapBgr.rows() < 80 || minimapBgr.cols() < 80 ||
