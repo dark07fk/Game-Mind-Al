@@ -312,6 +312,12 @@ class GameMindInputAccessibilityService : AccessibilityService() {
             val service = activeService ?: return false
             return synchronized(gestureLock) {
                 if (activeService !== service) return@synchronized false
+                // Never transfer the input grant while an accepted gesture may
+                // still be executing against the previously active game window.
+                if (gestureInFlight.get()) {
+                    targetGamePackage = null
+                    return@synchronized false
+                }
                 targetGamePackage = packageName
                 true
             }
