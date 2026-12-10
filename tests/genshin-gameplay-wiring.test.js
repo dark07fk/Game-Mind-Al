@@ -278,6 +278,8 @@ test('world projection and catalog comparison require the current complete catal
   assert.match(projection,/const nowMs=Number\(bridge\.monotonicTimeMs\(\)\)/);
   assert.match(projection,/projectionNowMs=Number\(bridge\.monotonicTimeMs\(\)\)/);
   assert.match(projection,/nowMs:projectionNowMs,maxAgeMs:1500/);
+  assert.match(projection,/observationDiagnostics\.frameCapturedAtMs!==currentFrameCapturedAtMs/);
+  assert.doesNotMatch(projection,/observationDiagnostics\.frameCapturedAtMs!==nowMs/);
   assert.doesNotMatch(projection,/const nowMs=Number\(bridge\.latestFrameCapturedAtMs\(\)\)/);
   const compareStart=end;
   const compareEnd=html.indexOf('window.renderGenshinPositionProjection=',compareStart);
