@@ -203,3 +203,34 @@ test('compiles movement and camera as one simultaneous two-pointer Android gestu
   }
   assert.equal(calls[0].durationMs, 500);
 });
+
+test('treats climbing and ledge traversal as movement states, not standalone buttons', () => {
+  const api = require('../core/genshin-touch-actions');
+  const safe = {
+    state: 'climbing', visionVerified: true, frameAgeMs: 120,
+    captureGeneration: 4, staminaRatio: 0.8, staminaTrend: 'stable'
+  };
+  assert.equal(api.assessTraversalSafety(safe).accepted, true);
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: safe }, calibration).accepted, true);
+  assert.equal(compile({ type: 'move_and_camera', x: 0, y: -1, dx: 0.2, dy: 0, durationMs: 400, traversalContext: safe }, calibration).accepted, true);
+  assert.equal(compile({ type: 'tap_button', button: 'climb' }, calibration).accepted, false);
+});
+
+test('blocks traversal movement when visual evidence is stale or stamina reserve is unsafe', () => {
+  const safe = {
+    state: 'wall_contact', visionVerified: true, frameAgeMs: 120,
+    captureGeneration: 4, staminaRatio: 0.8, staminaTrend: 'stable'
+  };
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, frameAgeMs: 751 } }, calibration).reason,
+    'traversal_visual_evidence_stale_or_unverified');
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, visionVerified: false } }, calibration).reason,
+    'traversal_visual_evidence_stale_or_unverified');
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, staminaRatio: 0.2 } }, calibration).reason,
+    'traversal_stamina_reserve_insufficient_or_uncertain');
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, staminaTrend: 'falling' } }, calibration).accepted, false);
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, state: 'unknown' } }, calibration).accepted, false);
+});
+
+test('keeps ordinary calibrated movement unchanged when no traversal state is reported', () => {
+  assert.equal(compile({ type: 'move_vector', x: 1, y: 0 }, calibration).accepted, true);
+});
