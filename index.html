@@ -758,7 +758,16 @@
             const sameFrameCorroboration=markerCorroboration&&
               markerCorroboration.frameCapturedAtMs===frameCapturedAtMs
               ?markerCorroboration:null;
-            return result?{...result,orientationDiagnostics,markerCorroboration:sameFrameCorroboration}:result;
+            const attestation=observation?.playerIdentityAttestation;
+            const sameFrameAttestation=attestation&&attestation.frameCapturedAtMs===frameCapturedAtMs&&
+              attestation.mapIdentity?.mapId===mapIdentity.mapId&&
+              attestation.mapIdentity?.region===mapIdentity.region&&
+              attestation.mapIdentity?.floor===mapIdentity.floor&&
+              attestation.status==='user_attested_candidate'
+              ?Object.freeze({...attestation,automatedVerification:false,
+                playerIdentityVerified:false,canGuideMovement:false}):null;
+            return result?{...result,orientationDiagnostics,markerCorroboration:sameFrameCorroboration,
+              playerIdentityAttestation:sameFrameAttestation}:result;
           },
           executeGameAction:sessionProvider.executeGameAction,
           getObjectiveMapCandidates:async ({goal,visibleText,mapIdentity,frameCapturedAtMs,captureGeneration})=>{
