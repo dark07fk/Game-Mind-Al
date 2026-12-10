@@ -2332,6 +2332,14 @@ test('requires the selected bright-marker track to match cross-detector agreemen
  assert.equal(assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration:mismatched}).selectedMarkerMatch,false);
  const missing=detectorCorroboration.slice(1);
  assert.equal(assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration:missing}).available,false);
+ for(const invalid of [
+  {...detectorCorroboration[0],ambiguous:true},
+  {...detectorCorroboration[0],truncated:true},
+  {...detectorCorroboration[0],diagnostics:{truncated:true}}
+ ]){
+  const unsafe=detectorCorroboration.map((item,index)=>index===0?invalid:item);
+  assert.equal(assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration:unsafe}).available,false);
+ }
 });
 
 
