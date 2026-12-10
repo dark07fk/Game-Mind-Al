@@ -87,15 +87,16 @@
     const mapAreas=areas.filter(a=>a&&Number(a.mapId)===mapId&&Number.isFinite(Number(a.id)));
     const areaIndex=new Map(mapAreas.map(a=>[Number(a.id),a]));
     if(input.areaId!==undefined&&!areaIndex.has(Number(input.areaId)))throw new Error('المنطقة المطلوبة غير موجودة في ملف المناطق');
-    const points=input.areaId===undefined?allPoints:allPoints.filter(point=>Number(point.areaId)===Number(input.areaId));
-    if(points.length>50000)throw new Error('هذه الدفعة تتجاوز 50000 موقع؛ اختر منطقة واحدة للاستيراد');
+    const selectedAreaId=input.areaId===undefined?null:Number(input.areaId);
     const floorIndex=new Map();
     floors.forEach(group=>{
       if(group&&Array.isArray(group.floors))group.floors.forEach(f=>floorIndex.set(String(f.id),f.name||f.short||String(f.id)));
       if(group&&group.id!==undefined)floorIndex.set(String(group.id),group.name||String(group.id));
     });
-    const ids=new Set();
-    const markers=points.map(point=>{
+    const ids=new Set(),markers=[];
+    for(const point of allPoints){
+      if(selectedAreaId!==null&&Number(point?.areaId)!==selectedAreaId)continue;
+      if(markers.length>=50000)throw new Error('هذه الدفعة تتجاوز 50000 موقع؛ اختر منطقة واحدة للاستيراد');
       if(!point||point.id===undefined||point.labelId===undefined)throw new Error('سجل موقع يفتقد المعرّف أو التصنيف');
       const id=slug+':'+String(point.id);
       if(ids.has(id))throw new Error('معرّف موقع مكرر: '+id);
@@ -117,8 +118,8 @@
         marker.floor=String(floorIndex.get(String(point.floorId))||point.floorId);
       }
       if(point.z!==undefined&&Number.isFinite(point.z))marker.note='مستوى عمق: '+point.z;
-      return marker;
-    });
+      markers.push(marker);
+    }
     return {
       version:1,
       source:{
