@@ -87,7 +87,7 @@ test('aggregates region progress with cursors instead of loading all marker and 
 });
 
 
-test('streams catalog imports by checking and writing one marker at a time',()=>{
+test('avoids bulk reads while importing catalog markers',()=>{
   const fs=require('node:fs');
   const source=fs.readFileSync(require.resolve('../core/genshin-map-catalog-indexeddb'),'utf8');
   const start=source.indexOf('async function importData');
