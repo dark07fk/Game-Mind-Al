@@ -127,3 +127,24 @@ test('filters selected areas while building markers without allocating a second 
   assert.equal(result.markers.length,5);
   assert.ok(result.markers.every(marker=>marker.id!=='teyvat:90'));
 });
+
+
+test('parses JSONL incrementally without splitting the entire source into temporary line arrays',()=>{
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('../core/genshin-official-map-adapter'),'utf8');
+  const start=source.indexOf('function parseRecords');
+  const end=source.indexOf('function requiredString',start);
+  const parser=source.slice(start,end);
+  assert.match(parser,/let start=0/);
+  assert.match(parser,/raw\.indexOf\('\\n',start\)/);
+  assert.doesNotMatch(parser,/raw\.split\(/);
+  const raw=Array.from({length:2500},(_,id)=>JSON.stringify({id})).join('\\r\\n');
+  const rows=adapter.parseRecords(raw,'points');
+  assert.equal(rows.length,2500);
+  assert.equal(rows[0].id,0);
+  assert.equal(rows[2499].id,2499);
+});
+
+test('rejects malformed JSONL while scanning records',()=>{
+  assert.throws(()=>adapter.parseRecords('{"id":1}\\nnot-json\\n{"id":3}','points'),/ليس JSON أو JSONL صالحاً/);
+});
