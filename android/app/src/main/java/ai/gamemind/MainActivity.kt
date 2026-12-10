@@ -10,6 +10,7 @@ import ai.gamemind.voice.GameMindArabicTtsJsBridge
 import ai.gamemind.voice.GameMindAsrProvider
 import ai.gamemind.voice.GameMindLocalPcmRecorder
 import ai.gamemind.genshin.vision.GenshinMapPackArchiveImporter
+import ai.gamemind.genshin.vision.GenshinMinimapFramePipeline
 import ai.gamemind.genshin.vision.GenshinMinimapTemplateMatcher
 import android.Manifest
 import android.content.pm.PackageManager
@@ -40,6 +41,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
 import com.arm.aichat.InferenceEngine
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -73,9 +75,11 @@ class MainActivity : ComponentActivity() {
     private var voiceTranscriptionJob: kotlinx.coroutines.Job? = null
     private var voiceTranscriptionRequestId: String? = null
     private var pageReady = false
-    private var captureService: GameMindScreenCaptureService? = null
+    @Volatile private var captureService: GameMindScreenCaptureService? = null
     private var captureBound = false
-    private var captureBindingGeneration = 0L
+    @Volatile private var captureBindingGeneration = 0L
+    private val genshinVisionLock = Any()
+    private var genshinMinimapFramePipeline: GenshinMinimapFramePipeline? = null
     @Volatile private var modelContextGeneration = 0L
     @Volatile private var activityDestroyed = false
     private var captureConnection: ServiceConnection? = null
@@ -915,12 +919,94 @@ class MainActivity : ComponentActivity() {
                 val imported = withContext(Dispatchers.IO) {
                     GenshinMapPackArchiveImporter.importZip(applicationContext, uri)
                 }
-                loadedMinimapAssets?.close()
-                loadedMinimapAssets = imported
+                synchronized(genshinVisionLock) {
+                    genshinMinimapFramePipeline?.close()
+                    genshinMinimapFramePipeline = null
+                    loadedMinimapAssets?.close()
+                    loadedMinimapAssets = imported
+                }
                 mapPackStatusView.text = "تم تحميل ${imported.layers.size} طبقة من ${imported.mapId}؛ المطابقة لم تُربط بعد"
             } catch (error: Exception) {
                 mapPackStatusView.text = "فشل استيراد الخرائط: ${error.message ?: "ملف غير صالح"}"
             }
+        }
+    }
+
+    private fun analyzeGenshinMinimapCandidate(
+        mapIdentityJson: String,
+        requestedFrameCapturedAtMs: Long,
+        requestedCaptureGeneration: Long,
+    ): String = synchronized(genshinVisionLock) {
+        fun unavailable(reason: String) = JSONObject()
+            .put("available", false)
+            .put("reason", reason)
+            .toString()
+
+        try {
+            val service = captureService ?: return@synchronized unavailable("screen_capture_unavailable")
+            val assets = loadedMinimapAssets ?: return@synchronized unavailable("map_pack_not_loaded")
+            val calibrationJson = genshinMinimapCalibrationJson
+                ?: return@synchronized unavailable("active_minimap_calibration_missing")
+            val calibration = JSONObject(calibrationJson)
+            val confirmedIdentity = JSONObject(mapIdentityJson)
+            val savedIdentity = calibration.optJSONObject("mapIdentity")
+                ?: return@synchronized unavailable("calibration_map_identity_missing")
+            val mapId = confirmedIdentity.optString("mapId", "").trim()
+            val region = confirmedIdentity.optString("region", "").trim()
+            val floor = confirmedIdentity.optString("floor", "").trim()
+            if (mapId.isBlank() || region.isBlank() || floor.isBlank() ||
+                savedIdentity.optString("mapId") != mapId ||
+                savedIdentity.optString("region") != region ||
+                savedIdentity.optString("floor") != floor ||
+                assets.mapId != mapId
+            ) return@synchronized unavailable("confirmed_map_identity_mismatch")
+
+            val viewport = calibration.optJSONObject("viewport")
+                ?: return@synchronized unavailable("calibration_viewport_missing")
+            val zones = calibration.optJSONObject("zones")
+                ?: return@synchronized unavailable("calibration_zones_missing")
+            val minimap = zones.optJSONObject("minimap")
+                ?: return@synchronized unavailable("calibrated_minimap_rect_missing")
+            val rect = GenshinMinimapFramePreprocessor.RectF(
+                left = minimap.optDouble("left", Double.NaN),
+                top = minimap.optDouble("top", Double.NaN),
+                right = minimap.optDouble("right", Double.NaN),
+                bottom = minimap.optDouble("bottom", Double.NaN),
+            )
+            val centerRadius = calibration.optDouble(
+                "centerExclusionRadiusFraction",
+                Double.NaN,
+            )
+            val generationBefore = captureBindingGeneration
+            val timestampBefore = service.latestNativeFrameCapturedAtMs()
+                ?: return@synchronized unavailable("fresh_native_frame_missing")
+            val snapshot = service.latestNativeJpegFrameSnapshot()
+                ?: return@synchronized unavailable("fresh_native_frame_missing")
+            val timestampAfter = service.latestNativeFrameCapturedAtMs()
+                ?: return@synchronized unavailable("native_frame_expired")
+            val generationAfter = captureBindingGeneration
+            if (snapshot.capturedAtMs != requestedFrameCapturedAtMs ||
+                requestedCaptureGeneration != generationBefore
+            ) return@synchronized unavailable("requested_frame_no_longer_current")
+
+            val context = GenshinMinimapFramePipeline.FrameContext(
+                expectedCaptureGeneration = requestedCaptureGeneration,
+                generationBefore = generationBefore,
+                generationAfter = generationAfter,
+                timestampBeforeMs = timestampBefore,
+                timestampAfterMs = timestampAfter,
+                nowMs = android.os.SystemClock.elapsedRealtime(),
+                viewportWidth = viewport.optInt("width", 0),
+                viewportHeight = viewport.optInt("height", 0),
+                minimapRect = rect,
+                centerExclusionRadiusFraction = centerRadius,
+            )
+            val identity = GenshinMinimapFramePipeline.MapIdentity(mapId, region, floor)
+            val pipeline = genshinMinimapFramePipeline
+                ?: GenshinMinimapFramePipeline().also { genshinMinimapFramePipeline = it }
+            pipeline.analyze(snapshot, context, identity, assets).toJson()
+        } catch (_: Exception) {
+            unavailable("native_minimap_pipeline_failed")
         }
     }
 
@@ -1083,7 +1169,10 @@ class MainActivity : ComponentActivity() {
                 }
             },
             genshinCalibrationSource = { genshinMinimapCalibrationJson },
-            genshinCalibrationClearer = { genshinMinimapCalibrationJson = null }
+            genshinCalibrationClearer = { genshinMinimapCalibrationJson = null },
+            genshinMinimapCandidateProvider = { identityJson, capturedAtMs, generation ->
+                analyzeGenshinMinimapCandidate(identityJson, capturedAtMs, generation)
+            }
         )
         webView.addJavascriptInterface(jsBridge!!, "GameMindAndroid")
         webView.evaluateJavascript(
@@ -1115,8 +1204,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         voiceAsrProvider = null
-        loadedMinimapAssets?.close()
-        loadedMinimapAssets = null
+        synchronized(genshinVisionLock) {
+            genshinMinimapFramePipeline?.close()
+            genshinMinimapFramePipeline = null
+            loadedMinimapAssets?.close()
+            loadedMinimapAssets = null
+        }
         webView.removeJavascriptInterface("GameMindAndroid")
         webView.removeJavascriptInterface("GameMindUpdates")
         webView.removeJavascriptInterface("GameMindVoiceModels")
