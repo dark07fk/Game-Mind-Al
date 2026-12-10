@@ -81,44 +81,61 @@
       await done;
       return rows;
     }
-    async function importData(raw){
+    async function importData(raw,{signal,onProgress,batchSize=50}={}){
       if(!root.GenshinMapCatalog)throw new Error('وحدة التحقق من فهرس الخرائط غير محملة');
+      if(signal&&signal.aborted)throw new Error('أُلغي الاستيراد قبل البدء؛ لم تتغير البيانات');
       const doc=root.GenshinMapCatalog.normalizeDocument(raw);
+      const step=Number.isInteger(batchSize)&&batchSize>0?Math.min(batchSize,500):50;
       const db=await open(),tx=db.transaction([MARKERS,SOURCES],'readwrite');
       const done=transactionDone(tx),markerStore=tx.objectStore(MARKERS),sourceStore=tx.objectStore(SOURCES);
-      let added=0,updated=0,total=0,importError=null,index=0;
+      let added=0,updated=0,total=0,importError=null,index=0,finished=false;
+      const abort=(error)=>{
+        if(finished)return;
+        importError=error;
+        try{tx.abort();}catch(_){}
+      };
+      const onAbort=()=>abort(new Error('أُلغي الاستيراد؛ تراجعت قاعدة البيانات عن كل تغييرات هذه العملية'));
+      if(signal)signal.addEventListener('abort',onAbort,{once:true});
       await new Promise(resolve=>{
-        const abort=(error)=>{importError=error;try{tx.abort();}catch(_){}resolve();};
+        const fail=error=>{abort(error);resolve();};
         const processNext=()=>{
+          if(signal&&signal.aborted){fail(new Error('أُلغي الاستيراد؛ تراجعت قاعدة البيانات عن كل تغييرات هذه العملية'));return;}
           if(index>=doc.markers.length){
             const sourceKey=doc.source.name+'|'+doc.source.url;
             const sourceRequest=sourceStore.get(sourceKey);
-            sourceRequest.onerror=()=>abort(sourceRequest.error||new Error('تعذر قراءة مصدر الفهرس'));
+            sourceRequest.onerror=()=>fail(sourceRequest.error||new Error('تعذر قراءة مصدر الفهرس'));
             sourceRequest.onsuccess=()=>{
               if(!sourceRequest.result)sourceStore.put({key:sourceKey,source:doc.source});
               const countRequest=markerStore.count();
-              countRequest.onerror=()=>abort(countRequest.error||new Error('تعذر حساب عدد المواقع'));
-              countRequest.onsuccess=()=>{total=countRequest.result;resolve();};
+              countRequest.onerror=()=>fail(countRequest.error||new Error('تعذر حساب عدد المواقع'));
+              countRequest.onsuccess=()=>{total=countRequest.result;finished=true;resolve();};
             };
             return;
           }
           const marker=doc.markers[index++];
           const getRequest=markerStore.get(marker.id);
-          getRequest.onerror=()=>abort(getRequest.error||new Error('تعذر فحص الموقع الموجود'));
+          getRequest.onerror=()=>fail(getRequest.error||new Error('تعذر فحص الموقع الموجود'));
           getRequest.onsuccess=()=>{
             const existingMarker=getRequest.result;
             if(existingMarker&&existingMarker.region!==marker.region){
-              abort(new Error('تعارض معرّف الموقع بين منطقتين؛ أُوقف الاستيراد لحماية بيانات المنطقة الموجودة'));
+              fail(new Error('تعارض معرّف الموقع بين منطقتين؛ أُوقف الاستيراد لحماية بيانات المنطقة الموجودة'));
               return;
             }
             if(existingMarker)updated++;else added++;
             const putRequest=markerStore.put({...marker});
-            putRequest.onerror=()=>abort(putRequest.error||new Error('تعذر حفظ الموقع'));
-            putRequest.onsuccess=processNext;
+            putRequest.onerror=()=>fail(putRequest.error||new Error('تعذر حفظ الموقع'));
+            putRequest.onsuccess=()=>{
+              if(index%step===0||index===doc.markers.length){
+                try{if(typeof onProgress==='function')onProgress({processed:index,total:doc.markers.length,added,updated});}
+                catch(error){fail(error);return;}
+              }
+              processNext();
+            };
           };
         };
         processNext();
       });
+      if(signal)signal.removeEventListener('abort',onAbort);
       try{await done;}catch(error){if(!importError)importError=error;}
       if(importError)throw importError;
       return {added,updated,total,source:doc.source.name};
