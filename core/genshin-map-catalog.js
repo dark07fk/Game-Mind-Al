@@ -42,8 +42,13 @@
     if(typeof raw==='string'){try{data=JSON.parse(raw);}catch(_){throw new Error('ملف المواقع ليس JSON صالحاً');}}
     if(!data||data.version!==VERSION||!Array.isArray(data.markers))throw new Error('صيغة فهرس المواقع غير مدعومة');
     if(data.markers.length>50000)throw new Error('عدد المواقع يتجاوز الحد المسموح');
-    const markers=data.markers.map(normalizeMarker);
-    if(new Set(markers.map(x=>x.id)).size!==markers.length)throw new Error('فهرس المواقع يحتوي على معرّفات مكررة');
+    const markers=[],ids=new Set();
+    for(const rawMarker of data.markers){
+      const marker=normalizeMarker(rawMarker);
+      if(ids.has(marker.id))throw new Error('فهرس المواقع يحتوي على معرّفات مكررة');
+      ids.add(marker.id);
+      markers.push(marker);
+    }
     const source=data.source&&typeof data.source==='object'&&!Array.isArray(data.source)?{
       name:text(data.source.name,'اسم مصدر البيانات',120),
       url:typeof data.source.url==='string'?data.source.url.slice(0,500):'',
