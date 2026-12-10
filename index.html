@@ -1900,6 +1900,18 @@
               available:nativeCamera.available===true,
               angleDegrees:Number.isFinite(nativeCamera.angleDegrees)?nativeCamera.angleDegrees:null,
               peakScore:Number.isFinite(nativeCamera.peakScore)?Math.max(0,Math.min(1000000,nativeCamera.peakScore)):0,
+              temporalAvailable:nativeCamera.temporal?.available===true&&nativeCamera.temporal?.frameCount===3&&
+                Number.isSafeInteger(nativeCamera.temporal?.firstFrameCapturedAtMs)&&
+                Number.isSafeInteger(nativeCamera.temporal?.lastFrameCapturedAtMs)&&
+                nativeCamera.temporal.lastFrameCapturedAtMs===nativeResult.frameCapturedAtMs,
+              temporalFrameCount:Number.isSafeInteger(nativeCamera.temporal?.frameCount)
+                ?Math.max(0,Math.min(3,nativeCamera.temporal.frameCount)):0,
+              temporalNetRotationDegrees:Number.isFinite(nativeCamera.temporal?.netRotationDegrees)
+                ?Math.max(-180,Math.min(180,nativeCamera.temporal.netRotationDegrees)):null,
+              temporalMedianPeakScore:Number.isFinite(nativeCamera.temporal?.medianPeakScore)
+                ?Math.max(0,Math.min(1000000,nativeCamera.temporal.medianPeakScore)):0,
+              temporalReason:typeof nativeCamera.temporal?.reason==='string'
+                ?nativeCamera.temporal.reason.slice(0,120):'temporal_sequence_unavailable',
               reason:typeof nativeCamera.reason==='string'?nativeCamera.reason.slice(0,120):'',
               frameCapturedAtMs:nativeResult.frameCapturedAtMs,
               captureGeneration:nativeResult.captureGeneration,
