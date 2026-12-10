@@ -1600,6 +1600,27 @@
                 reason:'محور الشكل ومقارنته بدوران الخلفية والحركة النسبية تشخيصات بصرية فقط؛ لا تثبت مقدمة اللاعب أو اتجاه مواجهته.'
               };
             }
+            const nativeCamera=projected.cameraOrientation;
+            if(nativeCamera&&nativeCamera.frameCapturedAtMs===observation.frameCapturedAtMs&&
+              nativeCamera.captureGenerationAvailable===true&&
+              Number.isSafeInteger(nativeCamera.captureGeneration)&&nativeCamera.captureGeneration>=0&&
+              nativeCamera.captureGeneration===observation.captureGeneration&&
+              nativeCamera.mapIdentity?.mapId===identity?.mapId&&
+              nativeCamera.mapIdentity?.region===identity?.region&&
+              nativeCamera.mapIdentity?.floor===identity?.floor){
+              orientationAssessment={
+                ...orientationAssessment,
+                nativeCameraRotationCandidate:{
+                  available:nativeCamera.available===true,
+                  angleDegrees:Number.isFinite(nativeCamera.angleDegrees)?nativeCamera.angleDegrees:null,
+                  peakScore:Number.isFinite(nativeCamera.peakScore)?Math.max(0,Math.min(1000000,nativeCamera.peakScore)):0,
+                  reason:typeof nativeCamera.reason==='string'?nativeCamera.reason.slice(0,120):'',
+                  verified:false,cameraRotationVerified:false,facingDirectionAvailable:false,
+                  playerIdentityVerified:false,canGuideMovement:false
+                },
+                nativeCameraRotationFrameCapturedAtMs:nativeCamera.frameCapturedAtMs
+              };
+            }
             const candidate=projected.worldHeadingCandidate;
             if(candidate&&candidate.available===true&&
               candidate.frameCapturedAtMs===observation.frameCapturedAtMs&&
@@ -1770,6 +1791,12 @@
             relativeMotionRelation:String(perception.orientationAssessment.relativeMotionRelation||'indeterminate').slice(0,32),
             backgroundRotationMedianDegrees:Number.isFinite(perception.orientationAssessment.backgroundRotationMedianDegrees)?perception.orientationAssessment.backgroundRotationMedianDegrees:null,
             backgroundRotationDirectionConsistent:perception.orientationAssessment.backgroundRotationDirectionConsistent===true,
+            nativeCameraRotationCandidate:perception.orientationAssessment.nativeCameraRotationCandidate&&typeof perception.orientationAssessment.nativeCameraRotationCandidate==='object'
+              ?{available:perception.orientationAssessment.nativeCameraRotationCandidate.available===true,
+                angleDegrees:Number.isFinite(perception.orientationAssessment.nativeCameraRotationCandidate.angleDegrees)?perception.orientationAssessment.nativeCameraRotationCandidate.angleDegrees:null,
+                peakScore:Number.isFinite(perception.orientationAssessment.nativeCameraRotationCandidate.peakScore)?perception.orientationAssessment.nativeCameraRotationCandidate.peakScore:0,
+                verified:false,cameraRotationVerified:false,facingDirectionAvailable:false,playerIdentityVerified:false,canGuideMovement:false}
+              :null,
             facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false}
           : {status:'unavailable',available:false,facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,canGuideMovement:false},
         headingAssessment: perception.headingAssessment && typeof perception.headingAssessment === 'object'
