@@ -157,9 +157,18 @@
       throw new TypeError('مدخلات تحليل الخريطة المصغّرة غير مكتملة.');
     const frames=[];
     let previous=-1;
+    let captureGeneration=null;
     let restartCount=0;
     while(frames.length<minFrames){
       const snapshot=await waitForNewSnapshot(getFrameSnapshot,previous,{timeoutMs});
+      if(snapshot.captureGeneration!==undefined){
+        if(!Number.isSafeInteger(snapshot.captureGeneration)||snapshot.captureGeneration<0||
+          (captureGeneration!==null&&snapshot.captureGeneration!==captureGeneration))
+          throw new Error('تغيّرت جلسة التقاط الشاشة أثناء جمع الإطارات؛ أُلغيت المجموعة القديمة.');
+        captureGeneration=snapshot.captureGeneration;
+      }else if(captureGeneration!==null){
+        throw new Error('فُقد معرّف جلسة التقاط الشاشة أثناء التحليل؛ أُلغيت المجموعة.');
+      }
       previous=snapshot.capturedAtMs;
       const decodedImageData=await decodeImageData(snapshot.dataUrl);
       if(!decodedImageData||!Number.isInteger(decodedImageData.width)||decodedImageData.width<=0||
@@ -190,6 +199,8 @@
       throw new Error('تغيّر حجم إطارات الشاشة أثناء الالتقاط؛ أُلغيت المقارنة لتجنب إحداثيات غير متوافقة.');
     const latest=await getFrameSnapshot();
     const lastCapturedFrame=frames[frames.length-1];
+    if(captureGeneration!==null&&latest?.captureGeneration!==captureGeneration)
+      throw new Error('تغيّرت جلسة التقاط الشاشة أثناء التحليل؛ أُلغيت النتيجة القديمة.');
     if(!latest||typeof latest.dataUrl!=='string'||!latest.dataUrl.startsWith('data:image/')||
       !Number.isFinite(latest.capturedAtMs)||latest.capturedAtMs!==previous||
       latest.dataUrl!==lastCapturedFrame.dataUrl)
@@ -380,6 +391,8 @@
         :'تعذر تجميع دوران موثوق لكل أزواج الإطارات؛ توجد تقديرات مفقودة أو ملتبسة.'
     });
     const finalSnapshot=await getFrameSnapshot();
+    if(captureGeneration!==null&&finalSnapshot?.captureGeneration!==captureGeneration)
+      throw new Error('تغيّرت جلسة التقاط الشاشة أثناء التشخيص؛ أُلغيت النتيجة القديمة.');
     if(!finalSnapshot||typeof finalSnapshot.dataUrl!=='string'||!finalSnapshot.dataUrl.startsWith('data:image/')||
       !Number.isFinite(finalSnapshot.capturedAtMs)||finalSnapshot.capturedAtMs!==previous||
       finalSnapshot.dataUrl!==lastCapturedFrame.dataUrl)
