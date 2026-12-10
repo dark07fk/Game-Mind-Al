@@ -1179,6 +1179,7 @@
       let markerCorroboration={available:false,corroborated:false,playerIdentityVerified:false,
         canGuideMovement:false,frameCapturedAtMs:observation.frameCapturedAtMs,
         reason:'لا توجد مطابقة متقاطعة من الكاشفين مرتبطة بإطار الملاحظة الحالي.'};
+      let playerIdentityAttestation=null;
       if(typeof provider.getMinimapPositionProjection==='function'){
         try{
           const projected=await provider.getMinimapPositionProjection({
@@ -1206,6 +1207,18 @@
               mapId:projected.mapId,region:projected.region,floor:projected.floor,
               source:projected.source||'manual_minimap_projection',
               reason:'إسقاط هندسي من مؤشر اختاره المستخدم؛ لم تثبت هوية اللاعب أو اتجاهه، ولا يسمح بالحركة.'};
+            const attestation=projected.playerIdentityAttestation;
+            if(attestation&&attestation.status==='user_attested_candidate'&&
+              attestation.frameCapturedAtMs===observation.frameCapturedAtMs&&
+              attestation.mapIdentity?.mapId===projected.mapId&&
+              attestation.mapIdentity?.region===projected.region&&
+              attestation.mapIdentity?.floor===projected.floor){
+              playerIdentityAttestation={status:'user_attested_candidate',
+                confirmedBy:attestation.confirmedBy,evidence:attestation.evidence,
+                frameCapturedAtMs:attestation.frameCapturedAtMs,
+                mapIdentity:{mapId:projected.mapId,region:projected.region,floor:projected.floor},
+                automatedVerification:false,playerIdentityVerified:false,canGuideMovement:false};
+            }
             const corroboration=projected.markerCorroboration;
             if(corroboration&&corroboration.frameCapturedAtMs===observation.frameCapturedAtMs){
               markerCorroboration={
@@ -1286,6 +1299,7 @@
         orientationAssessment,
         headingAssessment,
         markerCorroboration,
+        playerIdentityAttestation,
         combatUiState: classifyCombatUiState(observation.ocr.text),
         combatActionGate: classifyCombatActionGate(classifyCombatUiState(observation.ocr.text),
           classifyOcrSceneState('',observation.ocr.text)),
