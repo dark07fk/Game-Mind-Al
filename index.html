@@ -752,6 +752,9 @@
             const diagnostics=observation?.orientationDiagnostics;
             const orientationDiagnostics=diagnostics&&
               diagnostics.frameCapturedAtMs===frameCapturedAtMs&&
+              diagnostics.captureGenerationAvailable===true&&
+              Number.isSafeInteger(diagnostics.captureGeneration)&&
+              diagnostics.captureGeneration===captureGeneration&&
               diagnostics.frameCount>=3
               ?diagnostics:null;
             const markerCorroboration=orientationDiagnostics?.detectorCorroboration;
