@@ -251,9 +251,11 @@ function createNativeModelProvider({
       return { completed: false, status: 'invalid_wait_options' };
     }
     const startedAt = Date.now();
+    // This observer owns the already-started native gesture lifecycle.
+    // Provider disposal closes model/OCR work, but must not abandon this read-only
+    // poll: reconnect disarms input without cancelling the accepted Android gesture.
     while (Date.now() - startedAt <= timeoutMs) {
-      if (disposed) return { completed: false, status: 'provider_disposed' };
-// Once Android has accepted a gesture, keep observing its terminal outcome even if the agent is stopped.
+// Once Android has accepted a gesture, keep observing its terminal outcome even if the provider is disposed.
       let status;
       try { status = nativeApi.getGestureOutcome(); } catch { status = 'outcome_unavailable'; }
       if (status === 'completed') return { completed: true, status };
