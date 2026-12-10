@@ -2241,3 +2241,24 @@ test('rejects detector result timestamps that disagree with the requested corrob
  assert.equal(result.available,false);
  assert.match(result.reason,/توقيت الإطار المرفق/);
 });
+
+
+test('requires the selected bright-marker track to match cross-detector agreement in every same-frame observation',()=>{
+ const {analyzeMarkerFrameSequence,assessTrackedMarkerDetectorContinuity}=require('../core/genshin-minimap-observation');
+ const frames=[1000,1100,1200].map((capturedAtMs,i)=>({capturedAtMs,candidates:[{center:{x:0.4+i*0.001,y:0.6}}]}));
+ const tracking=analyzeMarkerFrameSequence(frames,{nowCapturedAtMs:1250});
+ const detectorCorroboration=tracking.trackedFrames.map(item=>({available:true,corroborated:true,
+   frameCapturedAtMs:item.frameCapturedAtMs,center:{...item.center},playerIdentityVerified:false,canGuideMovement:false}));
+ const matched=assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration});
+ assert.equal(matched.available,true);
+ assert.equal(matched.selectedMarkerMatch,true);
+ assert.equal(matched.matchedFrameCount,3);
+ assert.equal(matched.playerIdentityVerified,false);
+ assert.equal(matched.canGuideMovement,false);
+ const stale=detectorCorroboration.map((item,index)=>index===1?{...item,frameCapturedAtMs:item.frameCapturedAtMs+1}:item);
+ assert.equal(assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration:stale}).available,false);
+ const mismatched=detectorCorroboration.map((item,index)=>index===0?{...item,center:{x:0.9,y:0.9}}:item);
+ assert.equal(assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration:mismatched}).selectedMarkerMatch,false);
+ const missing=detectorCorroboration.slice(1);
+ assert.equal(assessTrackedMarkerDetectorContinuity({tracking,detectorCorroboration:missing}).available,false);
+});
