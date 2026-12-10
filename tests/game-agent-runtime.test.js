@@ -1921,6 +1921,33 @@ test('enemy sequence reports wave transitions without claiming challenge complet
   assert.equal(missing.waveAssessment.status,'wave_signal_temporarily_missing');
 });
 
+test('enemy sequence rejects capture generation changes and stale frame gaps',()=>{
+  const base=[1000,1200,1400].map(capturedAtMs=>({
+    capturedAtMs,captureGeneration:7,lines:[{text:'Remaining opponents: 2'}]
+  }));
+  const changed=base.map(frame=>({...frame}));
+  changed[2].captureGeneration=8;
+  assert.equal(summarizeEnemyCombatSequence(changed).status,'capture_generation_changed');
+
+  const mixed=base.map(frame=>({...frame}));
+  delete mixed[1].captureGeneration;
+  assert.equal(summarizeEnemyCombatSequence(mixed).status,'invalid_capture_generation_sequence');
+
+  const stale=[
+    {...base[0]},
+    {...base[1],capturedAtMs:1751},
+    {...base[2],capturedAtMs:2500}
+  ];
+  assert.equal(summarizeEnemyCombatSequence(stale).status,'stale_frame_sequence');
+
+  const boundary=[
+    {...base[0]},
+    {...base[1],capturedAtMs:1750},
+    {...base[2],capturedAtMs:2500}
+  ];
+  assert.equal(summarizeEnemyCombatSequence(boundary).status,'count_signal_stable_across_frames');
+});
+
 test('enemy count sequence requires the same OCR count across three ordered frames', () => {
   const frames = [1000, 1200, 1400].map(capturedAtMs => ({
     capturedAtMs, lines:[{text:'Remaining opponents: 3'}]
