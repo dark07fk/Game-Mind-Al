@@ -769,7 +769,8 @@
               attestation.status==='user_attested_candidate'
               ?Object.freeze({...attestation,automatedVerification:false,
                 playerIdentityVerified:false,canGuideMovement:false}):null;
-            return result?{...result,orientationDiagnostics,markerCorroboration:sameFrameCorroboration,
+            return result?{...result,captureGenerationAvailable:true,captureGeneration,
+              orientationDiagnostics,markerCorroboration:sameFrameCorroboration,
               playerIdentityAttestation:sameFrameAttestation}:result;
           },
           executeGameAction:sessionProvider.executeGameAction,
