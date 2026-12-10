@@ -171,6 +171,14 @@
       const types=root.GenshinMapCatalog.TYPES;
       return {region:region||null,total:markers.length,byType:types.map(type=>({type,count:markers.filter(m=>m.type===type).length})).filter(x=>x.count)};
     }
+    async function getMarkersByIds(ids){
+      if(!Array.isArray(ids))throw new TypeError('قائمة معرّفات المواقع غير صالحة');
+      const unique=[...new Set(ids.filter(id=>typeof id==='string'&&id.trim()))];
+      const db=await open(),tx=db.transaction(MARKERS,'readonly'),done=transactionDone(tx);
+      const rows=await Promise.all(unique.map(id=>requestResult(tx.objectStore(MARKERS).get(id))));
+      await done;
+      return rows.filter(Boolean);
+    }
     async function getMarkerStatuses(ids){
       if(!Array.isArray(ids))throw new TypeError('قائمة معرّفات المواقع غير صالحة');
       const unique=[...new Set(ids.filter(id=>typeof id==='string'&&id.trim()))];
@@ -229,7 +237,7 @@
       const markers=await list();
       return JSON.stringify({version:root.GenshinMapCatalog.VERSION,source:{name:'Game-Mind-Al local catalog',url:'',license:'user-managed'},markers},null,2);
     }
-    return Object.freeze({load,list,importData,findObjectiveCandidates,stats,getMarkerStatuses,getAllMarkerStatuses,setMarkerStatus,statsByRegionType,exportData});
+    return Object.freeze({load,list,importData,findObjectiveCandidates,stats,getMarkersByIds,getMarkerStatuses,getAllMarkerStatuses,setMarkerStatus,statsByRegionType,exportData});
   }
   return Object.freeze({DB_VERSION,DEFAULT_DB,createGenshinMapCatalogIndexedDBStore});
 });
