@@ -598,3 +598,10 @@ test('does not create a second calibration overlay when the current session is a
  const {source}=loadCalibrationUiSource();
  assert.ok(source.includes('function open() {\n      if (!calibrationSessionClosed && overlay) return true;'));
 });
+
+
+test('clears prior minimap observation and manual movement reference when a new calibration session opens',()=>{
+ const fs=require('node:fs');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ assert.ok(html.includes('window.openGenshinCalibration=()=>{confirmedCurrentGenshinMapIdentity=null;window.latestGenshinWorldTransform=null;window.latestGenshinWorldAnchors=null;window.latestGenshinMinimapObservation=null;window.latestGenshinManualMovementReference=null;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection();return genshinCalibrationUi.open();};'));
+});
