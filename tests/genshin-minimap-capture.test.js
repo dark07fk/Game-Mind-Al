@@ -7,7 +7,7 @@ function observationApi(){
   return {
     findBrightMarkerCandidates(_image,{rect}){
       assert.deepEqual(rect,{left:0.7,top:0.05,right:0.95,bottom:0.3});
-      return {available:true,ambiguous:false,candidates:[{center:{x:0.82,y:0.17}}],reason:'مرشح واحد',diagnostics:{componentsScanned:2,rejected:{tooSmall:1,tooLarge:0,shape:0,density:0},thresholds:{maxArea:90}}};
+      return {available:true,ambiguous:false,candidates:[{center:{x:0.82,y:0.17},shapeDescriptor:{"version":1,"compactness":0.7,"normalizedWidth":0.8,"normalizedHeight":0.9},colorDescriptor:{"version":1,"chromaticity":{"r":0.58,"g":0.25,"b":0.17},"meanLuminance":0.45}}],reason:'مرشح واحد',diagnostics:{componentsScanned:2,rejected:{tooSmall:1,tooLarge:0,shape:0,density:0},thresholds:{maxArea:90}}};
     },
     findChromaticMarkerCandidates(){
       return {available:true,ambiguous:false,candidates:[{
