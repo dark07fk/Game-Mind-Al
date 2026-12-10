@@ -1525,6 +1525,21 @@ test('compares marker axis changes with timestamp-matched background rotation co
 });
 
 
+test('rejects unavailable ambiguous and truncated frames in marker axis comparison',()=>{
+  const {compareMarkerAxisChangesWithBackgroundRotation}=require('../core/genshin-minimap-observation');
+  const base=[0,1,2].map(n=>({capturedAtMs:1000+n*100,candidates:[{orientationAxisDegrees:n*5}]}));
+  const rotations=[0,1].map(n=>({available:true,rotationDegrees:5,
+    fromCapturedAtMs:base[n].capturedAtMs,toCapturedAtMs:base[n+1].capturedAtMs}));
+  for(const flags of [{available:false},{scanComplete:false},{ambiguous:true},{truncated:true},{diagnostics:{truncated:true}}]){
+    const frames=base.map((frame,index)=>index===1?{...frame,...flags}:frame);
+    const result=compareMarkerAxisChangesWithBackgroundRotation(frames,rotations);
+    assert.equal(result.available,false);
+    assert.equal(result.ambiguous,true);
+    assert.equal(result.shapeAxisFacingAvailable,false);
+    assert.equal(result.canGuideMovement,false);
+  }
+});
+
 test('rejects chromatic candidate tracking when candidate counts change or frame timing is discontinuous',()=>{
  const {trackChromaticCandidatesAcrossFrames}=require('../core/genshin-minimap-observation');
  const make=x=>({center:{x,y:0.5},meanColor:{r:210,g:80,b:50},aspectRatio:1,pixelArea:10});
