@@ -73,6 +73,8 @@
         return reject('توقيت الإطارات غير متتابع أو توجد فجوة زمنية؛ رُفض بناء المسارات.');
       previousTimestamp=frame.capturedAtMs;
     }
+    if(frames.some(frame=>frame.truncated===true||frame.diagnostics?.truncated===true))
+      return reject('قائمة المرشحين اقتُطعت عند حد الكاشف؛ لا يمكن اعتبارها مجموعة كاملة أو بناء مسارات موثوقة.');
     const tracks=first.map((candidate,index)=>({id:'bright-candidate-'+(index+1),items:[candidate]}));
     for(let fi=1;fi<frames.length;fi++){
       const candidates=frames[fi]?.candidates;
