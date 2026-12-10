@@ -91,3 +91,16 @@ test('screen rotation invalidates the old frame before replacing the image reade
   assert.ok(resize >= 0 && invalidation > resize && replacement > invalidation);
   assert.ok(capture.includes('latestFrame = null\n        if (displayListenerRegistered)'));
 });
+
+const appIndex = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+test('goal completion verifier binds accessibility and OCR evidence to one capture generation', () => {
+  const start = appIndex.indexOf('verifyGoalCompletion:async ({goal,observation})=>');
+  const end = appIndex.indexOf('\n          }', start);
+  const verifier = appIndex.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(verifier.includes('observation.captureGeneration'));
+  assert.ok(verifier.includes('generationBefore!==observation.captureGeneration'));
+  assert.ok(verifier.includes('generationAfter!==generationBefore'));
+  assert.ok(verifier.includes('generationAfter!==observation.captureGeneration'));
+});
