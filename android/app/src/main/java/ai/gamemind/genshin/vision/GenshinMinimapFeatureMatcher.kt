@@ -44,6 +44,18 @@ class GenshinMinimapFeatureMatcher(
     private val maxScale: Double = 5.0,
     private val minConfidence: Double = 0.35,
 ) : Closeable {
+    /** Minimal caller-owned map-layer view; independent of the GPL template matcher type. */
+    data class ReferenceLayer(
+        val layerId: String,
+        val mapId: String,
+        val region: String,
+        val floor: String,
+        val scale: Float,
+        val top: Float,
+        val left: Float,
+        val grayMap: Mat,
+    )
+
     data class Candidate(
         val available: Boolean,
         val verified: Boolean = false,
@@ -63,7 +75,7 @@ class GenshinMinimapFeatureMatcher(
     )
 
     private data class IndexedLayer(
-        val source: GenshinMinimapTemplateMatcher.MapLayer,
+        val source: ReferenceLayer,
         val keypoints: MatOfKeyPoint,
         val descriptors: Mat,
     ) : Closeable {
@@ -90,7 +102,7 @@ class GenshinMinimapFeatureMatcher(
     fun match(
         minimapBgr: Mat,
         minimapMask: Mat,
-        layers: List<GenshinMinimapTemplateMatcher.MapLayer>,
+        layers: List<ReferenceLayer>,
         expectedMapId: String,
         expectedRegion: String,
         expectedFloor: String,
@@ -249,7 +261,7 @@ class GenshinMinimapFeatureMatcher(
     }
 
     private fun indexLayer(
-        layer: GenshinMinimapTemplateMatcher.MapLayer,
+        layer: ReferenceLayer,
     ): IndexedLayer? {
         val cached = indexedLayer
         if (cached?.source === layer) return cached
