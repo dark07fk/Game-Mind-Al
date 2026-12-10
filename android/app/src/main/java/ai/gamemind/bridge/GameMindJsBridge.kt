@@ -54,7 +54,7 @@ class GameMindJsBridge(
     private val ocrBackend: GameMindOcrBackend = MlKitLatinOcrBackend(),
     private val inferenceMutex: Mutex = Mutex(),
     private val genshinCalibrationSink: (String) -> Boolean = { false },
-    private val genshinCalibrationSource: () -> String? = { null }
+    private val genshinCalibrationSource: () -> String? = { null },
     private val genshinCalibrationClearer: () -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
