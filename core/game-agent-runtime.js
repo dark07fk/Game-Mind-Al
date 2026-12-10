@@ -1520,6 +1520,46 @@
           const frameStillCurrent=sameFrameIdentity(expectedFrameIdentity,readFrameIdentity())&&
             JSON.stringify(getCalibration())===observation.calibrationSnapshot;
           const identity=getCurrentMapIdentity();
+          // Preserve camera-sector diagnostics even when world-position projection is unavailable.
+          if(projected&&frameStillCurrent&&
+            projected.captureGenerationAvailable===true&&
+            Number.isSafeInteger(projected.captureGeneration)&&projected.captureGeneration>=0&&
+            projected.captureGeneration===observation.captureGeneration&&
+            projected.capturedAtMs===observation.frameCapturedAtMs&&
+            normalizeMapId(projected.mapId)===normalizeMapId(identity?.mapId)&&
+            projected.region===identity?.region&&projected.floor===identity?.floor){
+          const nativeCamera=projected.cameraOrientation;
+          if(nativeCamera&&nativeCamera.frameCapturedAtMs===observation.frameCapturedAtMs&&
+            nativeCamera.captureGenerationAvailable===true&&
+            Number.isSafeInteger(nativeCamera.captureGeneration)&&nativeCamera.captureGeneration>=0&&
+            nativeCamera.captureGeneration===observation.captureGeneration&&
+            nativeCamera.mapIdentity?.mapId===identity?.mapId&&
+            nativeCamera.mapIdentity?.region===identity?.region&&
+            nativeCamera.mapIdentity?.floor===identity?.floor){
+            orientationAssessment={
+              ...orientationAssessment,
+              nativeCameraRotationCandidate:{
+                available:nativeCamera.available===true,
+                angleDegrees:Number.isFinite(nativeCamera.angleDegrees)?nativeCamera.angleDegrees:null,
+                peakScore:Number.isFinite(nativeCamera.peakScore)?Math.max(0,Math.min(1000000,nativeCamera.peakScore)):0,
+                temporalAvailable:nativeCamera.temporalAvailable===true&&nativeCamera.temporalFrameCount===3&&
+                  Number.isFinite(nativeCamera.temporalNetRotationDegrees),
+                temporalFrameCount:Number.isSafeInteger(nativeCamera.temporalFrameCount)
+                  ?Math.max(0,Math.min(3,nativeCamera.temporalFrameCount)):0,
+                temporalNetRotationDegrees:Number.isFinite(nativeCamera.temporalNetRotationDegrees)
+                  ?Math.max(-180,Math.min(180,nativeCamera.temporalNetRotationDegrees)):null,
+                temporalMedianPeakScore:Number.isFinite(nativeCamera.temporalMedianPeakScore)
+                  ?Math.max(0,Math.min(1000000,nativeCamera.temporalMedianPeakScore)):0,
+                temporalReason:typeof nativeCamera.temporalReason==='string'
+                  ?nativeCamera.temporalReason.slice(0,120):'temporal_sequence_unavailable',
+                reason:typeof nativeCamera.reason==='string'?nativeCamera.reason.slice(0,120):'',
+                verified:false,cameraRotationVerified:false,facingDirectionAvailable:false,
+                playerIdentityVerified:false,canGuideMovement:false
+              },
+              nativeCameraRotationFrameCapturedAtMs:nativeCamera.frameCapturedAtMs
+            };
+          }
+          }
           const normalizeMapId=value=>{
             const raw=typeof value==='string'?value.trim():value;
             return typeof raw==='string'&&/^\\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))
@@ -1598,37 +1638,6 @@
                 facingDirectionAvailable:false,cameraRotationVerified:false,playerIdentityVerified:false,
                 canGuideMovement:false,
                 reason:'محور الشكل ومقارنته بدوران الخلفية والحركة النسبية تشخيصات بصرية فقط؛ لا تثبت مقدمة اللاعب أو اتجاه مواجهته.'
-              };
-            }
-            const nativeCamera=projected.cameraOrientation;
-            if(nativeCamera&&nativeCamera.frameCapturedAtMs===observation.frameCapturedAtMs&&
-              nativeCamera.captureGenerationAvailable===true&&
-              Number.isSafeInteger(nativeCamera.captureGeneration)&&nativeCamera.captureGeneration>=0&&
-              nativeCamera.captureGeneration===observation.captureGeneration&&
-              nativeCamera.mapIdentity?.mapId===identity?.mapId&&
-              nativeCamera.mapIdentity?.region===identity?.region&&
-              nativeCamera.mapIdentity?.floor===identity?.floor){
-              orientationAssessment={
-                ...orientationAssessment,
-                nativeCameraRotationCandidate:{
-                  available:nativeCamera.available===true,
-                  angleDegrees:Number.isFinite(nativeCamera.angleDegrees)?nativeCamera.angleDegrees:null,
-                  peakScore:Number.isFinite(nativeCamera.peakScore)?Math.max(0,Math.min(1000000,nativeCamera.peakScore)):0,
-                  temporalAvailable:nativeCamera.temporalAvailable===true&&nativeCamera.temporalFrameCount===3&&
-                    Number.isFinite(nativeCamera.temporalNetRotationDegrees),
-                  temporalFrameCount:Number.isSafeInteger(nativeCamera.temporalFrameCount)
-                    ?Math.max(0,Math.min(3,nativeCamera.temporalFrameCount)):0,
-                  temporalNetRotationDegrees:Number.isFinite(nativeCamera.temporalNetRotationDegrees)
-                    ?Math.max(-180,Math.min(180,nativeCamera.temporalNetRotationDegrees)):null,
-                  temporalMedianPeakScore:Number.isFinite(nativeCamera.temporalMedianPeakScore)
-                    ?Math.max(0,Math.min(1000000,nativeCamera.temporalMedianPeakScore)):0,
-                  temporalReason:typeof nativeCamera.temporalReason==='string'
-                    ?nativeCamera.temporalReason.slice(0,120):'temporal_sequence_unavailable',
-                  reason:typeof nativeCamera.reason==='string'?nativeCamera.reason.slice(0,120):'',
-                  verified:false,cameraRotationVerified:false,facingDirectionAvailable:false,
-                  playerIdentityVerified:false,canGuideMovement:false
-                },
-                nativeCameraRotationFrameCapturedAtMs:nativeCamera.frameCapturedAtMs
               };
             }
             const candidate=projected.worldHeadingCandidate;
