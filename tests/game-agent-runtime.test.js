@@ -231,6 +231,34 @@ test('rejects a minimap projection when its frame timestamp differs from the obs
   assert.equal(perception.positionAssessment.canGuideMovement,false);
 });
 
+test('rejects an OCR observation when the capture generation changes but frame URL and timestamp stay equal',async()=>{
+  const provider=makeProvider();
+  let generation=4;
+  provider.getCaptureContextGeneration=()=>generation;
+  provider.recognizeLatestFrame=async()=>{
+    generation+=1;
+    return {text:'PLAY',script:'latin',lines:[]};
+  };
+  const runtime=createGameMindAgentRuntime({goal:'test objective',
+    provider,touchActions,getCalibration:()=>calibration,isInputArmed:()=>false
+  });
+  await assert.rejects(runtime.getAdapter().observe(),/تغيرت الشاشة أثناء تحليل OCR أو الرؤية/);
+});
+
+test('rejects a vision result when capture generation changes without a frame timestamp change',async()=>{
+  const provider=makeProvider();
+  let generation=9;
+  provider.getCaptureContextGeneration=()=>generation;
+  provider.analyzeLatestFrame=async()=>{
+    generation+=1;
+    return 'وصف مرئي محلي';
+  };
+  const runtime=createGameMindAgentRuntime({goal:'test objective',
+    provider,touchActions,getCalibration:()=>calibration,isInputArmed:()=>false,useVision:true
+  });
+  await assert.rejects(runtime.getAdapter().observe(),/تغيرت الشاشة أثناء تحليل OCR أو الرؤية/);
+});
+
 test('retries observation when the screen changes during OCR and returns a matching frame', async () => {
   const provider = makeProvider();
   const frames = [
