@@ -303,6 +303,10 @@ test('world position projection is displayed as read-only diagnostics and never 
   assert.ok(block.includes('result.y.toFixed(2)'));
   assert.ok(block.includes('إسقاط هندسي غير مؤكّد'));
   assert.ok(block.includes('ليس موقعاً موثوقاً ولا يوجّه الحركة'));
+  assert.ok(block.includes('result.cameraOrientation'));
+  assert.ok(block.includes('تحليل دوران قطاع الرؤية'));
+  assert.ok(block.includes('لا يحدد اتجاه مواجهة اللاعب'));
+  assert.ok(block.includes('جميع النتائج تشخيصية فقط ولا تسمح بالحركة'));
   assert.ok(!block.includes('executeCalibratedGenshinAction'));
   assert.ok(!block.includes('dispatch('));
   assert.ok(html.includes('onObservation:observation=>{window.latestGenshinMinimapObservation=observation;window.renderGenshinPositionProjection&&window.renderGenshinPositionProjection()}'));
