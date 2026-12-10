@@ -37,7 +37,7 @@ object GenshinMapPackArchiveImporter {
 
     /** Caller owns the returned OpenCV Mats and must close them when no longer needed. */
     @Throws(IOException::class)
-    fun importZip(context: Context, source: Uri): GenshinMinimapTemplateMatcher.LoadedMapAssets {
+    fun importZip(context: Context, source: Uri): GenshinMapAssetLoader.LoadedMapAssets {
         val root = File(context.filesDir, "genshin-map-packs")
         if (!root.exists() && !root.mkdirs()) throw IOException("Cannot create private map storage")
         val staging = File(root, "import-${System.nanoTime()}")
@@ -45,7 +45,7 @@ object GenshinMapPackArchiveImporter {
         val backup = File(root, "previous")
         if (!staging.mkdir()) throw IOException("Cannot create map import staging directory")
 
-        var validated: GenshinMinimapTemplateMatcher.LoadedMapAssets? = null
+        var validated: GenshinMapAssetLoader.LoadedMapAssets? = null
         try {
             val input = context.contentResolver.openInputStream(source)
                 ?: throw IOException("Cannot open selected ZIP file")
