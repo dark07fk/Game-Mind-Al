@@ -1416,6 +1416,12 @@
             throw new Error('تغيّرت هوية الخريطة أثناء التحقق؛ أُبطل تأكيد المؤشر.');
           const currentFrameTime = currentSnapshot && Number(currentSnapshot.capturedAtMs);
           const markerFrameTime = Number(trackedMarker && trackedMarker.latestFrameCapturedAtMs);
+          const analyzedGenerationAvailable=latestTrackingResult.captureGenerationAvailable===true;
+          const currentGenerationAvailable=currentSnapshot.captureGeneration!==undefined;
+          if(analyzedGenerationAvailable!==currentGenerationAvailable||
+            (analyzedGenerationAvailable&&(!Number.isSafeInteger(latestTrackingResult.captureGeneration)||
+              latestTrackingResult.captureGeneration<0||currentSnapshot.captureGeneration!==latestTrackingResult.captureGeneration)))
+            throw new Error('تغيّرت جلسة التقاط الشاشة منذ تحليل المؤشر؛ أعد التحليل قبل التأكيد.');
           if (!Number.isFinite(currentFrameTime) || !Number.isFinite(markerFrameTime) ||
               currentFrameTime !== markerFrameTime ||
               currentSnapshot.dataUrl !== latestTrackingResult.previewDataUrl)
