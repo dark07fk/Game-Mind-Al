@@ -404,14 +404,29 @@
     };
   }
 
-  function summarizeEnemyCombatSequence(frameResults) {
+  function summarizeEnemyCombatSequence(frameResults,{maxFrameGapMs=750}={}) {
+    const unavailable={opponentCount:null,stableAcrossFrames:false,verified:false,canGuideCombat:false};
     if(!Array.isArray(frameResults)||frameResults.length<3)
-      return {status:'insufficient_frames',framesUsed:Array.isArray(frameResults)?frameResults.length:0,
-        opponentCount:null,stableAcrossFrames:false,verified:false,canGuideCombat:false};
+      return {status:'insufficient_frames',framesUsed:Array.isArray(frameResults)?frameResults.length:0,...unavailable};
+    if(!Number.isFinite(maxFrameGapMs)||maxFrameGapMs<=0||maxFrameGapMs>5000)
+      return {status:'invalid_frame_gap_limit',framesUsed:frameResults.length,...unavailable};
     const ordered=frameResults.every((frame,index)=>frame&&Number.isFinite(frame.capturedAtMs)&&
       (index===0||frame.capturedAtMs>frameResults[index-1].capturedAtMs));
-    if(!ordered)return {status:'invalid_frame_sequence',framesUsed:frameResults.length,
-      opponentCount:null,stableAcrossFrames:false,verified:false,canGuideCombat:false};
+    if(!ordered)return {status:'invalid_frame_sequence',framesUsed:frameResults.length,...unavailable};
+    const gaps=frameResults.slice(1).map((frame,index)=>frame.capturedAtMs-frameResults[index].capturedAtMs);
+    if(gaps.some(gap=>gap>maxFrameGapMs))
+      return {status:'stale_frame_sequence',framesUsed:frameResults.length,...unavailable};
+    const generationFields=frameResults.map(frame=>Object.prototype.hasOwnProperty.call(frame,'captureGeneration'));
+    if(generationFields.some(Boolean)&&!generationFields.every(Boolean))
+      return {status:'invalid_capture_generation_sequence',framesUsed:frameResults.length,...unavailable};
+    const generations=frameResults.map(frame=>frame.captureGeneration);
+    if(generationFields.every(Boolean)){
+      const allLegacy=generations.every(value=>value===null);
+      if(!allLegacy&&generations.some(value=>!Number.isSafeInteger(value)||value<0))
+        return {status:'invalid_capture_generation_sequence',framesUsed:frameResults.length,...unavailable};
+      if(!allLegacy&&generations.some(value=>value!==generations[0]))
+        return {status:'capture_generation_changed',framesUsed:frameResults.length,...unavailable};
+    }
     const frameTexts=frameResults.map(frame=>Array.isArray(frame.lines)
       ?frame.lines.map(line=>line&&typeof line.text==='string'?line.text:'').join('\n'):'');
     const assessments=frameTexts.map(text=>assessEnemyCombatState(text,{bars:[]}));
