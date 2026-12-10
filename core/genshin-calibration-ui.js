@@ -1360,28 +1360,22 @@
             maxAgeMs:1500
           });
           if (!observation.available) throw new Error(observation.reason || 'تعذر إنشاء الرصد.');
-          const latestDetectorCorroboration=Array.isArray(latestTrackingResult?.detectorCorroboration)
-            ?latestTrackingResult.detectorCorroboration[latestTrackingResult.detectorCorroboration.length-1]:null;
-          const corroborationCenter=latestDetectorCorroboration?.center;
-          const selectedMarkerDistance=corroborationCenter&&confirmed.center&&
-            [corroborationCenter.x,corroborationCenter.y,confirmed.center.x,confirmed.center.y].every(Number.isFinite)
-            ?Math.hypot(corroborationCenter.x-confirmed.center.x,corroborationCenter.y-confirmed.center.y):Infinity;
-          const detectorCorroboration=latestDetectorCorroboration
-            ?Object.freeze({
-              ...latestDetectorCorroboration,
-              frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
-              selectedMarkerMatch:latestDetectorCorroboration.available===true&&
-                latestDetectorCorroboration.corroborated===true&&
-                latestDetectorCorroboration.frameCapturedAtMs===markerFrameTime&&
-                latestTrackingResult.latestCapturedAtMs===markerFrameTime&&
-                selectedMarkerDistance<=0.012,
-              selectedMarkerDistance:Number.isFinite(selectedMarkerDistance)?Number(selectedMarkerDistance.toFixed(6)):null,
-              reason:latestDetectorCorroboration.available===true&&
-                latestDetectorCorroboration.corroborated===true&&selectedMarkerDistance<=0.012
-                ?'تطابق المرشح المختار يدوياً مع اتفاق الكاشفين في الإطار نفسه؛ لا يثبت ذلك هوية اللاعب.'
-                :'لم يثبت أن المرشح المختار يدوياً هو المرشح نفسه الذي اتفق عليه الكاشفان في الإطار الحالي.'
-            })
-            :null;
+          const detectorContinuity=api.assessTrackedMarkerDetectorContinuity({
+            tracking:latestTrackingResult.tracking,
+            detectorCorroboration:latestTrackingResult.detectorCorroboration,
+            maxDistance:0.012
+          });
+          const detectorCorroboration=Object.freeze({
+            ...detectorContinuity,
+            frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
+            selectedMarkerMatch:detectorContinuity.available===true&&
+              detectorContinuity.selectedMarkerMatch===true&&
+              detectorContinuity.frameCapturedAtMs===markerFrameTime&&
+              latestTrackingResult.latestCapturedAtMs===markerFrameTime,
+            reason:detectorContinuity.available===true
+              ?'تطابق مسار المرشح المختار مع اتفاق الكاشفين في كل الإطارات؛ لا يثبت ذلك هوية اللاعب.'
+              :detectorContinuity.reason
+          });
           const orientationDiagnostics=latestTrackingResult?{
             frameCapturedAtMs:latestTrackingResult.latestCapturedAtMs,
             frameCount:latestTrackingResult.frameCount,
