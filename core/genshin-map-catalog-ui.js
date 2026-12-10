@@ -127,7 +127,7 @@
       const result=await store.importData(doc);
       await render();
       if(mapViewer&&sourceFiles.meta&&Number(sourceFiles.meta.mapId)===Number(map.id)){mapViewer.setMeta(sourceFiles.meta,map.slug);mapViewer.setMarkers(await store.list());}
-      status.textContent='اكتمل استيراد '+map.name+' / '+(sourceFiles.areas.find(x=>Number(x.id)===areaId)?.name||areaId)+': أضيف '+result.added+' موقع، وتُرك '+result.duplicates+' مكرر. الإجمالي '+result.total+'.';
+      status.textContent='اكتمل استيراد '+map.name+' / '+(sourceFiles.areas.find(x=>Number(x.id)===areaId)?.name||areaId)+': أضيف '+result.added+' موقع، وحُدّث '+result.updated+' موقع موجود مع الحفاظ على حالات التقدم. الإجمالي '+result.total+'.';
     }catch(error){status.textContent='لم يكتمل الاستيراد: '+(error.message||'خطأ غير معروف');}
   };
   (async()=>{
