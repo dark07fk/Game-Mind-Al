@@ -243,6 +243,15 @@ class GenshinMinimapFramePipeline(
                         grayMap = layer.grayMap,
                     )
                 }
+                // Camera-sector tracking is independent of map-position matching:
+                // a failed player-position candidate must not suppress fresh camera evidence.
+                val cameraOrientation = GenshinCameraOrientation.estimate(it.minimapBgr)
+                val cameraSequence = recordCameraOrientationFrame(
+                    cameraOrientation,
+                    snapshot.capturedAtMs,
+                    context.expectedCaptureGeneration,
+                    identity,
+                )
                 val candidate = featureMatcher.match(
                     minimapBgr = it.minimapBgr,
                     minimapMask = it.minimapMask,
@@ -253,18 +262,11 @@ class GenshinMinimapFramePipeline(
                 )
                 if (!candidate.available) {
                     recentCandidates.clear()
-                    recentCameraOrientations.clear()
-                    return unavailable(candidate.reason)
+                    return unavailable(candidate.reason).copy(
+                        cameraOrientation = cameraOrientation,
+                        cameraOrientationSequence = cameraSequence,
+                    )
                 }
-                // Estimate the minimap view-sector on every fresh frame, independently
-                // from player-position matching. Keep only a same-session temporal trace.
-                val cameraOrientation = GenshinCameraOrientation.estimate(it.minimapBgr)
-                val cameraSequence = recordCameraOrientationFrame(
-                    cameraOrientation,
-                    snapshot.capturedAtMs,
-                    context.expectedCaptureGeneration,
-                    identity,
-                )
                 val consensus = recordCandidateFrame(
                     candidate,
                     snapshot.capturedAtMs,
