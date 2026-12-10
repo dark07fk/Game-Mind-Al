@@ -2086,6 +2086,7 @@ test('compares a user-confirmed manual movement reference with a world heading c
     worldHeadingCandidate:{available:true,verified:false,worldDirectionVector:{x:1,y:0},
       mapId:'2',region:'Mondstadt',floor:'Ground',frameCapturedAtMs:12000},
     movementReference:{kind:'user_guided_manual_movement',confirmedByUser:true,
+      movementIntent:'forward',coordinateSource:'user_entered_from_world_map',
       startedAtMs:12000,endedAtMs:14000,
       startWorldPosition:{x:10,y:20},endWorldPosition:{x:15,y:20},
       mapId:'2',region:'Mondstadt',floor:'Ground'},
