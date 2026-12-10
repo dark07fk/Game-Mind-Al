@@ -840,6 +840,9 @@ class GameMindJsBridge(
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
+        // Closing any bridge revokes native input authorization as well as JS access.
+        // This keeps model replacement, Activity teardown, and error paths fail-closed.
+        try { inputDisarmProvider() } catch (_: Exception) { /* remain fail-closed */ }
         val backendsToClose = synchronized(ocrLifecycleLock) {
             val backends = synchronized(ocrBackends) { ocrBackends.values.toSet() }
             retiredOcrBackends.addAll(backends)
