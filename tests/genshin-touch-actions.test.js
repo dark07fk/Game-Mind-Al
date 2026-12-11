@@ -207,28 +207,38 @@ test('compiles movement and camera as one simultaneous two-pointer Android gestu
 test('treats climbing and ledge traversal as movement states, not standalone buttons', () => {
   const api = require('../core/genshin-touch-actions');
   const safe = {
-    state: 'climbing', consensusReady: true, frameAgeMs: 120,
+    state: 'climbing', consensusReady: true,
+    frameEvidence: [1000, 1100, 1200].map(frameCapturedAtMs => ({ frameCapturedAtMs, captureGeneration: 4 })),
     captureGeneration: 4, staminaRatio: 0.8, staminaStatus: 'high', staminaTrend: 'approximately_stable'
   };
-  assert.equal(api.assessTraversalSafety(safe).accepted, true);
-  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: safe }, calibration).accepted, true);
-  assert.equal(compile({ type: 'move_and_camera', x: 0, y: -1, dx: 0.2, dy: 0, durationMs: 400, traversalContext: safe }, calibration).accepted, true);
+  const options = { currentCaptureGen: 4, nowMs: 1320, requireTraversal: true };
+  assert.equal(api.assessTraversalSafety(safe, options).accepted, true);
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: safe }, calibration, options).accepted, true);
+  assert.equal(compile({ type: 'move_and_camera', x: 0, y: -1, dx: 0.2, dy: 0, durationMs: 400, traversalContext: safe }, calibration, options).accepted, true);
   assert.equal(compile({ type: 'tap_button', button: 'climb' }, calibration).accepted, false);
 });
 
-test('blocks traversal movement when visual evidence is stale or stamina reserve is unsafe', () => {
+test('blocks traversal movement when frame evidence is stale, mismatched, or stamina is unsafe', () => {
   const safe = {
-    state: 'wall_contact', consensusReady: true, frameAgeMs: 120,
+    state: 'wall_contact', consensusReady: true,
+    frameEvidence: [1000, 1100, 1200].map(frameCapturedAtMs => ({ frameCapturedAtMs, captureGeneration: 4 })),
     captureGeneration: 4, staminaRatio: 0.8, staminaStatus: 'high', staminaTrend: 'approximately_stable'
   };
-  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, frameAgeMs: 1501 } }, calibration).reason,
-    'traversal_visual_evidence_stale_or_unverified');
-  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, consensusReady: false } }, calibration).reason,
-    'traversal_visual_evidence_stale_or_unverified');
-  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, staminaRatio: 0.2 } }, calibration).reason,
+  const options = { currentCaptureGen: 4, nowMs: 1320, requireTraversal: true };
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: safe }, calibration,
+    { ...options, nowMs: 2701 }).reason, 'traversal_visual_evidence_stale_or_unverified');
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: safe }, calibration,
+    { ...options, currentCaptureGen: 5 }).reason, 'traversal_visual_evidence_stale_or_unverified');
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: {
+    ...safe, frameEvidence: safe.frameEvidence.map((frame,index) => index === 2 ? { ...frame, frameCapturedAtMs: 1400 } : frame)
+  } }, calibration, options).reason, 'traversal_visual_evidence_stale_or_unverified');
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, consensusReady: false } }, calibration, options).accepted, false);
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, staminaRatio: 0.2 } }, calibration, options).reason,
     'traversal_stamina_reserve_insufficient_or_uncertain');
-  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, staminaTrend: 'decreasing' } }, calibration).accepted, false);
-  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, state: 'unknown' } }, calibration).accepted, false);
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, staminaTrend: 'decreasing' } }, calibration, options).accepted, false);
+  assert.equal(compile({ type: 'move_vector', x: 0, y: -1, traversalContext: { ...safe, state: 'unknown' } }, calibration, options).accepted, false);
+  assert.equal(require('../core/genshin-touch-actions').assessTraversalSafety(null, options).accepted, true);
+  assert.equal(require('../core/genshin-touch-actions').assessTraversalSafety(null, { ...options, requireTraversal: true }).accepted, false);
 });
 
 test('keeps ordinary calibrated movement unchanged when no traversal state is reported', () => {
@@ -238,13 +248,15 @@ test('keeps ordinary calibrated movement unchanged when no traversal state is re
 test('accepts runtime traversal consensus schema only with fresh three-frame climbing evidence and safe stamina', () => {
   const api = require('../core/genshin-touch-actions');
   const safe = {
-    state: 'climbing', consensusReady: true, frameAgeMs: 240,
+    state: 'climbing', consensusReady: true,
+    frameEvidence: [1000, 1100, 1200].map(frameCapturedAtMs => ({ frameCapturedAtMs, captureGeneration: 8 })),
     captureGeneration: 8, staminaRatio: 0.72, staminaStatus: 'high',
     staminaTrend: 'approximately_stable'
   };
-  assert.equal(api.assessTraversalSafety(safe).accepted, true);
-  assert.equal(api.assessTraversalSafety({ ...safe, consensusReady: false }).accepted, false);
-  assert.equal(api.assessTraversalSafety({ ...safe, staminaStatus: 'low' }).accepted, false);
-  assert.equal(api.assessTraversalSafety({ ...safe, staminaTrend: 'decreasing' }).accepted, false);
-  assert.equal(api.assessTraversalSafety({ ...safe, frameAgeMs: 1501 }).accepted, false);
+  const options = { currentCaptureGen: 8, nowMs: 1240, requireTraversal: true };
+  assert.equal(api.assessTraversalSafety(safe, options).accepted, true);
+  assert.equal(api.assessTraversalSafety({ ...safe, consensusReady: false }, options).accepted, false);
+  assert.equal(api.assessTraversalSafety({ ...safe, staminaStatus: 'low' }, options).accepted, false);
+  assert.equal(api.assessTraversalSafety({ ...safe, staminaTrend: 'decreasing' }, options).accepted, false);
+  assert.equal(api.assessTraversalSafety({ ...safe, captureGeneration: 9 }, options).accepted, false);
 });
