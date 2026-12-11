@@ -2382,6 +2382,58 @@ test('minimap identity readiness requires calibrated map, region, floor, and a f
 
 
 
+
+test('recognizes distinct walking, running, sprinting, jumping, falling, landing, and gliding visual states without authorizing input', () => {
+  const { parseTraversalVisionAssessment, assessTraversalTemporalConsensus } = require('../core/game-agent-runtime');
+  const cases = [
+    ['walking','walking_candidate'],
+    ['running','running_candidate'],
+    ['sprinting','sprinting_candidate'],
+    ['jumping','jumping_candidate'],
+    ['falling','falling_candidate'],
+    ['landing','landing_transition_candidate'],
+    ['gliding','gliding_candidate']
+  ];
+  for (const [mode, expectedState] of cases) {
+    const frames = [1000,1200,1400].map(at => parseTraversalVisionAssessment(JSON.stringify({
+      schemaVersion:1,sceneSummary:`Visible ${mode} state`,movementMode:mode,
+      climbableSurface:'uncertain',surfaceContact:'uncertain',staminaStatus:'high',
+      staminaFraction:0.8,ledgeState:'no_ledge',evidence:`Clear visual evidence of ${mode}`
+    }),at,9));
+    assert.ok(frames.every(frame=>frame.status==='visual_traversal_candidate_unverified'),mode);
+    const temporal=assessTraversalTemporalConsensus(frames);
+    const classified=classifyTraversalMovementState(temporal);
+    assert.equal(classified.state,expectedState,mode);
+    assert.equal(classified.canGuideMovement,false,mode);
+    assert.equal(classified.verified,false,mode);
+    if(mode==='landing') {
+      assert.equal(classified.transitionCandidate,true);
+      assert.equal(assessTraversalSafetyPolicy(temporal,classified).decision,'pause_during_transition');
+    } else {
+      assert.equal(classified.stable,true,mode);
+      assert.equal(classified.transitionCandidate,false,mode);
+    }
+  }
+});
+
+test('running-to-sprinting changes are preserved as transitions and require a pause', () => {
+  const { parseTraversalVisionAssessment, assessTraversalTemporalConsensus } = require('../core/game-agent-runtime');
+  const frames = ['running','sprinting','running'].map((mode,index) =>
+    parseTraversalVisionAssessment(JSON.stringify({
+      schemaVersion:1,sceneSummary:'Visible locomotion state',movementMode:mode,
+      climbableSurface:'uncertain',surfaceContact:'uncertain',staminaStatus:'high',
+      staminaFraction:0.8,ledgeState:'no_ledge',evidence:'Visible player locomotion'
+    }),1000+index*200,12));
+  const temporal=assessTraversalTemporalConsensus(frames);
+  const classified=classifyTraversalMovementState(temporal);
+  assert.equal(classified.state,'movement_transition_candidate');
+  assert.deepEqual(classified.transitionPath,['running','sprinting','running']);
+  assert.equal(classified.transitionCandidate,true);
+  assert.equal(assessTraversalSafetyPolicy(temporal,classified).decision,'pause_during_transition');
+  assert.equal(classified.canGuideMovement,false);
+});
+
+
 test('classifies ledge approach and clearance as traversal transitions requiring a pause', () => {
   const approach = classifyTraversalMovementState({
     framesUsed:3,
