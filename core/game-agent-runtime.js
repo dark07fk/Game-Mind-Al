@@ -716,7 +716,7 @@
       return unavailable('نتيجة الرؤية ليست JSON مطابقاً لمخطط الحركة؛ لا يمكن اعتمادها.');
     }
     const enums = {
-      movementMode: ['grounded', 'climbing', 'airborne', 'swimming', 'unknown'],
+      movementMode: ['grounded', 'walking', 'running', 'sprinting', 'climbing', 'jumping', 'falling', 'landing', 'airborne', 'swimming', 'gliding', 'unknown'],
       climbableSurface: ['yes', 'no', 'uncertain'],
       surfaceContact: ['contact', 'not_contact', 'uncertain'],
       staminaStatus: ['high', 'medium', 'low', 'critical', 'not_visible', 'uncertain'],
@@ -1005,7 +1005,7 @@
         ledgeTransitionStatus:temporal.ledgeTransitionStatus || 'unspecified',
         reason:'رُصد انتقال محتمل عند حافة؛ أوقف الحركة مؤقتاً وأعد الرصد قبل متابعة المسار.'};
     }
-    const allowedModes = new Set(['grounded','climbing','airborne','swimming']);
+    const allowedModes = new Set(['grounded','walking','running','sprinting','climbing','jumping','falling','landing','airborne','swimming','gliding']);
     const observedModes = Array.isArray(temporal.observedMovementModes)
       ? temporal.observedMovementModes.filter(mode => allowedModes.has(mode)) : [];
     const transitionPath = observedModes.filter((mode,index) => index === 0 || mode !== observedModes[index - 1]);
@@ -1023,12 +1023,24 @@
     if (temporal.status === 'repeated_grounded_visual_candidate' && temporal.movementMode === 'grounded')
       return {...base,state:'grounded_candidate',stable:true,
         reason:'حركة أرضية مرصودة بصرياً؛ لا تمنح تصريحاً للحركة.'};
-    if (temporal.status === 'repeated_mode_candidate' && temporal.movementMode === 'airborne')
-      return {...base,state:'airborne_candidate',stable:true,
-        reason:'حالة هوائية مرصودة بصرياً؛ لا تستنتج الهبوط أو نجاح القفز دون دليل إضافي.'};
-    if (temporal.status === 'repeated_mode_candidate' && temporal.movementMode === 'swimming')
-      return {...base,state:'swimming_candidate',stable:true,
-        reason:'حالة سباحة مرصودة بصرياً؛ لا تستنتج عمق الماء أو سلامة المسار.'};
+    if (temporal.status === 'repeated_mode_candidate') {
+      const stableStates = {
+        walking:['walking_candidate','حالة مشي مرصودة بصرياً؛ لا تمنح إذناً بالحركة.'],
+        running:['running_candidate','حالة جري مرصودة بصرياً؛ لا تمنح إذناً بالحركة.'],
+        sprinting:['sprinting_candidate','حالة ركض سريع مرصودة بصرياً؛ لا تمنح إذناً بالحركة.'],
+        jumping:['jumping_candidate','حالة قفز مرصودة بصرياً؛ لا تثبت نجاح القفز أو مسار الهبوط.'],
+        falling:['falling_candidate','حالة سقوط مرصودة بصرياً؛ لا تستنتج نقطة الهبوط.'],
+        gliding:['gliding_candidate','حالة طيران شراعي مرصودة بصرياً؛ لا تثبت الارتفاع أو سلامة المسار.'],
+        airborne:['airborne_candidate','حالة هوائية مرصودة بصرياً؛ لا تستنتج الهبوط أو نجاح القفز دون دليل إضافي.'],
+        swimming:['swimming_candidate','حالة سباحة مرصودة بصرياً؛ لا تستنتج عمق الماء أو سلامة المسار.']
+      };
+      if (temporal.movementMode === 'landing')
+        return {...base,state:'landing_transition_candidate',transitionCandidate:true,
+          reason:'رُصدت حالة هبوط محتملة؛ أوقف الإدخال وأعد الرصد قبل متابعة الحركة.'};
+      const candidate = stableStates[temporal.movementMode];
+      if (candidate)
+        return {...base,state:candidate[0],stable:true,reason:candidate[1]};
+    }
     return base;
   }
   function assessTraversalSafetyPolicy(temporal, movementState) {
