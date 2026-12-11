@@ -7,7 +7,6 @@ import com.paddle.ocr.util.OpenCVUtils
 import org.opencv.android.Utils
 import org.opencv.core.Core
 import org.opencv.core.Mat
-import org.opencv.core.Point
 import org.opencv.imgproc.Imgproc
 import kotlin.math.ceil
 import kotlin.math.floor
