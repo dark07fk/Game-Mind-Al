@@ -971,6 +971,10 @@
       framesUsed: 3,
       firstFrameCapturedAtMs: first.frameCapturedAtMs,
       lastFrameCapturedAtMs: last.frameCapturedAtMs,
+      frameEvidence: frames.map(frame => ({
+        frameCapturedAtMs: frame.frameCapturedAtMs,
+        captureGeneration: frame.captureGeneration
+      })),
       captureGeneration: first.captureGeneration,
       movementMode: sameMode ? first.movementMode : 'unknown',
       observedMovementModes: frames.map(frame => frame.movementMode),
@@ -2225,7 +2229,7 @@
         consensusReady: temporal?.status === 'repeated_climbing_visual_candidate' &&
           temporal?.framesUsed === 3 && temporal?.movementMode === 'climbing' &&
           temporal?.climbableSurface === 'yes' && temporal?.surfaceContact === 'contact',
-        frameAgeMs: Number(provider.getMonotonicTimeMs?.()) - Number(temporal?.lastFrameCapturedAtMs),
+        frameEvidence: temporal?.frameEvidence,
         captureGeneration: temporal?.captureGeneration,
         staminaRatio: temporal?.staminaFraction,
         staminaStatus: temporal?.staminaStatus,
@@ -2233,7 +2237,12 @@
       } : undefined;
       const dispatchAction = traversalContext && ['move_vector','move_and_camera'].includes(action.type)
         ? { ...action, traversalContext } : action;
-      const result = touchActions.dispatch(dispatchAction, getCalibration(), provider);
+      const dispatchOptions = {
+        currentCaptureGen: Number(provider.getCaptureContextGeneration?.()),
+        nowMs: Number(provider.getMonotonicTimeMs?.()),
+        requireTraversal: !!traversalContext && ['move_vector','move_and_camera'].includes(action.type)
+      };
+      const result = touchActions.dispatch(dispatchAction, getCalibration(), provider, dispatchOptions);
       if (!result.accepted || result.dispatched !== true) {
         try{onInputDisarm();}catch(_){}
         lastActionFeedback={status:'gesture_dispatch_rejected',
