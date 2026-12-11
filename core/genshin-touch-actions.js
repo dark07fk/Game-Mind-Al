@@ -59,18 +59,38 @@
     return magnitude > 1 ? { x: x / magnitude, y: y / magnitude } : { x, y };
   }
 
-  function assessTraversalSafety(context) {
+  function hasValidThreeFrames(frames, currentCaptureGen, nowMs) {
+    if (!Number.isSafeInteger(currentCaptureGen) || currentCaptureGen < 0 ||
+        !Number.isSafeInteger(nowMs) || nowMs < 0 ||
+        !Array.isArray(frames) || frames.length !== 3) return false;
+    if (!frames.every(frame => frame && typeof frame === 'object' &&
+        Number.isSafeInteger(frame.captureGeneration) && frame.captureGeneration === currentCaptureGen &&
+        Number.isSafeInteger(frame.frameCapturedAtMs) && frame.frameCapturedAtMs >= 0)) return false;
+    const times = frames.map(frame => frame.frameCapturedAtMs);
+    return times[0] < times[1] && times[1] < times[2] &&
+      times[2] <= nowMs && nowMs - times[0] <= 1500;
+  }
+
+  function assessTraversalSafety(context, options = {}) {
+    const requireTraversal = options.requireTraversal === true;
     if (context === undefined || context === null) {
-      return { accepted: true, required: false, reason: null };
+      return requireTraversal
+        ? { accepted: false, required: true, reason: 'missing_required_traversal_context' }
+        : { accepted: true, required: false, reason: null };
     }
     const states = new Set(['wall_contact', 'climbing', 'ledge_approach', 'ledge_transition']);
     if (!context || typeof context !== 'object' || Array.isArray(context) ||
         !states.has(context.state)) {
       return { accepted: false, required: true, reason: 'unknown_or_invalid_traversal_state' };
     }
-    if (context.consensusReady !== true ||
-        !Number.isSafeInteger(context.frameAgeMs) || context.frameAgeMs < 0 || context.frameAgeMs > 1500 ||
-        !Number.isSafeInteger(context.captureGeneration) || context.captureGeneration < 0) {
+    const currentCaptureGen = options.currentCaptureGen;
+    const nowMs = options.nowMs;
+    if (!Number.isSafeInteger(currentCaptureGen) || currentCaptureGen < 0 ||
+        !Number.isSafeInteger(nowMs) || nowMs < 0 ||
+        !Number.isSafeInteger(context.captureGeneration) ||
+        context.captureGeneration !== currentCaptureGen ||
+        !hasValidThreeFrames(context.frameEvidence, currentCaptureGen, nowMs) ||
+        context.consensusReady !== true) {
       return { accepted: false, required: true, reason: 'traversal_visual_evidence_stale_or_unverified' };
     }
     if (!Number.isFinite(context.staminaRatio) || context.staminaRatio < 0.25 ||
@@ -78,10 +98,10 @@
         !['approximately_stable', 'increasing_or_noisy'].includes(context.staminaTrend)) {
       return { accepted: false, required: true, reason: 'traversal_stamina_reserve_insufficient_or_uncertain' };
     }
-    return { accepted: true, required: true, reason: 'fresh_traversal_evidence_and_stamina_reserve' };
+    return { accepted: true, required: true, reason: 'fresh_three_frame_traversal_evidence_and_stamina_reserve' };
   }
 
-  function compile(action, calibration) {
+  function compile(action, calibration, options = {}) {
     if (!validateCalibration(calibration)) {
       return { accepted: false, reason: 'calibration_missing_or_invalid', gestures: [] };
     }
@@ -109,7 +129,7 @@
     }
 
     if (action.type === 'move_vector') {
-      const traversal = assessTraversalSafety(action.traversalContext);
+      const traversal = assessTraversalSafety(action.traversalContext, options);
       if (!traversal.accepted) return { accepted: false, reason: traversal.reason, gestures: [] };
       const vector = normalizeVector(action.x, action.y);
       const durationMs = action.durationMs === undefined ? 450 : action.durationMs;
@@ -135,7 +155,7 @@
     }
 
     if (action.type === 'move_and_camera') {
-      const traversal = assessTraversalSafety(action.traversalContext);
+      const traversal = assessTraversalSafety(action.traversalContext, options);
       if (!traversal.accepted) return { accepted: false, reason: traversal.reason, gestures: [] };
       const move = normalizeVector(action.x, action.y);
       const camera = normalizeDirection(action.dx, action.dy);
@@ -206,8 +226,8 @@
   }
 
 
-  function dispatch(action, calibration, provider) {
-    const compiled = compile(action, calibration);
+  function dispatch(action, calibration, provider, options = {}) {
+    const compiled = compile(action, calibration, options);
     if (!compiled.accepted) return compiled;
     if (!provider || typeof provider.executeGameAction !== 'function') {
       return { accepted: false, reason: 'native_input_provider_unavailable', gestures: [] };
