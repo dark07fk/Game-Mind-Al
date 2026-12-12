@@ -2104,11 +2104,22 @@
       const calibration=window.getActiveGenshinCalibration();
       if(!calibration)return {accepted:false,reason:'calibration_missing_or_invalid',gestures:[]};
       if(!nativeProvider)return {accepted:false,reason:'native_input_provider_unavailable',gestures:[]};
-      return GameMindGenshinTouch.dispatch(action,calibration,nativeProvider,{
-        currentCaptureGen:Number(nativeProvider.getCaptureContextGeneration?.()),
-        nowMs:Number(nativeProvider.getMonotonicTimeMs?.()),
-        requireTraversal:false
-      });
+      const dispatchOptions={requireTraversal:false};
+      if(action&&action.traversalContext){
+        const androidBridge=window.GameMindAndroid;
+        const getCaptureContextGeneration=androidBridge?.captureContextGeneration;
+        const getMonotonicTimeMs=nativeProvider.getMonotonicTimeMs;
+        const captureGeneration=typeof getCaptureContextGeneration==='function'
+          ?getCaptureContextGeneration.call(androidBridge):null;
+        const monotonicTimeMs=typeof getMonotonicTimeMs==='function'
+          ?getMonotonicTimeMs.call(nativeProvider):null;
+        if(!Number.isSafeInteger(captureGeneration)||captureGeneration<0||
+          !Number.isSafeInteger(monotonicTimeMs)||monotonicTimeMs<0)
+          return {accepted:false,reason:'traversal_live_capture_context_unavailable',gestures:[]};
+        dispatchOptions.currentCaptureGen=captureGeneration;
+        dispatchOptions.nowMs=monotonicTimeMs;
+      }
+      return GameMindGenshinTouch.dispatch(action,calibration,nativeProvider,dispatchOptions);
     };
 
     const hasSavedGenshinCalibration=(()=>{try{return Boolean(localStorage.getItem('game-mind-genshin-calibration-v1'))}catch(_){return false}})();
