@@ -54,6 +54,19 @@ class GenshinMinimapFeatureMatcher(
         val top: Float,
         val left: Float,
         val grayMap: Mat,
+        val orientationReference: ReferenceLayerOrientation? = null,
+    )
+
+    /** Provenance passed through from the map pack; it is never self-verified. */
+    data class ReferenceLayerOrientation(
+        val coordinateSpaceId: String,
+        val vectorX: Float,
+        val vectorY: Float,
+        val referenceSource: String,
+        val calibrationId: String,
+        val verificationMethod: String,
+        val recordedAtUtc: String?,
+        val verified: Boolean = false,
     )
 
     data class Candidate(
