@@ -504,7 +504,9 @@ test('combines OCR and multimodal vision only when enabled and keeps one matchin
   let visionCalls = 0;
   let visionPrompt = '';
   provider.recognizeLatestFrame = async () => { ocrCalls += 1; return {
-    text: 'PLAY', script: 'latin', lines: []
+    text: 'PLAY', script: 'latin', lines: [{
+      text: 'PLAY', normalizedBox: { left: 0.2, top: 0.2, right: 0.8, bottom: 0.8 }
+    }]
   }; };
   provider.analyzeLatestFrame = async (description) => {
     visionCalls += 1;
