@@ -126,6 +126,7 @@ object GenshinMapAssetLoader {
                     left = left,
                     colorMap = color,
                     grayMap = gray,
+                    orientationReference = parseOrientationReference(entry, layerId),
                 )
             }
             return LoadedMapAssets(mapId, loaded.toList())
@@ -137,6 +138,42 @@ object GenshinMapAssetLoader {
             if (error is IOException) throw error
             throw IOException("Could not load map assets", error)
         }
+    }
+
+    /** Parses optional provenance metadata; a manifest cannot self-certify it. */
+    private fun parseOrientationReference(
+        entry: JSONObject,
+        layerId: String,
+    ): GenshinMinimapTemplateMatcher.OrientationReference? {
+        if (!entry.has("orientationReference") || entry.isNull("orientationReference")) return null
+        val value = entry.optJSONObject("orientationReference")
+            ?: throw IOException("Invalid orientation reference for layer $layerId")
+        val coordinateSpaceId = value.optString("coordinateSpaceId", "").trim()
+        val vectorX = value.optDouble("vectorX", Double.NaN).toFloat()
+        val vectorY = value.optDouble("vectorY", Double.NaN).toFloat()
+        val referenceSource = value.optString("referenceSource", "").trim()
+        val calibrationId = value.optString("calibrationId", "").trim()
+        val verificationMethod = value.optString("verificationMethod", "").trim()
+        val recordedAtUtc = value.optString("recordedAtUtc", "").trim().ifEmpty { null }
+        val magnitude = kotlin.math.hypot(vectorX.toDouble(), vectorY.toDouble())
+        if (coordinateSpaceId.isEmpty() || coordinateSpaceId.length > 120 ||
+            !vectorX.isFinite() || !vectorY.isFinite() ||
+            magnitude !in 0.95..1.05 ||
+            referenceSource.isEmpty() || referenceSource.length > 500 ||
+            calibrationId.isEmpty() || calibrationId.length > 120 ||
+            verificationMethod.isEmpty() || verificationMethod.length > 160 ||
+            (recordedAtUtc != null && recordedAtUtc.length > 80)
+        ) throw IOException("Invalid orientation reference metadata for layer $layerId")
+        return GenshinMinimapTemplateMatcher.OrientationReference(
+            coordinateSpaceId = coordinateSpaceId,
+            vectorX = vectorX,
+            vectorY = vectorY,
+            referenceSource = referenceSource,
+            calibrationId = calibrationId,
+            verificationMethod = verificationMethod,
+            recordedAtUtc = recordedAtUtc,
+            verified = false,
+        )
     }
 
     private fun resolveImage(root: File, name: String): File {
