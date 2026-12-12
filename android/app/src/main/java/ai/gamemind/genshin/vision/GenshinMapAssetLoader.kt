@@ -83,6 +83,7 @@ object GenshinMapAssetLoader {
                     !top.isFinite() || !left.isFinite()
                 ) throw IOException("Invalid or duplicate metadata for layer $index")
 
+                val orientationReference = parseOrientationReference(entry, layerId)
                 val colorFile = resolveImage(root, entry.optString("colorFile", ""))
                 val grayFile = resolveImage(root, entry.optString("grayFile", ""))
                 if (colorFile == grayFile ||
@@ -126,7 +127,7 @@ object GenshinMapAssetLoader {
                     left = left,
                     colorMap = color,
                     grayMap = gray,
-                    orientationReference = parseOrientationReference(entry, layerId),
+                    orientationReference = orientationReference,
                 )
             }
             return LoadedMapAssets(mapId, loaded.toList())
