@@ -57,6 +57,7 @@ class GenshinMinimapFramePipeline(
         val candidate: GenshinMinimapFeatureMatcher.Candidate? = null,
         val cameraOrientation: GenshinCameraOrientation.Estimate? = null,
         val cameraOrientationSequence: CameraOrientationSequence? = null,
+        val orientationReference: GenshinMinimapFeatureMatcher.ReferenceLayerOrientation? = null,
     ) {
         fun toJson(): String = JSONObject().apply {
             put("available", available)
@@ -68,6 +69,20 @@ class GenshinMinimapFramePipeline(
                     .put("mapId", it.mapId)
                     .put("region", it.region)
                     .put("floor", it.floor))
+            }
+            orientationReference?.let { reference ->
+                put("orientationReference", JSONObject().apply {
+                    put("coordinateSpaceId", reference.coordinateSpaceId)
+                    put("vectorX", reference.vectorX.toDouble())
+                    put("vectorY", reference.vectorY.toDouble())
+                    put("referenceSource", reference.referenceSource)
+                    put("calibrationId", reference.calibrationId)
+                    put("verificationMethod", reference.verificationMethod)
+                    reference.recordedAtUtc?.let { put("recordedAtUtc", it) }
+                    put("verified", false)
+                    put("usableForNorthAlignment", false)
+                    put("canGuideMovement", false)
+                })
             }
             cameraOrientation?.let { orientation ->
                 put("cameraOrientation", JSONObject().apply {
@@ -241,6 +256,18 @@ class GenshinMinimapFramePipeline(
                         top = layer.top,
                         left = layer.left,
                         grayMap = layer.grayMap,
+                        orientationReference = layer.orientationReference?.let { reference ->
+                            GenshinMinimapFeatureMatcher.ReferenceLayerOrientation(
+                                coordinateSpaceId = reference.coordinateSpaceId,
+                                vectorX = reference.vectorX,
+                                vectorY = reference.vectorY,
+                                referenceSource = reference.referenceSource,
+                                calibrationId = reference.calibrationId,
+                                verificationMethod = reference.verificationMethod,
+                                recordedAtUtc = reference.recordedAtUtc,
+                                verified = false,
+                            )
+                        },
                     )
                 }
                 // Camera-sector tracking is independent of map-position matching:
@@ -283,6 +310,7 @@ class GenshinMinimapFramePipeline(
                     captureGeneration = context.expectedCaptureGeneration,
                     mapIdentity = identity,
                     candidate = consensus,
+                    orientationReference = assets.layers.firstOrNull { it.layerId == consensus.layerId }?.orientationReference,
                     cameraOrientation = cameraOrientation,
                     cameraOrientationSequence = cameraSequence,
                 )
