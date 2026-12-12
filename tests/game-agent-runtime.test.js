@@ -93,11 +93,13 @@ const calibration = { orientation:'landscape', controls:{attack:{x:0.9,y:0.7},sk
 function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', accepted = true } = {}) {
   const actions = [];
   let capturedAtMs = 100;
+  let monotonicTimeMs = 100;
   return {
     actions,
     setCapturedAtMs: value => { capturedAtMs = value; },
+    setMonotonicTimeMs: value => { monotonicTimeMs = value; },
     getLatestFrameCapturedAtMs: () => capturedAtMs,
-    getMonotonicTimeMs: () => capturedAtMs,
+    getMonotonicTimeMs: () => monotonicTimeMs,
     getLatestFrameDataUrl: () => 'data:image/jpeg;base64,ZmFrZQ==',
     recognizeLatestFrame: async () => ({
       text: 'PLAY',
@@ -115,6 +117,17 @@ function makeProvider({ plan = '{"type":"tap_button","button":"interact"}', acce
       return accepted;
     },
     waitForGestureCompletion: async () => ({ completed: true, status: 'completed' })
+  };
+}
+
+function setFrameReadSequence(provider, frames, timestamps) {
+  let frameRead = 0;
+  let timestampRead = 0;
+  provider.getLatestFrameDataUrl = () => frames[Math.min(frameRead++, frames.length - 1)];
+  provider.getLatestFrameCapturedAtMs = () => timestamps[Math.min(timestampRead++, timestamps.length - 1)];
+  return {
+    get frameReads() { return frameRead; },
+    get timestampReads() { return timestampRead; }
   };
 }
 
@@ -204,6 +217,8 @@ test('surfaces a same-frame world heading candidate as diagnostic-only evidence'
 
 test('surfaces only a same-frame manual minimap projection as unverified position evidence', async () => {
   const provider=makeProvider();
+  let captureGeneration=4;
+  provider.getCaptureContextGeneration=()=>captureGeneration;
   provider.getMinimapPositionProjection=async()=>({
     available:true,captureGenerationAvailable:true,captureGeneration:4,
     source:'manually_selected_marker_with_calibrated_transform',
@@ -276,8 +291,10 @@ test('rejects a minimap projection when its map identity differs from calibratio
 
 test('exposes marker shape and background rotation diagnostics without claiming player facing direction', async () => {
   const provider=makeProvider();
+  provider.getCaptureContextGeneration=()=>4;
   provider.getMinimapPositionProjection=async()=>({
-    available:true,mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
+    available:true,captureGenerationAvailable:true,captureGeneration:4,
+    mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
     orientationDiagnostics:{
       frameCapturedAtMs:100,captureGenerationAvailable:true,captureGeneration:4,frameCount:3,
       detectorCorroboration:{available:true,corroborated:true,selectedMarkerMatch:true,frameCapturedAtMs:100,
@@ -433,15 +450,14 @@ test('rejects a vision result when capture generation changes without a frame ti
 
 test('retries observation when the screen changes during OCR and returns a matching frame', async () => {
   const provider = makeProvider();
+  provider.getCaptureContextGeneration=()=>7;
   const frames = [
     'data:image/jpeg;base64,first',
-    'data:image/jpeg;base64,second',
-    'data:image/jpeg;base64,second',
-    'data:image/jpeg;base64,second'
+    ...Array(10).fill('data:image/jpeg;base64,second')
   ];
-  let reads = 0;
+  const timestamps = [100,100,200,200,210,210,220,220,230,230,230];
+  setFrameReadSequence(provider,frames,timestamps);
   let recognitions = 0;
-  provider.getLatestFrameDataUrl = () => frames[reads++] || frames[frames.length - 1];
   provider.recognizeLatestFrame = async () => {
     recognitions += 1;
     return { text: 'PLAY', script: 'latin', lines: [] };
@@ -451,7 +467,11 @@ test('retries observation when the screen changes during OCR and returns a match
   });
   const observation = await runtime.getAdapter().observe();
   assert.equal(observation.frame, 'data:image/jpeg;base64,second');
-  assert.equal(recognitions, 2);
+  assert.equal(observation.captureGeneration,7);
+  assert.equal(recognitions,5);
+  assert.equal(observation.combatControlSequence.framesUsed,3);
+  assert.equal(observation.combatControlSequence.captureGeneration,7);
+  assert.equal(observation.combatControlSequence.canDispatch,false);
 });
 
 test('rejects an observation if the screen keeps changing during OCR', async () => {
@@ -472,19 +492,17 @@ test('rejects an observation if the screen keeps changing during OCR', async () 
 
 test('combines OCR and multimodal vision only when enabled and keeps one matching frame', async () => {
   const provider = makeProvider();
+  provider.getCaptureContextGeneration=()=>7;
   const frames = [
     'data:image/jpeg;base64,frame-a',
     'data:image/jpeg;base64,frame-a',
-    'data:image/jpeg;base64,frame-b',
-    'data:image/jpeg;base64,frame-b',
-    'data:image/jpeg;base64,frame-b',
-    'data:image/jpeg;base64,frame-b'
+    ...Array(11).fill('data:image/jpeg;base64,frame-b')
   ];
-  let reads = 0;
+  const timestamps = [100,100,100,200,200,200,210,210,220,220,230,230,230];
+  setFrameReadSequence(provider,frames,timestamps);
   let ocrCalls = 0;
   let visionCalls = 0;
   let visionPrompt = '';
-  provider.getLatestFrameDataUrl = () => frames[reads++] || frames[frames.length - 1];
   provider.recognizeLatestFrame = async () => { ocrCalls += 1; return {
     text: 'PLAY', script: 'latin', lines: []
   }; };
@@ -502,8 +520,11 @@ test('combines OCR and multimodal vision only when enabled and keeps one matchin
   assert.equal(observation.frame, 'data:image/jpeg;base64,frame-b');
   assert.equal(perception.text, 'PLAY');
   assert.equal(perception.visual, 'تظهر أيقونة القائمة في أعلى الشاشة');
-  assert.equal(ocrCalls, 2);
+  assert.equal(ocrCalls, 5);
   assert.equal(visionCalls, 2);
+  assert.equal(observation.combatControlSequence.framesUsed,3);
+  assert.equal(observation.combatControlSequence.captureGeneration,7);
+  assert.equal(observation.combatControlSequence.canDispatch,false);
   assert.match(visionPrompt, /,"characterFacing":/);
   assert.doesNotMatch(visionPrompt, /,""characterFacing":/);
 });
@@ -1912,7 +1933,9 @@ test('requires manual re-arming and a fresh post-pause frame before resuming',as
   assert.equal(runtime.resume(),false);
   armed=true;
   assert.equal(runtime.resume(),false);
-  provider.setCapturedAtMs(5001);now=5002;
+  provider.setCapturedAtMs(5001);
+  provider.setMonotonicTimeMs(5002);
+  now=5002;
   assert.equal(runtime.resume(),true);
   await runtime.stop();
   const result=await completion;
