@@ -40,6 +40,27 @@ The coordinate metadata (`scale`, `top`, `left`) must come from the same
 map coordinate system as the supplied images; placeholder values will produce
 meaningless coordinates.
 
+
+### Optional orientation-reference metadata (schema version 1)
+
+A layer may include an optional orientationReference object. Older manifests without it remain valid. The object is provenance only and is always loaded with verified=false; a manifest cannot self-certify its own reference or enable movement.
+
+```json
+{
+  "orientationReference": {
+    "coordinateSpaceId": "source-map-coordinate-system-id",
+    "vectorX": 0.0,
+    "vectorY": -1.0,
+    "referenceSource": "documented source or calibration record",
+    "calibrationId": "independently assigned calibration identifier",
+    "verificationMethod": "description of the independent verification protocol",
+    "recordedAtUtc": "2026-01-01T00:00:00Z"
+  }
+}
+```
+
+vectorX and vectorY describe a unit direction vector in the layer's own coordinate space; they are not assumed to mean geographic north. The loader requires finite components with magnitude close to one and bounded, non-empty provenance identifiers. Values must come from a documented map source or separately supervised calibration; do not invent them. This metadata is retained on MapLayer for later review, but the current matcher and frame pipeline do not consume it to calculate heading. Player identity, camera-to-world alignment, and movement authorization remain unverified and unavailable.
+
 ## Current loader limits
 
 - Manifest: at most 64 KiB.
