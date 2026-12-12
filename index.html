@@ -159,7 +159,7 @@
       </div>
       <div class="home-status-grid">
         <div class="home-status-card"><b>حالة النظام</b><span>الواجهة جاهزة · الوظائف حسب حالة الربط</span></div>
-        <div class="home-status-card"><b>معلومات الجهاز</b><span>RAM 12 GB · Storage 256 GB</span></div>
+        <div class="home-status-card"><b>معلومات الجهاز</b><span id="homeDeviceInfo">جارٍ فحص الذاكرة والتخزين…</span></div>
       </div>
     </section>
 
@@ -1531,6 +1531,27 @@
         return info;
       }catch(error){status.textContent='تعذر الفحص: '+error.message;return false;}
     };
+    window.refreshHomeDeviceInfo=function(){
+      const element=document.getElementById("homeDeviceInfo");
+      if(!element)return false;
+      try{
+        const bridge=window.GameMindRuntime||window.GameMindAndroid;
+        if(!bridge||typeof bridge.getDeviceRuntimeInfo!=="function")
+          throw new Error("جسر معلومات Android غير متصل");
+        const info=JSON.parse(bridge.getDeviceRuntimeInfo());
+        if(info.available!==true)throw new Error("معلومات الجهاز غير متاحة");
+        const gib=value=>Number.isFinite(value)&&value>0?(value/1073741824).toFixed(1):null;
+        const ram=gib(info.totalMemoryBytes);
+        const storage=gib(info.storageTotalBytes);
+        if(!ram||!storage)throw new Error("لم تصل قياسات الذاكرة والتخزين");
+        element.textContent="RAM "+ram+" GB · التخزين الداخلي "+storage+" GB";
+        return true;
+      }catch(error){
+        element.textContent="تعذر قراءة مواصفات الجهاز: "+error.message;
+        return false;
+      }
+    };
+    window.refreshHomeDeviceInfo();
     window.analyzeGameMindVisionFrame=async function(){
       const status=document.getElementById('localVisionStatus');
       const button=document.getElementById('localVisionAnalyzeButton');
