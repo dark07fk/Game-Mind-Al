@@ -638,6 +638,13 @@ test('fails closed when multimodal vision is requested but unavailable', async (
 
 test('cancels a planned input when the live screen changes before dispatch', async () => {
   const provider = makeProvider();
+  provider.recognizeLatestFrame = async () => ({
+    text: 'PLAY\\nOpen World', script: 'latin',
+    lines: [
+      { text:'PLAY', normalizedBox:{left:0.2,top:0.2,right:0.8,bottom:0.8} },
+      { text:'Open World', normalizedBox:{left:0.2,top:0.82,right:0.8,bottom:0.94} }
+    ]
+  });
   const originalGenerate = provider.generateText;
   provider.generateText = async (...args) => {
     const plan = await originalGenerate(...args);
@@ -2037,6 +2044,13 @@ test('disarms input when screen calibration changes before dispatch', async () =
 
 test('disarms input when the live screen changes after planning', async () => {
   const provider = makeProvider();
+  provider.recognizeLatestFrame = async () => ({
+    text: 'PLAY\\nOpen World', script: 'latin',
+    lines: [
+      { text:'PLAY', normalizedBox:{left:0.2,top:0.2,right:0.8,bottom:0.8} },
+      { text:'Open World', normalizedBox:{left:0.2,top:0.82,right:0.8,bottom:0.94} }
+    ]
+  });
   let frame = 'data:image/jpeg;base64,ZmFrZQ==';
   provider.getLatestFrameDataUrl = () => frame;
   let armed = true;
