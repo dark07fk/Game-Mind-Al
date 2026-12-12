@@ -1480,7 +1480,7 @@
     window._resolveGameMindVoiceInstall=function(payload){
       const data=typeof payload==="string"?JSON.parse(payload):payload;
       const pending=nativeVoiceInstalls.get(data.requestId);if(!pending)return;
-      nativeVoiceInstalls.delete(data.requestId);pending.forEach(waiter=>waiter.resolve(data));
+      nativeVoiceInstalls.delete(data.requestId);pending.resolve(data);
     };
     window._rejectGameMindVoiceInstall=function(payload){
       const data=typeof payload==="string"?JSON.parse(payload):payload;
@@ -1637,7 +1637,7 @@
       const pending=nativeUpdateDownloads.get(data.requestId);if(!pending)return;
       nativeUpdateDownloads.delete(data.requestId);
       if(activeNativeUpdateRequest===data.requestId)activeNativeUpdateRequest=null;
-      pending.forEach(waiter=>waiter.resolve(data));
+      pending.resolve(data);
     };
     window._rejectGameMindUpdateDownload=function(payload){
       const data=typeof payload==="string"?JSON.parse(payload):payload;
