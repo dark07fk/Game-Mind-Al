@@ -73,6 +73,8 @@
     .manager-card b{display:block;font-size:13px;margin-bottom:6px}
     .manager-card p{font-size:12px;color:var(--muted);line-height:1.7;margin:5px 0}
     .manager-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+    .button-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .button-row .small-btn{flex:1;min-width:110px;margin-top:0}
     .manager-actions button{flex:1;min-width:90px}
     .manager-status{font-size:12px;color:var(--accent);margin-top:8px;overflow-wrap:anywhere}
     .manager-field{display:block;margin:9px 0 4px;color:var(--muted);font-size:12px}
@@ -321,7 +323,6 @@
         <button class="primary" type="button" onclick="addGenshinQuest()">إضافة إلى فهرس المهام</button>
         <p class="manager-status" id="genshinQuestStatus" role="status">الفهرس محلي على هذا الجهاز.</p>
       </div>
-      <div class="info-card">
       <div class="info-card">
         <b>استيراد فهرس عناوين المهام</b>
         <p class="notice">يمكن استيراد ملف JSON من مصدر البيانات الخارجي. سيُحفظ المعرّف والعنوان فقط؛ لا تُنسخ الحوارات، ولا يُخمن نوع المهمة أو فصلها أو متطلباتها. ستظهر المهام الجديدة كـ«غير مصنفة» حتى تراجعها.</p>
@@ -623,11 +624,12 @@
     const updateLab=GameMindUpdateLab.createUpdateLab({
       onChange:()=>persistUpdateLabPending(),
       verify:async({payload,expectedSha256})=>{
-        if(!crypto||!crypto.subtle)throw new Error("Web Crypto غير متاح؛ لا يمكن التحقق على هذا السياق.");
+        if(typeof globalThis.crypto==="undefined"||!globalThis.crypto.subtle)
+          throw new Error("Web Crypto غير متاح؛ لا يمكن التحقق على هذا السياق.");
         const bytes=new TextEncoder().encode(payload);
-        const digest=await crypto.subtle.digest("SHA-256",bytes);
+        const digest=await globalThis.crypto.subtle.digest("SHA-256",bytes);
         const actual=[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");
-        return actual===expectedSha256;
+        return actual===String(expectedSha256||"").trim().toLowerCase();
       },
       apply:async({id,version,sha256})=>{
         const approvals=JSON.parse(localStorage.getItem("game-mind-approved-updates-v1")||"[]");
@@ -647,6 +649,26 @@
     let inputReadinessMonitor=null;
     let nativeProviderGeneration=0;
     let gameMindAgentVisionEnabled=false;
+    // These tools are registered before the model connects, so their functions
+    // must exist independently of connectGameMindModel().
+    window.inspectGameMindAccessibility=()=>{
+      if(!window.GameMindAndroid||typeof window.GameMindAndroid.getVisibleAccessibilityElements!=='function')
+        throw new Error('جسر Accessibility غير متصل');
+      const snapshot=JSON.parse(window.GameMindAndroid.getVisibleAccessibilityElements());
+      if(!snapshot.available)throw new Error('نافذة اللعبة غير متاحة أو التحكم غير مسلح');
+      return snapshot;
+    };
+    window.clickGameMindAccessibilityElement=label=>{
+      if(!gameMindInputArmed||window.GameMindAndroid?.isInputReady?.()!==true)
+        throw new Error('خدمة التحكم غير متصلة أو تحتاج إلى تفعيل يدوي جديد');
+      if(typeof label!=='string'||!label.trim()||label.length>160)
+        throw new Error('اسم العنصر غير صالح');
+      if(!window.GameMindAndroid||typeof window.GameMindAndroid.clickUniqueAccessibilityLabel!=='function')
+        throw new Error('جسر Accessibility غير متصل');
+      const result=JSON.parse(window.GameMindAndroid.clickUniqueAccessibilityLabel(label));
+      if(!result.success)throw new Error('لم يتم النقر: '+result.reason);
+      return result;
+    };
     const stopInputReadinessMonitor=()=>{if(inputReadinessMonitor!==null){clearInterval(inputReadinessMonitor);inputReadinessMonitor=null;}};
     const startInputReadinessMonitor=()=>{
       stopInputReadinessMonitor();
@@ -681,14 +703,26 @@
         :'الرؤية داخل الوكيل متوقفة؛ يستخدم الوكيل OCR فقط.';
       return gameMindAgentVisionEnabled;
     };
-    window.connectGameMindModel=function(){
+    window.connectGameMindModel=async function(){
       if(!window.GameMindAndroid||!window.GameMindNativeProvider||!window.GameMindAIAdapter)return false;
-      // Fence the previous session before replacing any shared connection state.
+      // Revoke input first, then fully stop and unregister the previous session.
       gameMindInputArmed=false;
       stopInputReadinessMonitor();
-      try{gameplayAgent?.stop?.();}catch(_){}
       try{nativeProvider?.setGameInputEnabled(false);}catch(_){}
       try{window.GameMindAndroid.disarmInput?.();}catch(_){}
+      const previousAgent=gameplayAgent;
+      try{
+        if(managedAgentId&&agentManager.get(managedAgentId)){
+          await agentManager.command(managedAgentId,"stop");
+          agentManager.remove(managedAgentId,true);
+        }else if(previousAgent){
+          await previousAgent.stop();
+        }
+      }catch(error){
+        const status=document.getElementById("agentManagerStatus");
+        if(status)status.textContent="تعذر إغلاق جلسة الوكيل السابقة بأمان: "+error.message;
+        return false;
+      }
       const previousProvider=nativeProvider;
       nativeProviderGeneration++;
       if(previousProvider)previousProvider.dispose();
@@ -1026,11 +1060,13 @@
         }
       });
       const genshinAdapter=gameplayAgent.getAdapter();
-      if(!gameAdapterRegistry.has("genshin.ocr"))gameAdapterRegistry.register({
+      const registeredAdapter={
         id:"genshin.gameplay",name:"Genshin Impact · Gameplay Agent",
         version:"2",capabilities:["screen-observation","local-vision","calibrated-movement","camera-control","calibrated-interact"],
         requiresCalibration:true,...genshinAdapter
-      });
+      };
+      if(gameAdapterRegistry.has("genshin.gameplay"))gameAdapterRegistry.replace(registeredAdapter);
+      else gameAdapterRegistry.register(registeredAdapter);
       renderGameAdapters();
       managedAgentId="genshin-main";
       if(!agentManager.get(managedAgentId))agentManager.add({id:managedAgentId,name:"وكيل Genshin",gameId:"genshin-impact",instance:gameplayAgent});
@@ -1126,22 +1162,6 @@
           ?'استُعيدت '+result.restoredVisitedCount+' زيارة مؤكدة و'+result.historicalEvidenceCount+' أدلة تاريخية. يلزم فحص الشاشة الحالية من جديد.'
           :'تعذرت الاستعادة: '+result.reason;
         return result.available;
-      };
-      window.inspectGameMindAccessibility=()=>{
-        if(!window.GameMindAndroid||typeof window.GameMindAndroid.getVisibleAccessibilityElements!=='function')
-          throw new Error('جسر Accessibility غير متصل');
-        const snapshot=JSON.parse(window.GameMindAndroid.getVisibleAccessibilityElements());
-        if(!snapshot.available)throw new Error('نافذة اللعبة غير متاحة أو التحكم غير مسلح');
-        return snapshot;
-      };
-      window.clickGameMindAccessibilityElement=label=>{
-        if(!gameMindInputArmed||window.GameMindAndroid?.isInputReady?.()!==true)throw new Error('خدمة التحكم غير متصلة أو تحتاج إلى تفعيل يدوي جديد');
-        if(typeof label!=='string'||!label.trim()||label.length>160)throw new Error('اسم العنصر غير صالح');
-        if(!window.GameMindAndroid||typeof window.GameMindAndroid.clickUniqueAccessibilityLabel!=='function')
-          throw new Error('جسر Accessibility غير متصل');
-        const result=JSON.parse(window.GameMindAndroid.clickUniqueAccessibilityLabel(label));
-        if(!result.success)throw new Error('لم يتم النقر: '+result.reason);
-        return result;
       };
       window.recognizeGameMindScreen=()=>ocrProvider?recognizeGenshinScreen():Promise.reject(new Error('موفر OCR غير متصل'));
       window.setGameMindOcrProvider=name=>ocrProvider?ocrProvider.setPreferred(name):false;
@@ -1426,7 +1446,8 @@
         const promise=new Promise((resolve,reject)=>nativeVoiceInstalls.set(requestId,{resolve,reject}));
         window.GameMindVoiceModels.install(requestId,packageId);
         const result=await promise;
-        status.textContent="اكتمل تثبيت الملفات والتحقق منها بنجاح ("+result.files.length+" عناصر مثبتة). لم يتم تحميل محرك الصوت أو تشغيل الميكروفون.";
+        const installedFileCount=Array.isArray(result?.files)?result.files.length:0;
+        status.textContent="اكتمل تثبيت الملفات والتحقق منها بنجاح ("+installedFileCount+" عناصر مثبتة). لم يتم تحميل محرك الصوت أو تشغيل الميكروفون.";
         return true;
       }catch(error){
         status.textContent="تعذر تثبيت ملفات الصوت: "+error.message;
@@ -1523,9 +1544,19 @@
     function renderToolRegistry(){
       const box=document.getElementById("toolRegistryList");if(!box)return;box.innerHTML="";
       toolRegistry.list().forEach(tool=>{const row=document.createElement("div");row.className="manager-item";const title=document.createElement("b");title.textContent=tool.name;const note=document.createElement("small");note.textContent=tool.id+" · "+tool.permission+" · "+(tool.granted?"مسموح":"موقوف");const actions=document.createElement("div");actions.className="manager-actions";
-        const action=document.createElement("button");action.className="small-btn";action.textContent=tool.granted?"سحب الإذن":"منح الإذن";action.onclick=()=>{if(tool.granted)toolRegistry.revoke(tool.id);else if(confirm("هل تمنح هذه الأداة إذن القراءة فقط؟"))toolRegistry.grant(tool.id,true);renderToolRegistry();};
+        const action=document.createElement("button");action.className="small-btn";action.textContent=tool.granted?"سحب الإذن":"منح الإذن";action.onclick=()=>{
+          if(tool.granted)toolRegistry.revoke(tool.id);
+          else{
+            const readOnly=tool.permission===GameMindTools.RISK.READ;
+            const message=readOnly
+              ?"هل تمنح هذه الأداة إذن القراءة فقط؟"
+              :"تحذير: هذه الأداة قد تنفذ تحكماً فعلياً في الهاتف. هل تمنحها الإذن؟";
+            if(confirm(message))toolRegistry.grant(tool.id,true);
+          }
+          renderToolRegistry();
+        };
         actions.append(action);
-        if(tool.granted){const run=document.createElement("button");run.className="small-btn";run.textContent="تنفيذ فحص القراءة";run.onclick=async()=>{run.disabled=true;try{const result=await toolRegistry.invoke(tool.id);document.getElementById("toolRegistryStatus").textContent="نتيجة الفحص: "+JSON.stringify(result);}catch(error){document.getElementById("toolRegistryStatus").textContent="تعذر تنفيذ الأداة: "+error.message;}finally{run.disabled=false;}};actions.append(run);}
+        if(tool.granted&&tool.permission===GameMindTools.RISK.READ){const run=document.createElement("button");run.className="small-btn";run.textContent="تنفيذ فحص القراءة";run.onclick=async()=>{run.disabled=true;try{const result=await toolRegistry.invoke(tool.id);document.getElementById("toolRegistryStatus").textContent="نتيجة الفحص: "+JSON.stringify(result);}catch(error){document.getElementById("toolRegistryStatus").textContent="تعذر تنفيذ الأداة: "+error.message;}finally{run.disabled=false;}};actions.append(run);}
         row.append(title,note,actions);box.append(row);});
     }
     function persistUpdateLabPending(){
@@ -1570,7 +1601,14 @@
       const approvalButton=document.getElementById("approveDownloadedUpdate");if(approvalButton)approvalButton.style.display="none";const discardButton=document.getElementById("discardDownloadedUpdate");if(discardButton)discardButton.style.display="none";
       status.textContent="جارٍ التنزيل إلى مساحة التطبيق الخاصة والتحقق من SHA-256…";
       const promise=new Promise((resolve,reject)=>nativeUpdateDownloads.set(requestId,{resolve,reject}));
-      window.GameMindUpdates.download(requestId,id,source,sha256);
+      try{
+        window.GameMindUpdates.download(requestId,id,source,sha256);
+      }catch(error){
+        nativeUpdateDownloads.delete(requestId);
+        activeNativeUpdateRequest=null;
+        status.textContent="تعذر بدء التنزيل: "+error.message;
+        return false;
+      }
       promise.then(data=>{
         lastNativeVerifiedArtifact={id:data.id,sha256:data.sha256,fileName:data.fileName,sizeBytes:data.sizeBytes};
         const approvalButton=document.getElementById("approveDownloadedUpdate");if(approvalButton)approvalButton.style.display="inline-block";const discardButton=document.getElementById("discardDownloadedUpdate");if(discardButton)discardButton.style.display="inline-block";
@@ -1689,7 +1727,16 @@
       }
     });
     window.refreshGameMindAgents=function(){const box=document.getElementById("agentManagerList");if(!box)return;box.innerHTML="";const items=agentManager.list();if(!items.length){box.innerHTML='<div class="empty">لا يوجد وكيل مسجل حالياً.</div>';return;}items.forEach(a=>{const row=document.createElement("div");row.className="manager-item";row.textContent=a.name+" · "+a.gameId+" · "+a.status.state+" · "+a.status.reason+(a.busy?" · جارٍ تنفيذ أمر…":"");box.append(row);});};
-    window.startManagedGameMindAgent=()=>{try{if(!managedAgentId)throw new Error("حمّل النموذج المحلي أولاً.");return window.startGameMindAgent();}catch(error){const s=document.getElementById("agentManagerStatus");if(s)s.textContent=error.message;return false;}};
+    window.startManagedGameMindAgent=async()=>{
+      try{
+        if(!managedAgentId)throw new Error("حمّل النموذج المحلي أولاً.");
+        return await window.startGameMindAgent();
+      }catch(error){
+        const status=document.getElementById("agentManagerStatus");
+        if(status)status.textContent=error.message;
+        return false;
+      }
+    };
     window.pauseManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"pause"):false;
     window.resumeManagedGameMindAgent=async()=>managedAgentId?agentManager.command(managedAgentId,"resume"):false;
     window.stopManagedGameMindAgent=async()=>{gameMindInputArmed=false;nativeProvider?.setGameInputEnabled(false);try{window.GameMindAndroid?.disarmInput?.();}catch(_){}return managedAgentId?agentManager.command(managedAgentId,"stop"):false;};
