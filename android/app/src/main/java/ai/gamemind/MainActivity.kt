@@ -492,7 +492,7 @@ class MainActivity : ComponentActivity() {
             @JavascriptInterface
             fun getDeviceRuntimeInfo(): String {
                 val memoryInfo = android.app.ActivityManager.MemoryInfo()
-                (getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)
+                (this@MainActivity.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)
                     ?.getMemoryInfo(memoryInfo)
                 val storage = android.os.StatFs(android.os.Environment.getDataDirectory().absolutePath)
                 return org.json.JSONObject()
