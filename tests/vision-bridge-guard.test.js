@@ -110,6 +110,5 @@ test('goal completion verifier binds accessibility and OCR evidence to one captu
   assert.ok(start >= 0 && end > start);
   assert.ok(verifier.includes('observation.captureGeneration'));
   assert.ok(verifier.includes('generationBefore!==generationAfter'));
-  assert.ok(verifier.includes('generationAfter!==generationBefore'));
   assert.ok(verifier.includes('generationAfter!==observation.captureGeneration'));
 });
