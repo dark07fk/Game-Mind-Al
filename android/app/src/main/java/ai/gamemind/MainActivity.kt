@@ -1202,7 +1202,7 @@ class MainActivity : ComponentActivity() {
         )
         webView.addJavascriptInterface(jsBridge!!, "GameMindAndroid")
         webView.evaluateJavascript(
-            "window.connectGameMindModel && window.connectGameMindModel();",
+            "(function(){if(!window.connectGameMindModel)return;var result=window.connectGameMindModel();if(result&&typeof result.catch==='function')result.catch(function(error){var status=document.getElementById('agentManagerStatus');if(status)status.textContent='تعذر ربط جلسة النموذج: '+(error&&error.message||error);console.error(error);});})();",
             null
         )
     }
