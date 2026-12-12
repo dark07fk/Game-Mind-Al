@@ -490,15 +490,25 @@ class MainActivity : ComponentActivity() {
         // Keep this bridge limited to runtime metadata; no device actions are exposed.
         webView.addJavascriptInterface(object {
             @JavascriptInterface
-            fun getDeviceRuntimeInfo(): String = org.json.JSONObject()
-                .put("available", true)
-                .put("androidRelease", android.os.Build.VERSION.RELEASE ?: "unknown")
-                .put("sdkInt", android.os.Build.VERSION.SDK_INT)
-                .put("supportedAbis", org.json.JSONArray(android.os.Build.SUPPORTED_ABIS.toList()))
-                .put("supported64BitAbis", org.json.JSONArray(android.os.Build.SUPPORTED_64_BIT_ABIS.toList()))
-                .put("supported32BitAbis", org.json.JSONArray(android.os.Build.SUPPORTED_32_BIT_ABIS.toList()))
-                .put("appProcess64Bit", android.os.Process.is64Bit())
-                .toString()
+            fun getDeviceRuntimeInfo(): String {
+                val memoryInfo = android.app.ActivityManager.MemoryInfo()
+                (getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)
+                    ?.getMemoryInfo(memoryInfo)
+                val storage = android.os.StatFs(android.os.Environment.getDataDirectory().absolutePath)
+                return org.json.JSONObject()
+                    .put("available", true)
+                    .put("androidRelease", android.os.Build.VERSION.RELEASE ?: "unknown")
+                    .put("sdkInt", android.os.Build.VERSION.SDK_INT)
+                    .put("supportedAbis", org.json.JSONArray(android.os.Build.SUPPORTED_ABIS.toList()))
+                    .put("supported64BitAbis", org.json.JSONArray(android.os.Build.SUPPORTED_64_BIT_ABIS.toList()))
+                    .put("supported32BitAbis", org.json.JSONArray(android.os.Build.SUPPORTED_32_BIT_ABIS.toList()))
+                    .put("appProcess64Bit", android.os.Process.is64Bit())
+                    .put("totalMemoryBytes", memoryInfo.totalMem)
+                    .put("availableMemoryBytes", memoryInfo.availMem)
+                    .put("storageTotalBytes", storage.totalBytes)
+                    .put("storageAvailableBytes", storage.availableBytes)
+                    .toString()
+            }
         }, "GameMindRuntime")
         webView.setBackgroundColor(Color.rgb(16, 23, 19))
         webView.settings.apply {
