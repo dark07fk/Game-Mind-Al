@@ -47,6 +47,19 @@ class GenshinMinimapTemplateMatcher(
         val left: Float,
         val colorMap: Mat,
         val grayMap: Mat,
+        val orientationReference: OrientationReference? = null,
+    )
+
+    /** Optional map-local direction provenance; never proof of north or movement permission. */
+    data class OrientationReference(
+        val coordinateSpaceId: String,
+        val vectorX: Float,
+        val vectorY: Float,
+        val referenceSource: String,
+        val calibrationId: String,
+        val verificationMethod: String,
+        val recordedAtUtc: String?,
+        val verified: Boolean = false,
     )
 
     data class PreviousPosition(
