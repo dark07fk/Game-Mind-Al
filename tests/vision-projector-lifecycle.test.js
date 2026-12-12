@@ -46,7 +46,7 @@ test('projector is marked active only after native loading succeeds', () => {
   assert.ok(loadFunction >= 0 && readyGuard > loadFunction);
   assert.ok(ggufCheck > readyGuard && nativeLoad > ggufCheck);
   assert.ok(activateFile > nativeLoad && failureCleanup > activateFile);
-  assert.ok(manager.includes('fun currentVisionProjector(): File? = activeProjectorFile?.takeIf { it.exists() }'));
+  assert.ok(manager.includes('fun currentVisionProjector(): File? =\n        activeProjectorFile?.takeIf { projectorReady && it.exists() }'));
 });
 
 test('the JavaScript bridge requires both a ready text model and an existing projector', () => {
@@ -142,11 +142,16 @@ test('screen projection loss immediately revokes game input and stops the agent'
   assert.ok(capture.indexOf('GameMindInputAccessibilityService.disarmActiveService()', projectionStop) < projectionCleanup);
 
   const disconnect = activity.indexOf('override fun onServiceDisconnected');
-  const disconnectEnd = activity.indexOf('\n        }', disconnect);
+  const disconnectEnd = activity.indexOf('\n            }', disconnect);
   const disconnectBlock = activity.slice(disconnect, disconnectEnd);
-  assert.ok(disconnectBlock.includes('GameMindInputAccessibilityService.disarmActiveService()'));
-  assert.ok(disconnectBlock.includes('window.stopGameMindAgent && window.stopGameMindAgent()'));
-  assert.ok(disconnectBlock.indexOf('disarmActiveService()') < disconnectBlock.indexOf('window.stopGameMindAgent'));
+  const invalidationStart = activity.indexOf('private fun invalidateCaptureBinding', disconnectEnd);
+  const invalidationEnd = activity.indexOf('\n    }', invalidationStart);
+  const invalidationBlock = activity.slice(invalidationStart, invalidationEnd);
+  assert.ok(disconnectBlock.includes('invalidateCaptureBinding(this,'));
+  assert.ok(invalidationStart > disconnect);
+  assert.ok(invalidationBlock.includes('GameMindInputAccessibilityService.disarmActiveService()'));
+  assert.ok(invalidationBlock.includes('window.stopGameMindAgent && window.stopGameMindAgent()'));
+  assert.ok(invalidationBlock.indexOf('disarmActiveService()') < invalidationBlock.indexOf('window.stopGameMindAgent'));
 });
 
 test('failed screen projection startup revokes any previously armed input', () => {
@@ -191,7 +196,7 @@ test('screen resize invalidates the old reader and stops capture if replacement 
   const createReplacement = capture.indexOf('createImageReader(safeWidth, safeHeight)', resize);
   const invalidateReader = capture.indexOf('imageReader = null', resize);
   const createFailure = capture.indexOf('} catch (_: Exception) {', createReplacement);
-  const failureEnd = capture.indexOf('val replacement = try', resize);
+  const failureEnd = capture.indexOf('\n        }\n\n        try {', createFailure);
   const failureBlock = capture.slice(createFailure, failureEnd);
   const replaceReader = capture.indexOf('imageReader = replacement', createReplacement);
   const listener = capture.indexOf('reader.setOnImageAvailableListener({ source ->');
