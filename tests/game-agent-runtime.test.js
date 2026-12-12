@@ -300,8 +300,6 @@ test('exposes marker shape and background rotation diagnostics without claiming 
       playerIdentityVerified:false,canGuideMovement:false,reason:'same-frame test evidence'},
     orientationDiagnostics:{
       frameCapturedAtMs:100,captureGenerationAvailable:true,captureGeneration:4,frameCount:3,
-        captureGenerationAvailable:true,captureGeneration:4,
-        playerIdentityVerified:false,canGuideMovement:false,reason:'same-frame test evidence'},
       brightOrientationSequence:{available:true,stable:true,axisMeanDegrees:42,dominantPolarity:'positive_axis'},
       markerAxisRotationRelation:{available:true,relation:'co_rotates_with_background'},
       markerShapeMotionRelation:{available:true,relation:'aligned'},
