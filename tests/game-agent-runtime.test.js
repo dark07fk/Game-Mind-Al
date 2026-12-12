@@ -529,6 +529,46 @@ test('combines OCR and multimodal vision only when enabled and keeps one matchin
   assert.doesNotMatch(visionPrompt, /,""characterFacing":/);
 });
 
+test('does not bind a combat OCR sequence across a capture-generation change', async () => {
+  const provider=makeProvider();
+  let generation=3;
+  provider.getCaptureContextGeneration=()=>generation;
+  setFrameReadSequence(provider,
+    Array(24).fill('data:image/jpeg;base64,stable'),
+    Array(24).fill(100)
+  );
+  let recognitions=0;
+  provider.recognizeLatestFrame=async()=>{
+    recognitions+=1;
+    if(recognitions===2)generation=4;
+    return {text:'PLAY',script:'latin',lines:[]};
+  };
+  const runtime=createGameMindAgentRuntime({
+    goal:'test objective',provider,touchActions,getCalibration:()=>calibration,isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  assert.equal(observation.captureGeneration,4);
+  assert.equal(observation.combatControlSequence.status,'insufficient_distinct_frames');
+  assert.equal(observation.combatControlSequence.canDispatch,false);
+  assert.equal(recognitions,4);
+});
+
+test('keeps ordinary observation when three stable combat OCR frames are unavailable', async () => {
+  const provider=makeProvider();
+  setFrameReadSequence(provider,
+    Array(24).fill('data:image/jpeg;base64,stable'),
+    Array(24).fill(100)
+  );
+  const runtime=createGameMindAgentRuntime({
+    goal:'test objective',provider,touchActions,getCalibration:()=>calibration,isInputArmed:()=>false
+  });
+  const observation=await runtime.getAdapter().observe();
+  assert.ok(observation.frame);
+  assert.equal(observation.combatControlSequence.status,'insufficient_distinct_frames');
+  assert.equal(observation.combatControlSequence.framesUsed,1);
+  assert.equal(observation.combatControlSequence.canDispatch,false);
+});
+
 test('reads the explicit vision toggle for each new observation', async () => {
   const provider = makeProvider();
   let enabled = false;
