@@ -21,9 +21,10 @@ test('map packs may omit orientation metadata without breaking legacy layer load
 });
 
 test('orientation metadata is validated as finite unit-vector provenance before image decoding', () => {
-  const parse = loader.indexOf('private fun parseOrientationReference(');
-  const decode = loader.indexOf('val colorFile = resolveImage(');
-  assert.ok(parse >= 0 && decode > parse);
+  const parseCall = loader.indexOf('val orientationReference = parseOrientationReference(entry, layerId)');
+  const imageResolve = loader.indexOf('val colorFile = resolveImage(');
+  const parser = loader.indexOf('private fun parseOrientationReference(');
+  assert.ok(parseCall >= 0 && imageResolve > parseCall && parser > parseCall);
   assert.ok(loader.includes('!vectorX.isFinite() || !vectorY.isFinite()'));
   assert.ok(loader.includes('magnitude !in 0.95..1.05'));
   assert.ok(loader.includes('coordinateSpaceId.isEmpty()'));
