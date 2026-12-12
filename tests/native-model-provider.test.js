@@ -4,6 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createNativeModelProvider } = require('../core/native-model-provider');
 
+const makeNativeApi = (overrides = {}) => ({ generate: () => {}, ...overrides });
+
 
 // Multimodal contract tests: the native JNI method is intentionally absent until its lifecycle is implemented.
 test('rejects vision requests safely while native image inference is not integrated', async () => {
@@ -161,7 +163,7 @@ test('blocks native game input until explicitly armed and immediately after disa
 test('continues observing an already accepted gesture after the agent aborts',async()=>{
  let status='pending';
  const controller=new AbortController();
- const provider=createNativeModelProvider({nativeApi:{getGestureOutcome:()=>status},callbackTarget:{}});
+ const provider=createNativeModelProvider({nativeApi: makeNativeApi({ getGestureOutcome: () => status }),callbackTarget:{}});
  const pending=provider.waitForGestureCompletion({timeoutMs:1000,pollMs:10,signal:controller.signal});
  controller.abort();
  setTimeout(()=>{status='completed';},30);
@@ -171,7 +173,7 @@ test('continues observing an already accepted gesture after the agent aborts',as
 
 test('continues observing an accepted Android gesture after provider disposal',async()=>{
   let status='pending';
-  const provider=createNativeModelProvider({nativeApi:{getGestureOutcome:()=>status},callbackTarget:{}});
+  const provider=createNativeModelProvider({nativeApi: makeNativeApi({ getGestureOutcome: () => status }),callbackTarget:{}});
   const pending=provider.waitForGestureCompletion({timeoutMs:1000,pollMs:10});
   provider.dispose();
   setTimeout(()=>{status='completed';},30);
@@ -185,9 +187,7 @@ test('continues observing an accepted Android gesture after provider disposal',a
 test('waits until Android confirms gesture completion', async () => {
   let status = 'pending';
   const provider = createNativeModelProvider({
-    nativeApi: {
-      getGestureOutcome: () => status
-    },
+    nativeApi: makeNativeApi({ getGestureOutcome: () => status }),
     callbackTarget: {}
   });
   const pending = provider.waitForGestureCompletion({ timeoutMs: 1000, pollMs: 10 });
@@ -199,7 +199,7 @@ test('waits until Android confirms gesture completion', async () => {
 
 test('fails closed when Android cancels a gesture or completion times out', async () => {
   const cancelled = createNativeModelProvider({
-    nativeApi: { getGestureOutcome: () => 'cancelled' },
+    nativeApi: makeNativeApi({ getGestureOutcome: () => 'cancelled' }),
     callbackTarget: {}
   });
   assert.deepEqual(
@@ -209,7 +209,7 @@ test('fails closed when Android cancels a gesture or completion times out', asyn
   cancelled.dispose();
 
   const pending = createNativeModelProvider({
-    nativeApi: { getGestureOutcome: () => 'pending' },
+    nativeApi: makeNativeApi({ getGestureOutcome: () => 'pending' }),
     callbackTarget: {}
   });
   assert.deepEqual(
