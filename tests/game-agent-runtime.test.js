@@ -661,6 +661,28 @@ test('cancels a planned input when the live screen changes before dispatch', asy
   assert.equal(provider.actions.length, 0);
 });
 
+test('requires the independent movement gate before jump or dash despite stable combat labels', async () => {
+  const provider=makeProvider();
+  const runtime=createGameMindAgentRuntime({
+    goal:'test objective',provider,touchActions,getCalibration:()=>calibration,isInputArmed:()=>true
+  });
+  const perception={
+    combatActionGate:{allowGameInput:true,status:'combat_controls_sequence_stable_unverified'},
+    sceneState:'unknown',
+    frameCapturedAtMs:100,
+    combatControlSequence:{
+      status:'persistent_candidates_unverified',framesUsed:3,capturedAtMs:100,
+      matches:['attack','jump','dash'].map(control=>({
+        control,status:'persistent_unverified',framesObserved:3,maxCenterDrift:0.01
+      }))
+    }
+  };
+  const context={perception};
+  assert.equal(await runtime.getAdapter().validateAction({type:'tap_button',button:'attack'},context),true);
+  assert.equal(await runtime.getAdapter().validateAction({type:'tap_button',button:'jump'},context),false);
+  assert.equal(await runtime.getAdapter().validateAction({type:'tap_button',button:'dash'},context),false);
+});
+
 test('cancels a planned input when capture generation changes but the frame stays identical',async()=>{
   const provider=makeProvider();
   let generation=3;
