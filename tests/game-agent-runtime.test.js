@@ -2072,7 +2072,7 @@ test('disarms input when the live screen changes after planning', async () => {
   });
   const result = await runtime.start();
   assert.equal(result.state, 'error');
-  assert.match(result.reason, /تغير المشهد بعد التخطيط/);
+  assert.match(result.reason, /تغيرت صورة الشاشة أو توقيتها أو جلسة الالتقاط بعد التخطيط/);
   assert.equal(armed, false);
   assert.equal(disarmed, 1);
   assert.equal(provider.actions.length, 0);
