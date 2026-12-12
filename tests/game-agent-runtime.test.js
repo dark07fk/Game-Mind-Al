@@ -295,9 +295,11 @@ test('exposes marker shape and background rotation diagnostics without claiming 
   provider.getMinimapPositionProjection=async()=>({
     available:true,captureGenerationAvailable:true,captureGeneration:4,
     mapId:2,region:'Mondstadt',floor:'surface',x:12.5,y:8.25,capturedAtMs:100,
+    markerCorroboration:{available:true,corroborated:true,selectedMarkerMatch:true,frameCapturedAtMs:100,
+      captureGenerationAvailable:true,captureGeneration:4,
+      playerIdentityVerified:false,canGuideMovement:false,reason:'same-frame test evidence'},
     orientationDiagnostics:{
       frameCapturedAtMs:100,captureGenerationAvailable:true,captureGeneration:4,frameCount:3,
-      detectorCorroboration:{available:true,corroborated:true,selectedMarkerMatch:true,frameCapturedAtMs:100,
         captureGenerationAvailable:true,captureGeneration:4,
         playerIdentityVerified:false,canGuideMovement:false,reason:'same-frame test evidence'},
       brightOrientationSequence:{available:true,stable:true,axisMeanDegrees:42,dominantPolarity:'positive_axis'},
@@ -522,7 +524,8 @@ test('combines OCR and multimodal vision only when enabled and keeps one matchin
   const perception = await runtime.getAdapter().perceive(observation);
   assert.equal(observation.frame, 'data:image/jpeg;base64,frame-b');
   assert.equal(perception.text, 'PLAY');
-  assert.equal(perception.visual, 'تظهر أيقونة القائمة في أعلى الشاشة');
+  assert.equal(perception.visual, '');
+  assert.equal(perception.visionReady, false);
   assert.equal(ocrCalls, 5);
   assert.equal(visionCalls, 2);
   assert.equal(observation.combatControlSequence.framesUsed,3);
@@ -639,26 +642,17 @@ test('fails closed when multimodal vision is requested but unavailable', async (
 
 test('cancels a planned input when the live screen changes before dispatch', async () => {
   const provider = makeProvider();
-  provider.recognizeLatestFrame = async () => ({
-    text: 'PLAY\nOpen World', script: 'latin',
-    lines: [
-      { text:'PLAY', normalizedBox:{left:0.2,top:0.2,right:0.8,bottom:0.8} },
-      { text:'Open World', normalizedBox:{left:0.2,top:0.82,right:0.8,bottom:0.94} }
-    ]
-  });
-  const originalGenerate = provider.generateText;
-  provider.generateText = async (...args) => {
-    const plan = await originalGenerate(...args);
-    provider.getLatestFrameDataUrl = () => 'data:image/jpeg;base64,newer-frame';
-    return plan;
-  };
   const runtime = createGameMindAgentRuntime({ goal: 'test objective',
     provider, touchActions, getCalibration:()=>calibration,
-    isInputArmed:()=>true, maxActionsPerSession:1
+    isInputArmed:()=>true
   });
-  const result = await runtime.start();
-  assert.equal(result.state, 'error');
-  assert.match(result.reason, /تغيرت الشاشة بعد التخطيط/);
+  const adapter = runtime.getAdapter();
+  const observation = await adapter.observe();
+  provider.getLatestFrameDataUrl = () => 'data:image/jpeg;base64,newer-frame';
+  await assert.rejects(
+    adapter.execute({ type:'tap_button', button:'interact' }, { observation, perception:{} }),
+    /تغيرت صورة الشاشة أو توقيتها أو جلسة الالتقاط بعد التخطيط/
+  );
   assert.equal(provider.actions.length, 0);
 });
 
