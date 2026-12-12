@@ -310,7 +310,7 @@ class GenshinMinimapFramePipeline(
                     captureGeneration = context.expectedCaptureGeneration,
                     mapIdentity = identity,
                     candidate = consensus,
-                    orientationReference = assets.layers.firstOrNull { it.layerId == consensus.layerId }?.orientationReference,
+                    orientationReference = referenceLayers.firstOrNull { it.layerId == consensus.layerId }?.orientationReference,
                     cameraOrientation = cameraOrientation,
                     cameraOrientationSequence = cameraSequence,
                 )
