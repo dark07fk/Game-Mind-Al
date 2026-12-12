@@ -2128,7 +2128,7 @@
         'الأفعال المسموحة: tap_button مع interact فقط عند ظهور خيار تفاعل واضح في OCR؛ move_vector للحركة؛ camera_drag للكاميرا؛ move_and_camera للحركة والكاميرا بالتزامن؛ wait من 100 إلى 1000ms؛ أو done:true.',
         'التسلق في Genshin جزء من منظومة الحركة وليس زراً مستقلاً: لا تقترح tap_button باسم climb ولا تضف زر تسلق. يبدأ التسلق تلقائياً عند ملامسة سطح قابل للتسلق أثناء توجيه الحركة نحوه؛ مثّل الاقتراب من الجدار واتجاه الصعود كمتجه حركة عادي فقط عندما يظهر السطح والتلامس بوضوح في المشهد. نسّق الكاميرا مع الحركة عبر move_and_camera عند الحاجة لإبقاء مسار التسلق مرئياً، ولا تستنتج اتجاه اللاعب من دوران الكاميرا وحده. راقب التحمل عبر الإطارات المتتابعة؛ عند التحمل الحرج انتظر وأعد الرصد، وعند انخفاضه أو تناقصه اقترح دفعة صغيرة قصيرة فقط إذا اجتازت كل بوابات التحقق المستقلة. إذا لم يظهر سطح مناسب أو لم تتضح حالة التلامس، اختر wait ولا تخترع مساراً.',
         'تقييم traversalTemporalAssessment يجمع ثلاثة إطارات متتابعة فقط، ويصنف traversalMovementState حالات الأرض والتسلق والهواء والسباحة أو تعارض الإطارات. هذه الحالات تشخيصية ولا تثبت هوية اللاعب أو سلامة المسار ولا تمنح إذناً بالحركة. لا تستخدم وصف الرؤية أو اتجاه الجدار أو اتجاه الشاشة لاختيار متجه حركة. لا تصدر move_vector أو move_and_camera إلا إذا اجتازت أدلة الموقع والاتجاه وهوية اللاعب جميع شروط التحقق المستقلة المذكورة أدناه؛ عند غياب أي شرط اختر wait. عند ظهور تسلق أو قرب حافة أو انخفاض التحمل، التزم ببوابة traversal وبقرار التوقف وإعادة الرصد؛ لا تتجاوزها بتقصير الإيماءة أو تغيير الكاميرا.',
-        'لا تصدر move_vector أو move_and_camera إلا بعد تحقق شروط الموقع والاتجاه وهوية اللاعب كاملة؛ وإلا فالحركة ممنوعة حتى لو بدا اتجاه الشاشة أو الجدار واضحاً. عند تحقق الشروط فقط، استخدم متجهات x و y ضمن -0.5 إلى 0.5، وللحركة المتزامنة متجهات dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms. camera_drag مستقل عن حركة الشخصية ويظل محكوماً بمعايرة الكاميرا وحدودها. يمكن اقتراح tap_button لأزرار attack وskill وburst وjump وdash فقط إذا ظهرت تسميتها قرب نقطة المعايرة نفسها بثبات عبر ثلاثة إطارات حديثة؛ سيعيد runtime التحقق من تطابق الزر قبل الإرسال. لا تستخدم هذه الأزرار عند غياب التطابق أو ظهور شاشة نتيجة/اختيار.',
+        'لا تصدر move_vector أو move_and_camera إلا بعد تحقق شروط الموقع والاتجاه وهوية اللاعب كاملة؛ وإلا فالحركة ممنوعة حتى لو بدا اتجاه الشاشة أو الجدار واضحاً. عند تحقق الشروط فقط، استخدم متجهات x و y ضمن -0.5 إلى 0.5، وللحركة المتزامنة متجهات dx و dy ضمن -0.5 إلى 0.5 ومدة 300 إلى 800ms. camera_drag مستقل عن حركة الشخصية ويظل محكوماً بمعايرة الكاميرا وحدودها. يمكن اقتراح tap_button لأزرار attack وskill وburst فقط إذا ظهرت تسميتها قرب نقطة المعايرة نفسها بثبات عبر ثلاثة إطارات حديثة؛ أما jump وdash فهما تغييران في مسار الحركة ولا يُقترحان ولا يُنفذان إلا بعد اجتياز بوابة الحركة المستقلة للموقع والاتجاه وهوية اللاعب والرؤية. سيعيد runtime التحقق من تطابق الزر قبل الإرسال. لا تستخدم هذه الأزرار عند غياب التطابق أو ظهور شاشة نتيجة/اختيار.',
         'combatVisionAssessment يصف صناديق أجسام مرشحة من إطار واحد، بينما enemyTargetSequence يلخص التطابق المكاني التقريبي عبر ثلاثة إطارات متتابعة. التكرار لا يثبت هوية العدو أو اتجاهه أو موقعه العالمي؛ لا تستخدم أيّاً منهما وحده لتوجيه الكاميرا أو القتال. تبقى verified:false وcanGuideCamera:false وcanGuideCombat:false. إذا ظهر مرشح مستمر، اطلب ملاحظة بصرية أحدث وتحققاً مستقلاً من اتجاه الكاميرا بدلاً من إصدار حركة تصويب.',
         'تسلسل مرشحات أجسام الخصوم: '+JSON.stringify(perception.enemyTargetSequence||{status:'unavailable',persistentTargets:[],verified:false,canGuideCamera:false,canGuideCombat:false}),
         'أدلة اتجاه الكاميرا الحالية: '+JSON.stringify({orientation:perception.orientationAssessment||null,heading:perception.headingAssessment||null,markerCorroboration:perception.markerCorroboration||null,playerIdentity:perception.playerIdentityAttestation||null}),
@@ -2403,7 +2403,30 @@
               match&&match.control===action.button&&match.status==='persistent_unverified'&&
               match.framesObserved>=3&&Number.isFinite(match.maxCenterDrift)&&
               match.maxCenterDrift<=0.035);
-          return combatGate.status==='combat_controls_sequence_stable_unverified'&&candidate;
+          if(combatGate.status!=='combat_controls_sequence_stable_unverified'||!candidate)return false;
+          // Jump and dash alter player traversal; OCR button recognition alone
+          // is not an independent movement authorization.
+          if(action.button==='jump'||action.button==='dash'){
+            const corroboration=context.perception.markerCorroboration;
+            const position=context.perception.positionAssessment;
+            const heading=context.perception.headingAssessment;
+            const frameAt=context.perception.frameCapturedAtMs;
+            const map=context.perception.minimapIdentityAssessment;
+            if(!corroboration||corroboration.available!==true||corroboration.corroborated!==true||
+              corroboration.selectedMarkerMatch!==true||corroboration.playerIdentityVerified!==false||
+              corroboration.frameCapturedAtMs!==frameAt)return false;
+            if(!position||position.verified!==true||position.canGuideMovement!==true||
+              !Number.isFinite(position.confidence)||position.confidence<0.9||
+              position.frameCapturedAtMs!==frameAt||position.mapId!==map?.mapId||
+              position.region!==map?.region||position.floor!==map?.floor)return false;
+            if(!heading||heading.verified!==true||heading.canGuideMovement!==true||
+              heading.facingDirectionAvailable!==true||heading.cameraRotationVerified!==true||
+              heading.playerIdentityVerified!==true||heading.frameCapturedAtMs!==frameAt||
+              heading.mapId!==map?.mapId||heading.region!==map?.region||heading.floor!==map?.floor)return false;
+            if(context.perception.visionReady!==true||typeof context.perception.visual!=='string'||
+              !context.perception.visual.trim())return false;
+          }
+          return true;
         }
         if (action.button !== 'interact') return false;
         const visibleChoice = /^(?:play|talk(?: to [\p{L}\p{N} '’.-]{1,80})?|continue|confirm|interact|ابدأ|تحدث(?: مع .{1,60})?|متابعة|تأكيد|تفاعل)[.!…؟]*$/iu;
