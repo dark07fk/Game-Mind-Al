@@ -2237,11 +2237,30 @@
       } : undefined;
       const dispatchAction = traversalContext && ['move_vector','move_and_camera'].includes(action.type)
         ? { ...action, traversalContext } : action;
-      const dispatchOptions = {
-        currentCaptureGen: Number(provider.getCaptureContextGeneration?.()),
-        nowMs: Number(provider.getMonotonicTimeMs?.()),
-        requireTraversal: !!traversalContext && ['move_vector','move_and_camera'].includes(action.type)
-      };
+      const requireTraversal = !!traversalContext &&
+        ['move_vector','move_and_camera'].includes(action.type);
+      let currentCaptureGen = null;
+      let nowMs = null;
+      if (requireTraversal) {
+        const getCaptureContextGeneration = provider?.getCaptureContextGeneration;
+        const getMonotonicTimeMs = provider?.getMonotonicTimeMs;
+        const captureGeneration = typeof getCaptureContextGeneration === 'function'
+          ? getCaptureContextGeneration.call(provider) : null;
+        const monotonicTimeMs = typeof getMonotonicTimeMs === 'function'
+          ? getMonotonicTimeMs.call(provider) : null;
+        if (!Number.isSafeInteger(captureGeneration) || captureGeneration < 0 ||
+            !Number.isSafeInteger(monotonicTimeMs) || monotonicTimeMs < 0) {
+          try{onInputDisarm();}catch(_){}
+          lastActionFeedback = {
+            status:'traversal_live_capture_context_unavailable',
+            detail:'تعذر التحقق من جيل الالتقاط والساعة الحية للتسلق؛ أُوقف التحكم.'
+          };
+          throw new Error(lastActionFeedback.detail);
+        }
+        currentCaptureGen = captureGeneration;
+        nowMs = monotonicTimeMs;
+      }
+      const dispatchOptions = { currentCaptureGen, nowMs, requireTraversal };
       const result = touchActions.dispatch(dispatchAction, getCalibration(), provider, dispatchOptions);
       if (!result.accepted || result.dispatched !== true) {
         try{onInputDisarm();}catch(_){}
